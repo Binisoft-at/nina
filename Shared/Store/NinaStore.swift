@@ -515,6 +515,7 @@ struct NinaStore {
     /// Empties what has been in the trash longer than `purgeDays`. Fetches only trashed records
     /// (a typed predicate per model). The app runs it once a day, after the launch's first sync.
     func purgeExpired(now: Date = Date()) {
+        trashHiddenDayMarks(now: now) // first: a clear about to go hands its decision on (NinaStore+Coach)
         let policy = TrashPolicy(keepDays: purgeDays)
         var count = 0
         func sweep<T: PersistentModel & SoftDeletable>(_ descriptor: FetchDescriptor<T>) {

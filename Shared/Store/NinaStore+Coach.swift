@@ -54,23 +54,32 @@ extension DayMark {
     }
 }
 
+extension DayMark {
+    /// The kinds whose marks follow the newest-wins rule with clears (`winning`): day types,
+    /// checks and events. Check-ins, phase decisions and plan versions read live marks only.
+    static let clearableKinds: [DayMarkKind] = [.dayType, .check, .event]
+
+    /// What a mark competes with under the newest-wins rule: its day for a day type (one type a
+    /// day, whatever the key), its day and key for checks and events.
+    var newestWinsGroup: String { kind == DayMarkKind.dayType.rawValue ? day : "\(day)|\(key)" }
+}
+
 extension Sequence where Element == DayMark {
     /// The marks of `kind` that win by the newest-wins rule (`DayMarks.newest`): of the live marks
-    /// and the ones cleared in the last 30 days in the same group, the one changed last; a newer
-    /// clear means none. Without cleared marks among them it is simply the newest live one per group.
-    func winning(_ kind: DayMarkKind, groupedBy group: (DayMark) -> String, now: Date = Date()) -> [DayMark] {
-        let cutoff = now.addingTimeInterval(-Double(DayMarks.clearedDays) * 86_400)
-        let marks = filter { mark in
-            mark.kind == kind.rawValue && (mark.deletedAt.map { $0 >= cutoff } ?? true)
-        }
-        return DayMarks.newest(marks, group: group, modifiedAt: { $0.modifiedAt }, isTrashed: { $0.deletedAt != nil })
+    /// and the ones in the trash in the same group (`newestWinsGroup`), the one changed last; a
+    /// newer clear means none. Without cleared marks among them it is simply the newest live one
+    /// per group. Reads only: the trash sweep (`trashHiddenDayMarks`) is the one that writes.
+    func winning(_ kind: DayMarkKind) -> [DayMark] {
+        let marks = filter { $0.kind == kind.rawValue }
+        return DayMarks.newest(marks, group: { $0.newestWinsGroup }, modifiedAt: { $0.modifiedAt },
+                               isTrashed: { $0.deletedAt != nil })
     }
 
     /// Day-type marks as the plan resolvers want them: DayKey raw value → type id, the newest
     /// mark per day ("Back to schedule" newer than a mark from another device wins).
     var dayTypeMap: [String: String] {
         var types: [String: String] = [:]
-        for mark in winning(.dayType, groupedBy: { $0.day }) where !mark.key.isEmpty {
+        for mark in winning(.dayType) where !mark.key.isEmpty {
             types[mark.day] = mark.key
         }
         return types
@@ -80,7 +89,7 @@ extension Sequence where Element == DayMark {
     func checkStates(on day: DayKey) -> [String: CheckState] {
         var states: [String: CheckState] = [:]
         let raw = day.rawValue
-        for mark in winning(.check, groupedBy: { "\($0.day)|\($0.key)" }) where mark.day == raw {
+        for mark in winning(.check) where mark.day == raw {
             if let state = mark.checkState { states[mark.key] = state }
         }
         return states
@@ -89,7 +98,7 @@ extension Sequence where Element == DayMark {
     /// The checks ticked done, by day (for `DayAdherence(doneChecks:)`).
     var doneChecks: [DayKey: Set<String>] {
         var done: [DayKey: Set<String>] = [:]
-        for mark in winning(.check, groupedBy: { "\($0.day)|\($0.key)" }) where mark.checkState == .done {
+        for mark in winning(.check) where mark.checkState == .done {
             done[mark.dayKey, default: []].insert(mark.key)
         }
         return done
@@ -97,13 +106,13 @@ extension Sequence where Element == DayMark {
 
     /// (day, check id) of every done tick, for `CheckInEngine.weightCheck(in:ticks:)`.
     var checkTicks: [(day: DayKey, checkID: String)] {
-        winning(.check, groupedBy: { "\($0.day)|\($0.key)" }).filter { $0.checkState == .done }
+        winning(.check).filter { $0.checkState == .done }
             .map { (day: $0.dayKey, checkID: $0.key) }
     }
 
     /// The days with an event mark of `key` ("incompleteLog"), the newest mark per day.
     func eventDays(_ key: String) -> Set<DayKey> {
-        Set(winning(.event, groupedBy: { "\($0.day)|\($0.key)" }).filter { $0.key == key }.map(\.dayKey))
+        Set(winning(.event).filter { $0.key == key }.map(\.dayKey))
     }
 }
 
@@ -355,6 +364,35 @@ extension NinaStore {
     /// The keys of the saved check-ins ("week-2030-01-07").
     func checkInKeys() -> Set<String> {
         Set(dayMarks(.checkIn).map(\.key))
+    }
+
+    /// Every saved check-in with the time its record was last saved, oldest first (the newest
+    /// mark per week, as `checkIns()`).
+    func savedCheckIns() -> [CheckInEngine.SavedCheckIn] {
+        var newest: [String: DayMark] = [:]
+        for mark in dayMarks(.checkIn) {
+            if let current = newest[mark.key], current.modifiedAt >= mark.modifiedAt { continue }
+            newest[mark.key] = mark
+        }
+        return newest.values.compactMap { mark -> CheckInEngine.SavedCheckIn? in
+            mark.checkInSnapshot.map { CheckInEngine.SavedCheckIn(snapshot: $0, savedAt: mark.modifiedAt) }
+        }.sorted { $0.snapshot.day < $1.snapshot.day }
+    }
+
+    /// The change of the latest check-in that is missing from the plan because another device
+    /// saved the plan at about the same time (`CheckInEngine.missingApplied`); nil when there is
+    /// none or it isn't certain. Reads only.
+    func missingCheckInChange(today: DayKey, now: Date = Date()) -> CheckInEngine.MissingChange? {
+        let profile = self.profile()
+        let plan = CoachPlan(encoded: profile?.coachPlan ?? "")
+        guard plan.isSetUp else { return nil }
+        // The earlier versions are read only when a change looks missing.
+        return CheckInEngine.missingApplied(plan: plan, checkIns: savedCheckIns(), today: today, now: now,
+                                            planSavedAt: profile?.modifiedAt,
+                                            calendar: calendar) { (since: Date) -> [CheckInEngine.ReplacedPlan] in
+            planVersions().filter { $0.replacedAt >= since }
+                .map { CheckInEngine.ReplacedPlan(replacedAt: $0.replacedAt, encoded: $0.text) }
+        }
     }
 
     /// Live phase marks (decisions), of one phase or all, oldest first.
@@ -648,15 +686,22 @@ extension NinaStore {
     @discardableResult
     func applyCheckIn(_ snapshot: CheckInSnapshot, delta: Double, from day: DayKey, weightKg: Double,
                       decision: CheckInDecision = .applied) -> CoachUndo {
-        let settings = self.settings
-        let plan = CheckInEngine.applying(delta, to: settings.plan, from: day, weightKg: weightKg, fallback: settings.targets)
-        // The mirror follows the revision just added (it starts tomorrow): nothing re-mirrors on
-        // the day it takes effect, and older builds would stay one step behind.
-        var undo = writePlan(plan, on: max(day, settings.today(calendar: calendar)), reason: "checkIn")
+        var undo = writeCheckInChange(delta, from: day, weightKg: weightKg)
         var decided = snapshot
         decided.decision = decision
         decided.deltaKcal = delta
         undo.merge(writeCheckIn(decided))
+        save()
+        return undo
+    }
+
+    /// "Apply Again" on Today's "didn't stick" card (`missingCheckInChange`): the check-in's change
+    /// moves the active phase from `day` on (tomorrow), exactly as Apply in the check-in does,
+    /// on the plan as stored now. The check-in record already says Applied and stays as it is.
+    /// Undo: `undo(result)` puts the plan back.
+    @discardableResult
+    func reapplyCheckInChange(_ missing: CheckInEngine.MissingChange, from day: DayKey, weightKg: Double) -> CoachUndo {
+        let undo = writeCheckInChange(missing.delta, from: day, weightKg: weightKg)
         save()
         return undo
     }
@@ -682,6 +727,16 @@ extension NinaStore {
     }
 
     // MARK: Helpers (no save)
+
+    /// A check-in's change on the plan as stored now: the active phase moves by `delta` kcal a day
+    /// from `day` on (`CheckInEngine.applying`), kept as an earlier version with reason "checkIn".
+    private func writeCheckInChange(_ delta: Double, from day: DayKey, weightKg: Double) -> CoachUndo {
+        let settings = self.settings
+        let plan = CheckInEngine.applying(delta, to: settings.plan, from: day, weightKg: weightKg, fallback: settings.targets)
+        // The mirror follows the revision just added (it starts tomorrow): nothing re-mirrors on
+        // the day it takes effect, and older builds would stay one step behind.
+        return writePlan(plan, on: max(day, settings.today(calendar: calendar)), reason: "checkIn")
+    }
 
     /// Writes the plan and its mirror into the profile (creating it on first use). The fields a
     /// newer Nina added to the stored plan are kept (`CoachPlan.encoded(keepingUnknownFrom:)`),
@@ -787,5 +842,32 @@ extension NinaStore {
             undo.inserted.append(mark)
         }
         return undo
+    }
+}
+
+// MARK: - Trash sweep
+
+extension NinaStore {
+    /// The first step of the daily trash sweep (`purgeExpired` calls it before it deletes old
+    /// records for good): every live day type, check or event mark that a newer clear in the
+    /// trash hides ("Back to schedule" after another device set a type offline) goes to the trash
+    /// too, with the clear's time as its change time (`DayMarks.hidden`). So once the clear is
+    /// deleted 32 days on, the day stays cleared, and a mark another device made after the clear
+    /// still wins when it arrives. Readers never write; this is the only place that does.
+    func trashHiddenDayMarks(now: Date = Date()) {
+        var count = 0
+        for kind in DayMark.clearableKinds {
+            let marks = dayMarksIncludingCleared(kind)
+            let hidden = DayMarks.hidden(marks, group: { $0.newestWinsGroup }, modifiedAt: { $0.modifiedAt },
+                                         isTrashed: { $0.deletedAt != nil })
+            for item in hidden {
+                item.mark.deletedAt = now
+                item.mark.modifiedAt = item.clearedAt
+                count += 1
+            }
+        }
+        guard count > 0 else { return }
+        AppLog.info("Moved \(count) day mark(s) a newer clear hides to the trash", category: "store")
+        save()
     }
 }

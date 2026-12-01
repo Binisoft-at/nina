@@ -114,7 +114,7 @@ extension NinaStore {
     /// from the backup's Recently Deleted stay there), the goals & plan get their values back.
     func undo(_ restore: BackupRestoreUndo) {
         let now = Date()
-        for record in restore.live { record.moveToTrash(now: now) }
+        for record in restore.live { if let mark = record as? DayMark { context.delete(mark) } else { record.moveToTrash(now: now) } } // trashed, a day mark would be a newer clear
         if let profile = restore.insertedProfile { context.delete(profile) }
         if let before = restore.profileBefore, let profile = profile() {
             before.write(to: profile)
