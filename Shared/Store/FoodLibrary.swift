@@ -39,101 +39,153 @@ struct QuickMatch: Identifiable {
 /// personal versions of catalog foods), their recipes and saved meals – with search and the
 /// usage that ranks it. Searching is in memory and takes about a millisecond.
 ///
-/// `rebuild` runs after every save and sync, but most saves (water, weigh-ins, ticks, check-ins)
+/// A rebuild runs after every save and sync, but most saves (water, weigh-ins, ticks, check-ins)
 /// can't change the library: a cheap change token (counts and the latest change of foods,
 /// recipes and diary entries) skips those, and an unchanged food keeps its prepared search entry,
 /// so only what changed is read again.
+///
+/// The store is read on the main actor; the rest – decoding the bundled catalog the first time,
+/// merging, sorting and the search index (`LibraryBuild`) – runs off the main thread with
+/// `rebuildInBackground` (the app and the watch). The library keeps showing what it has until the
+/// new build lands, then publishes it all at once (`version` grows). `rebuild` does everything
+/// right away (Siri, the demo, the tour's practice page).
 @MainActor
 @Observable
 final class FoodLibrary {
-    let catalog: FoodCatalog
+    /// The catalog given at init, else the bundled one (decoded on first use, off the main thread
+    /// by the first background build).
+    var catalog: FoodCatalog { givenCatalog ?? .bundled }
     private(set) var language: FoodLanguage = .english
     private(set) var records: [FoodRecord] = []
     private(set) var byRef: [FoodRef: FoodRecord] = [:]
     private(set) var usage: [FoodRef: FoodUsage] = [:]
     /// Grows with every rebuild that changed something, so views can refresh.
     private(set) var version = 0
+    private let givenCatalog: FoodCatalog?
     @ObservationIgnored private var index = FoodSearchIndex([], language: .english)
     /// What the last rebuild read (nil before the first one).
     @ObservationIgnored private var token: LibraryToken?
-    /// Catalog, own foods and recipes before the usage is applied (reused when only usage changed).
-    @ObservationIgnored private var base: [FoodRef: FoodRecord] = [:]
+    /// The own foods and recipes the last rebuild read (reused when only usage changed).
+    @ObservationIgnored private var own = LibraryBuild.Own()
+    /// The usage and language the last rebuild read (they may still be on their way in).
+    @ObservationIgnored private var latestUsage: [FoodRef: FoodUsage] = [:]
+    @ObservationIgnored private var latestLanguage: FoodLanguage = .english
     /// The last time everything was read, whatever the token said: a safety net for changes that
     /// don't move a count or a change date (an Undo that puts a value back without a new date).
     @ObservationIgnored private var lastFullRead = Date.distantPast
     @ObservationIgnored private var nameOrderCache: (version: Int, order: [FoodRef: Int])?
+    /// The background build on its way (nil when none is running) and its number: a build that
+    /// was overtaken by a newer one is dropped when it lands.
+    @ObservationIgnored private var buildTask: Task<Void, Never>?
+    @ObservationIgnored private var generation = 0
 
     /// The last index built per language, shared by every library in the process (the app, the
     /// Siri intent, the watch): its catalog entries are reused instead of being prepared again.
     private static var sharedIndexes: [FoodLanguage: FoodSearchIndex] = [:]
 
-    init(catalog: FoodCatalog = .bundled) {
-        self.catalog = catalog
+    init(catalog: FoodCatalog? = nil) {
+        givenCatalog = catalog
     }
 
+    /// Reads what changed and builds the library now, on the main actor: everything is current
+    /// when it returns (also over a background build still on its way, which is then dropped).
     func rebuild(context: ModelContext, language: FoodLanguage, usageDays: Int = 180) {
         let started = Date()
+        let changed = read(context: context, language: language, usageDays: usageDays, started: started)
+        guard changed || buildTask != nil else { return }
+        generation += 1
+        buildTask = nil
+        publish(LibraryBuild.run(nextInput()), started: started)
+    }
+
+    /// Reads what changed on the main actor and builds the rest off the main thread; the library
+    /// keeps what it has until then. `ready()` waits for it.
+    func rebuildInBackground(context: ModelContext, language: FoodLanguage, usageDays: Int = 180) {
+        let started = Date()
+        guard read(context: context, language: language, usageDays: usageDays, started: started) else { return }
+        generation += 1
+        let build = generation
+        let input = nextInput()
+        buildTask = Task { @MainActor [weak self] in
+            let result = await Task.detached(priority: .userInitiated) { () -> LibraryBuild.Result in
+                LibraryBuild.run(input)
+            }.value
+            self?.finish(result, build: build, started: started)
+        }
+    }
+
+    /// Waits until the latest background build is in (right away when none is running).
+    func ready() async {
+        while let task = buildTask {
+            await task.value
+        }
+    }
+
+    private func finish(_ result: LibraryBuild.Result, build: Int, started: Date) {
+        // A newer build (background or right away) is on its way or already in.
+        guard build == generation else { return }
+        buildTask = nil
+        publish(result, started: started)
+    }
+
+    /// Reads the change token and, when something changed, the own foods, recipes and usage
+    /// (plain values) for the next build. False when nothing the library shows changed.
+    private func read(context: ModelContext, language: FoodLanguage, usageDays: Int, started: Date) -> Bool {
         let since = DayKey.today().adding(days: -usageDays).rawValue
         let next = LibraryToken.read(context: context, language: language, since: since)
         let previous = token
         let isStale = started.timeIntervalSince(lastFullRead) > 300
-        if let previous, previous == next, !isStale { return }
+        if let previous, previous == next, !isStale { return false }
 
         let usageChanged = isStale || previous?.usage != next.usage
         // A new diary entry can carry a new usual amount for an own food (saved without a change date).
         let foodsChanged = isStale || usageChanged || previous?.foods != next.foods || previous?.language != language
-        if foodsChanged { base = readBase(context: context) }
-        let counts = usageChanged ? readUsage(context: context, since: since) : usage
-
-        var merged = base
-        for (ref, use) in counts {
-            guard var record = merged[ref], record.unit != .serving || record.ref.kind != .recipe else { continue }
-            if record.usualAmount <= 0, use.lastAmount > 0 { record.usualAmount = use.lastAmount }
-            merged[ref] = record
-        }
-        let sorted = merged.values.sorted { $0.displayName(language) < $1.displayName(language) }
+        if foodsChanged { own = readOwn(context: context) }
+        if usageChanged { latestUsage = readUsage(context: context, since: since) }
+        latestLanguage = language
         token = next
         if usageChanged { lastFullRead = started }
-
-        // Assign only what changed: every assignment re-renders the views that read the library.
-        let indexIsCurrent = index.language == language && sorted == records
-        let changed = !indexIsCurrent || counts != usage || language != self.language
-        guard changed else { return }
-        if language != self.language { self.language = language }
-        if !indexIsCurrent {
-            let reusable = index.language == language && index.count > 0 ? index : Self.sharedIndexes[language]
-            index = FoodSearchIndex(sorted, language: language, reusing: reusable)
-            Self.sharedIndexes[language] = index
-            records = sorted
-            byRef = merged
-        }
-        if counts != usage { usage = counts }
-        version += 1
-        let elapsed = Int(Date().timeIntervalSince(started) * 1000)
-        AppLog.debug("Food library: \(records.count) foods, \(counts.count) used, \(elapsed) ms", category: "foods")
+        return true
     }
 
-    /// The catalog with the person's foods (hidden ones removed) and recipes.
-    private func readBase(context: ModelContext) -> [FoodRef: FoodRecord] {
-        var merged = catalog.byRef
+    /// The next build from what was read last, against what the library shows now.
+    private func nextInput() -> LibraryBuild.Input {
+        LibraryBuild.Input(catalog: givenCatalog, own: own, usage: latestUsage, language: latestLanguage,
+                           previousRecords: records, previousIndex: index, sharedIndex: Self.sharedIndexes[latestLanguage])
+    }
+
+    /// Assigns only what changed: every assignment re-renders the views that read the library.
+    private func publish(_ result: LibraryBuild.Result, started: Date) {
+        let changed = result.index != nil || result.usage != usage || result.language != language
+        guard changed else { return }
+        if result.language != language { language = result.language }
+        if let built = result.index {
+            index = built
+            Self.sharedIndexes[built.language] = built
+            records = result.records
+            byRef = result.byRef
+        }
+        if result.usage != usage { usage = result.usage }
+        version += 1
+        let elapsed = Int(Date().timeIntervalSince(started) * 1000)
+        AppLog.debug("Food library: \(records.count) foods, \(usage.count) used, \(elapsed) ms", category: "foods")
+    }
+
+    /// The person's foods (visible ones, and the refs of hidden ones) and recipes, in fetch order.
+    private func readOwn(context: ModelContext) -> LibraryBuild.Own {
+        var own = LibraryBuild.Own()
         let foods = (try? context.fetch(FetchDescriptor<Food>(predicate: #Predicate<Food> { $0.deletedAt == nil }))) ?? []
-        var hidden = Set<FoodRef>()
         for food in foods {
             let record = food.record
             if food.isHidden {
-                hidden.insert(record.ref)
-                continue
+                own.hidden.append(record.ref)
+            } else {
+                own.foods.append(record)
             }
-            merged[record.ref] = record
         }
-        for ref in hidden { merged[ref] = nil }
-
         let recipes = (try? context.fetch(FetchDescriptor<Recipe>(predicate: #Predicate<Recipe> { $0.deletedAt == nil }))) ?? []
-        for recipe in recipes {
-            let record = recipe.record
-            merged[record.ref] = record
-        }
-        return merged
+        own.recipes = recipes.map(\.record)
+        return own
     }
 
     /// Usage from the diary: how often, how recently and how much – overall and per meal (the

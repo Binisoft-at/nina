@@ -94,10 +94,11 @@ final class AppModel {
             // The practice page and the screenshots need the library right away ("food" screen).
             library.rebuild(context: container.mainContext, language: settings.language)
         } else {
-            // After the first frame: Today doesn't need the food library.
+            // After the first frame: Today doesn't need the food library. The catalog is decoded
+            // and the search index built off the main thread.
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                self.library.rebuild(context: self.container.mainContext, language: self.settings.language)
+                self.library.rebuildInBackground(context: self.container.mainContext, language: self.settings.language)
             }
         }
         guard !isSandbox else {
@@ -177,7 +178,8 @@ final class AppModel {
         }
         // A changed day start can make it another day.
         rollDay()
-        library.rebuild(context: container.mainContext, language: settings.language)
+        // Reads what changed now; the search index follows off the main thread (`library.version`).
+        library.rebuildInBackground(context: container.mainContext, language: settings.language)
         dataVersion += 1
         lastRefresh = Date()
         defer { AppLog.debug("Refresh (\(reason)): \(Int(Date().timeIntervalSince(started) * 1000)) ms", category: "perf") }

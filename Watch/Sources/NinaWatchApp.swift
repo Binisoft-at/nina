@@ -136,6 +136,9 @@ final class WatchModel {
         dataVersion += 1
         if library != nil {
             if logIsVisible { rebuildLibrary() } else { libraryIsStale = true }
+        } else if isPreparingLibrary {
+            // The first build read the store before this change: build again once it is in.
+            libraryIsStale = true
         }
         if publish { publishSnapshot(store: store, activeEnergy: activeEnergy) }
     }
@@ -153,8 +156,10 @@ final class WatchModel {
 
     // MARK: Food library
 
-    /// The Log screen appeared: builds the library the first time (the bundled catalog is decoded
-    /// off the main thread first), or brings it up to date.
+    /// The Log screen appeared: builds the library the first time, or brings it up to date. The
+    /// store is read on the main actor; the bundled catalog is decoded and the search index built
+    /// off the main thread (`FoodLibrary.rebuildInBackground`). The Log screen gets the library
+    /// once its index is in, so dictation never matches against an empty one.
     func prepareLibrary() async {
         if library != nil {
             if libraryIsStale { rebuildLibrary() }
@@ -162,18 +167,18 @@ final class WatchModel {
         }
         guard !isPreparingLibrary else { return }
         isPreparingLibrary = true
-        await Task.detached(priority: .userInitiated) {
-            _ = FoodCatalog.bundled.foods.count
-        }.value
-        let made = FoodLibrary()
-        made.rebuild(context: container.mainContext, language: settings.language)
-        library = made
         libraryIsStale = false
+        let made = FoodLibrary()
+        made.rebuildInBackground(context: container.mainContext, language: settings.language)
+        await made.ready()
+        library = made
         isPreparingLibrary = false
+        if libraryIsStale { rebuildLibrary() }
     }
 
+    /// Brings the library up to date; the Log screen shows the new foods once the index is in.
     private func rebuildLibrary() {
-        library?.rebuild(context: container.mainContext, language: settings.language)
+        library?.rebuildInBackground(context: container.mainContext, language: settings.language)
         libraryIsStale = false
     }
 
