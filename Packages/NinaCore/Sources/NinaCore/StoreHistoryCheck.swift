@@ -14,7 +14,9 @@ import Foundation
 /// The rules never skip what could be a change from elsewhere – when unsure, refresh:
 /// - the first look of a launch refreshes (it only sets the bookmark);
 /// - a transaction by another author refreshes, unless every change in it is CloudKit's own
-///   bookkeeping (entities named `NSCK…`); one that lists no changes refreshes;
+///   bookkeeping (entities named `NSCK…`); one that lists no changes refreshes too, unless CloudKit
+///   wrote it while sending this device's changes or setting up (`bookkeepingAuthors`), which never
+///   changes a record;
 /// - a history that doesn't add up (the newest transaction older than the bookmark, or missing
 ///   from the transactions read after it, or one of those not after it) refreshes and sets the
 ///   bookmark again, so a broken or cut-off read can never hide a change;
@@ -52,12 +54,16 @@ public enum StoreHistoryCheck {
         /// How many transactions were looked at, and how many of them were the app's own.
         public var looked: Int
         public var own: Int
+        /// The other authors among them, once each ("none" for a transaction without one), for
+        /// the App Log.
+        public var others: [String]
 
-        public init(outcome: Outcome, token: Token?, looked: Int = 0, own: Int = 0) {
+        public init(outcome: Outcome, token: Token?, looked: Int = 0, own: Int = 0, others: [String] = []) {
             self.outcome = outcome
             self.token = token
             self.looked = looked
             self.own = own
+            self.others = others
         }
 
         /// The history couldn't be read: refresh, and set the bookmark again next time.
@@ -75,14 +81,31 @@ public enum StoreHistoryCheck {
         entity.hasPrefix("NSCK")
     }
 
+    /// CloudKit's authors for sending this device's changes and for setting up: their
+    /// transactions never change a record the app shows. (Its import, which does, has its own.)
+    public static let bookkeepingAuthors: Set<String> = ["NSCloudKitMirroringDelegate.export", "NSCloudKitMirroringDelegate.setup"]
+
     /// Whether `transactions` hold anything from elsewhere (`ownAuthor`: this launch's own author).
     public static func outcome(of transactions: [Transaction], ownAuthor: String) -> Outcome {
         for transaction in transactions where transaction.author != ownAuthor {
-            if transaction.entities.isEmpty || transaction.entities.contains(where: { !isBookkeeping($0) }) {
+            if transaction.entities.isEmpty {
+                guard let author = transaction.author, bookkeepingAuthors.contains(author) else { return .fromElsewhere }
+            } else if transaction.entities.contains(where: { !isBookkeeping($0) }) {
                 return .fromElsewhere
             }
         }
         return .ownOnly
+    }
+
+    /// The authors other than `ownAuthor`, once each, in order.
+    static func otherAuthors(_ transactions: [Transaction], ownAuthor: String) -> [String] {
+        var seen = Set<String>()
+        var result: [String] = []
+        for transaction in transactions where transaction.author != ownAuthor {
+            let name = transaction.author ?? "none"
+            if seen.insert(name).inserted { result.append(name) }
+        }
+        return result
     }
 
     /// The decision after one look.
@@ -95,14 +118,15 @@ public enum StoreHistoryCheck {
                                                  listed: [(token: Token, transaction: Transaction)],
                                                  ownAuthor: String, now: Date = Date()) -> Decision<Token> {
         let own = listed.filter { $0.transaction.author == ownAuthor }.count
+        let others = otherAuthors(listed.map(\.transaction), ownAuthor: ownAuthor)
         guard let newest else {
             // A notification without any transaction in the store: nothing adds up.
-            return Decision(outcome: .unsure, token: saved, looked: listed.count, own: own)
+            return Decision(outcome: .unsure, token: saved, looked: listed.count, own: own, others: others)
         }
         guard let saved else {
             // The first look: set the bookmark when the newest transaction really is new.
             let isRecent = now.timeIntervalSince(newest.time) < recentEnough
-            return Decision(outcome: .unsure, token: isRecent ? newest.token : nil, looked: listed.count, own: own)
+            return Decision(outcome: .unsure, token: isRecent ? newest.token : nil, looked: listed.count, own: own, others: others)
         }
         let latest = listed.map(\.token).max()
         let addsUp = newest.token >= saved
@@ -111,10 +135,11 @@ public enum StoreHistoryCheck {
         guard addsUp else {
             // Refresh now and set the bookmark again from what is newest.
             let fresh = [newest.token, latest].compactMap { $0 }.max()
-            return Decision(outcome: .unsure, token: fresh.flatMap { $0 > saved ? $0 : nil }, looked: listed.count, own: own)
+            return Decision(outcome: .unsure, token: fresh.flatMap { $0 > saved ? $0 : nil }, looked: listed.count, own: own,
+                            others: others)
         }
         let outcome = outcome(of: listed.map(\.transaction), ownAuthor: ownAuthor)
-        return Decision(outcome: outcome, token: max(saved, latest ?? saved), looked: listed.count, own: own)
+        return Decision(outcome: outcome, token: max(saved, latest ?? saved), looked: listed.count, own: own, others: others)
     }
 }
 

@@ -45,6 +45,30 @@ struct StoreHistoryCheckTests {
         #expect(decision.token == 12)
     }
 
+    @Test func cloudKitSendingOrSettingUpWithoutChangesNeedsNoRefresh() {
+        let export = T(author: "NSCloudKitMirroringDelegate.export", entities: [])
+        let setup = T(author: "NSCloudKitMirroringDelegate.setup", entities: [])
+        let decision = decide(saved: 10, newest: 13, [(11, Self.mine("LogEntry")), (12, export), (13, setup)])
+        #expect(decision.outcome == .ownOnly)
+        #expect(decision.token == 13)
+        #expect(decision.others == ["NSCloudKitMirroringDelegate.export", "NSCloudKitMirroringDelegate.setup"])
+        // Any other CloudKit work without listed changes (a reset, an import) refreshes, and so
+        // does an export that lists a real record.
+        for other in [T(author: "NSCloudKitMirroringDelegate.reset", entities: []),
+                      T(author: "NSCloudKitMirroringDelegate.import", entities: []),
+                      T(author: "NSCloudKitMirroringDelegate.export", entities: ["LogEntry"])] {
+            #expect(decide(saved: 10, newest: 11, [(11, other)]).outcome == .fromElsewhere, "\(other)")
+        }
+    }
+
+    @Test func otherAuthorsAreNamedOnceForTheLog() {
+        let decision = decide(saved: 1, newest: 5, [(2, Self.mine("LogEntry")), (3, Self.cloudImport("Food")),
+                                                    (4, T(author: nil, entities: ["Food"])), (5, Self.cloudImport("Recipe"))])
+        #expect(decision.others == ["NSCloudKitMirroringDelegate.import", "none"])
+        #expect(decision.own == 1)
+        #expect(decision.looked == 4)
+    }
+
     @Test func anyOtherAuthorOrNoneCountsAsElsewhere() {
         // No author (another context or process), an earlier launch's author, or no listed changes.
         for other in [T(author: nil, entities: ["Recipe"]), T(author: "nina.app.EARLIER1", entities: ["LogEntry"]),

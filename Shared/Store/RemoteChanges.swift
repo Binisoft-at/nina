@@ -119,7 +119,8 @@ final class RemoteChanges {
             AppLog.warning("Store history not read (\(error)): refreshing", category: "sync")
         }
         let verdict = decision.outcome.needsRefresh ? "refresh" : "own saves, no refresh"
-        AppLog.debug("Store change: \(decision.looked) transaction(s), \(decision.own) own · \(verdict)", category: "perf")
+        let others = decision.others.isEmpty ? "" : ", others: " + decision.others.joined(separator: ", ")
+        AppLog.debug("Store change: \(decision.looked) transaction(s), \(decision.own) own\(others) · \(verdict)", category: "perf")
         if decision.outcome.needsRefresh {
             NotificationCenter.default.post(name: .ninaRemoteChange, object: nil)
         }
