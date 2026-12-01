@@ -74,7 +74,7 @@ final class PhoneWatchLink {
         })
         // A weigh-in or a plan change from the iPad, the Mac or the watch arriving through iCloud
         // (after the app's own refresh of it).
-        observers.append(center.addObserver(forName: .NSPersistentStoreRemoteChange, object: nil, queue: .main) { _ in
+        observers.append(center.addObserver(forName: .ninaRemoteChange, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { PhoneWatchLink.shared.scheduleSend(milliseconds: 1_200) }
         })
         // In front, the app reads Apple Health again (weigh-ins, active energy).

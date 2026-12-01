@@ -67,6 +67,10 @@ final class WatchModel {
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
     /// A change came from iCloud since the last refresh (its snapshot isn't written yet).
     @ObservationIgnored private var pendingRemote = false
+    /// Saves of the main context and saves through NinaStore since the last refresh: a save that
+    /// didn't go through NinaStore (which writes the snapshot itself) has the refresh write it.
+    @ObservationIgnored private var contextSaves = 0
+    @ObservationIgnored private var storeSaves = 0
     @ObservationIgnored private var libraryIsStale = false
     @ObservationIgnored private var isPreparingLibrary = false
 
@@ -82,12 +86,23 @@ final class WatchModel {
         observers.append(NotificationCenter.default.addObserver(forName: .ninaDataChanged, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 WatchLinkLocalChange.record()
+                self?.storeSaves += 1
+                self?.scheduleRefresh(remote: false)
+            }
+        })
+        // Any save of this watch's main context (also one that didn't go through NinaStore): the
+        // store's own change notification for it no longer refreshes (`RemoteChanges`).
+        observers.append(NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: container.mainContext,
+                                                                queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.contextSaves += 1
                 self?.scheduleRefresh(remote: false)
             }
         })
         // Changes from the iPhone, iPad or Mac arriving through iCloud while the app runs: new
-        // targets, day types, plans, and the numbers for the face.
-        observers.append(NotificationCenter.default.addObserver(forName: .NSPersistentStoreRemoteChange, object: nil, queue: .main) { [weak self] _ in
+        // targets, day types, plans, and the numbers for the face. Not this watch's own saves
+        // (`RemoteChanges`, SYNC-8).
+        observers.append(NotificationCenter.default.addObserver(forName: .ninaRemoteChange, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.scheduleRefresh(remote: true) }
         })
         // A message from the iPhone (its snapshot is already written): the coach's status line,
@@ -109,8 +124,10 @@ final class WatchModel {
         refreshTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(remote ? 600 : 150))
             guard !Task.isCancelled, let self else { return }
-            let publish = self.pendingRemote
+            let publish = self.pendingRemote || self.contextSaves > self.storeSaves
             self.pendingRemote = false
+            self.contextSaves = 0
+            self.storeSaves = 0
             self.refresh(publish: publish)
         }
     }
@@ -119,6 +136,8 @@ final class WatchModel {
     func becameActive() {
         refreshTask?.cancel()
         pendingRemote = false
+        contextSaves = 0
+        storeSaves = 0
         refresh(publish: true)
     }
 

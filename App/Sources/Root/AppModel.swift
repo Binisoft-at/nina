@@ -127,8 +127,9 @@ final class AppModel {
             MainActor.assumeIsolated { self?.scheduleRefresh() }
         })
         guard !rebuildOnly else { return }
-        // CloudKit imports from other devices.
-        observers.append(center.addObserver(forName: .NSPersistentStoreRemoteChange, object: nil, queue: .main) { [weak self] _ in
+        // CloudKit imports from other devices – not the store's notifications for this app's own
+        // saves, which the two observers here already cover (`RemoteChanges`, SYNC-8).
+        observers.append(center.addObserver(forName: .ninaRemoteChange, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.scheduleRefresh(remote: true) }
         })
         // Saves that don't go through NinaStore – ⌘Z and shake to undo work on the main context –
