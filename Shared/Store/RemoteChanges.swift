@@ -38,6 +38,7 @@ final class RemoteChanges {
     /// The running look has taken more than `stuckAfter`: notifications pass straight on until it ends.
     private var isStuck = false
     private var lookID = 0
+    private var watchdog: Task<Void, Never>?
     private static let stuckAfter: Duration = .seconds(10)
     /// Reading the history is off for this build (it was interrupted before: see `start`).
     private var passesEverything = false
@@ -100,9 +101,10 @@ final class RemoteChanges {
             self.finish(result)
         }
         // A look should take milliseconds. One that hangs must not hold back a change from elsewhere.
-        Task { @MainActor in
+        watchdog?.cancel()
+        watchdog = Task { @MainActor in
             try? await Task.sleep(for: Self.stuckAfter)
-            guard self.isLooking, self.lookID == id, !self.isStuck else { return }
+            guard !Task.isCancelled, self.isLooking, self.lookID == id, !self.isStuck else { return }
             self.isStuck = true
             AppLog.warning("Store history read is slow; refreshing", category: "sync")
             NotificationCenter.default.post(name: .ninaRemoteChange, object: nil)
@@ -113,6 +115,8 @@ final class RemoteChanges {
         UserDefaults.standard.set(false, forKey: Self.readingKey)
         isLooking = false
         isStuck = false
+        watchdog?.cancel()
+        watchdog = nil
         let decision = result.decision
         token = decision.token
         if let error = result.error {
