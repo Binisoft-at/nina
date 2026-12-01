@@ -46,7 +46,8 @@ enum ImportAutoBackupScan {
         case deleted
         /// It was gone already.
         case gone
-        /// A folder of that name holds another backup now (saved by hand later): it stays.
+        /// A folder of that name holds another backup now (saved by hand later), or isn't a
+        /// backup at all: it stays.
         case notThisBackup
         /// The place couldn't be opened or the folder couldn't be removed.
         case failed
@@ -102,10 +103,11 @@ enum ImportAutoBackupScan {
         return total
     }
 
-    /// Removes an automatic backup's folder – only when it still holds that backup (its manifest
-    /// has the same time of writing, like the weekly clean-up checks).
+    /// Removes an automatic backup's folder, right inside its place – only when it still holds that
+    /// backup (its manifest has the same time of writing, like the weekly clean-up checks; one
+    /// that isn't downloaded yet must at least have a manifest). Nothing else is ever removed.
     static func delete(_ backup: BackupAutoState.Made, folder: BackupAutoState.Folder?) -> DeleteOutcome {
-        guard let opened = open(place: backup.place, folder: folder) else { return .failed }
+        guard BackupSchedule.isFolderName(backup.name), let opened = open(place: backup.place, folder: folder) else { return .failed }
         defer { opened.stop() }
         let url = opened.url.appendingPathComponent(backup.name, isDirectory: true)
         guard ImportAutoBackupJob.isFolder(url) else {
@@ -113,7 +115,10 @@ enum ImportAutoBackupScan {
             let names = (try? FileManager.default.contentsOfDirectory(atPath: opened.url.path(percentEncoded: false))) ?? []
             return BackupSchedule.isListed(backup.name, in: names) ? .failed : .gone
         }
-        guard BackupSchedule.isSameBackup(backup, manifestData: ImportAutoBackupJob.manifestData(in: url)) else { return .notThisBackup }
+        let inside = (try? FileManager.default.contentsOfDirectory(atPath: url.path(percentEncoded: false))) ?? []
+        guard BackupSchedule.mayDelete(backup, manifestData: ImportAutoBackupJob.manifestData(in: url), folderNames: inside) else {
+            return .notThisBackup
+        }
         return ImportAutoBackupJob.remove(url) ? .deleted : .failed
     }
 }
@@ -207,7 +212,8 @@ struct ImportAutoBackupList: View {
     static var infoTitle: String { "Backups on this \(device)" }
     static var info: String {
         "The weekly backups this \(device) saved, newest first, with their size and folder. Restore… adds only what Nina "
-            + "is missing from that backup, with one Undo. Delete… removes that backup folder for good."
+            + "is missing from that backup, with one Undo. Delete… removes that backup folder for good. "
+            + "Backups you saved yourself aren't listed – use Restore from Backup… for those."
     }
 }
 

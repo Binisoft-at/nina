@@ -86,6 +86,23 @@ extension BackupSchedule {
         let wanted = name.lowercased()
         return names.contains { listedName($0).lowercased() == wanted }
     }
+
+    /// Whether `name` is one folder right inside a backups place – not a path ("a/b"), "." or
+    /// ".." – so deleting it never reaches anything outside that place.
+    public static func isFolderName(_ name: String) -> Bool {
+        !name.isEmpty && name != "." && name != ".." && !name.contains("/") && !name.contains("\0")
+    }
+
+    /// Whether "Delete…" in the list may remove the folder named like `backup`: a plain folder
+    /// name, and its manifest.json says it is that backup (the same time of writing). When the
+    /// manifest can't be read (iCloud Drive hasn't downloaded it yet), the folder must still list
+    /// one (`folderNames`: what is in the folder): a folder of that name without a manifest isn't
+    /// a Nina backup and stays.
+    public static func mayDelete(_ backup: BackupAutoState.Made, manifestData: Data?, folderNames: [String]) -> Bool {
+        guard isFolderName(backup.name) else { return false }
+        if let manifestData { return isSameBackup(backup, manifestData: manifestData) }
+        return isListed(NinaBackup.manifestName, in: folderNames)
+    }
 }
 
 extension BackupAutoState {

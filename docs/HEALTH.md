@@ -86,7 +86,8 @@ Nina reads the weigh-ins from Health the same way as when you open it, keeps the
 and never saves them in its data or in iCloud. iOS decides when to wake Nina – usually within a few
 minutes, sometimes later (for example in Low Power Mode). While the iPhone is locked, Health can't
 be read; Nina reads once you unlock it, or when you open Nina. Turning **Weight** off stops it.
-Body fat, waist and workouts are not read in the background – nothing outside Nina shows them.
+Only a new weigh-in wakes Nina: a new body fat, waist or workout doesn't – nothing outside Nina shows
+them.
 
 ### If the TestFlight build can't be signed
 
