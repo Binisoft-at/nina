@@ -194,6 +194,12 @@ struct BodyPhotoSessionSheet: View {
                         }
                     }
                 }
+                // An image dropped on a tile here that couldn't be read.
+                if let problem {
+                    Text(problem)
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                }
             } footer: {
                 if !takenPoses.isEmpty {
                     #if os(macOS)
