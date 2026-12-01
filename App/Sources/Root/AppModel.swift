@@ -109,6 +109,7 @@ final class AppModel {
         thalia.start()
         applyLaunchOptions()
         if !launch.isDemo { startLaunchWork() }
+        HealthBackgroundDelivery.start(app: self) // Health weigh-ins in the background (iPhone/iPad, HealthService+Background.swift)
     }
 
     var store: NinaStore { NinaStore(context: container.mainContext) }

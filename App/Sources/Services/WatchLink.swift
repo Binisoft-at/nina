@@ -34,7 +34,7 @@ final class PhoneWatchLink {
     /// Apple Health was read in this run of the app: it came to the front, and the app reads
     /// Health then. A launch in the background (a CloudKit import while the iPhone is locked)
     /// reads nothing, so until then no coach part goes out – the watch keeps the last one.
-    private var healthRead = false
+    var healthRead = false // also set by a read after Health's background delivery (HealthService+Background.swift)
     private var observers: [NSObjectProtocol] = []
     #endif
 

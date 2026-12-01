@@ -89,9 +89,23 @@ device and isn't synced.
 - **When it doesn't work** (full device, folder gone), Import & Export says why in plain words and
   Nina tries again a few hours later. If there has been no backup for two weeks, one short message
   says so.
+- **The list**: under the switch, **Backups on This iPhone** (iPad, Mac) shows every automatic
+  backup this device saved, newest first, with its date, size and folder; the newest says
+  **Latest**. The ⋯ button next to one (or a long press, on the Mac a right-click):
+  - **Restore…** opens the restore preview for that backup – the same as Restore from Backup…
+    below: only what is missing is added, and one Undo takes it back.
+  - **Show in Files** (Mac: **Show in Finder**) opens its folder. If Files can't jump there (a
+    folder of another app), a message says where to find it.
+  - **Delete…** asks first, then removes that backup folder for good. Deleting the latest one
+    makes the next weekly backup come sooner (a few hours at the earliest).
+  - A backup you deleted in Files or the Finder says "Not in … any more"; **Remove from List**
+    takes it off (with Undo). Nothing is deleted then.
+
+  Backups you saved yourself with Back Up Everything aren't in the list – restore those with
+  Restore from Backup….
 
 **Restore from Backup…**: choose the folder (an automatic one: On My iPhone → Nina → `Nina Backup …`,
-or in the folder you chose). The preview lists per kind what is in the backup,
+or in the folder you chose – quicker from the list above). The preview lists per kind what is in the backup,
 what is new and what is already here. Nothing Nina has is changed or deleted – only what is missing
 is added, with its original dates, so the links between diary, foods, recipes, routines, check-ins
 and photos stay intact. Things deleted more than 30 days before the backup stay out. If your goals

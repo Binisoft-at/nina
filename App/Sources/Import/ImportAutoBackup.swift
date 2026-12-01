@@ -38,6 +38,14 @@ final class ImportAutoBackup {
     @ObservationIgnored private var waiting: Task<Void, Never>?
     /// A folder was chosen while a backup was being written: one more there right after.
     @ObservationIgnored private var runAgain = false
+    /// This device's automatic backups for the list, newest first (`reloadList`).
+    private(set) var list: [BackupListItem] = []
+    /// The list was read at least once since launch.
+    private(set) var isListed = false
+    @ObservationIgnored private var listTask: Task<Void, Never>?
+    @ObservationIgnored private var listedAt: Date?
+    /// The backups the shown list was read for.
+    @ObservationIgnored private var listedMade: [BackupAutoState.Made]?
 
     private init() {
         let defaults = UserDefaults.standard
@@ -130,6 +138,7 @@ final class ImportAutoBackup {
             }
         }
         save()
+        reloadList(force: true)
     }
 
     // MARK: Settings
@@ -152,6 +161,7 @@ final class ImportAutoBackup {
             let path = url.standardizedFileURL.path(percentEncoded: false)
             state.choose(BackupAutoState.Folder(id: path, title: BackupSchedule.placeTitle(path: path), bookmark: bookmark))
             save()
+            reloadList(force: true)
             AppLog.info("Automatic backup folder chosen", category: "backup")
             if isOn { runNow(app: app) }
             return nil
@@ -165,6 +175,89 @@ final class ImportAutoBackup {
     func useOwnFolder() {
         state.choose(nil)
         save()
+        reloadList(force: true)
+    }
+
+    // MARK: The list of backups
+
+    /// Looks where this device's automatic backups are – whether each is still there, and its
+    /// size – off the main thread. Skipped when the list was read in the last half minute for the
+    /// same backups, unless `force`.
+    func reloadList(force: Bool = false) {
+        let made = state.made
+        if !force {
+            if listTask != nil { return }
+            if let listedAt, Date().timeIntervalSince(listedAt) < 30, listedMade == made { return }
+        }
+        let snapshot = state
+        let ownTitle = Self.ownFolderTitle
+        listTask?.cancel()
+        listTask = Task { @MainActor [weak self] in
+            let scans = await Task.detached(priority: .utility) {
+                ImportAutoBackupScan.scan(made: snapshot.made, folder: snapshot.folder)
+            }.value
+            guard !Task.isCancelled, let self else { return }
+            self.list = BackupSchedule.list(snapshot, scans: scans, ownFolderTitle: ownTitle)
+            self.isListed = true
+            self.listedAt = Date()
+            self.listedMade = made
+            self.listTask = nil
+        }
+    }
+
+    /// "Delete…" in the list, after the person confirmed: the backup's folder is removed for good
+    /// and leaves the list. A folder of that name that isn't this backup any more (saved by hand
+    /// later) stays where it is; the list only forgets it.
+    func delete(_ item: BackupListItem, app: AppModel) {
+        guard !isRunning else {
+            app.toasts.show("A backup is being saved – try again in a moment", symbol: "externaldrive")
+            return
+        }
+        let backup = item.backup
+        let folder = state.folder
+        Task { @MainActor [weak self] in
+            let outcome = await Task.detached(priority: .userInitiated) {
+                ImportAutoBackupScan.delete(backup, folder: folder)
+            }.value
+            guard let self else { return }
+            switch outcome {
+            case .deleted:
+                AppLog.info("Automatic backup deleted from the list", category: "backup")
+                app.toasts.show("Backup deleted", symbol: "trash")
+            case .gone:
+                app.toasts.show("That backup was already gone", symbol: "externaldrive")
+            case .notThisBackup:
+                app.toasts.show("That folder holds another backup now, so it stays", symbol: "externaldrive")
+            case .failed:
+                app.toasts.show("The backup couldn't be deleted – delete it in \(ImportAutoBackupScan.fileApp)",
+                                symbol: "exclamationmark.triangle.fill")
+                self.reloadList(force: true)
+                return
+            }
+            self.state.removed(backup)
+            self.save()
+            self.reloadList(force: true)
+        }
+    }
+
+    /// "Remove from List" for a backup that is gone (or whose folder can't be opened): nothing is
+    /// deleted; Undo puts it back on the list.
+    func removeFromList(_ item: BackupListItem, app: AppModel) {
+        let before = state
+        state.removed(item.backup)
+        save()
+        reloadList(force: true)
+        app.toasts.show("Removed from the list", symbol: "list.bullet") { [weak self] in
+            guard let self else { return }
+            // Only what this took away comes back (a backup made meanwhile stays).
+            if !self.state.made.contains(item.backup) {
+                self.state.made.append(item.backup)
+                self.state.made.sort { $0.created < $1.created }
+            }
+            if let last = before.lastSuccess, last > (self.state.lastSuccess ?? .distantPast) { self.state.lastSuccess = last }
+            self.save()
+            self.reloadList(force: true)
+        }
     }
 
     /// Where the backups go: the chosen folder, or Nina's own.
@@ -423,25 +516,40 @@ private final class ImportBackgroundTime {
 }
 
 /// Import & Export → Automatic Backup: the weekly switch, where the backups go, the status and
-/// Back Up Now.
+/// Back Up Now, then the list of this device's automatic backups (ImportAutoBackupList.swift).
 struct ImportAutoBackupSection: View {
     @Environment(AppModel.self) private var app
     @Environment(\.openURL) private var openURL
     /// Opens the folder picker (ImportView's file importer).
     let onChooseFolder: () -> Void
+    /// Reads a backup folder for the restore preview (ImportView's Restore from Backup flow);
+    /// nil: the list has no Restore….
+    let onRestore: ((URL) -> Void)?
     /// What went wrong choosing a folder.
     let problem: String?
+    /// The chosen folder stays open while a backup in it is read and restored.
+    @State private var access = ImportFolderAccess()
+
+    init(onChooseFolder: @escaping () -> Void, onRestore: ((URL) -> Void)? = nil, problem: String?) {
+        self.onChooseFolder = onChooseFolder
+        self.onRestore = onRestore
+        self.problem = problem
+    }
 
     private var auto: ImportAutoBackup { ImportAutoBackup.shared }
 
     var body: some View {
         Section {
             Toggle("Back Up Automatically Every Week", isOn: isOn)
+                .onAppear { auto.reloadList() }
             if auto.isOn { details }
         } header: {
             Text("Automatic Backup").info(ImportInfo.autoBackupTitle, ImportInfo.autoBackup)
         } footer: {
             Text(footer)
+        }
+        if !auto.state.made.isEmpty {
+            ImportAutoBackupList(onRestore: onRestore, access: access)
         }
     }
 
@@ -506,16 +614,19 @@ struct ImportAutoBackupSection: View {
     }
 
     private var footer: String {
+        let bringBack = onRestore == nil || auto.state.made.isEmpty
+            ? "To bring one back, use Restore from Backup… and choose its folder."
+            : "To bring one back, use Restore… in the list below."
         #if os(macOS)
         return "Once a week, shortly after you open \(AppInfo.name), everything is saved like Back Up Everything (photos as set above). "
             + "The last 4 stay; older ones are removed. Locked photos are left out. "
-            + "To bring one back, use Restore from Backup… and choose its folder. This switch is for this Mac only."
+            + "\(bringBack) This switch is for this Mac only."
         #else
         let device = PlatformInfo.isPhone ? "iPhone" : "iPad"
         return "Once a week, shortly after you open \(AppInfo.name), everything is saved like Back Up Everything (photos as set above). "
             + "The last 4 stay; older ones are removed. Locked photos are left out. "
             + "Choose a folder in iCloud Drive to keep them safe even without this \(device). "
-            + "To bring one back, use Restore from Backup… and choose its folder. This switch is for this \(device) only."
+            + "\(bringBack) This switch is for this \(device) only."
         #endif
     }
 }
