@@ -57,8 +57,8 @@ struct NinaApp: App {
         }
 
         #if os(macOS)
-        // Settings window: General, and the plan editor as its own "My Plan" tab
-        // (SettingsWindowContent in MainWindow.swift: its own toasts and Import & Export sheet).
+        // Settings window: a tab per topic (SettingsMacTabs.swift; SettingsWindowContent in
+        // MainWindow.swift: its own toasts and sheets).
         Settings {
             SettingsWindowContent()
                 .environment(app)

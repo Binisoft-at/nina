@@ -237,7 +237,8 @@ struct WeekStrip: View {
 }
 
 /// One day of the week strip: weekday letter, ring with the date and, with plan day types, the
-/// type's emoji (none for the default type). Touch and hold to set the day's type ahead.
+/// type's emoji (none for the default type). Touch and hold to set the day's type ahead. Diary
+/// entries dropped on it move to that day (⌥ on the Mac copies them), with Undo.
 private struct WeekStripDay: View {
     let day: DayKey
     let selected: DayKey
@@ -247,6 +248,8 @@ private struct WeekStripDay: View {
     let showsTypes: Bool
 
     @Environment(AppModel.self) private var app
+    /// Dragged entries are over this day.
+    @State private var isDropTarget = false
 
     private var fraction: Double { target > 0 ? eaten / target : 0 }
 
@@ -286,6 +289,18 @@ private struct WeekStripDay: View {
         .accessibilityLabel(labelText)
         .accessibilityValue(valueText)
         .accessibilityAddTraits(day == selected ? .isSelected : [])
+        .background { dropHighlight }
+        .dropDestination(for: NinaEntryDrag.self, action: { drags, _ in
+            app.todayDrop(drags, on: day)
+        }, isTargeted: { targeted in
+            isDropTarget = targeted
+        })
+    }
+
+    /// A soft tile behind the day while dragged entries are over it.
+    private var dropHighlight: some View {
+        RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .fill(Brand.accent.opacity(isDropTarget ? 0.18 : 0))
     }
 
     private var ring: some View {
@@ -337,7 +352,7 @@ struct MealSection: View {
             ForEach(entries) { entry in
                 EntryRow(entry: entry, unit: app.energyUnit) { app.confirm([entry]) }
                     .tag(entry.uuid)
-                    .draggable(entry.uuid.uuidString)
+                    .draggable(NinaEntryDrag(entry: entry, unit: app.energyUnit))
                     .swipeActions(edge: .leading, allowsFullSwipe: true) {
                         if entry.isPlanned {
                             Button("Eaten", systemImage: "checkmark") { app.confirm([entry]) }
@@ -353,8 +368,8 @@ struct MealSection: View {
                             .tint(.gray)
                     }
             }
-            .dropDestination(for: String.self) { ids, _ in
-                moveDropped(ids)
+            .dropDestination(for: NinaEntryDrag.self) { drags, _ in
+                moveDropped(drags)
             }
             if entries.isEmpty {
                 Button {
@@ -364,8 +379,8 @@ struct MealSection: View {
                         .foregroundStyle(.secondary)
                 }
                 .buttonStyle(.borderless)
-                .dropDestination(for: String.self) { ids, _ in
-                    moveDropped(ids)
+                .dropDestination(for: NinaEntryDrag.self) { drags, _ in
+                    moveDropped(drags)
                     return true
                 }
             }
@@ -441,13 +456,9 @@ struct MealSection: View {
     }
 
     /// Entries dropped here (from this day or another window's day) move to this meal and day, at
-    /// their time of day, with Undo – the same move as "Move to Day…".
-    private func moveDropped(_ ids: [String]) {
-        let uuids = Array(Set(ids.compactMap(UUID.init(uuidString:))))
-        guard !uuids.isEmpty else { return }
-        let descriptor = FetchDescriptor<LogEntry>(predicate: #Predicate<LogEntry> { uuids.contains($0.uuid) && $0.deletedAt == nil })
-        let dropped = (try? app.container.mainContext.fetch(descriptor)) ?? []
-        app.todayMove(dropped, to: day, meal: slot.id)
+    /// their time of day, with Undo – the same move as "Move to Day…". ⌥ on the Mac copies them.
+    private func moveDropped(_ drags: [NinaEntryDrag]) {
+        app.todayDrop(drags, on: day, meal: slot.id)
     }
 
     /// Yesterday's eaten foods of this meal again (planned ones were never confirmed); planned

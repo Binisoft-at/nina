@@ -15,6 +15,9 @@ struct BodyPhotoStart: Hashable {
     var measurementID: UUID?
     /// The body-fat sheet follows (a full set with an assessment due).
     var thenAssessment = false
+    /// An image dropped on the card's tile of the first pose: the session takes it at once, like
+    /// a chosen photo (BodyPhotosDrop.swift).
+    var dropped: Data? = nil
 
     /// Offered after a full set: the first page asks "Add progress photos?".
     var afterMeasuring: Bool { measurementID != nil }
@@ -106,9 +109,8 @@ struct BodyPhotosCard: View {
     private var tiles: some View {
         HStack(alignment: .top, spacing: 10) {
             ForEach(PhotoPose.session) { pose in
-                BodyPhotoTile(pose: pose, photo: latest(pose), today: app.today, isLocked: lock.isLocked) {
-                    open(pose)
-                }
+                BodyPhotoTile(pose: pose, photo: latest(pose), today: app.today, isLocked: lock.isLocked,
+                              action: { open(pose) }, onDrop: { data in dropped(data, on: pose) })
             }
         }
     }
@@ -172,15 +174,25 @@ struct BodyPhotosCard: View {
     private func startSession(_ poses: [PhotoPose]) {
         app.sheet = .photos(.session(BodyPhotoStart(poses: poses)))
     }
+
+    /// An image dropped on a tile: the session for that pose opens with it, ready to review and
+    /// save – the last photo stays hidden while the photos are locked.
+    private func dropped(_ data: Data, on pose: PhotoPose) -> Bool {
+        guard app.sheet == nil else { return false }
+        app.sheet = .photos(.session(BodyPhotoStart(poses: [pose], dropped: data)))
+        return true
+    }
 }
 
-/// One pose on the card: the thumbnail (3:4), the pose and the day.
+/// One pose on the card: the thumbnail (3:4), the pose and the day. An image dropped on the
+/// thumbnail starts that pose's photo session with it.
 private struct BodyPhotoTile: View {
     let pose: PhotoPose
     let photo: ProgressPhoto?
     let today: DayKey
     let isLocked: Bool
     let action: () -> Void
+    let onDrop: (Data) -> Bool
 
     var body: some View {
         Button(action: action) {
@@ -210,6 +222,7 @@ private struct BodyPhotoTile: View {
             .aspectRatio(3.0 / 4.0, contentMode: .fit)
             .overlay { picture }
             .clipShape(.rect(cornerRadius: 14, style: .continuous))
+            .bodyPhotoDrop(cornerRadius: 14, perform: onDrop)
     }
 
     @ViewBuilder

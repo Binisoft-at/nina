@@ -3,12 +3,13 @@ import SwiftData
 import BinisoftKit
 import NinaCore
 
-/// What Settings does differently in the Mac Settings window (`SettingsWindowContent`): Import &
-/// Export opens as that window's own sheet, Replay the Tour starts in the main window, and Goals
-/// leaves out its link to My Plan (the window has a My Plan tab). Nil everywhere else.
+/// What a screen does differently in the Mac Settings window (`SettingsWindowContent`, its tabs in
+/// SettingsMacTabs.swift): Replay the Tour starts in the main window, and "Set Up Your Plan"
+/// (Reminders) opens the window's My Plan tab instead of pushing a second plan editor. Nil
+/// everywhere else.
 struct SettingsWindowActions {
-    var importData: @MainActor () -> Void
     var replayTour: @MainActor () -> Void
+    var showPlan: @MainActor () -> Void
 }
 
 private struct SettingsWindowActionsKey: EnvironmentKey {
@@ -22,24 +23,24 @@ extension EnvironmentValues {
     }
 }
 
-/// Settings: goals & plan, diary preferences, Apple Health, reminders, Thalia, appearance, the
-/// menu bar (Mac), help, iCloud & data, import/export, the app log, about.
+/// Settings on iPhone and iPad (on the Mac only as a sheet): goals & plan, diary preferences,
+/// Apple Health, reminders, Thalia, appearance, the menu bar (Mac), help, iCloud & data,
+/// import/export, the app log, about. The Mac's Settings window shows the same parts in tabs
+/// (SettingsMacTabs.swift), sharing the sections below.
 struct SettingsView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.settingsWindowActions) private var windowActions
-    @State private var hintsReset = false
 
     var body: some View {
         Form {
             Section {
                 NavigationLink {
-                    goals
+                    GoalsView(showsDone: false)
                 } label: {
                     LabeledContent {
                         Text(Fmt.energy(app.settings.targets(for: app.today).energy, unit: .kcal))
                     } label: {
-                        Label(windowActions == nil ? "Goals & Plan" : "Goals", systemImage: "target")
+                        Label("Goals & Plan", systemImage: "target")
                     }
                 }
                 NavigationLink {
@@ -49,7 +50,7 @@ struct SettingsView: View {
                 }
             }
 
-            diarySection
+            SettingsDiarySection()
 
             #if os(iOS)
             Section {
@@ -89,32 +90,16 @@ struct SettingsView: View {
             NinaMenuBarSettingsSection()
             #endif
 
-            Section {
-                Button("Replay the Tour", systemImage: "graduationcap", action: replayTour)
-                Button(hintsReset ? "Hints Come Back at the Next Launch" : "Show Hints Again", systemImage: "lightbulb") {
-                    BinisoftTips.requestReset()
-                    // The coach's one-time tips (Body page, measuring guide) come back too.
-                    for key in ["nina.body.tip.highCarb", "nina.body.tip.glycogen", "nina.coach.measureGuideSeen"] {
-                        UserDefaults.standard.removeObject(forKey: key)
-                    }
-                    hintsReset = true
-                }
-                .disabled(hintsReset)
-            } header: {
-                Text("Help")
-            } footer: {
-                Text("The tour runs on a practice day, so nothing you do there touches your diary.")
-            }
+            SettingsHelpSection { app.startTour() }
 
-            SyncStatusSection(
-                monitor: app.sync,
-                footer: "\(AppInfo.name) has no servers or accounts. Your diary, foods and meals sync through your own private iCloud between iPhone, iPad, Mac and Apple Watch."
-            ) {
-                DataLocationView(sections: dataSections, monitor: app.sync)
+            SyncStatusSection(monitor: app.sync, footer: SettingsView.syncFooter) {
+                DataLocationView(sections: SettingsView.dataSections, monitor: app.sync)
             }
 
             Section("Your data") {
-                Button("Import & Export…", systemImage: "square.and.arrow.up.on.square", action: openImport)
+                Button("Import & Export…", systemImage: "square.and.arrow.up.on.square") {
+                    app.present(.importData(nil))
+                }
                 NavigationLink {
                     TrashView()
                 } label: {
@@ -136,7 +121,7 @@ struct SettingsView: View {
             } header: {
                 Text("Diagnostics")
             } footer: {
-                Text("If something doesn't work: App Log → Copy log, and paste it into the chat.")
+                Text(SettingsView.diagnosticsFooter)
             }
 
             Section("About") {
@@ -161,8 +146,46 @@ struct SettingsView: View {
         #endif
     }
 
-    /// Food names, the day start and the water glass, each with its ⓘ.
-    private var diarySection: some View {
+    /// Under iCloud & Data.
+    static let syncFooter = "\(AppInfo.name) has no servers or accounts. Your diary, foods and meals sync through your own private iCloud between iPhone, iPad, Mac and Apple Watch."
+
+    /// Under the app log.
+    static let diagnosticsFooter = "If something doesn't work: App Log → Copy log, and paste it into the chat."
+
+    /// "Where your data lives": the kit's facts with Nina's backup in place of its "CSV of
+    /// everything" (Nina's CSVs don't hold photos, check-ins, water or routines).
+    static var dataSections: [DataSection] {
+        var sections = DataSection.standard(appName: AppInfo.name, dataNoun: "diary, foods and meals").map { section in
+            DataSection(section.title, section.facts.map { fact in
+                fact.title == "Export" ? Self.backupFact : fact
+            })
+        }
+        sections.insert(DataSection("Apple Health", [
+            DataFact("heart.fill", "Written to Health, on this iPhone", "If you allow it, \(AppInfo.name) writes what you eat and drink to Apple Health on this iPhone. Health keeps it in its own encrypted store."),
+            DataFact("scalemass", "Read live, never synced by \(AppInfo.name)", "Weight and active energy from Health are read on each device when needed and never stored in \(AppInfo.name)'s iCloud."),
+        ]), at: 1)
+        sections.insert(DataSection("Barcodes", [
+            DataFact("barcode.viewfinder", "Open Food Facts", "Scanning sends only the barcode number to Open Food Facts to look the product up. Nothing about you is sent."),
+        ]), at: 2)
+        sections.insert(DataSection("Thalia", [
+            DataFact("arrow.up.forward.app", "Day values, on this device", "While Settings → Thalia → An Thalia liefern is on (one switch for all your devices), \(AppInfo.name) puts each day's calories, protein, carbs, fat and water of the last 62 days, and your morning weight from the weigh-ins in \(AppInfo.name), into a folder on this device that Binisoft's apps share, where Thalia picks them up and keeps them in its own iCloud. Nothing from Apple Health goes there."),
+        ]), at: 3)
+        return sections
+    }
+
+    /// The backup: by hand (Import & Export, on the Mac also File → Back Up Nina…) or every week.
+    private static let backupFact = DataFact(
+        "externaldrive", "Back up",
+        "iCloud sync isn't a backup: a deletion reaches every device. Import & Export → Back Up Everything saves one folder with all your \(AppInfo.name) data – your progress photos too if you like, nothing from Apple Health – where you choose. With \u{201C}Back Up Automatically Every Week\u{201D} on – on iPhone from the start – \(AppInfo.name) saves one by itself once a week and keeps the last four – in \(AppInfo.name)'s own folder (on iPhone: Files → On My iPhone → \(AppInfo.name)) or a folder you choose; locked progress photos are left out. The CSV exports cover goals & plan, foods, diary, meals & recipes and weight & body."
+    )
+}
+
+/// Settings → Diary (iPhone, iPad; the Mac's General tab): food names, the day start and the water
+/// glass, each with its ⓘ.
+struct SettingsDiarySection: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
         Section("Diary") {
             SettingsInfoRow("Food names", info: SettingsInfo.foodNames) {
                 Picker("Food names", selection: Binding(get: { app.settings.language }, set: { value in
@@ -188,59 +211,58 @@ struct SettingsView: View {
             }
         }
     }
+}
 
-    /// Goals & Plan; in the Mac Settings window just the goals (My Plan is a tab there).
-    @ViewBuilder
-    private var goals: some View {
-        if windowActions == nil {
-            GoalsView(showsDone: false)
-        } else {
-            GoalsView(showsDone: false, showsPlanLink: false, title: "Goals")
+/// Settings → Help (iPhone, iPad; the Mac's General tab): Replay the Tour and Show Hints Again.
+struct SettingsHelpSection: View {
+    /// Starts the tour (from the Mac Settings window: in the main window).
+    let replayTour: () -> Void
+    @State private var hintsReset = false
+
+    var body: some View {
+        Section {
+            Button("Replay the Tour", systemImage: "graduationcap") { replayTour() }
+            Button(hintsReset ? "Hints Come Back at the Next Launch" : "Show Hints Again", systemImage: "lightbulb") {
+                BinisoftTips.requestReset()
+                // The coach's one-time tips (Body page, measuring guide) come back too.
+                for key in ["nina.body.tip.highCarb", "nina.body.tip.glycogen", "nina.coach.measureGuideSeen"] {
+                    UserDefaults.standard.removeObject(forKey: key)
+                }
+                hintsReset = true
+            }
+            .disabled(hintsReset)
+        } header: {
+            Text("Help")
+        } footer: {
+            Text("The tour runs on a practice day, so nothing you do there touches your diary.")
         }
     }
+}
 
-    private func replayTour() {
+/// "Set Up Your Plan" (Settings → Reminders while there is no plan): in the Mac Settings window it
+/// opens the window's My Plan tab; elsewhere it pushes the plan editor.
+struct SettingsPlanLink: View {
+    @Environment(\.settingsWindowActions) private var windowActions
+
+    var body: some View {
         if let windowActions {
-            windowActions.replayTour()
+            Button {
+                windowActions.showPlan()
+            } label: {
+                label
+            }
         } else {
-            app.startTour()
+            NavigationLink {
+                PlanEditorView(showsDone: false)
+            } label: {
+                label
+            }
         }
     }
 
-    private func openImport() {
-        if let windowActions {
-            windowActions.importData()
-        } else {
-            app.present(.importData(nil))
-        }
+    private var label: some View {
+        Label("Set Up Your Plan", systemImage: "list.bullet.clipboard")
     }
-
-    /// "Where your data lives": the kit's facts with Nina's backup in place of its "CSV of
-    /// everything" (Nina's CSVs don't hold photos, check-ins, water or routines).
-    private var dataSections: [DataSection] {
-        var sections = DataSection.standard(appName: AppInfo.name, dataNoun: "diary, foods and meals").map { section in
-            DataSection(section.title, section.facts.map { fact in
-                fact.title == "Export" ? Self.backupFact : fact
-            })
-        }
-        sections.insert(DataSection("Apple Health", [
-            DataFact("heart.fill", "Written to Health, on this iPhone", "If you allow it, \(AppInfo.name) writes what you eat and drink to Apple Health on this iPhone. Health keeps it in its own encrypted store."),
-            DataFact("scalemass", "Read live, never synced by \(AppInfo.name)", "Weight and active energy from Health are read on each device when needed and never stored in \(AppInfo.name)'s iCloud."),
-        ]), at: 1)
-        sections.insert(DataSection("Barcodes", [
-            DataFact("barcode.viewfinder", "Open Food Facts", "Scanning sends only the barcode number to Open Food Facts to look the product up. Nothing about you is sent."),
-        ]), at: 2)
-        sections.insert(DataSection("Thalia", [
-            DataFact("arrow.up.forward.app", "Day values, on this device", "While Settings → Thalia → An Thalia liefern is on (one switch for all your devices), \(AppInfo.name) puts each day's calories, protein, carbs, fat and water of the last 62 days, and your morning weight from the weigh-ins in \(AppInfo.name), into a folder on this device that Binisoft's apps share, where Thalia picks them up and keeps them in its own iCloud. Nothing from Apple Health goes there."),
-        ]), at: 3)
-        return sections
-    }
-
-    /// The backup: by hand (Import & Export, on the Mac also File → Back Up Nina…) or every week.
-    private static let backupFact = DataFact(
-        "externaldrive", "Back up",
-        "iCloud sync isn't a backup: a deletion reaches every device. Import & Export → Back Up Everything saves one folder with all your \(AppInfo.name) data – your progress photos too if you like, nothing from Apple Health – where you choose. With \u{201C}Back Up Automatically Every Week\u{201D} on – on iPhone from the start – \(AppInfo.name) saves one by itself once a week and keeps the last four – in \(AppInfo.name)'s own folder (on iPhone: Files → On My iPhone → \(AppInfo.name)) or a folder you choose; locked progress photos are left out. The CSV exports cover goals & plan, foods, diary, meals & recipes and weight & body."
-    )
 }
 
 /// Goals & Plan: a prominent link to the plan editor, the calculator with every step explained,
@@ -930,21 +952,29 @@ struct HiddenFoodsView: View {
 
 /// Where the built-in food values come from.
 struct AboutDataView: View {
-    @Environment(AppModel.self) private var app
-
     var body: some View {
         Form {
-            Section("Built-in foods") {
-                Text("\(app.library.catalog.foods.count) everyday foods with English and German names. Most values are from the USDA National Nutrient Database for Standard Reference, Release 28 (U.S. Department of Agriculture, Agricultural Research Service) – public domain. A few Austrian and German staples use typical label values or are calculated from USDA ingredients; their detail page says so.")
-            }
-            Section("Barcodes") {
-                Text("Barcode lookups use Open Food Facts (openfoodfacts.org), a free, collaborative database. Its data is available under the Open Database License (ODbL); © Open Food Facts contributors. Values entered by volunteers can be wrong – check the package.")
-            }
-            Section("Methods") {
-                Text("Goals: Mifflin–St Jeor equation × activity factor (PAL), ±7,700 kcal per kg. Reference intakes: EU Regulation 1169/2011. Limits for sugar, saturated fat and salt: WHO. Badges: EU nutrition claims (Regulation 1924/2006), simplified.")
-            }
+            AboutDataSections()
         }
         .formStyle(.grouped)
         .navigationTitle("Food Data")
+    }
+}
+
+/// The built-in foods, the barcode database and the methods, with their sources and licences
+/// (Food data and licences; the Mac's About tab).
+struct AboutDataSections: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        Section("Built-in foods") {
+            Text("\(app.library.catalog.foods.count) everyday foods with English and German names. Most values are from the USDA National Nutrient Database for Standard Reference, Release 28 (U.S. Department of Agriculture, Agricultural Research Service) – public domain. A few Austrian and German staples use typical label values or are calculated from USDA ingredients; their detail page says so.")
+        }
+        Section("Barcodes") {
+            Text("Barcode lookups use Open Food Facts (openfoodfacts.org), a free, collaborative database. Its data is available under the Open Database License (ODbL); © Open Food Facts contributors. Values entered by volunteers can be wrong – check the package.")
+        }
+        Section("Methods") {
+            Text("Goals: Mifflin–St Jeor equation × activity factor (PAL), ±7,700 kcal per kg. Reference intakes: EU Regulation 1169/2011. Limits for sugar, saturated fat and salt: WHO. Badges: EU nutrition claims (Regulation 1924/2006), simplified.")
+        }
     }
 }

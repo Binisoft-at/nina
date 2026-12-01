@@ -191,12 +191,7 @@ private struct ReminderCoachSection: View {
             Section {
                 Text("The coach reminds you to weigh in, measure and check in once your plan is set up.")
                     .foregroundStyle(.secondary)
-                // Pushed, so it also works in the Mac Settings window (a sheet would open on the main window).
-                NavigationLink {
-                    PlanEditorView(showsDone: false)
-                } label: {
-                    Label("Set Up Your Plan", systemImage: "list.bullet.clipboard")
-                }
+                SettingsPlanLink() // the plan editor pushed; the My Plan tab in the Mac Settings window
             } header: {
                 Text("Coach")
             }

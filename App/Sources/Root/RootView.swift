@@ -191,7 +191,7 @@ private struct MacRoot: View {
 
     /// `-DemoScreen settings`: the Settings window, as Mac users see it (not the iPhone's sheet).
     private func openSettingsForScreenshot() {
-        guard app.launch.isDemo, app.launch.screen == "settings" else { return }
+        guard app.launch.isDemo, MacSettingsTab.demo(app.launch.screen) != nil else { return }
         app.sheet = nil
         openSettings()
     }

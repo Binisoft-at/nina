@@ -29,6 +29,8 @@ struct BodyPhotoSessionSheet: View {
     @State private var cameraPose: PhotoPose?
     @State private var showsFiles = false
     @State private var confirmDiscard = false
+    /// The image dropped on the Photos card (`start.dropped`) has been taken.
+    @State private var tookDropped = false
     /// "Offer after every full set" (the measure sheet's "Then add progress photos").
     @AppStorage(BodyPhotoKeys.afterFullSet) private var offerAfterFullSet = true
 
@@ -59,6 +61,7 @@ struct BodyPhotoSessionSheet: View {
             .modifier(BodyPhotoCameraPresenter(pose: $cameraPose, ghosts: lock.isLocked ? [:] : ghosts, session: session) { data, pose in
                 Task { await use(data, for: pose, picked: false) }
             })
+            .onAppear(perform: takeDroppedStart)
             .sheetFrame(minWidth: 520, minHeight: 560)
     }
 
@@ -145,9 +148,9 @@ struct BodyPhotoSessionSheet: View {
                         .multilineTextAlignment(.center)
                 }
                 BodyPhotoSessionFrame(pose: pose, draft: drafts[pose], last: latest(pose), today: app.today,
-                                      isLocked: lock.isLocked, isWorking: working == pose) {
-                    Task { await lock.unlock() }
-                }
+                                      isLocked: lock.isLocked, isWorking: working == pose,
+                                      unlock: { Task { await lock.unlock() } },
+                                      onDrop: { data in dropped(data, on: pose) })
                 .frame(maxWidth: 420)
                 poseButtons(pose)
                 if let problem {
@@ -194,7 +197,7 @@ struct BodyPhotoSessionSheet: View {
             } footer: {
                 if !takenPoses.isEmpty {
                     #if os(macOS)
-                    Text("Click a photo to take it again.")
+                    Text("Click a photo to take it again, or drop another image on it.")
                     #else
                     Text("Tap a photo to take it again.")
                     #endif
@@ -219,6 +222,7 @@ struct BodyPhotoSessionSheet: View {
                     .aspectRatio(3.0 / 4.0, contentMode: .fit)
                     .overlay { draftPicture(pose) }
                     .clipShape(.rect(cornerRadius: 12, style: .continuous))
+                    .bodyPhotoDrop(cornerRadius: 12) { data in dropped(data, on: pose) }
                 Text(pose.title)
                     .font(.caption.weight(.semibold))
             }
@@ -355,6 +359,22 @@ struct BodyPhotoSessionSheet: View {
         }
     }
 
+    /// An image dropped on a pose (its frame, or its tile on the review page): taken like a photo
+    /// chosen with Choose Photo. Not while another one is being read.
+    private func dropped(_ data: Data, on pose: PhotoPose) -> Bool {
+        guard working == nil else { return false }
+        working = pose
+        Task { await use(data, for: pose, picked: true) }
+        return true
+    }
+
+    /// The image dropped on the Photos card's tile, once: the session opens on that pose with it.
+    private func takeDroppedStart() {
+        guard !tookDropped, let data = start.dropped, let pose = start.poses.first else { return }
+        tookDropped = true
+        _ = dropped(data, on: pose)
+    }
+
     /// Downscales and encodes a photo (off the main thread) and keeps it for this pose.
     private func use(_ data: Data?, for pose: PhotoPose, picked: Bool) async {
         working = pose
@@ -442,7 +462,7 @@ struct BodyPhotoSessionSheet: View {
 }
 
 /// The pose's frame: the new photo, else the last one of the pose (to stand the same way), else
-/// an empty frame.
+/// an empty frame. An image dropped on it becomes the new photo.
 private struct BodyPhotoSessionFrame: View {
     let pose: PhotoPose
     let draft: BodyPhotoDraft?
@@ -451,6 +471,7 @@ private struct BodyPhotoSessionFrame: View {
     let isLocked: Bool
     let isWorking: Bool
     let unlock: () -> Void
+    let onDrop: (Data) -> Bool
 
     var body: some View {
         VStack(spacing: 6) {
@@ -459,6 +480,7 @@ private struct BodyPhotoSessionFrame: View {
                 .overlay { picture }
                 .overlay { progress }
                 .clipShape(.rect(cornerRadius: 18, style: .continuous))
+                .bodyPhotoDrop(cornerRadius: 18, perform: onDrop)
             Text(caption)
                 .font(.caption)
                 .foregroundStyle(.secondary)
