@@ -54,23 +54,32 @@ extension DayMark {
     }
 }
 
+extension DayMark {
+    /// The kinds whose marks follow the newest-wins rule with clears (`winning`): day types,
+    /// checks and events. Check-ins, phase decisions and plan versions read live marks only.
+    static let clearableKinds: [DayMarkKind] = [.dayType, .check, .event]
+
+    /// What a mark competes with under the newest-wins rule: its day for a day type (one type a
+    /// day, whatever the key), its day and key for checks and events.
+    var newestWinsGroup: String { kind == DayMarkKind.dayType.rawValue ? day : "\(day)|\(key)" }
+}
+
 extension Sequence where Element == DayMark {
     /// The marks of `kind` that win by the newest-wins rule (`DayMarks.newest`): of the live marks
-    /// and the ones cleared in the last 30 days in the same group, the one changed last; a newer
-    /// clear means none. Without cleared marks among them it is simply the newest live one per group.
-    func winning(_ kind: DayMarkKind, groupedBy group: (DayMark) -> String, now: Date = Date()) -> [DayMark] {
-        let cutoff = now.addingTimeInterval(-Double(DayMarks.clearedDays) * 86_400)
-        let marks = filter { mark in
-            mark.kind == kind.rawValue && (mark.deletedAt.map { $0 >= cutoff } ?? true)
-        }
-        return DayMarks.newest(marks, group: group, modifiedAt: { $0.modifiedAt }, isTrashed: { $0.deletedAt != nil })
+    /// and the ones in the trash in the same group (`newestWinsGroup`), the one changed last; a
+    /// newer clear means none. Without cleared marks among them it is simply the newest live one
+    /// per group. Reads only: the trash sweep (`trashHiddenDayMarks`) is the one that writes.
+    func winning(_ kind: DayMarkKind) -> [DayMark] {
+        let marks = filter { $0.kind == kind.rawValue }
+        return DayMarks.newest(marks, group: { $0.newestWinsGroup }, modifiedAt: { $0.modifiedAt },
+                               isTrashed: { $0.deletedAt != nil })
     }
 
     /// Day-type marks as the plan resolvers want them: DayKey raw value → type id, the newest
     /// mark per day ("Back to schedule" newer than a mark from another device wins).
     var dayTypeMap: [String: String] {
         var types: [String: String] = [:]
-        for mark in winning(.dayType, groupedBy: { $0.day }) where !mark.key.isEmpty {
+        for mark in winning(.dayType) where !mark.key.isEmpty {
             types[mark.day] = mark.key
         }
         return types
@@ -80,7 +89,7 @@ extension Sequence where Element == DayMark {
     func checkStates(on day: DayKey) -> [String: CheckState] {
         var states: [String: CheckState] = [:]
         let raw = day.rawValue
-        for mark in winning(.check, groupedBy: { "\($0.day)|\($0.key)" }) where mark.day == raw {
+        for mark in winning(.check) where mark.day == raw {
             if let state = mark.checkState { states[mark.key] = state }
         }
         return states
@@ -89,7 +98,7 @@ extension Sequence where Element == DayMark {
     /// The checks ticked done, by day (for `DayAdherence(doneChecks:)`).
     var doneChecks: [DayKey: Set<String>] {
         var done: [DayKey: Set<String>] = [:]
-        for mark in winning(.check, groupedBy: { "\($0.day)|\($0.key)" }) where mark.checkState == .done {
+        for mark in winning(.check) where mark.checkState == .done {
             done[mark.dayKey, default: []].insert(mark.key)
         }
         return done
@@ -97,13 +106,13 @@ extension Sequence where Element == DayMark {
 
     /// (day, check id) of every done tick, for `CheckInEngine.weightCheck(in:ticks:)`.
     var checkTicks: [(day: DayKey, checkID: String)] {
-        winning(.check, groupedBy: { "\($0.day)|\($0.key)" }).filter { $0.checkState == .done }
+        winning(.check).filter { $0.checkState == .done }
             .map { (day: $0.dayKey, checkID: $0.key) }
     }
 
     /// The days with an event mark of `key` ("incompleteLog"), the newest mark per day.
     func eventDays(_ key: String) -> Set<DayKey> {
-        Set(winning(.event, groupedBy: { "\($0.day)|\($0.key)" }).filter { $0.key == key }.map(\.dayKey))
+        Set(winning(.event).filter { $0.key == key }.map(\.dayKey))
     }
 }
 
@@ -787,5 +796,32 @@ extension NinaStore {
             undo.inserted.append(mark)
         }
         return undo
+    }
+}
+
+// MARK: - Trash sweep
+
+extension NinaStore {
+    /// The first step of the daily trash sweep (`purgeExpired` calls it before it deletes old
+    /// records for good): every live day type, check or event mark that a newer clear in the
+    /// trash hides ("Back to schedule" after another device set a type offline) goes to the trash
+    /// too, with the clear's time as its change time (`DayMarks.hidden`). So once the clear is
+    /// deleted 32 days on, the day stays cleared, and a mark another device made after the clear
+    /// still wins when it arrives. Readers never write; this is the only place that does.
+    func trashHiddenDayMarks(now: Date = Date()) {
+        var count = 0
+        for kind in DayMark.clearableKinds {
+            let marks = dayMarksIncludingCleared(kind)
+            let hidden = DayMarks.hidden(marks, group: { $0.newestWinsGroup }, modifiedAt: { $0.modifiedAt },
+                                         isTrashed: { $0.deletedAt != nil })
+            for item in hidden {
+                item.mark.deletedAt = now
+                item.mark.modifiedAt = item.clearedAt
+                count += 1
+            }
+        }
+        guard count > 0 else { return }
+        AppLog.info("Moved \(count) day mark(s) a newer clear hides to the trash", category: "store")
+        save()
     }
 }
