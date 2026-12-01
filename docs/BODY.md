@@ -173,6 +173,10 @@ Today's strip shows what is due, so you never have to remember it:
   strip to plan ahead. In the Plan tab each of the next 7 days shows its type's emoji on the
   right: tap it to change that day's type (filled = picked by hand). Back to Schedule undoes a pick,
   and every change shows Undo.
+- **Back to Schedule**, opening a check again and **Log Is Complete** count as your newest
+  decision, also against an older mark from a device that was offline. Nina keeps that decision
+  while it is in the trash and hands it on when the trash is emptied, so the day stays as you left
+  it.
 - **Daily checks** are what your plan names – a supplement, for example. They sit in the strip on
   Today: a tap ticks one off, touch and hold gives Not Today. Nina never suggests one.
 - **Protein per meal**: with a minimum per meal set (or 0.4 g per kg of body weight), each meal
@@ -215,6 +219,14 @@ Today's strip shows what is due, so you never have to remember it:
      your measured maintenance; a cut never goes below a safe floor.
 - **Your choice**: **Apply from Tomorrow** (one message with Undo), **Not Now**, or **Edit Step**.
   Past days keep the targets they had, so your history stays right.
+- **When a change didn't stick**: your plan is saved as one piece. If two devices change it within
+  a few minutes – say the Mac edits your plan right after waking up, before your iPhone's Apply has
+  arrived – the later save wins, and the step you applied can get lost while the check-in still
+  says Applied. Nina notices: once it is sure your latest check-in's change is missing (at the
+  earliest an hour later), Today shows **Your +100 kcal didn't stick** under the coach card.
+  **Apply Again** adds it from tomorrow (one message with Undo); **Dismiss** keeps your plan as it
+  is and hides the card on that device. Nothing changes without your tap, and the card doesn't show
+  once a newer check-in, a change to your targets or a restored plan has decided since.
 
 ## Phases and the review
 

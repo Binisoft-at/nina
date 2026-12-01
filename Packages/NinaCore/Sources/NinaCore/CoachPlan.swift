@@ -1483,7 +1483,7 @@ public enum PlanHistory {
     public static func date(fromKey key: String) -> Date? { CoachPlan.moment(from: key) }
 }
 
-/// A daily check's mark (`DayMark.meta` "state=…"). Any live "done" mark means done.
+/// A daily check's mark (`DayMark.meta` "state=…"). The newest mark per day and check decides (`DayMarks.newest`).
 public enum CheckState: String, Codable, Sendable, CaseIterable {
     case done, skipped
 }
@@ -1509,17 +1509,43 @@ public enum DayMarks {
         return newest.mapValues(\.key)
     }
 
-    /// Days a cleared mark (in the trash) still counts as the newest decision.
-    public static let clearedDays = 30
-
-    /// Newest wins, a clear included. Of the live marks and the ones moved to the trash in the
-    /// last 30 days that share a `group` (a day for day types; a day and key for checks and
-    /// events), the one changed last decides; on a tie the live one. When that is a trashed mark
-    /// the value was cleared ("Back to schedule", a check opened again, "log complete") and the
-    /// group has no winner, even if an older mark from a device that was offline arrives later.
+    /// Newest wins, a clear included. Of the live marks and the ones in the trash that share a
+    /// `group` (a day for day types; a day and key for checks and events), the one changed last
+    /// decides; on a tie the live one. When that is a trashed mark the value was cleared ("Back to
+    /// schedule", a check opened again, "log complete") and the group has no winner, even if an
+    /// older mark from a device that was offline arrives later. A clear counts as long as it is in
+    /// the trash; before the trash sweep deletes it for good, the sweep moves the older marks it
+    /// hides to the trash (`hidden`), so the group stays cleared.
     /// Returns the winning live marks, in the order their groups first appear.
     public static func newest<Mark>(_ marks: [Mark], group: (Mark) -> String, modifiedAt: (Mark) -> Date,
                                     isTrashed: (Mark) -> Bool) -> [Mark] {
+        deciding(marks, group: group, modifiedAt: modifiedAt, isTrashed: isTrashed).map(\.mark).filter { !isTrashed($0) }
+    }
+
+    /// The live marks a newer clear hides, for the trash sweep: in every group whose deciding mark
+    /// (`newest`'s rule) is in the trash, each live mark (all of them older: a tie goes to the live
+    /// one), with the time of that clear. The sweep moves them to the trash and gives them the
+    /// clear's time as their change time – never the sweep's own time, so a mark another device
+    /// made after the clear still wins when it arrives. Then the clear can be deleted for good
+    /// and the group stays cleared. Groups a live mark decides keep all their marks; a clear that
+    /// hides nothing hands nothing on. Reading never writes: only the sweep calls this.
+    public static func hidden<Mark>(_ marks: [Mark], group: (Mark) -> String, modifiedAt: (Mark) -> Date,
+                                    isTrashed: (Mark) -> Bool) -> [(mark: Mark, clearedAt: Date)] {
+        var clears: [String: Date] = [:]
+        for decided in deciding(marks, group: group, modifiedAt: modifiedAt, isTrashed: isTrashed) where isTrashed(decided.mark) {
+            clears[decided.group] = modifiedAt(decided.mark)
+        }
+        guard !clears.isEmpty else { return [] }
+        return marks.compactMap { mark -> (mark: Mark, clearedAt: Date)? in
+            guard !isTrashed(mark), let clearedAt = clears[group(mark)] else { return nil }
+            return (mark: mark, clearedAt: clearedAt)
+        }
+    }
+
+    /// The mark that decides each group, live or trashed: the one changed last; on a tie the live
+    /// one (the first of equals otherwise). In the order the groups first appear.
+    static func deciding<Mark>(_ marks: [Mark], group: (Mark) -> String, modifiedAt: (Mark) -> Date,
+                               isTrashed: (Mark) -> Bool) -> [(group: String, mark: Mark)] {
         var order: [String] = []
         var best: [String: Mark] = [:]
         for mark in marks {
@@ -1532,11 +1558,11 @@ public enum DayMarks {
             let time = modifiedAt(mark), currentTime = modifiedAt(current)
             if time > currentTime || (time == currentTime && isTrashed(current) && !isTrashed(mark)) { best[key] = mark }
         }
-        return order.compactMap { best[$0] }.filter { !isTrashed($0) }
+        return order.compactMap { key in best[key].map { (group: key, mark: $0) } }
     }
 
     /// The day-type marks by the newest-wins rule (`newest`): DayKey raw value → type id. Pass the
-    /// live marks and the ones trashed in the last 30 days.
+    /// live marks and the ones in the trash.
     public static func dayTypes(_ marks: [(day: String, key: String, modifiedAt: Date, isTrashed: Bool)]) -> [String: String] {
         let usable = marks.filter { !$0.day.isEmpty && ($0.isTrashed || !$0.key.isEmpty) }
         var types: [String: String] = [:]

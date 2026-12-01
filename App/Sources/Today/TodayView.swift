@@ -90,6 +90,7 @@ struct DayView: View {
             summarySection(protein: protein)
 
             coachCardSection
+            TodayCoachSyncSection(change: coach.missingChange) // "didn't stick" card (TodayCoachSync.swift)
 
             if entries.isEmpty, day == app.today {
                 Section {
@@ -227,7 +228,7 @@ struct DayView: View {
 
     /// ⌘C: the selected entries as readable lines; ⌘V on any day copies them there.
     private func copySelection() -> [NSItemProvider] {
-        TodayEntryClipboard.providers(for: selectedEntries, unit: app.energyUnit)
+        TodayEntryClipboard.providers(for: selectedEntries)
     }
 
     /// ⌘V: copies the entries Nina put on the pasteboard to this day (Undo in the toast).
@@ -237,12 +238,11 @@ struct DayView: View {
     #endif
 
     private func summaryCard(protein: ProteinMeals.Day?) -> some View {
-        let unit = settings.energyUnit
         // Protein meals count what was eaten, so a day still ahead shows none.
         let proteinMeals: String? = day <= app.today ? TodayCoachState.proteinMealsText(protein) : nil
-        return DaySummaryCard(day: day, progress: progress, focus: settings.focus, unit: unit,
+        return DaySummaryCard(day: day, progress: progress, focus: settings.focus,
                               isTrainingDay: settings.isTrainingDay(day), chip: chip,
-                              weekAverage: coach.weekAverageText(unit: unit), proteinMeals: proteinMeals)
+                              weekAverage: coach.weekAverageText, proteinMeals: proteinMeals)
             .simultaneousGesture(daySwipe)
     }
 

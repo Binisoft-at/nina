@@ -14,11 +14,9 @@ public enum NumberText {
         return text
     }
 
-    /// The energy field of a food label in the chosen unit, whole numbers: 250 kcal → "250" or
-    /// "1046" (kJ). Read back with `unit.kilocalories(from:)`, so saving an untouched field keeps
-    /// the calories (within half a kJ).
-    public static func energyField(kilocalories: Double, unit: EnergyUnit) -> String {
-        plain(unit.value(fromKilocalories: kilocalories), decimals: 0)
+    /// The energy field of a food label in kcal, a whole number: 250 → "250", 389.4 → "389".
+    public static func energyField(kilocalories: Double) -> String {
+        plain(kilocalories, decimals: 0)
     }
 
     /// Value rounded the way a nutrition label shows it: integers for big values, one decimal

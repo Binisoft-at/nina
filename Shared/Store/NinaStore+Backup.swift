@@ -111,10 +111,12 @@ extension NinaStore {
     }
 
     /// Puts back what a restore did: the added records go to Recently Deleted (records that came
-    /// from the backup's Recently Deleted stay there), the goals & plan get their values back.
+    /// from the backup's Recently Deleted stay there), the added day marks are deleted, and the
+    /// goals & plan get their values back.
     func undo(_ restore: BackupRestoreUndo) {
         let now = Date()
         for record in restore.live { record.moveToTrash(now: now) }
+        for mark in restore.marks { context.delete(mark) }
         if let profile = restore.insertedProfile { context.delete(profile) }
         if let before = restore.profileBefore, let profile = profile() {
             before.write(to: profile)
@@ -143,8 +145,12 @@ extension NinaStore {
 
 /// What a restore added, for its Undo.
 struct BackupRestoreUndo {
-    /// Added records that aren't in Recently Deleted (Undo moves them there).
+    /// Added records that aren't in Recently Deleted (Undo moves them there), day marks aside.
     var live: [any SoftDeletable] = []
+    /// Added day marks, live and from the backup's Recently Deleted: Undo deletes them. Moved to
+    /// the trash with today's time, a mark would count as a newer clear of its day ("Back to
+    /// schedule"), and a clear from the backup left behind would still hide marks Nina had.
+    var marks: [DayMark] = []
     /// How many records were added (live and from the backup's Recently Deleted).
     var count = 0
     var missingPhotos = 0
@@ -157,7 +163,11 @@ struct BackupRestoreUndo {
 
     mutating func add(_ record: some SoftDeletable) {
         count += 1
-        if record.deletedAt == nil { live.append(record) }
+        if let mark = record as? DayMark {
+            marks.append(mark)
+        } else if record.deletedAt == nil {
+            live.append(record)
+        }
     }
 }
 

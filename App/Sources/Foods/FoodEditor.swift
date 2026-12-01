@@ -31,13 +31,13 @@ struct FoodEditor: View {
     @State private var showMore = false
     @State private var newServingName = ""
     @State private var newServingAmount = ""
-    /// The fields as they opened (after the energy is shown in the chosen unit): Cancel and a
-    /// swipe down ask before throwing changes away.
+    /// The fields as they opened (after the energy is filled in): Cancel and a swipe down ask
+    /// before throwing changes away.
     @State private var original: FoodEditorSnapshot?
     @State private var confirmDiscard = false
     @FocusState private var nameFocused: Bool
     @FocusState private var field: FoodEditorField?
-    /// The stored calories (kcal): shown in the energy unit on appear.
+    /// The stored calories (kcal): filled in as a whole number on appear.
     private let initialEnergy: Double?
 
     init(food: Food?, draft: FoodDraft?, onCreated: ((FoodRecord) -> Void)? = nil) {
@@ -73,7 +73,7 @@ struct FoodEditor: View {
         var result = NutrientValues()
         for (nutrient, text) in values {
             guard let value = NumberText.parse(text) else { continue }
-            result[nutrient] = nutrient == .energy ? app.energyUnit.kilocalories(from: value) : value
+            result[nutrient] = value
         }
         if let saltValue = NumberText.parse(salt) {
             result[.sodium] = NutrientValues.sodium(fromSalt: saltValue)
@@ -107,7 +107,7 @@ struct FoodEditor: View {
         guard expected > 0 else { return nil }
         let difference = abs(energy - expected)
         guard difference > max(25, energy * 0.2) else { return nil }
-        return "The macros add up to about \(Fmt.energy(expected, unit: app.energyUnit)), not \(Fmt.energy(energy, unit: app.energyUnit)). Worth a second look at the label."
+        return "The macros add up to about \(Fmt.energy(expected)), not \(Fmt.energy(energy)). Worth a second look at the label."
     }
 
     var body: some View {
@@ -175,7 +175,7 @@ struct FoodEditor: View {
                 Text("100 ml").tag(true)
             }
             .pickerStyle(.segmented)
-            nutrientField(.energy, title: "Energy", unit: app.energyUnit.symbol)
+            nutrientField(.energy, title: "Energy", unit: "kcal")
             nutrientField(.fat, title: "Fat", unit: "g")
             nutrientField(.saturatedFat, title: "of which saturates", unit: "g", indent: true)
             nutrientField(.carbs, title: "Carbohydrate", unit: "g")
@@ -327,12 +327,12 @@ struct FoodEditor: View {
 
     // MARK: Actions
 
-    /// Shows the stored kcal in the chosen energy unit (a kJ field read back as kJ), once, and
-    /// remembers the fields for the "Discard changes?" question.
+    /// Shows the stored kcal as a whole number, once, and remembers the fields for the
+    /// "Discard changes?" question.
     private func prefill() {
         guard original == nil else { return }
         if let initialEnergy {
-            values[.energy] = NumberText.energyField(kilocalories: initialEnergy, unit: app.energyUnit)
+            values[.energy] = NumberText.energyField(kilocalories: initialEnergy)
         }
         original = snapshot
         if food == nil, name.isEmpty { nameFocused = true }

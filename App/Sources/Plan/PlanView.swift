@@ -336,7 +336,7 @@ private struct DayPlanRow: View {
             }
             Spacer()
             if !entries.isEmpty {
-                Text(Fmt.energy(entries.map(\.energy).reduce(0, +), unit: app.energyUnit))
+                Text(Fmt.energy(entries.map(\.energy).reduce(0, +)))
                     .font(.subheadline.monospacedDigit())
                     .foregroundStyle(.secondary)
             }

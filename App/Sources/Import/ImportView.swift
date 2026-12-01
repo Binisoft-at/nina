@@ -122,7 +122,7 @@ struct ImportView: View {
             ImportRestoreSection(restore: restore, useBackupProfile: $useBackupProfile, onRestore: { restoreBackup() },
                                  onCancel: { self.restore = nil })
         }
-        ImportAutoBackupSection(onChooseFolder: { chooseAutoBackupFolder() }, problem: autoBackupProblem)
+        ImportAutoBackupSection(onChooseFolder: { chooseAutoBackupFolder() }, onRestore: { readBackup($0) }, problem: autoBackupProblem)
     }
 
     /// This device's newest backup, saved by hand or automatically (seconds since 1970).
@@ -323,7 +323,8 @@ struct ImportView: View {
                 kind = only.kind
             }
             // Settings first, then foods, so meals, recipes and the diary find the foods of the
-            // same answer.
+            // same answer. Right after launch the library's first build may still be running: wait for it.
+            await app.library.ready()
             var built: [ImportPreview] = []
             var foods = Set<String>()
             for part in parts.sorted(by: { order($0.kind) < order($1.kind) }) {

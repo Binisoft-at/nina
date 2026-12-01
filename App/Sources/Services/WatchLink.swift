@@ -34,7 +34,7 @@ final class PhoneWatchLink {
     /// Apple Health was read in this run of the app: it came to the front, and the app reads
     /// Health then. A launch in the background (a CloudKit import while the iPhone is locked)
     /// reads nothing, so until then no coach part goes out – the watch keeps the last one.
-    private var healthRead = false
+    var healthRead = false // also set by a read after Health's background delivery (HealthService+Background.swift)
     private var observers: [NSObjectProtocol] = []
     #endif
 
@@ -74,7 +74,7 @@ final class PhoneWatchLink {
         })
         // A weigh-in or a plan change from the iPad, the Mac or the watch arriving through iCloud
         // (after the app's own refresh of it).
-        observers.append(center.addObserver(forName: .NSPersistentStoreRemoteChange, object: nil, queue: .main) { _ in
+        observers.append(center.addObserver(forName: .ninaRemoteChange, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { PhoneWatchLink.shared.scheduleSend(milliseconds: 1_200) }
         })
         // In front, the app reads Apple Health again (weigh-ins, active energy).

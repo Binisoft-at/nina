@@ -35,6 +35,7 @@ struct StorageBanner: View {
 
     private func showSettings() {
         #if os(macOS)
+        MacSettingsTab.select(.data) // iCloud & Data and the App Log are on the Data tab
         openSettings()
         #else
         app.present(.settings)

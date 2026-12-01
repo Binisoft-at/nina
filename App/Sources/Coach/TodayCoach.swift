@@ -23,6 +23,9 @@ struct TodayCoachState: Equatable, Sendable {
     var offersIncompleteLog = false
     /// The day is marked "incomplete log": check-ins and adherence leave it out.
     var isIncompleteLog = false
+    /// Today's "didn't stick" card: the latest check-in's change another device's plan save
+    /// replaced (`TodayCoachSync.change`); nil on other days and almost always.
+    var missingChange: CheckInEngine.MissingChange?
     /// False until the first load finished (the strip then appears without an animation).
     var isLoaded = false
 
@@ -65,6 +68,9 @@ struct TodayCoachState: Equatable, Sendable {
             state.offersIncompleteLog = true
             state.isIncompleteLog = app.store.hasDayEvent(TodayCoachEvent.incompleteLog, on: day)
         }
+        if context.isSetUp, day == today {
+            state.missingChange = TodayCoachSync.change(app: app, today: today, now: now)
+        }
         return state
     }
 
@@ -101,9 +107,9 @@ struct TodayCoachState: Equatable, Sendable {
 
     /// "Week avg 2,380 of 2,400 kcal" once two days of this week are logged (eaten against those
     /// days' targets); nil before that. The plan's planned average belongs to the plan editor.
-    func weekAverageText(unit: EnergyUnit) -> String? {
+    var weekAverageText: String? {
         guard let average = board.weekAverage, let eaten = average.eaten, let target = average.target else { return nil }
-        return "Week avg \(Fmt.energy(eaten, unit: unit, showUnit: false)) of \(Fmt.energy(target, unit: unit))"
+        return "Week avg \(Fmt.energy(eaten, showUnit: false)) of \(Fmt.energy(target))"
     }
 
     /// "Protein meals 3 of 4" (eaten meals that reached the minimum, at most the day's count);
@@ -134,20 +140,20 @@ struct TodayCoachWeighIn: Equatable, Sendable {
     }
 }
 
-/// A phase card's "before → after" line in the app's energy unit.
+/// A phase card's "before → after" line in kcal.
 extension CoachBoard.TargetChange {
     /// "2,450 → 2,150 kcal", or "2,450 kcal" when it stays.
-    func todayCoachText(unit: EnergyUnit) -> String {
-        let next = Fmt.energy(after, unit: unit)
+    var todayCoachText: String {
+        let next = Fmt.energy(after)
         guard changes else { return next }
-        return "\(Fmt.energy(before, unit: unit, showUnit: false)) → \(next)"
+        return "\(Fmt.energy(before, showUnit: false)) → \(next)"
     }
 
     /// "Gym: 2,450 kcal now, 2,150 kcal after starting"
-    func todayCoachAccessibility(unit: EnergyUnit) -> String {
-        let next = Fmt.energy(after, unit: unit)
+    var todayCoachAccessibility: String {
+        let next = Fmt.energy(after)
         guard changes else { return "\(name): stays at \(next)" }
-        return "\(name): \(Fmt.energy(before, unit: unit)) now, \(next) after starting"
+        return "\(name): \(Fmt.energy(before)) now, \(next) after starting"
     }
 }
 

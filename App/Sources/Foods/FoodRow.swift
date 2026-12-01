@@ -6,7 +6,6 @@ import NinaCore
 struct FoodRow: View {
     let record: FoodRecord
     let language: FoodLanguage
-    let unit: EnergyUnit
     var usage: FoodUsage?
     var showsHighlights = false
     var onQuickAdd: (() -> Void)?
@@ -44,7 +43,7 @@ struct FoodRow: View {
             .layoutPriority(1)
             Spacer(minLength: 6)
             VStack(alignment: .trailing, spacing: 1) {
-                Text(Fmt.energy(portionEnergy, unit: unit, showUnit: false))
+                Text(Fmt.energy(portionEnergy, showUnit: false))
                     .font(.subheadline.monospacedDigit())
                 // The portion gives way before the name does.
                 Text(portionLabel)

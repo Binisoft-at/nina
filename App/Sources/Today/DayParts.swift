@@ -9,7 +9,6 @@ struct DaySummaryCard: View {
     let day: DayKey
     let progress: DayProgress
     let focus: [Nutrient]
-    let unit: EnergyUnit
     var isTrainingDay = false
     /// The day type ("🏋️ Gym day"); nil without a plan with day types.
     var chip: CoachBoard.Chip? = nil
@@ -60,12 +59,12 @@ struct DaySummaryCard: View {
 
     private var stats: some View {
         VStack(alignment: .leading, spacing: 10) {
-            StatTile(title: "Eaten", value: Fmt.energy(progress.energyEaten, unit: unit))
-            StatTile(title: goalTitle, value: Fmt.energy(progress.energyBudget, unit: unit), detail: goalDetail)
+            StatTile(title: "Eaten", value: Fmt.energy(progress.energyEaten))
+            StatTile(title: goalTitle, value: Fmt.energy(progress.energyBudget), detail: goalDetail)
                 .animation(.snappy, value: progress.energyBudget)
                 .info(goalInfo.title, goalInfo.text)
             if progress.totals.plannedCount > 0 {
-                Label("\(Fmt.energy(progress.totals.planned.energy, unit: unit)) planned", systemImage: "circle.dashed")
+                Label("\(Fmt.energy(progress.totals.planned.energy)) planned", systemImage: "circle.dashed")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -77,11 +76,11 @@ struct DaySummaryCard: View {
             ProgressRing(progress: progress.energyFraction, lineWidth: 16,
                          planned: progress.energyBudget > 0 ? progress.totals.projected.energy / progress.energyBudget : 0)
             VStack(spacing: 0) {
-                Text(Fmt.energy(abs(remaining), unit: unit, showUnit: false))
+                Text(Fmt.energy(abs(remaining), showUnit: false))
                     .font(.system(.title, design: .rounded, weight: .bold).monospacedDigit())
                     .contentTransition(.numericText(value: remaining))
                     .minimumScaleFactor(0.6)
-                Text(remaining >= 0 ? "\(unit.symbol) left" : "\(unit.symbol) over")
+                Text(remaining >= 0 ? "kcal left" : "kcal over")
                     .font(.caption)
                     .foregroundStyle(remaining >= 0 ? Color.secondary : Color.orange)
             }
@@ -89,14 +88,14 @@ struct DaySummaryCard: View {
         }
         .frame(width: 138, height: 138)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(Fmt.energy(abs(remaining), unit: unit)) \(remaining >= 0 ? "left" : "over")")
+        .accessibilityLabel("\(Fmt.energy(abs(remaining))) \(remaining >= 0 ? "left" : "over")")
     }
 
     private var bars: some View {
         VStack(alignment: .leading, spacing: 10) {
             ForEach(focus.prefix(4), id: \.self) { nutrient in
                 NutrientBar(nutrient: nutrient, value: progress.totals.eaten.value(nutrient),
-                            target: progress.targets.target(for: nutrient) ?? 0, unit: unit)
+                            target: progress.targets.target(for: nutrient) ?? 0)
             }
             if weekAverage != nil || proteinMeals != nil {
                 DaySummaryFootnotes(weekAverage: weekAverage, proteinMeals: proteinMeals)
@@ -131,7 +130,7 @@ struct DaySummaryCard: View {
 
     private var goalDetail: String? {
         guard progress.activityBonus > 0 else { return nil }
-        return "+\(Fmt.energy(progress.activityBonus, unit: unit)) from Apple Health"
+        return "+\(Fmt.energy(progress.activityBonus)) from Apple Health"
     }
 }
 
@@ -237,7 +236,8 @@ struct WeekStrip: View {
 }
 
 /// One day of the week strip: weekday letter, ring with the date and, with plan day types, the
-/// type's emoji (none for the default type). Touch and hold to set the day's type ahead.
+/// type's emoji (none for the default type). Touch and hold to set the day's type ahead. Diary
+/// entries dropped on it move to that day (⌥ on the Mac copies them), with Undo.
 private struct WeekStripDay: View {
     let day: DayKey
     let selected: DayKey
@@ -247,6 +247,8 @@ private struct WeekStripDay: View {
     let showsTypes: Bool
 
     @Environment(AppModel.self) private var app
+    /// Dragged entries are over this day.
+    @State private var isDropTarget = false
 
     private var fraction: Double { target > 0 ? eaten / target : 0 }
 
@@ -286,6 +288,18 @@ private struct WeekStripDay: View {
         .accessibilityLabel(labelText)
         .accessibilityValue(valueText)
         .accessibilityAddTraits(day == selected ? .isSelected : [])
+        .background { dropHighlight }
+        .dropDestination(for: NinaEntryDrag.self, action: { drags, _ in
+            app.todayDrop(drags, on: day)
+        }, isTargeted: { targeted in
+            isDropTarget = targeted
+        })
+    }
+
+    /// A soft tile behind the day while dragged entries are over it.
+    private var dropHighlight: some View {
+        RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .fill(Brand.accent.opacity(isDropTarget ? 0.18 : 0))
     }
 
     private var ring: some View {
@@ -311,8 +325,7 @@ private struct WeekStripDay: View {
     /// "1,240 of 2,400 kcal eaten", or "Nothing eaten".
     private var valueText: String {
         guard eaten > 0 else { return "Nothing eaten" }
-        let unit = app.energyUnit
-        return "\(Fmt.energy(eaten, unit: unit, showUnit: false)) of \(Fmt.energy(target, unit: unit)) eaten"
+        return "\(Fmt.energy(eaten, showUnit: false)) of \(Fmt.energy(target)) eaten"
     }
 }
 
@@ -335,9 +348,9 @@ struct MealSection: View {
     var body: some View {
         Section {
             ForEach(entries) { entry in
-                EntryRow(entry: entry, unit: app.energyUnit) { app.confirm([entry]) }
+                EntryRow(entry: entry) { app.confirm([entry]) }
                     .tag(entry.uuid)
-                    .draggable(entry.uuid.uuidString)
+                    .draggable(NinaEntryDrag(entry: entry))
                     .swipeActions(edge: .leading, allowsFullSwipe: true) {
                         if entry.isPlanned {
                             Button("Eaten", systemImage: "checkmark") { app.confirm([entry]) }
@@ -353,8 +366,8 @@ struct MealSection: View {
                             .tint(.gray)
                     }
             }
-            .dropDestination(for: String.self) { ids, _ in
-                moveDropped(ids)
+            .dropDestination(for: NinaEntryDrag.self) { drags, _ in
+                moveDropped(drags)
             }
             if entries.isEmpty {
                 Button {
@@ -364,9 +377,10 @@ struct MealSection: View {
                         .foregroundStyle(.secondary)
                 }
                 .buttonStyle(.borderless)
-                .dropDestination(for: String.self) { ids, _ in
-                    moveDropped(ids)
-                    return true
+                .dropDestination(for: NinaEntryDrag.self) { drags, _ in
+                    // False when nothing changes (already in this meal on this day): the drag springs back.
+                    let handled = app.todayDrop(drags, on: day, meal: slot.id)
+                    return handled
                 }
             }
         } header: {
@@ -397,7 +411,7 @@ struct MealSection: View {
             }
             Spacer()
             if eatenEnergy > 0 {
-                Text(Fmt.energy(eatenEnergy, unit: app.energyUnit))
+                Text(Fmt.energy(eatenEnergy))
                     .font(.subheadline.monospacedDigit())
                     .foregroundStyle(.secondary)
                     .textCase(nil)
@@ -441,13 +455,9 @@ struct MealSection: View {
     }
 
     /// Entries dropped here (from this day or another window's day) move to this meal and day, at
-    /// their time of day, with Undo – the same move as "Move to Day…".
-    private func moveDropped(_ ids: [String]) {
-        let uuids = Array(Set(ids.compactMap(UUID.init(uuidString:))))
-        guard !uuids.isEmpty else { return }
-        let descriptor = FetchDescriptor<LogEntry>(predicate: #Predicate<LogEntry> { uuids.contains($0.uuid) && $0.deletedAt == nil })
-        let dropped = (try? app.container.mainContext.fetch(descriptor)) ?? []
-        app.todayMove(dropped, to: day, meal: slot.id)
+    /// their time of day, with Undo – the same move as "Move to Day…". ⌥ on the Mac copies them.
+    private func moveDropped(_ drags: [NinaEntryDrag]) {
+        app.todayDrop(drags, on: day, meal: slot.id)
     }
 
     /// Yesterday's eaten foods of this meal again (planned ones were never confirmed); planned
@@ -466,7 +476,6 @@ struct MealSection: View {
 /// dimmed with a circle to confirm.
 struct EntryRow: View {
     let entry: LogEntry
-    let unit: EnergyUnit
     var onConfirm: (() -> Void)?
 
     var body: some View {
@@ -511,7 +520,7 @@ struct EntryRow: View {
             }
             Spacer(minLength: 6)
             VStack(alignment: .trailing, spacing: 2) {
-                Text(Fmt.energy(values.energy, unit: unit, showUnit: false))
+                Text(Fmt.energy(values.energy, showUnit: false))
                     .font(.body.monospacedDigit())
                 Text("P \(Fmt.number(values.protein)) · C \(Fmt.number(values.carbs)) · F \(Fmt.number(values.fat))")
                     .font(.caption2.monospacedDigit())
@@ -535,8 +544,7 @@ struct EntryRow: View {
         let values = entry.values
         var parts: [String] = [entry.displayName]
         if let amount = entry.amountDescription { parts.append(amount) }
-        let energyUnit = unit == .kJ ? "kilojoules" : "kilocalories"
-        parts.append("\(Fmt.energy(values.energy, unit: unit, showUnit: false)) \(energyUnit)")
+        parts.append("\(Fmt.energy(values.energy, showUnit: false)) kilocalories")
         parts.append("protein \(EntryRow.grams(values.protein)), carbs \(EntryRow.grams(values.carbs)), fat \(EntryRow.grams(values.fat))")
         if entry.isPlanned {
             parts.append("planned \(Fmt.time(entry.time))")

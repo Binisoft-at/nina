@@ -203,60 +203,61 @@ final class NinaWindowReaderView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
-/// The Settings window (⌘,): General and My Plan as tabs. One toast host for the window, shown
-/// while it is the key window; Import & Export opens here as its own sheet, and Replay the Tour
-/// closes the window and starts the tour in the main window. A sheet opened from here (a phase in
-/// My Plan …) shows in the main window, which comes forward – or opens again after ⌘W.
+/// The Settings window (⌘,): a tab per topic (SettingsMacTabs.swift) – General, Goals, My Plan,
+/// Meals, Reminders, Data, About –, the last one remembered on this Mac. One toast host for the
+/// window, shown while it is the key window. Import & Export and the Data tab's pages open here
+/// as sheets of their own; Replay the Tour closes the window and starts the tour in the main
+/// window. A sheet opened from here (a phase in My Plan …) shows in the main window, which comes
+/// forward – or opens again after ⌘W.
 struct SettingsWindowContent: View {
     @Environment(AppModel.self) private var app
     @Environment(\.openWindow) private var openWindow
-    @State private var showsImport = false
+    @AppStorage(MacSettingsTab.storageKey) private var tab: MacSettingsTab = .general
+    @State private var sheet: MacSettingsSheet?
 
     var body: some View {
-        tabs
+        MacSettingsTabs(tab: $tab) { sheet = $0 }
             .environment(\.settingsWindowActions, actions)
-            .sheet(isPresented: $showsImport) {
-                ImportView(initialKind: nil)
-                    .sheetToasts(importToasts)
+            .sheet(item: $sheet) { (shown: MacSettingsSheet) in
+                MacSettingsSheetContent(sheet: shown) { sheet = nil }
+                    .sheetToasts(sheetToasts)
                     .environment(app)
                     .modelContainer(app.container)
             }
             .sheetToasts(windowToasts)
+            // Seven tabs side by side in the toolbar.
+            .frame(minWidth: 660, idealWidth: 700, minHeight: 520, idealHeight: 640)
             .onChange(of: app.sheet?.id) { _, id in
                 if id != nil { showMainWindow() }
             }
             .onChange(of: app.tour?.id) { _, id in
                 if id != nil { showMainWindow() }
             }
+            .task { await showForScreenshot() }
             .background {
                 NinaWindowReader(role: .settings)
                     .frame(width: 0, height: 0)
             }
     }
 
-    private var tabs: some View {
-        TabView {
-            Tab("General", systemImage: "gearshape") {
-                NavigationStack {
-                    SettingsView()
-                }
-            }
-            Tab("My Plan", systemImage: "list.bullet.clipboard") {
-                NavigationStack {
-                    PlanEditorView(showsDone: false)
-                }
-            }
-        }
-    }
-
-    /// Silent while the main window is key or the import sheet shows them.
+    /// Silent while the main window is key or a sheet here shows them.
     private var windowToasts: ToastCenter {
-        MacWindowState.shared.settingsIsKey && !showsImport ? app.toasts : ToastCenter.silent
+        MacWindowState.shared.settingsIsKey && sheet == nil ? app.toasts : ToastCenter.silent
     }
 
-    /// The import sheet's: silent while the main window is key (it shows them then).
-    private var importToasts: ToastCenter {
+    /// A sheet's here: silent while the main window is key (it shows them then).
+    private var sheetToasts: ToastCenter {
         MacWindowState.shared.settingsIsKey ? app.toasts : ToastCenter.silent
+    }
+
+    /// `-DemoScreen settings` / `settings-<tab>`: that tab, brought in front of the main window
+    /// once the screenshot run has reopened the app (about 6 s after launch).
+    private func showForScreenshot() async {
+        guard app.launch.isDemo, let demoTab = MacSettingsTab.demo(app.launch.screen) else { return }
+        tab = demoTab
+        try? await Task.sleep(for: .seconds(8))
+        NSApp.activate()
+        MainWindow.settingsWindow?.makeKeyAndOrderFront(nil)
     }
 
     /// The main window shows app sheets and the tour: in front when this window was key, opened
@@ -268,8 +269,8 @@ struct SettingsWindowContent: View {
 
     private var actions: SettingsWindowActions {
         SettingsWindowActions(
-            importData: { showsImport = true },
-            replayTour: { replayTour() }
+            replayTour: { replayTour() },
+            showPlan: { tab = .plan }
         )
     }
 

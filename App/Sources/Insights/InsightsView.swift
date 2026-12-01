@@ -64,16 +64,24 @@ struct InsightData {
     /// Today is logged (its bar shows in the "Today" style).
     var showsToday: Bool { points.contains { $0.isToday } }
 
+    /// The period's numbers. The entries (thousands on the Year page, each with its nutrients
+    /// decoded), the water and the streak's days are read off the main thread (`readPeriod`); the
+    /// rest is worked out here.
     @MainActor
-    static func load(app: AppModel, range: InsightRange) -> InsightData {
-        let store = app.store
-        let settings = app.settings
+    static func load(app: AppModel, range: InsightRange) async -> InsightData {
         let today = app.today
         let start = today.adding(days: -(range.rawValue - 1))
-        let entries = store.entries(from: start, through: today)
-        let water = store.water(from: start, through: today)
-        let waterByDay = Dictionary(grouping: water, by: \.day).mapValues { $0.map(\.amount).reduce(0, +) }
-        let facts = entries.map(\.facts)
+        let period: PeriodReading
+        if app.isSandbox || app.launch.isDemo {
+            // In-memory stores (the demo, the tour's practice page): read on the main context.
+            period = readPeriod(context: app.container.mainContext, from: start, through: today)
+        } else {
+            period = await readPeriod(container: app.container, from: start, through: today)
+        }
+        let store = app.store
+        let settings = app.settings
+        let waterByDay = period.waterByDay
+        let facts = period.facts
         let factsByDay = Dictionary(grouping: facts, by: \.day)
         let days = DayKey.range(start, through: today)
         let totals = days.map { DayTotals(day: $0, entries: factsByDay[$0] ?? [], water: waterByDay[$0.rawValue] ?? 0) }
@@ -90,7 +98,7 @@ struct InsightData {
         let points = totals.map { point(for: $0, today: today, settings: settings) }
         let signal = store.weightSignal(adding: app.healthWeightReadings, settings: settings)
         return InsightData(range: range, points: points, stats: stats, loggedDays: totals.filter(\.isLogged).count,
-                           streak: Insights.streaks(logged: streakDays(store: store, through: today), today: today),
+                           streak: Insights.streaks(logged: period.streakDays, today: today),
                            entries: facts.filter { $0.status == .eaten },
                            weight: WeightHeader(hasWeighIns: !signal.days.isEmpty || !signal.others.isEmpty,
                                                 average: signal.average(on: today).value, trend: signal.trend(on: today)),
@@ -119,18 +127,50 @@ struct InsightData {
                         verdict: verdict, logged: total.isLogged)
     }
 
-    /// The days with something eaten in the 400 days through `today` (the streak), read without
-    /// the entries' nutrients.
-    @MainActor
-    private static func streakDays(store: NinaStore, through today: DayKey) -> Set<DayKey> {
-        let first = today.adding(days: -400).rawValue, last = today.rawValue
+    /// What the page reads from the store, as plain values.
+    struct PeriodReading: Sendable {
+        /// The period's entries, oldest first (`NinaStore.entries(from:through:)`).
+        var facts: [EntryFacts]
+        /// Water per day (`NinaStore.water(from:through:)`), by the day's raw value.
+        var waterByDay: [String: Double]
+        /// The days with something eaten in the 400 days through the period's end (the streak),
+        /// read without the entries' nutrients.
+        var streakDays: Set<DayKey>
+    }
+
+    /// Reads the period in a context of its own, off the main thread (PERF-5): the same fetches
+    /// as the store's, handing back only plain values. Saves reach Insights after they are
+    /// written (`dataVersion`), so a context of its own sees them.
+    static func readPeriod(container: ModelContainer, from start: DayKey, through end: DayKey) async -> PeriodReading {
+        let read = Task.detached(priority: .userInitiated) { () -> PeriodReading in
+            InsightData.readPeriod(context: ModelContext(container), from: start, through: end)
+        }
+        return await read.value
+    }
+
+    /// The period's entries, water and streak days from `context`, used only where it is called.
+    static func readPeriod(context: ModelContext, from start: DayKey, through end: DayKey) -> PeriodReading {
+        let first = start.rawValue, last = end.rawValue
+        let streakFirst = end.adding(days: -400).rawValue
         let eaten = EntryStatus.eaten.rawValue
-        var descriptor = FetchDescriptor<LogEntry>(
-            predicate: #Predicate<LogEntry> { $0.day >= first && $0.day <= last && $0.deletedAt == nil && $0.status == eaten }
+        let entries = FetchDescriptor<LogEntry>(
+            predicate: #Predicate<LogEntry> { $0.day >= first && $0.day <= last && $0.deletedAt == nil },
+            sortBy: [SortDescriptor(\.day), SortDescriptor(\.time)]
         )
-        descriptor.propertiesToFetch = [\.day, \.time]
-        let entries = (try? store.context.fetch(descriptor)) ?? []
-        return Set(entries.map(\.dayKey))
+        let facts: [EntryFacts] = ((try? context.fetch(entries)) ?? []).map(\.facts)
+        let water = FetchDescriptor<WaterLog>(
+            predicate: #Predicate<WaterLog> { $0.day >= first && $0.day <= last && $0.deletedAt == nil }
+        )
+        var waterByDay: [String: Double] = [:]
+        for log in (try? context.fetch(water)) ?? [] {
+            waterByDay[log.day, default: 0] += log.amount
+        }
+        var streak = FetchDescriptor<LogEntry>(
+            predicate: #Predicate<LogEntry> { $0.day >= streakFirst && $0.day <= last && $0.deletedAt == nil && $0.status == eaten }
+        )
+        streak.propertiesToFetch = [\.day, \.time]
+        let days = Set(((try? context.fetch(streak)) ?? []).map(\.dayKey))
+        return PeriodReading(facts: facts, waterByDay: waterByDay, streakDays: days)
     }
 
     /// Measured maintenance as the coach reads it: the morning weights (typed and live Apple
@@ -203,11 +243,12 @@ struct InsightsView: View {
             }
         }
         .task(id: loadKey) {
-            data = InsightData.load(app: app, range: range)
+            let loaded = await InsightData.load(app: app, range: range)
+            // A newer key (another change, another range) loads again.
+            guard !Task.isCancelled else { return }
+            data = loaded
         }
     }
-
-    private var unit: EnergyUnit { app.energyUnit }
 
     /// "Nutrition" everywhere: under Progress on iPhone and iPad (the segment's name), and the Mac
     /// sidebar's Nutrition.
@@ -230,7 +271,7 @@ struct InsightsView: View {
         } else {
             caloriesCard(data)
             if !data.typeAverages.isEmpty {
-                ProgressTypeAveragesCard(rows: data.typeAverages, unit: unit)
+                ProgressTypeAveragesCard(rows: data.typeAverages)
             }
             consistencyCard(data)
             if data.stats.loggedDays > 0 {
@@ -249,7 +290,7 @@ struct InsightsView: View {
     }
 
     private func caloriesCard(_ data: InsightData) -> some View {
-        let trailing: String? = data.stats.loggedDays > 0 ? "avg \(Fmt.energy(data.stats.average.energy, unit: unit))" : nil
+        let trailing: String? = data.stats.loggedDays > 0 ? "avg \(Fmt.energy(data.stats.average.energy))" : nil
         return CardSection(title: "Calories", symbol: "flame.fill", trailing: trailing) {
             caloriesChart(data)
             Text(balanceText(data))
@@ -261,16 +302,16 @@ struct InsightsView: View {
     private func caloriesChart(_ data: InsightData) -> some View {
         let logged = data.points.filter(\.logged)
         let isBars = data.range.rawValue <= 30
-        let goal = unit.value(fromKilocalories: data.stats.loggedDays > 0 ? data.stats.averageTarget : data.stats.averageTargets.energy)
+        let goal = data.stats.loggedDays > 0 ? data.stats.averageTarget : data.stats.averageTargets.energy
         let scale = verdictScale(showsToday: data.showsToday)
         return Chart {
             ForEach(logged) { point in
                 if isBars {
-                    BarMark(x: .value("Day", point.date, unit: .day), y: .value("Energy", unit.value(fromKilocalories: point.energy)))
+                    BarMark(x: .value("Day", point.date, unit: .day), y: .value("Energy", point.energy))
                         .foregroundStyle(by: .value("Verdict", point.verdict))
                         .cornerRadius(4)
                 } else {
-                    LineMark(x: .value("Day", point.date, unit: .day), y: .value("Energy", unit.value(fromKilocalories: point.energy)))
+                    LineMark(x: .value("Day", point.date, unit: .day), y: .value("Energy", point.energy))
                         .interpolationMethod(.catmullRom)
                         .foregroundStyle(Brand.accent)
                 }
@@ -315,8 +356,8 @@ struct InsightsView: View {
         guard data.stats.loggedDays > 0 else { return "Today counts once it's over." }
         let balance = data.stats.averageBalance
         let text = balance >= 0
-            ? "On average \(Fmt.energy(balance, unit: unit)) above your goal per logged day."
-            : "On average \(Fmt.energy(-balance, unit: unit)) below your goal per logged day."
+            ? "On average \(Fmt.energy(balance)) above your goal per logged day."
+            : "On average \(Fmt.energy(-balance)) below your goal per logged day."
         return text + note
     }
 
@@ -350,7 +391,7 @@ struct InsightsView: View {
                 RoundedRectangle(cornerRadius: 3, style: .continuous)
                     .fill(color(for: point))
                     .aspectRatio(1, contentMode: .fit)
-                    .help("\(Fmt.shortDay(point.day)): \(point.logged ? Fmt.energy(point.energy, unit: unit) : "not logged")")
+                    .help("\(Fmt.shortDay(point.day)): \(point.logged ? Fmt.energy(point.energy) : "not logged")")
             }
         }
         .accessibilityElement(children: .ignore)
@@ -390,7 +431,7 @@ struct InsightsView: View {
                 .frame(width: 130, height: 130)
                 VStack(spacing: 10) {
                     ForEach(Nutrient.macros, id: \.self) { nutrient in
-                        NutrientBar(nutrient: nutrient, value: average.value(nutrient), target: data.targets.target(for: nutrient) ?? 0, unit: unit)
+                        NutrientBar(nutrient: nutrient, value: average.value(nutrient), target: data.targets.target(for: nutrient) ?? 0)
                     }
                 }
             }
@@ -409,11 +450,11 @@ struct InsightsView: View {
         let average = data.stats.average
         return CardSection(title: "Fiber, sugar, fat & salt", symbol: "leaf.fill") {
             VStack(spacing: 10) {
-                NutrientBar(nutrient: .fiber, value: average.value(.fiber), target: data.targets.fiber, unit: unit)
-                NutrientBar(nutrient: .sugar, value: average.value(.sugar), target: data.targets.sugarMax, unit: unit)
-                NutrientBar(nutrient: .saturatedFat, value: average.value(.saturatedFat), target: data.targets.saturatedFatMax, unit: unit)
-                NutrientBar(nutrient: .sodium, value: average.value(.sodium), target: data.targets.sodiumMax, unit: unit)
-                NutrientBar(nutrient: .water, value: data.stats.averageWater, target: data.targets.water, unit: unit)
+                NutrientBar(nutrient: .fiber, value: average.value(.fiber), target: data.targets.fiber)
+                NutrientBar(nutrient: .sugar, value: average.value(.sugar), target: data.targets.sugarMax)
+                NutrientBar(nutrient: .saturatedFat, value: average.value(.saturatedFat), target: data.targets.saturatedFatMax)
+                NutrientBar(nutrient: .sodium, value: average.value(.sodium), target: data.targets.sodiumMax)
+                NutrientBar(nutrient: .water, value: data.stats.averageWater, target: data.targets.water)
             }
             Text("Sugar, saturated fat and salt are limits (WHO): less is better. Fiber and water are goals.")
                 .font(.footnote)
@@ -441,7 +482,7 @@ struct InsightsView: View {
                         Spacer()
                         Text("\(rank.count)×").foregroundStyle(.secondary).monospacedDigit()
                         if let nutrient = topNutrient {
-                            Text(Fmt.nutrient(rank.total.value(nutrient), nutrient, unit: unit))
+                            Text(Fmt.nutrient(rank.total.value(nutrient), nutrient))
                                 .monospacedDigit()
                                 .frame(minWidth: 80, alignment: .trailing)
                         }
@@ -469,7 +510,7 @@ struct InsightsView: View {
             }
             Chart {
                 ForEach(weekdays) { day in
-                    BarMark(x: .value("Weekday", day.name), y: .value("Energy", unit.value(fromKilocalories: day.value)))
+                    BarMark(x: .value("Weekday", day.name), y: .value("Energy", day.value))
                         .foregroundStyle(Brand.accent.gradient)
                         .cornerRadius(4)
                 }
@@ -552,7 +593,7 @@ struct MaintenanceView: View {
                     .font(.subheadline.weight(.semibold))
                     .info(BodyPageInfo.maintenance)
                 Spacer()
-                Text(Fmt.energy(maintenance.kilocalories, unit: app.energyUnit))
+                Text(Fmt.energy(maintenance.kilocalories))
                     .font(.title3.weight(.bold).monospacedDigit())
                     .foregroundStyle(Brand.accent)
             }
@@ -566,12 +607,11 @@ struct MaintenanceView: View {
 
     /// Up to yesterday, with the weight trend of the morning weigh-ins (the coach's numbers).
     private var explanation: String {
-        let unit = app.energyUnit
         let sign = maintenance.weightChange >= 0 ? "+" : "−"
         let change = sign + Fmt.kilograms(abs(maintenance.weightChange), decimals: 2)
-        return "Over \(maintenance.days) days up to yesterday you ate \(Fmt.energy(maintenance.averageIntake, unit: unit)) on average "
+        return "Over \(maintenance.days) days up to yesterday you ate \(Fmt.energy(maintenance.averageIntake)) on average "
             + "and the trend of your morning weigh-ins changed by \(change). One kg of body weight is about 7,700 kcal, "
-            + "so your body burns about \(Fmt.energy(maintenance.kilocalories, unit: unit)) a day. "
+            + "so your body burns about \(Fmt.energy(maintenance.kilocalories)) a day. "
             + "Confidence: \(maintenance.confidence.rawValue) (\(maintenance.loggedDays) logged days; days marked incomplete and paused days left out)."
     }
 }

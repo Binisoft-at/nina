@@ -243,7 +243,7 @@ struct PlanEditorView: View {
                     PlanEditorDayTypeView(typeID: type.id)
                 } label: {
                     PlanEditorDayTypeRow(title: PlanEditorData.typeLabel(type), schedule: PlanEditorData.scheduleText(type),
-                                         targets: PlanEditorData.typeTargetsText(type, plan: plan, day: today, unit: app.energyUnit))
+                                         targets: PlanEditorData.typeTargetsText(type, plan: plan, day: today))
                 }
             }
             Button("Add a Day Type…", systemImage: "plus") { startNaming(.dayType) }
@@ -252,7 +252,7 @@ struct PlanEditorView: View {
             Text("Day Types")
                 .info(PlanEditorInfo.dayTypes.title, PlanEditorInfo.dayTypes.text)
         } footer: {
-            PlanEditorWeekFooter(plan: plan, day: today, unit: app.energyUnit,
+            PlanEditorWeekFooter(plan: plan, day: today,
                                  note: "Up to 4 kinds of day with their own calories, like Gym, Tennis and Rest. Target changes start today.")
         }
     }
@@ -263,7 +263,7 @@ struct PlanEditorView: View {
 
     private var baselineText: String {
         guard let baseline = plan.revision(on: today)?.baseline else { return "Your daily targets" }
-        return Fmt.energy(baseline.energy, unit: app.energyUnit)
+        return Fmt.energy(baseline.energy)
     }
 
     private var checksSection: some View {

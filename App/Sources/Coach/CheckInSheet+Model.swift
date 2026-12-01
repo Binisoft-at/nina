@@ -256,11 +256,6 @@ enum CheckInSheetText {
         sign(value) + Fmt.number(abs(value).rounded()) + " kcal"
     }
 
-    /// "+100 kcal", "+418 kJ": a change in kcal shown in the person's energy unit.
-    static func signedEnergy(_ kilocalories: Double, unit: EnergyUnit) -> String {
-        sign(unit.value(fromKilocalories: kilocalories)) + Fmt.energy(abs(kilocalories), unit: unit)
-    }
-
     /// "+0.4 kg", "−1.2 kg", "0.0 kg": the app's one sign style (`DisplayNumber.signed`).
     static func signedKg(_ value: Double, decimals: Int = 1) -> String {
         DisplayNumber.signed(value, decimals: decimals) + " kg"
@@ -431,7 +426,7 @@ extension AppModel {
         case .applied?, .edited?:
             change = store.applyCheckIn(snapshot, delta: delta, from: evaluation.applyFrom, weightKg: evaluation.input.weightKg,
                                         decision: decision ?? .applied)
-            message = "\(CheckInSheetText.signedEnergy(delta, unit: settings.energyUnit)) a day from tomorrow"
+            message = "\(CheckInSheetText.signedKcal(delta)) a day from tomorrow"
         case .kept?:
             snapshot.decision = .kept
             change = store.saveCheckIn(snapshot)

@@ -17,6 +17,7 @@
 | Apple Health values (weight, active energy) | Read live from HealthKit on each device, kept in memory only | Never stored or synced by Nina |
 | Apple Health body values (body fat, lean mass, waist, height) and today's workouts | Read live from HealthKit on iPhone and iPad, kept in memory only | Never stored or synced by Nina |
 | What Nina wrote to Health | A device-only ledger file (entry id → version, and the weigh-ins it wrote) in Application Support | Nina on that device |
+| Whether background weigh-ins are switched on with HealthKit (it follows the Weight switch; no Health values) | UserDefaults on that iPhone or iPad | Nina on that device |
 | The Body switches (Settings → Apple Health → Body), the "Body fat from" labels, "Not now" on a workout hint | UserDefaults on that device | Nina on that device |
 | Coach settings of one device (coach reminders on or off, "Later" on a card, chart range, tips seen, the tape formula when sex isn't set, "Include Apple Health weights", "Lock Photos with Face ID", "Then add progress photos") | UserDefaults on that device | Nina on that device |
 | Other settings of one device: Import & Export → Back Up Automatically Every Week, its chosen folder and the list of automatic backups; the Mac's menu bar switches; Not Now / Don't Show Again on "Set your goal" | UserDefaults on that device | Nina on that device |
@@ -68,7 +69,44 @@ ever exist in Nina, it is left out.
   numbers while they are up to date. Right after you weigh in on the watch, it shows its own numbers
   until your iPhone has the new weigh-in; until then "Weigh-ins from Apple Health count on your
   iPhone" can show under them. Your iPhone passes on new Health values once Nina on the iPhone has
-  read them, which happens when you open it.
+  read them: when you open it, and – for a weigh-in from your scale – in the background as well
+  (see the next section).
+
+## Weigh-ins in the background (iPhone and iPad)
+
+While Settings → Apple Health → **Weight** is on, a weigh-in that your scale or another app saves
+to Apple Health wakes Nina in the background. You don't have to open Nina for it:
+
+- the coach widget shows the new 7-day average and rate and no longer asks you to weigh in (the
+  Today widget's budget also picks up today's active energy, when "Add to my budget" is on);
+- your iPhone passes it on to your Apple Watch ("♥ This morning 74.6 kg", the 7-day average);
+- the morning weigh-in reminder goes away once you have weighed in.
+
+Nina reads the weigh-ins from Health the same way as when you open it, keeps them in memory only
+and never saves them in its data or in iCloud. iOS decides when to wake Nina – usually within a few
+minutes, sometimes later (for example in Low Power Mode). While the iPhone is locked, Health can't
+be read; Nina reads once you unlock it, or when you open Nina. Turning **Weight** off stops it.
+Only a new weigh-in wakes Nina: a new body fat, waist or workout doesn't – nothing outside Nina shows
+them.
+
+### If the TestFlight build can't be signed
+
+Background weigh-ins need the HealthKit "Background Delivery" permission in Nina's app ID
+(technically the entitlement `com.apple.developer.healthkit.background-delivery`). It comes with
+HealthKit, which Nina's app ID already has, so normally there is nothing to do. If a TestFlight run
+stops with a signing error that names `healthkit.background-delivery` (for example "Provisioning
+profile … doesn't include the com.apple.developer.healthkit.background-delivery entitlement"):
+
+1. Open https://developer.apple.com/account/resources/identifiers/list (Certificates, Identifiers
+   & Profiles → Identifiers) and click **at.binisoft.nina** (the bundle ID from
+   `Config/Base.xcconfig`, the iPhone/iPad/Mac app – not `…watchkitapp` or `…widgets`).
+2. Under **Capabilities**, check that **HealthKit** is ticked. If HealthKit shows a **Configure**
+   button or a **Background Delivery** option, turn Background Delivery on. (Apple's page had no
+   separate switch for it when this was written – in Xcode it is a box under HealthKit.)
+3. Click **Save**, confirm if asked, and tell Claude: the next TestFlight run makes a new profile.
+
+If it still fails, Claude can take the entitlement out again: Nina then works as before and reads
+your scale's weigh-ins when you open it.
 
 ## Body data from Apple Health (iPhone and iPad)
 

@@ -354,20 +354,13 @@ public struct MacroShares: Equatable, Sendable {
     }
 }
 
-/// Energy unit for display. Stored values are always kcal.
-public enum EnergyUnit: String, CaseIterable, Codable, Sendable, Identifiable {
-    case kcal, kJ
-
-    public var id: String { rawValue }
+/// Energy is stored and shown in kcal only. kJ only comes in from outside (a quick add like
+/// "500 kJ", a kJ column, Open Food Facts, a settings file) and is converted on the way in.
+public enum Energy {
     public static let kilojoulesPerKilocalorie = 4.184
 
-    public func value(fromKilocalories kcal: Double) -> Double {
-        self == .kcal ? kcal : kcal * Self.kilojoulesPerKilocalorie
+    /// 418.4 kJ → 100 kcal.
+    public static func kilocalories(fromKilojoules kilojoules: Double) -> Double {
+        kilojoules / kilojoulesPerKilocalorie
     }
-
-    public func kilocalories(from value: Double) -> Double {
-        self == .kcal ? value : value / Self.kilojoulesPerKilocalorie
-    }
-
-    public var symbol: String { rawValue }
 }

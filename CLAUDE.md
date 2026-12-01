@@ -41,6 +41,15 @@ click below and the occasional account step you ask for.
   and `NinaControls.swift` (docs/SIRI.md), `WatchSnapshotRelay` with `App/Sources/Services/WatchLink.swift`
   and `Watch/Sources/WatchPhoneLink.swift`, the Mac menu bar in `App/Sources/Root/MenuBar.swift`. The ⓘ
   explanations use `App/Sources/Components/InfoButton.swift`. Energy is always kcal.
+- Round 4: NinaCore `LibraryBuild` (food library and search index built off the main thread,
+  `FoodLibrary.rebuildInBackground`), `StoreHistoryCheck` with `Shared/Store/RemoteChanges.swift`
+  (`.ninaRemoteChange`: store changes from elsewhere only), `CheckInEngine+MissingChange` with
+  `App/Sources/Coach/TodayCoachSync.swift` (a check-in change that didn't stick), `RecipeCSV+Liquids`,
+  `BackupSchedule+List` with `App/Sources/Import/ImportAutoBackupList.swift` (the backups list),
+  `HealthBackgroundDelivery` in `App/Sources/Services/HealthService+Background.swift` (entitlement
+  `com.apple.developer.healthkit.background-delivery`), the Mac Settings tabs in
+  `App/Sources/Settings/SettingsMacTabs.swift`, drags in `App/Sources/Today/TodayEntryDrag.swift` and
+  `App/Sources/Coach/BodyPhotosDrop.swift`. `LARGE_TEXT_SCREENS` in `Config/ci.env`: large-text shots.
 - `project.yml` (XcodeGen) generates the Xcode project; never committed. All identifiers live in
   `Config/Base.xcconfig`; entitlements use its variables.
 - `cloudkit/schema.ckdb` is generated from the models: `python3 tools/cloudkit-schema.py`

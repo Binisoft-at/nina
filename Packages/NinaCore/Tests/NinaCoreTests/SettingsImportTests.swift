@@ -147,7 +147,7 @@ struct SettingsImportTests {
                                   ratePerWeek: 0.25, targetWeight: 84, macroSplit: .highProtein,
                                   targets: DailyTargets(energy: 2900, protein: 218, carbs: 290, fat: 97, fiber: 41, sugarMax: 72,
                                                         saturatedFatMax: 32, sodiumMax: 2000, water: 2500),
-                                  trainingDays: Weekdays([1, 4]), language: .german, energyUnit: .kJ, dayStartHour: 3,
+                                  trainingDays: Weekdays([1, 4]), language: .german, dayStartHour: 3,
                                   waterGlass: 330, activityBonusShare: 1, focus: [.protein, .sugar])
         state.trainingTargets = SettingsState.training(state.targets, extra: 400)
         let text = SettingsCSV.export(state)
@@ -184,10 +184,10 @@ struct SettingsImportTests {
         // Nina is kcal only: "energy_unit" is neither skipped nor a change, and no longer written.
         let draft = SettingsCSV.parse("setting,value\nenergy_unit,kJ\nwater_glass_ml,300\n")
         #expect(draft.skipped.isEmpty)
-        #expect(draft.energyUnit == nil)
+        #expect(draft == SettingsCSV.parse("setting,value\nwater_glass_ml,300\n"))
         #expect(SettingsCSV.parse("setting,value\nEinheit,kilojoule\n").skipped.isEmpty)
+        #expect(SettingsCSV.parse("setting,value\nEinheit,kilojoule\n").isEmpty)
         let result = SettingsCSV.apply(draft, to: SettingsState(), year: 2030)
-        #expect(result.state.energyUnit == .kcal)
         #expect(result.changes.map(\.title) == ["Glass of water"])
         #expect(!SettingsCSV.export(SettingsState()).contains("energy_unit"))
         #expect(!SettingsCSV.prompt(appName: "Nina").contains("energy_unit"))

@@ -117,7 +117,7 @@ struct PhaseSheet: View {
         Form {
             PhaseSheetBasics(draft: $draft, isDone: isDone, isStarted: isStarted, today: app.today)
             if draft.goal != .maintain {
-                PhaseSheetRate(draft: $draft, weightKg: weightKg, isDone: isDone, unit: app.energyUnit)
+                PhaseSheetRate(draft: $draft, weightKg: weightKg, isDone: isDone)
             }
             PhaseSheetGoals(draft: $draft, reviewOn: $reviewOn, reviewMin: $reviewMinText, reviewMax: $reviewMaxText,
                             targetWeight: $targetWeightText, targetFat: $targetFatText, bodyFatCeiling: $bodyFatCeilingText,
@@ -143,11 +143,11 @@ struct PhaseSheet: View {
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(currentRows) { row in
-                    PhaseSheetTargetsLine(title: row.title, targets: row.after, unit: app.energyUnit)
+                    PhaseSheetTargetsLine(title: row.title, targets: row.after)
                 }
             }
             if let calculation {
-                PhaseSheetCalculation(proposal: calculation, rows: calculationRows(calculation), unit: app.energyUnit)
+                PhaseSheetCalculation(proposal: calculation, rows: calculationRows(calculation))
                 Button("Don't Use These Targets", systemImage: "xmark.circle") { self.calculation = nil }
             } else if !isDone {
                 Button("Calculate", systemImage: "function", action: calculate)
@@ -475,7 +475,6 @@ private struct PhaseSheetRate: View {
     @Binding var draft: CoachPlan.Phase
     let weightKg: Double
     let isDone: Bool
-    let unit: EnergyUnit
 
     var body: some View {
         Section {
@@ -518,7 +517,7 @@ private struct PhaseSheetRate: View {
             return "Without a rate, Calculate works one out from the target weight and end date."
         }
         return "Drag either end, or use the steppers. Targets use the middle of the range: "
-            + "\(CheckInSheetText.signedEnergy(draft.energyAdjustment, unit: unit)) a day."
+            + "\(CheckInSheetText.signedKcal(draft.energyAdjustment)) a day."
     }
 
     /// "+0.15 to +0.25 kg a week · 0.19–0.31 % of your weight".
@@ -809,12 +808,11 @@ private struct PhaseSheetNumberField: View {
 private struct PhaseSheetTargetsLine: View {
     let title: String
     let targets: DailyTargets
-    let unit: EnergyUnit
 
     var body: some View {
         LabeledContent(title) {
             VStack(alignment: .trailing, spacing: 2) {
-                Text(Fmt.energy(targets.energy, unit: unit))
+                Text(Fmt.energy(targets.energy))
                     .monospacedDigit()
                 Text(macros)
                     .font(.caption)
@@ -831,7 +829,6 @@ private struct PhaseSheetTargetsLine: View {
 /// One day type before → after: "🏋️ Gym 2,600 → 2,300 kcal", "−75 g carbs".
 private struct PhaseSheetChangeRow: View {
     let row: PhaseSheetTargetRow
-    let unit: EnergyUnit
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -850,7 +847,7 @@ private struct PhaseSheetChangeRow: View {
     }
 
     private var energyText: String {
-        "\(Fmt.energy(row.before.energy, unit: unit, showUnit: false)) → \(Fmt.energy(row.after.energy, unit: unit))"
+        "\(Fmt.energy(row.before.energy, showUnit: false)) → \(Fmt.energy(row.after.energy))"
     }
 }
 
@@ -859,12 +856,11 @@ private struct PhaseSheetChangeRow: View {
 private struct PhaseSheetCalculation: View {
     let proposal: PhaseTransition.Proposal
     let rows: [PhaseSheetTargetRow]
-    let unit: EnergyUnit
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(PhaseSheetPlan.maintenanceLine(proposal, unit: unit))
-            Text(PhaseSheetPlan.adjustmentLine(proposal, unit: unit))
+            Text(PhaseSheetPlan.maintenanceLine(proposal))
+            Text(PhaseSheetPlan.adjustmentLine(proposal))
                 .foregroundStyle(.secondary)
             if proposal.rateDerived {
                 Text("Rate worked out from your target: \(derivedRate)")
@@ -873,7 +869,7 @@ private struct PhaseSheetCalculation: View {
         }
         .font(.subheadline)
         ForEach(rows) { row in
-            PhaseSheetChangeRow(row: row, unit: unit)
+            PhaseSheetChangeRow(row: row)
         }
         ForEach(proposal.notes, id: \.self) { note in
             Label(note, systemImage: "info.circle")
@@ -999,7 +995,7 @@ struct PhaseReviewSheet: View {
                                   detail: "From \(switchDayText.lowercased()), with these targets:",
                                   symbol: "flag.2.crossed") { startNext(next, facts: facts) }
                 ForEach(rows(startPreview)) { row in
-                    PhaseSheetChangeRow(row: row, unit: app.energyUnit)
+                    PhaseSheetChangeRow(row: row)
                 }
             }
             PhaseReviewChoice(title: "Change the end date", detail: endDetail(facts), symbol: "calendar") {
@@ -1055,7 +1051,7 @@ struct PhaseReviewSheet: View {
                     dismiss()
                 }
                 ForEach(rows(startPreview)) { row in
-                    PhaseSheetChangeRow(row: row, unit: app.energyUnit)
+                    PhaseSheetChangeRow(row: row)
                 }
                 PhaseReviewChoice(title: "In a week", detail: postponeDetail(phase), symbol: "calendar.badge.clock") {
                     app.postponePhase(phase.id)
@@ -1100,7 +1096,7 @@ struct PhaseReviewSheet: View {
             text += " until \(CheckInSheetText.phaseName(next)) starts"
         }
         if let proposal = holdPreview?.proposal {
-            text += ". \(PhaseSheetPlan.maintenanceLine(proposal, unit: app.energyUnit))"
+            text += ". \(PhaseSheetPlan.maintenanceLine(proposal))"
         }
         return text + "."
     }

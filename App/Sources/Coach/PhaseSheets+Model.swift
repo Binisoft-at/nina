@@ -217,18 +217,17 @@ enum PhaseSheetPlan {
         }
     }
 
-    /// "Maintenance 2,450 kcal, measured over the last 28 days" / "… calculated from your profile"
-    /// (in the person's energy unit).
-    static func maintenanceLine(_ proposal: PhaseTransition.Proposal, unit: EnergyUnit) -> String {
+    /// "Maintenance 2,450 kcal, measured over the last 28 days" / "… calculated from your profile".
+    static func maintenanceLine(_ proposal: PhaseTransition.Proposal) -> String {
         let source = proposal.source == .measured ? "measured over the last 28 days" : "calculated from your profile"
-        return "Maintenance \(Fmt.energy(proposal.maintenance, unit: unit)), \(source)"
+        return "Maintenance \(Fmt.energy(proposal.maintenance)), \(source)"
     }
 
     /// "+150 kcal a day over maintenance", "−300 kcal a day under maintenance", "At maintenance".
-    static func adjustmentLine(_ proposal: PhaseTransition.Proposal, unit: EnergyUnit) -> String {
+    static func adjustmentLine(_ proposal: PhaseTransition.Proposal) -> String {
         if abs(proposal.adjustment) < 1 { return "At maintenance" }
         let side = proposal.adjustment > 0 ? "over" : "under"
-        return "\(CheckInSheetText.signedEnergy(proposal.adjustment, unit: unit)) a day \(side) maintenance"
+        return "\(CheckInSheetText.signedKcal(proposal.adjustment)) a day \(side) maintenance"
     }
 }
 

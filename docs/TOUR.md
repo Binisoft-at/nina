@@ -40,19 +40,24 @@ own Mac text (click, right-click, menus and shortcuts instead of tap and touch a
 | checkin | 3 | the weekly check-in card and its four steps (your week, waist, how it went, next week), Apply and Undo | – (Continue) |
 | photos | 4 | progress photos: Progress → Body → Photos → Take Photos (Mac: Body → Photos → Add Photos), the last photo faintly over the camera, Compare, the Face ID lock in the card's ⋯ menu | – (Continue) |
 | watchCoach | 4 | the coach on Apple Watch: today's day type under the ring, weigh-in and waist with the Digital Crown, daily checks, the weight status | – (Continue) |
-| watchHealth | 6 | the watch shows the iPhone's weight numbers, Apple Health weigh-ins included; a scale weigh-in this morning hides Weigh in; open Nina on the iPhone after weighing (Mac: the iPhone passes them on directly, the Mac can't read Health) | – (Continue) |
+| watchHealth | 6 | the watch shows the iPhone's weight numbers, Apple Health weigh-ins included; a scale weigh-in this morning hides Weigh in; the iPhone passes it on in the background (Mac: the iPhone passes them on directly, the Mac can't read Health) | – (Continue) |
 | healthBody | 4 | Settings → Apple Health → Body: body fat, lean mass and waist from Health as their own series, and "Make it a tennis day?" after a workout (Mac: the workouts of a day type in My Plan) | – (Continue) |
 | history | 4 | importing old weigh-ins, tape logs and scan reports: ⋯ → Create… → Import My Data → Body (Mac: File → Import & Export…, ⇧⌘I), only what's new, one Undo | – (Continue) |
-| thalia | 6 | Nina hands Thalia the day's calories, protein, carbs, fat, water and morning weight on this device; one switch for all devices in Settings → Thalia → An Thalia liefern (Mac: Settings, ⌘, → General → Thalia). Was version 5's step; it comes back with the new texts | – (Continue) |
+| thalia | 6 | Nina hands Thalia the day's calories, protein, carbs, fat, water and morning weight on this device; one switch for all devices in Settings → Thalia → An Thalia liefern (Mac: Settings, ⌘, → Data → Thalia). Was version 5's step; it comes back with the new texts | – (Continue) |
 | backup | 6 | Settings → Import & Export → Back Up Everything (one folder with all of Nina's data, nothing from Apple Health) and Move to Day… on an entry (Mac: File → Back Up Nina…, ⇧⌘B; Search in the sidebar, ⇧⌘F; on Today ⌫ deletes the selected entries; ⌘C, then ⌘V on another day copies them; right-click → Move to Day…) | – (Continue) |
 | autobackup | 6 | the weekly backup: once a week, the last 4 kept, in Files → On My iPhone → Nina or a folder from Choose Folder… (iPad: switch on Back Up Automatically Every Week; Mac: off until switched on, Show in Finder, ⇧⌘B still works) | – (Continue) |
 | siri | 6 | Siri and Shortcuts ("Log weight in Nina", "Today is a Tennis day in Nina", "Mark Creatine done in Nina", also in German) and the Control Center controls Log Food, Weigh In and Add Water (Mac: Siri and the Shortcuts app) | – (Continue) |
 | coachWidget | 6 | the Coach widget: day type, 7-day average and weekly rate, next measurement, open checks (Mac: points to the iPhone) | – (Continue) |
 | menubar | 6 | the names Today and Progress → Nutrition, now the same on the Mac; Nina in the Mac menu bar (Mac: Today ⌘1, Nutrition ⌘5, the menu bar with calories left, protein, water, a glass of water, Log Food…, Weigh In…; off in Settings, ⌘, → General → Menu Bar) | – (Continue) |
+| dragdrop | 7 | touch and hold an entry and drag it onto a week-strip day to move it there, with Undo; iPad: drop a picture on a photo pose (Mac: drag to move, ⌥ copies, drop a picture from Finder on a pose; Settings, ⌘, has a tab for each topic) | – (Continue) |
+| backgroundWeighIns | 7 | a scale weigh-in in Apple Health reaches the Coach widget and the watch without opening Nina; needs Settings → Apple Health → Weight (Mac: it happens on the iPhone; the Mac counts only weigh-ins typed in Nina) | – (Continue) |
+| backupList | 7 | Settings → Import & Export → Backups on This iPhone: every weekly backup with date and size; ⋯ → Restore… (only what's missing, Undo) or Show in Files (Mac: Settings, ⌘, → Data → Import & Export… → Backups on This Mac, Show in Finder) | – (Continue) |
 | everywhere | 1 | sync, watch, widgets, Health | – (Continue) |
 | finish | 1 | where to replay | – (Done) |
 
-People who finished version 5 (on TestFlight) or version 4 get "What's new" with the nine version 6
+People who finished version 6 (build 22 on TestFlight) get "What's new" with the three version 7
+steps: dragdrop, backgroundWeighIns and backupList – all read-only (Continue). People who finished
+version 5 or version 4 also get the nine version 6
 steps, in tour order: recentsPerMeal, planDayTypes, watchHealth, thalia (shown again with the
 morning weight and the one switch), backup, autobackup, siri, coachWidget and menubar. People who
 finished version 3 also get the four version 4 steps (photos, watchCoach, healthBody, history);

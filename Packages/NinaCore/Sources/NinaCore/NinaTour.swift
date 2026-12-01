@@ -31,7 +31,7 @@ public struct NinaTourSnapshot: Equatable, Sendable {
 /// `version`; people who already took the tour then get just the new steps as "What's new".
 /// `swift test` checks the catalog.
 public enum NinaTour {
-    public static let version = 6
+    public static let version = 7
 
     public static let catalog = TourCatalog<NinaTourSnapshot>.standard(
         appName: "Nina",
@@ -161,7 +161,7 @@ public enum NinaTour {
             ),
             TourStep(
                 id: "watchHealth", since: 6, symbol: "applewatch", title: "Your iPhone's numbers on your watch",
-                body: "Your Apple Watch now shows the same weight numbers as your iPhone, including weigh-ins from your scale in Apple Health. Weighed on the scale this morning? The watch shows it and skips Weigh in. Open Nina on your iPhone once after weighing so it can pass it on.",
+                body: "Your Apple Watch now shows the same weight numbers as your iPhone, including weigh-ins from your scale in Apple Health. Weighed on the scale this morning? The watch shows it and skips Weigh in. Your iPhone passes it on in the background – no need to open Nina.",
                 macBody: "Your Apple Watch now shows the same weight numbers as your iPhone, including weigh-ins from your scale in Apple Health. Your iPhone passes them on directly, never through iCloud. This Mac can't read Apple Health, so its numbers only count weigh-ins typed in Nina.",
                 goal: .none
             ),
@@ -180,7 +180,7 @@ public enum NinaTour {
             TourStep(
                 id: "thalia", since: 6, symbol: "arrow.up.forward.app", title: "Your numbers in Thalia",
                 body: "Nina hands Thalia your daily calories, protein, carbs, fat, water and morning weight on this device – Thalia takes them as soon as you open it. One switch for all your devices: Settings → Thalia → An Thalia liefern.",
-                macBody: "Nina hands Thalia your daily calories, protein, carbs, fat, water and morning weight on this Mac – Thalia takes them as soon as you open it here. One switch for all your devices: Settings (⌘,) → General → Thalia → An Thalia liefern.",
+                macBody: "Nina hands Thalia your daily calories, protein, carbs, fat, water and morning weight on this Mac – Thalia takes them as soon as you open it here. One switch for all your devices: Settings (⌘,) → Data → Thalia → An Thalia liefern.",
                 goal: .none
             ),
             TourStep(
@@ -192,7 +192,7 @@ public enum NinaTour {
             TourStep(
                 id: "autobackup", since: 6, symbol: "clock.badge.checkmark", title: "A backup every week",
                 body: "Nina now saves a full backup once a week by itself and keeps the last 4 – in the Files app under On My iPhone → Nina. Settings → Import & Export → Choose Folder… keeps them in iCloud Drive instead. (On iPad, switch on Back Up Automatically Every Week there.)",
-                macBody: "Settings → Import & Export → Back Up Automatically Every Week saves a full backup once a week and keeps the last 4 – in Nina's own folder (Show in Finder) or a folder you choose. It's off on the Mac until you switch it on. File → Back Up Nina… (⇧⌘B) still saves one whenever you like.",
+                macBody: "Settings (⌘,) → Data → Import & Export… → Back Up Automatically Every Week saves a full backup once a week and keeps the last 4 – in Nina's own folder (Show in Finder) or a folder you choose. It's off on the Mac until you switch it on. File → Back Up Nina… (⇧⌘B) still saves one whenever you like.",
                 goal: .none
             ),
             TourStep(
@@ -214,9 +214,27 @@ public enum NinaTour {
                 goal: .none
             ),
             TourStep(
+                id: "dragdrop", since: 7, symbol: "hand.draw", title: "Drag to another day",
+                body: "Logged it on the wrong day? Touch and hold an entry, then drag it onto a day in the week strip: it moves there at the same time of day, and Undo puts it back. On iPad, drag a picture from Photos or Files onto a pose of your progress photos.",
+                macBody: "Drag entries onto a day in the week strip to move them there – hold ⌥ to copy them instead – and Undo puts them back. Drop a picture from Finder on a pose to add a progress photo. Settings (⌘,) now has a tab for each topic: General, Goals, My Plan, Meals, Reminders, Data and About.",
+                goal: .none
+            ),
+            TourStep(
+                id: "backgroundWeighIns", since: 7, symbol: "scalemass", title: "Scale weigh-ins without opening Nina",
+                body: "Weighed on your scale? Nina now picks it up from Apple Health in the background: the Coach widget and your Apple Watch show it without opening Nina. It needs Settings → Apple Health → Weight on.",
+                macBody: "Weighed on your scale? Nina on your iPhone now picks it up from Apple Health in the background, so its Coach widget and your Apple Watch show it without opening Nina. This Mac still counts only weigh-ins typed in Nina.",
+                goal: .none
+            ),
+            TourStep(
+                id: "backupList", since: 7, symbol: "list.bullet.rectangle", title: "Your backups in one list",
+                body: "Settings → Import & Export → Backups on This iPhone lists every weekly backup with its date and size. Tap ⋯ next to one to restore it – only what's missing comes back, with Undo – or to show it in Files.",
+                macBody: "Settings (⌘,) → Data → Import & Export… → Backups on This Mac lists every weekly backup with its date and size. Click ⋯ next to one to restore it – only what's missing comes back, with Undo – or to show it in the Finder.",
+                goal: .none
+            ),
+            TourStep(
                 id: "everywhere", symbol: "applewatch", title: "Everywhere you are",
                 body: "Nina syncs through your iCloud with your Mac and Apple Watch. Log from the watch, see what's left in widgets, and send everything to Apple Health in Settings.",
-                macBody: "Nina syncs through your iCloud with your iPhone and Apple Watch. Settings (⌘,) has Goals, My Plan, meals, reminders and Import & Export.",
+                macBody: "Nina syncs through your iCloud with your iPhone and Apple Watch. Settings (⌘,) has a tab for each topic: General, Goals, My Plan, Meals, Reminders, Data and About.",
                 goal: .none
             ),
         ]

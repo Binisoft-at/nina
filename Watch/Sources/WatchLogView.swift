@@ -35,7 +35,7 @@ struct WatchLogView: View {
                                 Text(recipe.symbol)
                                 Text(recipe.displayName).lineLimit(1)
                                 Spacer()
-                                Text(Fmt.energy(recipe.totals.energy, unit: model.settings.energyUnit, showUnit: false))
+                                Text(Fmt.energy(recipe.totals.energy, showUnit: false))
                                     .font(.caption2).foregroundStyle(.secondary)
                             }
                         }
@@ -108,7 +108,7 @@ struct WatchLogView: View {
         } label: {
             VStack(alignment: .leading, spacing: 1) {
                 Text(record.displayName(model.settings.language)).lineLimit(2)
-                Text("\(Fmt.energy(record.nutrients(forAmount: record.defaultAmount).energy, unit: model.settings.energyUnit)) · \(record.category.emoji)")
+                Text("\(Fmt.energy(record.nutrients(forAmount: record.defaultAmount).energy)) · \(record.category.emoji)")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
@@ -153,7 +153,7 @@ struct WatchQuickConfirmView: View {
                 model.logMatches(resolved, meal: meal)
                 onDone()
             } label: {
-                Label("Add · \(Fmt.energy(energy, unit: model.settings.energyUnit))", systemImage: "checkmark")
+                Label("Add · \(Fmt.energy(energy))", systemImage: "checkmark")
             }
             .disabled(resolved.isEmpty)
             .tint(Color.accentColor)
@@ -172,7 +172,7 @@ private struct WatchQuickMatchRow: View {
             Text(title)
                 .foregroundStyle(match.isResolved ? Color.primary : Color.secondary)
             if let amount = match.amountText {
-                Text("\(Fmt.amount(amount)) · \(Fmt.energy(match.nutrients.energy, unit: model.settings.energyUnit))")
+                Text("\(Fmt.amount(amount)) · \(Fmt.energy(match.nutrients.energy))")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
@@ -214,7 +214,7 @@ struct WatchAmountView: View {
                 .focusable()
                 .digitalCrownRotation($value, from: usePortion ? 0.5 : 5, through: usePortion ? 12 : 2000,
                                       by: usePortion ? 0.5 : 5, sensitivity: .medium, isContinuous: false, isHapticFeedbackEnabled: true)
-            Text(Fmt.energy(record.nutrients(forAmount: amount.total).energy, unit: model.settings.energyUnit))
+            Text(Fmt.energy(record.nutrients(forAmount: amount.total).energy))
                 .foregroundStyle(Color.accentColor)
             if portion != nil {
                 Button(usePortion ? "Use \(record.unit.symbol)" : "Use portions") {
