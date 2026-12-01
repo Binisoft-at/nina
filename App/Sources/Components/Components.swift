@@ -7,7 +7,6 @@ struct NutrientBar: View {
     let nutrient: Nutrient
     let value: Double
     let target: Double
-    var unit: EnergyUnit = .kcal
     var compact = false
 
     private var fraction: Double { target > 0 ? value / target : 0 }
@@ -47,8 +46,8 @@ struct NutrientBar: View {
         if nutrient == .sodium {
             return "Salt, \(Fmt.salt(fromSodium: value).replacingOccurrences(of: " g", with: "")) of \(Fmt.salt(fromSodium: target))"
         }
-        let current = Fmt.nutrient(value, nutrient, unit: unit, showUnit: false)
-        let goal = Fmt.nutrient(target, nutrient, unit: unit)
+        let current = Fmt.nutrient(value, nutrient, showUnit: false)
+        let goal = Fmt.nutrient(target, nutrient)
         return "\(nutrient.title), \(current) of \(goal)"
     }
 
@@ -56,8 +55,8 @@ struct NutrientBar: View {
         if nutrient == .sodium {
             return "\(Fmt.salt(fromSodium: value).replacingOccurrences(of: " g", with: "")) / \(Fmt.salt(fromSodium: target))"
         }
-        let current = Fmt.nutrient(value, nutrient, unit: unit, showUnit: false)
-        let goal = Fmt.nutrient(target, nutrient, unit: unit)
+        let current = Fmt.nutrient(value, nutrient, showUnit: false)
+        let goal = Fmt.nutrient(target, nutrient)
         return "\(current) / \(goal)"
     }
 }

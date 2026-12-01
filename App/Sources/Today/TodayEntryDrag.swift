@@ -24,9 +24,9 @@ struct NinaEntryDrag: Codable, Transferable {
     /// "Banana · 105 kcal" – what other apps get.
     let text: String
 
-    init(entry: LogEntry, unit: EnergyUnit) {
+    init(entry: LogEntry) {
         id = entry.uuid
-        text = "\(entry.displayName) · \(Fmt.energy(entry.energy, unit: unit))"
+        text = "\(entry.displayName) · \(Fmt.energy(entry.energy))"
     }
 
     /// The bundle identifier plus ".diary-entry", as the Info.plists declare it.

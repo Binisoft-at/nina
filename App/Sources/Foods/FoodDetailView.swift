@@ -59,7 +59,7 @@ struct FoodDetailView: View {
                         Text(Fmt.amount(option)).tag(option.unitLabel)
                     }
                 }
-                NutritionLabel(record: food, amount: portion, unit: app.energyUnit)
+                NutritionLabel(record: food, amount: portion)
                 let shares = food.nutrients.macroShares
                 Text("Energy from protein / carbs / fat: \(shares.percentText) %")
                     .font(.caption)

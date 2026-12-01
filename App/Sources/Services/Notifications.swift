@@ -221,7 +221,7 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
         let content = UNMutableNotificationContent()
         content.title = "\(slot.emoji) \(slot.name) · planned"
         let energy = entries.map(\.energy).reduce(0, +)
-        content.body = "\(entries.map(\.displayName).joined(separator: ", ")) · \(Fmt.energy(energy, unit: settings.energyUnit)). Eaten?"
+        content.body = "\(entries.map(\.displayName).joined(separator: ", ")) · \(Fmt.energy(energy)). Eaten?"
         content.categoryIdentifier = Self.plannedCategory
         content.userInfo = ["entries": entries.map(\.uuid.uuidString), "day": first.day]
         content.sound = .default
@@ -280,7 +280,6 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
         guard plan.isSetUp, coachOnThisDevice, !kinds.isEmpty else { return .empty }
         var input = CoachReminders.Input(plan: plan, now: now, today: today, kinds: kinds)
         input.dayTypeMarks = settings.dayTypeMarks
-        input.energyUnit = settings.energyUnit
         input.meals = settings.meals
         let health = CoachContext.latestHealthReadings
         let signal = prepared ?? store.weightSignal(adding: health, settings: settings)

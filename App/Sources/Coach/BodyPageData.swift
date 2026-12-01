@@ -911,13 +911,11 @@ extension BodyPageData {
     /// the saved numbers, or recomputed live when Apple Health weights were among them (those are
     /// never stored).
     static func checkIns(_ context: CoachContext) -> [BodyPageCheckIn] {
-        checkIns(context.checkIns, signal: context.signal, plan: context.plan, calendar: context.calendar,
-                 unit: context.settings.energyUnit)
+        checkIns(context.checkIns, signal: context.signal, plan: context.plan, calendar: context.calendar)
     }
 
-    /// `snapshots` oldest first, as the store returns them. `unit`: the energy unit of the Δ.
-    static func checkIns(_ snapshots: [CheckInSnapshot], signal: WeightSignal, plan: CoachPlan, calendar: Calendar,
-                         unit: EnergyUnit = .kcal) -> [BodyPageCheckIn] {
+    /// `snapshots` oldest first, as the store returns them.
+    static func checkIns(_ snapshots: [CheckInSnapshot], signal: WeightSignal, plan: CoachPlan, calendar: Calendar) -> [BodyPageCheckIn] {
         snapshots.reversed().map { snapshot in
             let monday = snapshot.day.startOfWeek(calendar: calendar)
             let weight = ProgressCheckIns.weight(of: snapshot, signal: signal, plan: plan)
@@ -925,7 +923,7 @@ extension BodyPageData {
             let rate: String? = weight.rate.map { BodyPageText.signed($0, decimals: 2) + " kg a week" }
             var delta: String?
             if let kcal = snapshot.deltaKcal, kcal != 0 {
-                delta = BodyPageText.signed(unit.value(fromKilocalories: kcal).rounded(), decimals: 0) + " " + unit.symbol
+                delta = BodyPageText.signed(kcal.rounded(), decimals: 0) + " kcal"
             }
             let decision: String
             switch snapshot.decision {

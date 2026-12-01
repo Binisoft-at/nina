@@ -193,7 +193,7 @@ public enum ImportColumns {
         if let kcal = number(record["kcal"]) {
             values[.energy] = kcal
         } else if let kj = number(record["kj"]) {
-            values[.energy] = kj / EnergyUnit.kilojoulesPerKilocalorie
+            values[.energy] = Energy.kilocalories(fromKilojoules: kj)
         }
         for (column, nutrient) in nutrientColumns {
             if let value = number(record[column]) { values[nutrient] = value }

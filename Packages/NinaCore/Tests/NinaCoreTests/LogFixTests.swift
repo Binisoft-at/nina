@@ -184,17 +184,14 @@ struct InputFieldTests {
         }
     }
 
-    @Test func energyFieldRoundTripsInKilojoules() {
+    @Test func energyFieldIsWholeKilocalories() {
         for kcal in [0.0, 1, 52, 250, 389.4, 884, 2_000] {
-            for unit in EnergyUnit.allCases {
-                let text = NumberText.energyField(kilocalories: kcal, unit: unit)
-                let back = NumberText.parse(text).map { unit.kilocalories(from: $0) }
-                #expect(back != nil)
-                #expect(abs((back ?? -99) - kcal) < 1)
-            }
+            let back = NumberText.parse(NumberText.energyField(kilocalories: kcal))
+            #expect(back != nil)
+            #expect(abs((back ?? -99) - kcal) <= 0.5)
         }
-        #expect(NumberText.energyField(kilocalories: 250, unit: .kJ) == "1046")
-        #expect(NumberText.energyField(kilocalories: 250, unit: .kcal) == "250")
+        #expect(NumberText.energyField(kilocalories: 250) == "250")
+        #expect(NumberText.energyField(kilocalories: 389.4) == "389")
     }
 }
 

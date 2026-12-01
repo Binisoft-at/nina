@@ -246,7 +246,7 @@ struct FoodLibraryView: View {
     /// Swipe right logs (as on Today and in Meals & Recipes), swipe left marks a favorite.
     private func row(_ record: FoodRecord) -> some View {
         NavigationLink(value: record) {
-            FoodRow(record: record, language: app.language, unit: app.energyUnit,
+            FoodRow(record: record, language: app.language,
                     usage: library.usage(of: record.ref), showsHighlights: sorting == .protein || !highlights.isEmpty)
         }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {

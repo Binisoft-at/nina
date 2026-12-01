@@ -59,7 +59,7 @@ struct TodayGoalCard: View {
     private var message: String {
         switch reason {
         case .standardTargets:
-            let standard = Fmt.energy(DailyTargets.standard.energy, unit: .kcal)
+            let standard = Fmt.energy(DailyTargets.standard.energy)
             return "Nina uses standard targets (\(standard)) for now. Tell Nina about you and your goal to get your own."
         case .missingBody:
             return "Add your height and birth year, so Nina can check your targets and work out your body numbers."

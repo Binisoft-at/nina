@@ -258,7 +258,7 @@ final class WatchModel {
         store.confirm(planned)
         WKHaptics.success()
         let energy = planned.map(\.energy).reduce(0, +)
-        offerUndo("Eaten · \(Fmt.energy(energy, unit: settings.energyUnit))", symbol: "checkmark.circle.fill") { [weak self] in
+        offerUndo("Eaten · \(Fmt.energy(energy))", symbol: "checkmark.circle.fill") { [weak self] in
             guard let self else { return }
             for item in times { item.entry.time = item.time }
             self.store.setStatus(planned, .planned)
@@ -278,7 +278,7 @@ final class WatchModel {
     /// "Added Skyr · 180 kcal"; Undo deletes what was just added.
     private func offerAdded(_ entries: [LogEntry], name: String) {
         let energy = entries.map(\.energy).reduce(0, +)
-        offerUndo("Added \(name) · \(Fmt.energy(energy, unit: settings.energyUnit))", symbol: "checkmark.circle.fill") { [weak self] in
+        offerUndo("Added \(name) · \(Fmt.energy(energy))", symbol: "checkmark.circle.fill") { [weak self] in
             self?.store.purge(entries)
         }
     }

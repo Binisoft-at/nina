@@ -30,7 +30,7 @@ struct HealthSettingsView: View {
                 }
                 if app.health.isOn(.activity) {
                     Section {
-                        LabeledContent("Active energy today", value: Fmt.energy(app.health.activeEnergyToday, unit: app.energyUnit))
+                        LabeledContent("Active energy today", value: Fmt.energy(app.health.activeEnergyToday))
                         SettingsInfoRow("Add to my budget", info: SettingsInfo.activeEnergy) {
                             Picker("Add to my budget", selection: Binding(get: { app.settings.activityBonusShare }, set: { value in
                                 app.updateSettings { $0.activityBonusShare = value }

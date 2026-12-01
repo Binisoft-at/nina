@@ -45,8 +45,7 @@ private struct WatchCoachChip: View {
     @Environment(WatchModel.self) private var model
 
     private var text: String {
-        let unit = model.settings.energyUnit
-        return WatchCoach.chipText(chip) { Fmt.energy($0, unit: unit) }
+        WatchCoach.chipText(chip) { Fmt.energy($0) }
     }
 
     var body: some View {
@@ -372,8 +371,7 @@ struct WatchDayTypeList: View {
     }
 
     private func detail(_ option: CoachBoard.ChipOption) -> String {
-        let unit = model.settings.energyUnit
-        return WatchCoach.optionDetail(option) { Fmt.energy($0, unit: unit) }
+        WatchCoach.optionDetail(option) { Fmt.energy($0) }
     }
 
     private func pick(_ option: CoachBoard.ChipOption) {

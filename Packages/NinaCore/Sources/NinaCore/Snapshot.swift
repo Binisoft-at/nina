@@ -18,6 +18,7 @@ public struct TodaySnapshot: Codable, Equatable, Sendable {
     public var waterGoal: Double
     /// "Lunch · 12:30" – the next planned meal, if any.
     public var nextPlanned: String?
+    /// Always "kcal" now. Kept so files written by older builds (which could say "kJ") still read.
     public var energyUnit: String
     public var updatedAt: Date
     // The coach plan's day type of the day (calorie cycling); nil without day types. Optional, so
@@ -100,14 +101,14 @@ public struct TodaySnapshot: Codable, Equatable, Sendable {
         self.updatedAt = updatedAt
     }
 
-    public init(progress: DayProgress, nextPlanned: String? = nil, energyUnit: EnergyUnit = .kcal, now: Date = Date()) {
+    public init(progress: DayProgress, nextPlanned: String? = nil, now: Date = Date()) {
         self.init(day: progress.totals.day.rawValue,
                   energy: progress.energyEaten, energyGoal: progress.energyBudget,
                   protein: progress.totals.eaten.protein, proteinGoal: progress.targets.protein,
                   carbs: progress.totals.eaten.carbs, carbsGoal: progress.targets.carbs,
                   fat: progress.totals.eaten.fat, fatGoal: progress.targets.fat,
                   water: progress.totals.water, waterGoal: progress.targets.water,
-                  nextPlanned: nextPlanned, energyUnit: energyUnit.rawValue, updatedAt: now)
+                  nextPlanned: nextPlanned, updatedAt: now)
     }
 
     public static let placeholder = TodaySnapshot(day: "2026-01-01", energy: 1240, energyGoal: 2100, protein: 82, proteinGoal: 140,
@@ -229,10 +230,6 @@ public struct TodaySnapshot: Codable, Equatable, Sendable {
         b.updatedAt = .distantPast
         return a == b
     }
-
-    /// Always kcal: Nina shows and edits energy in kcal only. `energyUnit` stays in the file so
-    /// snapshots written by older builds (which could say "kJ") still read.
-    public var unit: EnergyUnit { .kcal }
 }
 
 /// Which HealthKit quantity type each nutrient is written to (raw HKQuantityTypeIdentifier values),

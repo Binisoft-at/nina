@@ -58,9 +58,10 @@ struct NutrientTests {
         #expect(AmountText.quantity(250) == "250")
     }
 
-    @Test func energyUnits() {
-        #expect(abs(EnergyUnit.kJ.value(fromKilocalories: 100) - 418.4) < 0.001)
-        #expect(abs(EnergyUnit.kJ.kilocalories(from: 418.4) - 100) < 0.001)
+    @Test func kilojoulesComeInAsKilocalories() {
+        #expect(Energy.kilojoulesPerKilocalorie == 4.184)
+        #expect(abs(Energy.kilocalories(fromKilojoules: 418.4) - 100) < 0.001)
+        #expect(abs((QuickParser.parse("500 kJ").first?.kilocalories ?? 0) - 119.5) < 0.1)
     }
 
     @Test func servingsEncodeAndParse() {

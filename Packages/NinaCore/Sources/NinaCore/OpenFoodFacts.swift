@@ -44,7 +44,7 @@ public enum OpenFoodFacts {
         if let kcal = number(nutriments["energy-kcal_100g"]) {
             values[.energy] = kcal
         } else if let kj = number(nutriments["energy-kj_100g"]) ?? number(nutriments["energy_100g"]) {
-            values[.energy] = kj / EnergyUnit.kilojoulesPerKilocalorie
+            values[.energy] = Energy.kilocalories(fromKilojoules: kj)
         }
         let grams: [(String, Nutrient)] = [
             ("proteins_100g", .protein), ("carbohydrates_100g", .carbs), ("fat_100g", .fat), ("fiber_100g", .fiber),

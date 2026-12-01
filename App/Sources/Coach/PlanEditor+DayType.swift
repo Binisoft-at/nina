@@ -134,7 +134,7 @@ struct PlanEditorDayTypeView: View {
             } header: {
                 Text("Targets in \(PlanEditorData.phaseName(phase))")
             } footer: {
-                PlanEditorWeekFooter(plan: draftPlan, day: app.today, unit: app.energyUnit,
+                PlanEditorWeekFooter(plan: draftPlan, day: app.today,
                                      note: "Changes start today; earlier days keep their targets.")
             }
         } else {

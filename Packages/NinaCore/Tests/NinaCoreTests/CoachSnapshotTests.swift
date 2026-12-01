@@ -310,8 +310,9 @@ struct CoachWidgetSnapshotTests {
          "fat":40,"fatGoal":70,"water":1000,"waterGoal":2500,"energyUnit":"kJ","updatedAt":0}
         """
         let snapshot = try JSONDecoder().decode(TodaySnapshot.self, from: Data(json.utf8))
-        #expect(snapshot.unit == .kcal)
         #expect(snapshot.energyUnit == "kJ")
+        #expect(snapshot.energy == 1200)
+        #expect(TodaySnapshot.placeholder.energyUnit == "kcal")
     }
 
     @Test func siriNames() {

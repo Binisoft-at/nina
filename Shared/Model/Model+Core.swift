@@ -218,9 +218,6 @@ struct NinaSettings: Equatable {
     var trainingDays = Weekdays([])
     var meals: [MealSlot] = MealSlot.defaults.sorted { $0.minutes < $1.minutes }
     var language: FoodLanguage = FoodLanguage.preferred(languageCodes: Locale.preferredLanguages)
-    /// Always kcal: Nina shows and edits energy in kcal only. The profile's old `energyUnit` field
-    /// stays in the store (so older data and devices still read) but is ignored.
-    var energyUnit: EnergyUnit { .kcal }
     var dayStartHour = 0
     var activityBonusShare = 0.0
     var focus: [Nutrient] = [.protein, .carbs, .fat]
@@ -331,7 +328,7 @@ extension SettingsState {
                   ratePerWeek: settings.body.ratePerWeek > 0 ? settings.body.ratePerWeek : 0.5,
                   targetWeight: settings.targetWeight, macroSplit: settings.macroSplit, targets: settings.targets,
                   trainingTargets: settings.trainingTargets, trainingDays: settings.trainingDays, meals: settings.meals,
-                  language: settings.language, energyUnit: settings.energyUnit, dayStartHour: settings.dayStartHour,
+                  language: settings.language, dayStartHour: settings.dayStartHour,
                   waterGlass: settings.waterGlass, activityBonusShare: settings.activityBonusShare, focus: settings.focus,
                   plan: settings.plan.isEmpty ? nil : settings.plan)
     }
@@ -354,8 +351,8 @@ extension NinaProfile {
         trainingDays = state.trainingDays.encoded
         meals = MealSlot.encode(state.meals)
         if state.language != previous.language { foodLanguage = state.language.rawValue }
-        // Nina is kcal only: an imported "kJ" never switches it (the field stays for older data).
-        energyUnit = EnergyUnit.kcal.rawValue
+        // Nina is kcal only: the stored unit field stays for older data and always says kcal.
+        energyUnit = "kcal"
         dayStartHour = state.dayStartHour
         waterGlass = state.waterGlass
         activityBonusShare = state.activityBonusShare

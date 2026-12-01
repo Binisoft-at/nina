@@ -139,12 +139,11 @@ struct AmountPicker: View {
 struct NutritionPreview: View {
     let values: NutrientValues
     let targets: DailyTargets
-    let unit: EnergyUnit
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text(Fmt.energy(values.energy, unit: unit))
+                Text(Fmt.energy(values.energy))
                     .font(.title.weight(.bold).monospacedDigit())
                     .contentTransition(.numericText(value: values.energy))
                 Spacer()

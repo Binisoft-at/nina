@@ -240,8 +240,6 @@ struct InsightsView: View {
         }
     }
 
-    private var unit: EnergyUnit { app.energyUnit }
-
     /// "Nutrition" everywhere: under Progress on iPhone and iPad (the segment's name), and the Mac
     /// sidebar's Nutrition.
     private var pageTitle: String { "Nutrition" }
@@ -263,7 +261,7 @@ struct InsightsView: View {
         } else {
             caloriesCard(data)
             if !data.typeAverages.isEmpty {
-                ProgressTypeAveragesCard(rows: data.typeAverages, unit: unit)
+                ProgressTypeAveragesCard(rows: data.typeAverages)
             }
             consistencyCard(data)
             if data.stats.loggedDays > 0 {
@@ -282,7 +280,7 @@ struct InsightsView: View {
     }
 
     private func caloriesCard(_ data: InsightData) -> some View {
-        let trailing: String? = data.stats.loggedDays > 0 ? "avg \(Fmt.energy(data.stats.average.energy, unit: unit))" : nil
+        let trailing: String? = data.stats.loggedDays > 0 ? "avg \(Fmt.energy(data.stats.average.energy))" : nil
         return CardSection(title: "Calories", symbol: "flame.fill", trailing: trailing) {
             caloriesChart(data)
             Text(balanceText(data))
@@ -294,16 +292,16 @@ struct InsightsView: View {
     private func caloriesChart(_ data: InsightData) -> some View {
         let logged = data.points.filter(\.logged)
         let isBars = data.range.rawValue <= 30
-        let goal = unit.value(fromKilocalories: data.stats.loggedDays > 0 ? data.stats.averageTarget : data.stats.averageTargets.energy)
+        let goal = data.stats.loggedDays > 0 ? data.stats.averageTarget : data.stats.averageTargets.energy
         let scale = verdictScale(showsToday: data.showsToday)
         return Chart {
             ForEach(logged) { point in
                 if isBars {
-                    BarMark(x: .value("Day", point.date, unit: .day), y: .value("Energy", unit.value(fromKilocalories: point.energy)))
+                    BarMark(x: .value("Day", point.date, unit: .day), y: .value("Energy", point.energy))
                         .foregroundStyle(by: .value("Verdict", point.verdict))
                         .cornerRadius(4)
                 } else {
-                    LineMark(x: .value("Day", point.date, unit: .day), y: .value("Energy", unit.value(fromKilocalories: point.energy)))
+                    LineMark(x: .value("Day", point.date, unit: .day), y: .value("Energy", point.energy))
                         .interpolationMethod(.catmullRom)
                         .foregroundStyle(Brand.accent)
                 }
@@ -348,8 +346,8 @@ struct InsightsView: View {
         guard data.stats.loggedDays > 0 else { return "Today counts once it's over." }
         let balance = data.stats.averageBalance
         let text = balance >= 0
-            ? "On average \(Fmt.energy(balance, unit: unit)) above your goal per logged day."
-            : "On average \(Fmt.energy(-balance, unit: unit)) below your goal per logged day."
+            ? "On average \(Fmt.energy(balance)) above your goal per logged day."
+            : "On average \(Fmt.energy(-balance)) below your goal per logged day."
         return text + note
     }
 
@@ -383,7 +381,7 @@ struct InsightsView: View {
                 RoundedRectangle(cornerRadius: 3, style: .continuous)
                     .fill(color(for: point))
                     .aspectRatio(1, contentMode: .fit)
-                    .help("\(Fmt.shortDay(point.day)): \(point.logged ? Fmt.energy(point.energy, unit: unit) : "not logged")")
+                    .help("\(Fmt.shortDay(point.day)): \(point.logged ? Fmt.energy(point.energy) : "not logged")")
             }
         }
         .accessibilityElement(children: .ignore)
@@ -423,7 +421,7 @@ struct InsightsView: View {
                 .frame(width: 130, height: 130)
                 VStack(spacing: 10) {
                     ForEach(Nutrient.macros, id: \.self) { nutrient in
-                        NutrientBar(nutrient: nutrient, value: average.value(nutrient), target: data.targets.target(for: nutrient) ?? 0, unit: unit)
+                        NutrientBar(nutrient: nutrient, value: average.value(nutrient), target: data.targets.target(for: nutrient) ?? 0)
                     }
                 }
             }
@@ -442,11 +440,11 @@ struct InsightsView: View {
         let average = data.stats.average
         return CardSection(title: "Fiber, sugar, fat & salt", symbol: "leaf.fill") {
             VStack(spacing: 10) {
-                NutrientBar(nutrient: .fiber, value: average.value(.fiber), target: data.targets.fiber, unit: unit)
-                NutrientBar(nutrient: .sugar, value: average.value(.sugar), target: data.targets.sugarMax, unit: unit)
-                NutrientBar(nutrient: .saturatedFat, value: average.value(.saturatedFat), target: data.targets.saturatedFatMax, unit: unit)
-                NutrientBar(nutrient: .sodium, value: average.value(.sodium), target: data.targets.sodiumMax, unit: unit)
-                NutrientBar(nutrient: .water, value: data.stats.averageWater, target: data.targets.water, unit: unit)
+                NutrientBar(nutrient: .fiber, value: average.value(.fiber), target: data.targets.fiber)
+                NutrientBar(nutrient: .sugar, value: average.value(.sugar), target: data.targets.sugarMax)
+                NutrientBar(nutrient: .saturatedFat, value: average.value(.saturatedFat), target: data.targets.saturatedFatMax)
+                NutrientBar(nutrient: .sodium, value: average.value(.sodium), target: data.targets.sodiumMax)
+                NutrientBar(nutrient: .water, value: data.stats.averageWater, target: data.targets.water)
             }
             Text("Sugar, saturated fat and salt are limits (WHO): less is better. Fiber and water are goals.")
                 .font(.footnote)
@@ -474,7 +472,7 @@ struct InsightsView: View {
                         Spacer()
                         Text("\(rank.count)×").foregroundStyle(.secondary).monospacedDigit()
                         if let nutrient = topNutrient {
-                            Text(Fmt.nutrient(rank.total.value(nutrient), nutrient, unit: unit))
+                            Text(Fmt.nutrient(rank.total.value(nutrient), nutrient))
                                 .monospacedDigit()
                                 .frame(minWidth: 80, alignment: .trailing)
                         }
@@ -502,7 +500,7 @@ struct InsightsView: View {
             }
             Chart {
                 ForEach(weekdays) { day in
-                    BarMark(x: .value("Weekday", day.name), y: .value("Energy", unit.value(fromKilocalories: day.value)))
+                    BarMark(x: .value("Weekday", day.name), y: .value("Energy", day.value))
                         .foregroundStyle(Brand.accent.gradient)
                         .cornerRadius(4)
                 }
@@ -585,7 +583,7 @@ struct MaintenanceView: View {
                     .font(.subheadline.weight(.semibold))
                     .info(BodyPageInfo.maintenance)
                 Spacer()
-                Text(Fmt.energy(maintenance.kilocalories, unit: app.energyUnit))
+                Text(Fmt.energy(maintenance.kilocalories))
                     .font(.title3.weight(.bold).monospacedDigit())
                     .foregroundStyle(Brand.accent)
             }
@@ -599,12 +597,11 @@ struct MaintenanceView: View {
 
     /// Up to yesterday, with the weight trend of the morning weigh-ins (the coach's numbers).
     private var explanation: String {
-        let unit = app.energyUnit
         let sign = maintenance.weightChange >= 0 ? "+" : "−"
         let change = sign + Fmt.kilograms(abs(maintenance.weightChange), decimals: 2)
-        return "Over \(maintenance.days) days up to yesterday you ate \(Fmt.energy(maintenance.averageIntake, unit: unit)) on average "
+        return "Over \(maintenance.days) days up to yesterday you ate \(Fmt.energy(maintenance.averageIntake)) on average "
             + "and the trend of your morning weigh-ins changed by \(change). One kg of body weight is about 7,700 kcal, "
-            + "so your body burns about \(Fmt.energy(maintenance.kilocalories, unit: unit)) a day. "
+            + "so your body burns about \(Fmt.energy(maintenance.kilocalories)) a day. "
             + "Confidence: \(maintenance.confidence.rawValue) (\(maintenance.loggedDays) logged days; days marked incomplete and paused days left out)."
     }
 }

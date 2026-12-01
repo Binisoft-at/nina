@@ -42,12 +42,11 @@ struct ProgressProteinMealsRow: View {
 /// Average eaten vs. target per day type ("By day type").
 struct ProgressTypeAveragesCard: View {
     let rows: [ProgressTypeAverage]
-    let unit: EnergyUnit
 
     var body: some View {
         BodyPageInfoSection(title: "By day type", symbol: "calendar", trailing: "eaten / target", about: BodyPageInfo.byDayType) {
             ForEach(rows) { row in
-                ProgressTypeAverageRow(row: row, unit: unit)
+                ProgressTypeAverageRow(row: row)
             }
             Text("Average per logged day of each type up to yesterday, against that type's calorie target. Paused days and days marked incomplete are left out.")
                 .font(.footnote)
@@ -60,7 +59,6 @@ struct ProgressTypeAveragesCard: View {
 /// "🏋️ Gym · 12 days   2,410 / 2,500 kcal" and a bar.
 struct ProgressTypeAverageRow: View {
     let row: ProgressTypeAverage
-    let unit: EnergyUnit
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
@@ -77,7 +75,7 @@ struct ProgressTypeAverageRow: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
-        .accessibilityValue("\(Fmt.energy(row.averageIntake, unit: unit)) eaten on average, target \(Fmt.energy(row.averageTarget, unit: unit))")
+        .accessibilityValue("\(Fmt.energy(row.averageIntake)) eaten on average, target \(Fmt.energy(row.averageTarget))")
     }
 
     /// "🏋️ Gym · 12 days".
@@ -87,7 +85,7 @@ struct ProgressTypeAverageRow: View {
     }
 
     private var valueText: String {
-        Fmt.energy(row.averageIntake, unit: unit, showUnit: false) + " / " + Fmt.energy(row.averageTarget, unit: unit)
+        Fmt.energy(row.averageIntake, showUnit: false) + " / " + Fmt.energy(row.averageTarget)
     }
 
     /// On target (the day-adherence band), over, or under – the colours of the calories chart.

@@ -91,7 +91,7 @@ enum PlanEditorData {
         let settings = app.settings
         let plan = PlanEdits.applyingCalculated(targets, to: storedPlan(app), on: app.today,
                                                 weightKg: settings.bodyWeightKg ?? 0, fallback: settings.targets)
-        save(plan, app: app, message: "Phase targets: \(Fmt.energy(targets.energy, unit: app.energyUnit)) from today", symbol: "target")
+        save(plan, app: app, message: "Phase targets: \(Fmt.energy(targets.energy)) from today", symbol: "target")
     }
 
     /// The targets a day type or the baseline starts from when it gets its own.
@@ -292,22 +292,22 @@ enum PlanEditorData {
     }
 
     /// "2,400 kcal · 150 g P · 280 g C · 75 g F".
-    static func targetsLine(_ targets: DailyTargets, unit: EnergyUnit) -> String {
-        "\(Fmt.energy(targets.energy, unit: unit)) · \(Fmt.number(targets.protein)) g P · \(Fmt.number(targets.carbs)) g C · "
+    static func targetsLine(_ targets: DailyTargets) -> String {
+        "\(Fmt.energy(targets.energy)) · \(Fmt.number(targets.protein)) g P · \(Fmt.number(targets.carbs)) g C · "
             + "\(Fmt.number(targets.fat)) g F"
     }
 
     /// The day type's targets in the active phase on `day`, or how it gets them.
-    static func typeTargetsText(_ type: CoachPlan.DayType, plan: CoachPlan, day: DayKey, unit: EnergyUnit) -> String {
+    static func typeTargetsText(_ type: CoachPlan.DayType, plan: CoachPlan, day: DayKey) -> String {
         guard let revision = plan.revision(on: day) else { return "No phase running" }
-        if let own = revision.byType[type.id] { return Fmt.energy(own.energy, unit: unit) }
-        if let baseline = revision.baseline { return "\(Fmt.energy(baseline.energy, unit: unit)) (baseline)" }
+        if let own = revision.byType[type.id] { return Fmt.energy(own.energy) }
+        if let baseline = revision.baseline { return "\(Fmt.energy(baseline.energy)) (baseline)" }
         return "Your daily targets"
     }
 
     /// The live line under the day types ("Week avg 2,486 kcal") and the plan's warnings: the
     /// planned week against the phase's baseline, and macros that don't add up to the calories.
-    static func weekLines(plan: CoachPlan, day: DayKey, unit: EnergyUnit) -> (line: String?, warnings: [String]) {
+    static func weekLines(plan: CoachPlan, day: DayKey) -> (line: String?, warnings: [String]) {
         guard let revision = plan.revision(on: day) else { return (nil, []) }
         var warnings: [String] = []
         if let warning = plan.weekAverageWarning(revision) { warnings.append(warning) }
@@ -319,7 +319,7 @@ enum PlanEditorData {
                 warnings.append("\(type.name): \(warning)")
             }
         }
-        let line = plan.plannedWeekAverage(revision).map { "Week avg \(Fmt.energy($0, unit: unit))" }
+        let line = plan.plannedWeekAverage(revision).map { "Week avg \(Fmt.energy($0))" }
         return (line, warnings)
     }
 
