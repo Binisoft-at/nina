@@ -58,7 +58,9 @@ itself stays in your training app.
   sorted for the meal you're logging ("Mostly at breakfast" first), favourites, saved meals, quick
   calories, barcode scan (Open Food Facts).
 - **Gestures everywhere** – swipe right to log again or confirm, left to delete (with Undo), drag
-  entries between meals, select many and move, copy or save them as a meal; ⌘Z and shake to undo.
+  entries between meals or onto a day of the week strip to move them there (on the Mac ⌥ copies),
+  or into another app as a line like "Banana · 105 kcal"; drop a picture on a photo pose to add a
+  progress photo; select many and move, copy or save them as a meal; ⌘Z and shake to undo.
 - **Foods, your way** – group by category, brand, tag or letter; sort by most logged, recent,
   calories or protein per calorie; filter by category, "high protein", "high fiber", "light",
   "low sugar" and your own tags. Customise any built-in food with your label's values.
@@ -112,12 +114,14 @@ Progress → Body), Search and Recently Deleted. Nina opens on the page you used
 - **Window → Nina** ⌘0 brings the main window back, also after closing it. **Help → Nina Tour**.
 - Commands that open a sheet are off while one is open, so a shortcut never replaces a half-filled
   editor. While the tour is open, they act on its practice day.
-- **Settings** (⌘,) has two tabs: General (Goals, meals, reminders, Thalia, appearance, menu bar,
-  iCloud & data, Import & Export) and My Plan.
+- **Settings** (⌘,) has a tab for each topic: General (food names, day start, water glass,
+  appearance, menu bar, help), Goals, My Plan, Meals, Reminders, Data (iCloud & data, Import &
+  Export, Recently Deleted, Hidden Foods, Thalia, App Log – each opens as a sheet) and About
+  (version, food data and licences). It opens on the tab you used last.
 - **Menu bar**: the fork-and-knife icon with the calories left today next to it. Its menu shows
   calories left (or over), protein and water against your targets, and has **Add a Glass of
   Water**, **Log Food…**, **Weigh In…**, **Open Nina** and **Settings…**. Log Food and Weigh In
-  bring Nina's window forward with the sheet; a sheet that is already open stays. Settings →
+  bring Nina's window forward with the sheet; a sheet that is already open stays. Settings (⌘,) →
   General → Menu Bar turns it off, or just the number next to the icon (this Mac only).
 - **Photo lock**: with Lock Photos on, a quick look at another app doesn't ask again – the photos
   lock after five minutes away from Nina, and at once when the screen locks or the Mac sleeps.

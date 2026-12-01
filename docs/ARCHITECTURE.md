@@ -116,7 +116,10 @@ App/Sources            iOS + macOS app (targets Nina and NinaMac, one source tre
                        item, an AppKit NSStatusItem – a SwiftUI MenuBarExtra scene kept the main
                        window from opening at launch: today's numbers, water, Log Food…, Weigh
                        In…, Open Nina, Settings…, its Settings switch)
-  Today                the diary day: week strip, summary ring, meals, entries, water, editors
+  Today                the diary day: week strip, summary ring, meals, entries, water, editors;
+                       TodayEntryDrag (dragged entries: a private exported type
+                       `<bundle id>.diary-entry`, declared in both Info.plists, plus a text line;
+                       drops on a week-strip day move like Move to Day…, ⌥ copies on the Mac)
   Add                  search & quick add, portion picker, quick calories, barcode lookup
   Foods                library (group/sort/filter), detail with nutrition label, editor
   Recipes, Plan        meals & recipes, routines and the week plan
@@ -127,15 +130,19 @@ App/Sources            iOS + macOS app (targets Nina and NinaMac, one source tre
                        body fat); ProgressHome and BodyPage*/BodyDetails (Progress → Body);
                        CheckInSheet*; PhaseSheets* (phase and review); PlanEditor* (My Plan);
                        BodyPhotos* (progress photos: card, camera, session, compare, viewer, lock,
-                       store helpers, demo); HealthBodyPage/HealthBodyViews (Health on the body
-                       page, the workout hint under Today's chip, the height hint)
+                       store helpers, demo; BodyPhotosDrop: images dropped on poses go through
+                       the Choose Photo path); HealthBodyPage/HealthBodyViews (Health on the body
+                       page, the workout hint under Today's chip, the height hint); TodayCoachSync
+                       (the card for a check-in change that didn't stick)
   Settings, Import     goals, meals, Health (incl. the Body switches), reminders (incl. Coach),
-                       data; ImportView (Import & Export: back up & restore, prompts, paste, drop,
+                       data; SettingsMacTabs (the Mac Settings window's tabs and sheets;
+                       SettingsView shares its Diary, Help and About sections); ImportView (Import & Export: back up & restore, prompts, paste, drop,
                        previews, export menus), ImportPreview (reading and planning off the main
                        thread, ImportApply writes only what changed, the Undo states),
                        ImportBackup (the backup and restore sections, reading a backup folder),
                        ImportAutoBackup (the weekly backup: background writer, folder bookmark,
-                       retention, its section),
+                       retention, its section), ImportAutoBackupList (this device's automatic
+                       backups: Restore…, Show in Files/Finder; nothing in it deletes),
                        ImportTransfer (export texts with a byte order mark, share and drop types),
                        ImportHistory (the history preview lines and the menu of All measurements)
   Services             Apple Health (HealthService; HealthService+Body reads body fat, lean mass,
@@ -177,6 +184,13 @@ Widgets/Sources        widgets (iPhone) and complications (watch) from one sourc
   from the window; the ledger remembers them. Weight samples carry the sync identifier
   `nina.weight.<uuid>` + version, so two devices or passes never write one twice. Every weight write
   asks `HealthWeightSync.writes` first: weigh-ins whose note has the `#import` tag are never written.
+- **Scale weigh-ins in the background** (iPhone and iPad, `HealthBackgroundDelivery` in
+  HealthService+Background): with Weight on, an `HKObserverQuery` on body mass with
+  `enableBackgroundDelivery(.immediate)` (entitlement `com.apple.developer.healthkit.background-delivery`)
+  is registered at every launch. A new weigh-in in Health wakes Nina; it reads Health live (in
+  memory only), refreshes, and so publishes the widget and coach snapshots and the watch relay,
+  then calls HealthKit's completion handler. While the iPhone is locked the read waits for the
+  unlock. Nothing is stored.
 - **Apple Health body data** (iPhone and iPad, `HealthBodyReader` in HealthService+Body): body fat,
   lean mass, waist, height and today's workouts are read live when their switch is on and kept in
   memory. They become series of their own (`HealthBody`), never merged into Nina's records or the
@@ -340,5 +354,9 @@ them when it opens there.
 | Weigh-ins from other devices to Health | The iPhone writes them on its sync, imported ones never | One device writes, so nothing reaches Health twice; history may already be in Health from the scale |
 | Backup | A folder (manifest, JSON Lines, JPEG files) made by hand; restore adds only what is missing | iCloud sync isn't a backup (a deletion reaches every device); a folder needs no new file type, photos stay files instead of base64, and nothing is overwritten |
 | Weekly backup | The same folder once a week, the last 4 kept, a device-only switch (on on iPhone) | A copy that doesn't depend on remembering; Files shows it without a new file type |
+| Cleared day marks | A clear (Back to Schedule, a check opened again, Log Is Complete) stays the newest decision while it is in the trash; before the 30-day purge, the daily sweep moves the live marks it hides into the trash with the clear's time | Reads never write; the day stays cleared after the purge, a newer mark from any device still wins, and the store doesn't grow |
+| Plan written by two devices at once | The plan stays one JSON (last save wins); Today notices a check-in change that is missing an hour later and offers Apply Again | No schema change; nothing changes the plan without a tap |
+| Weigh-ins in the background | HealthKit background delivery for body mass on iPhone and iPad | The widget and the watch show a scale weigh-in without opening Nina; values stay in memory |
+| Backups list | Restore and Show only; no Delete in the list | Nina keeps the last 4 itself; every destructive action in Nina has an Undo, a deleted folder wouldn't |
 | Energy unit | kcal only; the profile's old `energyUnit` field stays (ignored), an `energy_unit` row in an older settings file is read and left out | The owner's choice ("immer kcal"); old data and files still read |
 | Health on the watch | The iPhone hands its Health-based numbers to the watch over WatchConnectivity, kept in the watch's UserDefaults | Health data never goes through iCloud (5.1.3(ii)); the watch shows the same numbers as the iPhone |
