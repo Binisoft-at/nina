@@ -205,41 +205,6 @@ final class ImportAutoBackup {
         }
     }
 
-    /// "Delete…" in the list, after the person confirmed: the backup's folder is removed for good
-    /// and leaves the list. A folder of that name that isn't this backup any more (saved by hand
-    /// later) stays where it is; the list only forgets it.
-    func delete(_ item: BackupListItem, app: AppModel) {
-        guard !isRunning else {
-            app.toasts.show("A backup is being saved – try again in a moment", symbol: "externaldrive")
-            return
-        }
-        let backup = item.backup
-        let folder = state.folder
-        Task { @MainActor [weak self] in
-            let outcome = await Task.detached(priority: .userInitiated) {
-                ImportAutoBackupScan.delete(backup, folder: folder)
-            }.value
-            guard let self else { return }
-            switch outcome {
-            case .deleted:
-                AppLog.info("Automatic backup deleted from the list", category: "backup")
-                app.toasts.show("Backup deleted", symbol: "trash")
-            case .gone:
-                app.toasts.show("That backup was already gone", symbol: "externaldrive")
-            case .notThisBackup:
-                app.toasts.show("That folder isn't this backup any more, so it stays", symbol: "externaldrive")
-            case .failed:
-                app.toasts.show("The backup couldn't be deleted – delete it in \(ImportAutoBackupScan.fileApp)",
-                                symbol: "exclamationmark.triangle.fill")
-                self.reloadList(force: true)
-                return
-            }
-            self.state.removed(backup)
-            self.save()
-            self.reloadList(force: true)
-        }
-    }
-
     /// "Remove from List" for a backup that is gone (or whose folder can't be opened): nothing is
     /// deleted; Undo puts it back on the list.
     func removeFromList(_ item: BackupListItem, app: AppModel) {

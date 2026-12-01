@@ -96,8 +96,8 @@ device and isn't synced.
     below: only what is missing is added, and one Undo takes it back.
   - **Show in Files** (Mac: **Show in Finder**) opens its folder. If Files can't jump there (a
     folder of another app), a message says where to find it.
-  - **Delete…** asks first, then removes that backup folder for good. Deleting the latest one
-    makes the next weekly backup come sooner (a few hours at the earliest).
+  - Nina keeps the last 4 by itself. To delete one sooner, delete its folder in Files (Mac: the
+    Finder).
   - A backup you deleted in Files or the Finder says "Not in … any more"; **Remove from List**
     takes it off (with Undo). Nothing is deleted then.
 

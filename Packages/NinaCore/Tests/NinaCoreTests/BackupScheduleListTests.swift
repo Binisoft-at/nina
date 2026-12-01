@@ -86,30 +86,6 @@ struct BackupScheduleListTests {
         #expect(BackupSchedule.placeTitle(of: "/Volumes/USB/Nina", in: state, ownFolderTitle: own) == "USB → Nina")
     }
 
-    @Test func deleteOnlyTheBackupItself() {
-        let backup = made("Nina Backup 2030-01-07", day: 0)
-        let same = NinaBackup.encode(NinaBackup.Manifest(app: "Nina", appVersion: "1.2.0", created: at(0), device: "iPhone",
-                                                         counts: ["Food": 100], photos: 0))
-        let later = NinaBackup.encode(NinaBackup.Manifest(app: "Nina", appVersion: "1.2.0", created: at(0, hours: 3), device: "iPhone",
-                                                          counts: ["Food": 100], photos: 0))
-        let files = ["manifest.json", "records.jsonl", "photos"]
-        #expect(BackupSchedule.mayDelete(backup, manifestData: same, folderNames: files))
-        // Saved by hand later under that name, or not a backup: it stays.
-        #expect(!BackupSchedule.mayDelete(backup, manifestData: later, folderNames: files))
-        #expect(!BackupSchedule.mayDelete(backup, manifestData: Data("holiday photos".utf8), folderNames: files))
-        // The manifest isn't downloaded yet: a folder that lists one is a backup.
-        #expect(BackupSchedule.mayDelete(backup, manifestData: nil, folderNames: [".manifest.json.icloud", ".records.jsonl.icloud"]))
-        // No manifest at all: not a Nina backup.
-        #expect(!BackupSchedule.mayDelete(backup, manifestData: nil, folderNames: ["holiday.jpg"]))
-        #expect(!BackupSchedule.mayDelete(backup, manifestData: nil, folderNames: []))
-        // Never anything outside the backups place.
-        for name in ["", ".", "..", "../Documents", "Nina/Backup", "/"] {
-            #expect(!BackupSchedule.isFolderName(name))
-            #expect(!BackupSchedule.mayDelete(made(name, day: 0), manifestData: same, folderNames: files))
-        }
-        #expect(BackupSchedule.isFolderName("Nina Backup 2030-01-07 (2)"))
-    }
-
     @Test func emptyList() {
         #expect(BackupSchedule.list(BackupAutoState(), scans: [:], ownFolderTitle: own).isEmpty)
     }

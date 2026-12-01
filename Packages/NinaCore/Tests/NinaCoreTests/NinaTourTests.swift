@@ -15,6 +15,7 @@ struct CoachTourTests {
     static let versionFourSteps = ["photos", "watchCoach", "healthBody", "history"]
     /// Version 5's only step (Thalia) moved to version 6 with its new texts.
     static let versionFiveSteps: [String] = []
+    static let versionSevenSteps = ["dragdrop", "backgroundWeighIns", "backupList"]
     static let versionSixSteps = ["recentsPerMeal", "planDayTypes", "watchHealth", "thalia", "backup", "autobackup",
                                   "siri", "coachWidget", "menubar"]
 
@@ -47,14 +48,14 @@ struct CoachTourTests {
         #expect(step.macBody != step.body)
         #expect(step.body.contains("morning weight"))
         #expect(step.body.contains("One switch for all your devices: Settings → Thalia → An Thalia liefern"))
-        #expect(step.macBody.contains("Settings (⌘,) → General → Thalia → An Thalia liefern"))
+        #expect(step.macBody.contains("Settings (⌘,) → Data → Thalia → An Thalia liefern"))
     }
 
     /// Version 6: Back Up Everything and Move to Day…; on the Mac also Search in the sidebar,
     /// ⌫ for the selected entries and ⌘C / ⌘V. Every version 6 step is read-only with its own
     /// Mac text.
     @Test func versionSixAddsBackupMoveAndFind() throws {
-        #expect(NinaTour.version == 6)
+        #expect(NinaTour.version >= 6)
         let ids = NinaTour.catalog.steps.filter { $0.since == 6 }.map(\.id)
         #expect(ids == Self.versionSixSteps)
         for step in NinaTour.catalog.steps where step.since == 6 {
@@ -72,6 +73,28 @@ struct CoachTourTests {
         #expect(step.macBody.contains("On Today, ⌫"))
         #expect(step.macBody.contains("⌘C"))
         #expect(step.macBody.contains("Move to Day…"))
+    }
+
+    /// Version 7: dragging entries to another day (and the Mac's Settings tabs), scale weigh-ins
+    /// reaching the widget and the watch in the background, and the list of automatic backups.
+    @Test func versionSevenAddsDragBackgroundWeighInsAndTheBackupList() throws {
+        #expect(NinaTour.version == 7)
+        let ids = NinaTour.catalog.steps.filter { $0.since == 7 }.map(\.id)
+        #expect(ids == Self.versionSevenSteps)
+        for step in NinaTour.catalog.steps where step.since == 7 {
+            #expect(step.goal.isManual, "\(step.id) is read-only: nothing on the practice page to tick it off")
+            #expect(step.macBody != step.body, "\(step.id) needs its own Mac text")
+            #expect(!step.macBody.isEmpty)
+        }
+        let byID = Dictionary(uniqueKeysWithValues: NinaTour.catalog.allSteps.map { ($0.id, $0) })
+        #expect(byID["dragdrop"]?.body.contains("week strip") == true)
+        #expect(byID["dragdrop"]?.macBody.contains("hold ⌥ to copy") == true)
+        #expect(byID["dragdrop"]?.macBody.contains("Settings (⌘,) now has a tab for each topic") == true)
+        #expect(byID["backgroundWeighIns"]?.body.contains("Settings → Apple Health → Weight") == true)
+        #expect(byID["backupList"]?.body.contains("Settings → Import & Export → Backups on This iPhone") == true)
+        #expect(byID["backupList"]?.macBody.contains("Settings (⌘,) → Data → Import & Export… → Backups on This Mac") == true)
+        #expect(byID["watchHealth"]?.body.contains("in the background") == true)
+        #expect(byID["autobackup"]?.macBody.contains("Settings (⌘,) → Data → Import & Export…") == true)
     }
 
     /// The round's new things, each where it really is.
@@ -115,32 +138,41 @@ struct CoachTourTests {
         let ids = NinaTour.catalog.steps(newerThan: 2).map(\.id)
         let newer: [String] = ["recentsPerMeal", "daytype", "plan-ahead", "planDayTypes", "checks", "protein", "weigh-in",
                                "measure", "progress", "checkin", "photos", "watchCoach", "watchHealth", "healthBody", "history",
-                               "thalia", "backup", "autobackup", "siri", "coachWidget", "menubar"]
+                               "thalia", "backup", "autobackup", "siri", "coachWidget", "menubar"] + Self.versionSevenSteps
         #expect(ids == ["whats-new"] + newer + ["finish"])
         let all: [String] = Self.coachSteps + Self.versionFourSteps + Self.versionFiveSteps + Self.versionSixSteps
+            + Self.versionSevenSteps
         #expect(Set(newer) == Set(all))
     }
 
     @Test func peopleWhoTookVersionThreeSeeTheVersionFourFiveAndSixSteps() {
         let ids = NinaTour.catalog.steps(newerThan: 3).map(\.id)
         let newer: [String] = ["recentsPerMeal", "planDayTypes", "photos", "watchCoach", "watchHealth", "healthBody", "history",
-                               "thalia", "backup", "autobackup", "siri", "coachWidget", "menubar"]
+                               "thalia", "backup", "autobackup", "siri", "coachWidget", "menubar"] + Self.versionSevenSteps
         #expect(ids == ["whats-new"] + newer + ["finish"])
-        let all: [String] = Self.versionFourSteps + Self.versionFiveSteps + Self.versionSixSteps
+        let all: [String] = Self.versionFourSteps + Self.versionFiveSteps + Self.versionSixSteps + Self.versionSevenSteps
         #expect(Set(newer) == Set(all))
     }
 
     @Test func peopleWhoTookVersionFourSeeTheVersionSixSteps() {
         let ids = NinaTour.catalog.steps(newerThan: 4).map(\.id)
-        #expect(ids == ["whats-new"] + Self.versionFiveSteps + Self.versionSixSteps + ["finish"])
+        let newer: [String] = Self.versionFiveSteps + Self.versionSixSteps + Self.versionSevenSteps
+        #expect(ids == ["whats-new"] + newer + ["finish"])
     }
 
     /// Version 5 is on TestFlight: those testers get the version 6 steps as "What's new" – Thalia
     /// again, with its new texts.
     @Test func peopleWhoTookVersionFiveSeeTheVersionSixSteps() {
         let ids = NinaTour.catalog.steps(newerThan: 5).map(\.id)
-        #expect(ids == ["whats-new"] + Self.versionSixSteps + ["finish"])
-        #expect(NinaTour.catalog.steps(newerThan: 6).isEmpty)
+        let newer: [String] = Self.versionSixSteps + Self.versionSevenSteps
+        #expect(ids == ["whats-new"] + newer + ["finish"])
+    }
+
+    /// Build 22 (version 6) is on TestFlight: those testers get just the version 7 steps.
+    @Test func peopleWhoTookVersionSixSeeTheVersionSevenSteps() {
+        let ids = NinaTour.catalog.steps(newerThan: 6).map(\.id)
+        #expect(ids == ["whats-new"] + Self.versionSevenSteps + ["finish"])
+        #expect(NinaTour.catalog.steps(newerThan: 7).isEmpty)
     }
 
     @Test func firstRunHasEverythingInOrder() {
@@ -234,7 +266,7 @@ struct CoachTourTests {
         #expect(byID["photos"]?.body.contains("Progress → Body → Photos") == true)
         #expect(byID["photos"]?.macBody.contains("Body → Photos → Add Photos") == true)
         // The Mac Settings window: Goals and My Plan as they are named there; Apple Health is iPhone only.
-        #expect(byID["everywhere"]?.macBody.contains("Settings (⌘,) has Goals, My Plan") == true)
+        #expect(byID["everywhere"]?.macBody.contains("Settings (⌘,) has a tab for each topic: General, Goals, My Plan") == true)
         #expect(byID["everywhere"]?.macBody.contains("Apple Health") == false)
     }
 

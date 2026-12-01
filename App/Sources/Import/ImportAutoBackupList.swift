@@ -8,8 +8,9 @@ import AppKit
 // Import & Export → Automatic Backup → Backups on This iPhone: every automatic backup this device
 // made that it still knows about, newest first, with its date, size and folder. Each one has
 // Restore… (ImportView's restore preview and flow on that folder: adds only what is missing, one
-// Undo), Show in Files / Show in Finder and Delete… (with a confirmation – it is a folder, gone for
-// good). One that is gone shows so and can be taken off the list. The order and the words for
+// Undo) and Show in Files / Show in Finder. Nothing here deletes a backup: the weekly run keeps the
+// last 4, and the folders can be deleted in Files or the Finder. One that is gone shows so and can
+// be taken off the list. The order and the words for
 // places are in NinaCore (`BackupSchedule.list`); this file looks into the folders, off the main
 // thread, and opens a chosen folder through its security-scoped bookmark only while it is needed.
 
@@ -41,18 +42,6 @@ final class ImportFolderAccess {
 
 /// Looking into the backup folders – off the main thread.
 enum ImportAutoBackupScan {
-    enum DeleteOutcome: Sendable {
-        /// The folder is gone now.
-        case deleted
-        /// It was gone already.
-        case gone
-        /// A folder of that name holds another backup now (saved by hand later), or isn't a
-        /// backup at all: it stays.
-        case notThisBackup
-        /// The place couldn't be opened or the folder couldn't be removed.
-        case failed
-    }
-
     /// Where the person deletes or finds the folders themselves.
     static var fileApp: String {
         #if os(macOS)
@@ -101,25 +90,6 @@ enum ImportAutoBackupScan {
             total += Int64(values.fileSize ?? 0)
         }
         return total
-    }
-
-    /// Removes an automatic backup's folder, right inside its place – only when it still holds that
-    /// backup (its manifest has the same time of writing, like the weekly clean-up checks; one
-    /// that isn't downloaded yet must at least have a manifest). Nothing else is ever removed.
-    static func delete(_ backup: BackupAutoState.Made, folder: BackupAutoState.Folder?) -> DeleteOutcome {
-        guard BackupSchedule.isFolderName(backup.name), let opened = open(place: backup.place, folder: folder) else { return .failed }
-        defer { opened.stop() }
-        let url = opened.url.appendingPathComponent(backup.name, isDirectory: true)
-        guard ImportAutoBackupJob.isFolder(url) else {
-            // Listed but not downloaded (iCloud Drive's ".Name.icloud"): Files can delete it.
-            let names = (try? FileManager.default.contentsOfDirectory(atPath: opened.url.path(percentEncoded: false))) ?? []
-            return BackupSchedule.isListed(backup.name, in: names) ? .failed : .gone
-        }
-        let inside = (try? FileManager.default.contentsOfDirectory(atPath: url.path(percentEncoded: false))) ?? []
-        guard BackupSchedule.mayDelete(backup, manifestData: ImportAutoBackupJob.manifestData(in: url), folderNames: inside) else {
-            return .notThisBackup
-        }
-        return ImportAutoBackupJob.remove(url) ? .deleted : .failed
     }
 }
 
@@ -212,8 +182,8 @@ struct ImportAutoBackupList: View {
     static var infoTitle: String { "Backups on this \(device)" }
     static var info: String {
         "The weekly backups this \(device) saved, newest first, with their size and folder. Restore… adds only what Nina "
-            + "is missing from that backup, with one Undo. Delete… removes that backup folder for good. "
-            + "Backups you saved yourself aren't listed – use Restore from Backup… for those."
+            + "is missing from that backup, with one Undo. Nina keeps the last 4 by itself; to delete one, use "
+            + "\(ImportAutoBackupScan.fileApp). Backups you saved yourself aren't listed – use Restore from Backup… for those."
     }
 }
 
@@ -223,7 +193,6 @@ private struct ImportAutoBackupRow: View {
     @Environment(\.openURL) private var openURL
     let item: BackupListItem
     let onRestore: (@MainActor () -> Void)?
-    @State private var confirmDelete = false
 
     init(item: BackupListItem, onRestore: (@MainActor () -> Void)?) {
         self.item = item
@@ -239,12 +208,6 @@ private struct ImportAutoBackupRow: View {
             actions
         }
         .contextMenu { menuItems }
-        .confirmationDialog("Delete This Backup?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete Backup", role: .destructive) { auto.delete(item, app: app) }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text(deleteMessage)
-        }
     }
 
     private var label: some View {
@@ -283,8 +246,6 @@ private struct ImportAutoBackupRow: View {
                 Button("Restore…", systemImage: "clock.arrow.circlepath", action: onRestore)
             }
             Button(showTitle, systemImage: "magnifyingglass") { show() }
-            Button("Delete…", systemImage: "trash", role: .destructive) { confirmDelete = true }
-                .disabled(auto.isRunning)
         } else {
             Button("Remove from List", systemImage: "minus.circle") { auto.removeFromList(item, app: app) }
         }
@@ -306,10 +267,6 @@ private struct ImportAutoBackupRow: View {
         case .unknown:
             return "\(item.placeTitle) can't be opened right now"
         }
-    }
-
-    private var deleteMessage: String {
-        "The backup of \(date) is removed from \(item.placeTitle) for good. Your data in Nina stays as it is."
     }
 
     private var showTitle: String {
