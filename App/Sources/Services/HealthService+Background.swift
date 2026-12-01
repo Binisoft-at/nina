@@ -128,7 +128,30 @@ final class HealthBackgroundDelivery {
 
     private func startQuery() {
         let type = Self.bodyMass
-        let observer = HKObserverQuery(sampleType: type, predicate: nil) { _, completionHandler, error in
+        let observer = Self.observerQuery(type)
+        query = observer
+        startedAt = Date()
+        healthStore.execute(observer)
+        // Set before asking, so turning Weight off while the answer is on its way still turns it
+        // off with HealthKit (turning off what isn't on costs nothing).
+        UserDefaults.standard.set(true, forKey: Self.enabledKey)
+        healthStore.enableBackgroundDelivery(for: type, frequency: .immediate) { success, error in
+            let problem = error?.localizedDescription ?? "unknown error"
+            Task { @MainActor in
+                if success {
+                    AppLog.info("Health: background delivery of weigh-ins on", category: "health")
+                } else {
+                    AppLog.warning("Health: background delivery not enabled: \(problem)", category: "health")
+                }
+            }
+        }
+    }
+
+    /// The observer for body mass. HealthKit calls its handler on a queue of its own: it only
+    /// wraps the completion handler and hops to the main actor. Made outside the main actor, so
+    /// the handler is never taken for main-actor code.
+    nonisolated private static func observerQuery(_ type: HKQuantityType) -> HKObserverQuery {
+        HKObserverQuery(sampleType: type, predicate: nil) { _, completionHandler, error in
             let done = HealthDeliveryDone(completionHandler)
             let problem = error?.localizedDescription
             Task { @MainActor in
@@ -137,20 +160,6 @@ final class HealthBackgroundDelivery {
                     return
                 }
                 delivery.delivered(done, problem: problem)
-            }
-        }
-        query = observer
-        startedAt = Date()
-        healthStore.execute(observer)
-        healthStore.enableBackgroundDelivery(for: type, frequency: .immediate) { success, error in
-            let problem = error?.localizedDescription ?? "unknown error"
-            Task { @MainActor in
-                if success {
-                    UserDefaults.standard.set(true, forKey: HealthBackgroundDelivery.enabledKey)
-                    AppLog.info("Health: background delivery of weigh-ins on", category: "health")
-                } else {
-                    AppLog.warning("Health: background delivery not enabled: \(problem)", category: "health")
-                }
             }
         }
     }
@@ -217,7 +226,8 @@ final class HealthBackgroundDelivery {
         running = Task { @MainActor [weak self] in
             guard let self else { return }
             let time = HealthDeliveryTime()
-            time.begin()
+            // iOS ends the background time before the read is done: HealthKit hears back first.
+            time.begin { [weak self] in self?.finishDeliveries() }
             repeat {
                 self.again = false
                 let changed = await self.readWeighIns()
@@ -225,12 +235,17 @@ final class HealthBackgroundDelivery {
                     try? await Task.sleep(for: .seconds(Self.publishSeconds))
                 }
             } while self.again
-            let done = self.waiting
-            self.waiting = []
-            for handler in done { handler() }
+            self.finishDeliveries()
             time.end()
             self.running = nil
         }
+    }
+
+    /// Calls HealthKit's completion handlers of the deliveries waiting for the read.
+    private func finishDeliveries() {
+        let done = waiting
+        waiting = []
+        for handler in done { handler() }
     }
 
     /// Reads Health again (live, kept in memory only) and refreshes when the weigh-ins or today's
@@ -254,16 +269,22 @@ final class HealthBackgroundDelivery {
 }
 
 #if os(iOS)
-/// HealthKit's completion handler of one delivery, handed to the main actor.
+/// HealthKit's completion handler of one delivery, handed to the main actor. Calls it once: a
+/// second call does nothing.
 private final class HealthDeliveryDone: @unchecked Sendable {
-    private let handler: () -> Void
+    private let lock = NSLock()
+    private var handler: (() -> Void)?
 
     init(_ handler: @escaping () -> Void) {
         self.handler = handler
     }
 
     func callAsFunction() {
-        handler()
+        lock.lock()
+        let handler = self.handler
+        self.handler = nil
+        lock.unlock()
+        handler?()
     }
 }
 
@@ -271,14 +292,25 @@ private final class HealthDeliveryDone: @unchecked Sendable {
 @MainActor
 private final class HealthDeliveryTime {
     private var identifier: UIBackgroundTaskIdentifier = .invalid
+    /// Called when iOS ends the time before `end()`.
+    private var expired: (() -> Void)?
 
-    func begin() {
+    func begin(expired: @escaping () -> Void) {
+        self.expired = expired
         identifier = UIApplication.shared.beginBackgroundTask(withName: "Nina Health") { [weak self] in
-            MainActor.assumeIsolated { self?.end() }
+            MainActor.assumeIsolated { self?.expire() }
         }
     }
 
+    private func expire() {
+        let expired = self.expired
+        self.expired = nil
+        expired?()
+        end()
+    }
+
     func end() {
+        expired = nil
         guard identifier != .invalid else { return }
         UIApplication.shared.endBackgroundTask(identifier)
         identifier = .invalid

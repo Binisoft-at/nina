@@ -227,7 +227,7 @@ final class ImportAutoBackup {
             case .gone:
                 app.toasts.show("That backup was already gone", symbol: "externaldrive")
             case .notThisBackup:
-                app.toasts.show("That folder holds another backup now, so it stays", symbol: "externaldrive")
+                app.toasts.show("That folder isn't this backup any more, so it stays", symbol: "externaldrive")
             case .failed:
                 app.toasts.show("The backup couldn't be deleted – delete it in \(ImportAutoBackupScan.fileApp)",
                                 symbol: "exclamationmark.triangle.fill")
