@@ -32,9 +32,8 @@ enum Persistence {
     @MainActor
     static let shared: ModelStore.Opened = openStore()
 
-    /// Opens the store; its main context's saves carry this launch's author from then on, so the
-    /// store's change notifications for them are told apart from changes made elsewhere
-    /// (`RemoteChanges`, `.ninaRemoteChange`).
+    /// Opens the store and passes its change notifications on as `.ninaRemoteChange`
+    /// (`RemoteChanges`: without this app's own saves only where this device turned that on).
     @MainActor
     private static func openStore() -> ModelStore.Opened {
         let opened = ModelStore.open(
@@ -43,7 +42,12 @@ enum Persistence {
             initializeCloudKitSchema: isDebugBuild,
             seedDemo: DemoData.seed
         )
-        RemoteChanges.shared.start(container: opened.container)
+        let onDisk: Bool
+        switch opened.mode {
+        case .iCloud, .local: onDisk = true
+        case .memory, .demo: onDisk = false
+        }
+        RemoteChanges.shared.start(container: opened.container, readsHistory: onDisk)
         return opened
     }
 

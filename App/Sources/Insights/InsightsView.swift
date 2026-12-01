@@ -71,7 +71,13 @@ struct InsightData {
     static func load(app: AppModel, range: InsightRange) async -> InsightData {
         let today = app.today
         let start = today.adding(days: -(range.rawValue - 1))
-        let period = await readPeriod(container: app.container, from: start, through: today)
+        let period: PeriodReading
+        if app.isSandbox || app.launch.isDemo {
+            // In-memory stores (the demo, the tour's practice page): read on the main context.
+            period = readPeriod(context: app.container.mainContext, from: start, through: today)
+        } else {
+            period = await readPeriod(container: app.container, from: start, through: today)
+        }
         let store = app.store
         let settings = app.settings
         let waterByDay = period.waterByDay
@@ -136,31 +142,35 @@ struct InsightData {
     /// as the store's, handing back only plain values. Saves reach Insights after they are
     /// written (`dataVersion`), so a context of its own sees them.
     static func readPeriod(container: ModelContainer, from start: DayKey, through end: DayKey) async -> PeriodReading {
+        let read = Task.detached(priority: .userInitiated) { () -> PeriodReading in
+            InsightData.readPeriod(context: ModelContext(container), from: start, through: end)
+        }
+        return await read.value
+    }
+
+    /// The period's entries, water and streak days from `context`, used only where it is called.
+    static func readPeriod(context: ModelContext, from start: DayKey, through end: DayKey) -> PeriodReading {
         let first = start.rawValue, last = end.rawValue
         let streakFirst = end.adding(days: -400).rawValue
         let eaten = EntryStatus.eaten.rawValue
-        let read = Task.detached(priority: .userInitiated) { () -> PeriodReading in
-            let context = ModelContext(container)
-            let entries = FetchDescriptor<LogEntry>(
-                predicate: #Predicate<LogEntry> { $0.day >= first && $0.day <= last && $0.deletedAt == nil },
-                sortBy: [SortDescriptor(\.day), SortDescriptor(\.time)]
-            )
-            let facts: [EntryFacts] = ((try? context.fetch(entries)) ?? []).map(\.facts)
-            let water = FetchDescriptor<WaterLog>(
-                predicate: #Predicate<WaterLog> { $0.day >= first && $0.day <= last && $0.deletedAt == nil }
-            )
-            var waterByDay: [String: Double] = [:]
-            for log in (try? context.fetch(water)) ?? [] {
-                waterByDay[log.day, default: 0] += log.amount
-            }
-            var streak = FetchDescriptor<LogEntry>(
-                predicate: #Predicate<LogEntry> { $0.day >= streakFirst && $0.day <= last && $0.deletedAt == nil && $0.status == eaten }
-            )
-            streak.propertiesToFetch = [\.day, \.time]
-            let days = Set(((try? context.fetch(streak)) ?? []).map(\.dayKey))
-            return PeriodReading(facts: facts, waterByDay: waterByDay, streakDays: days)
+        let entries = FetchDescriptor<LogEntry>(
+            predicate: #Predicate<LogEntry> { $0.day >= first && $0.day <= last && $0.deletedAt == nil },
+            sortBy: [SortDescriptor(\.day), SortDescriptor(\.time)]
+        )
+        let facts: [EntryFacts] = ((try? context.fetch(entries)) ?? []).map(\.facts)
+        let water = FetchDescriptor<WaterLog>(
+            predicate: #Predicate<WaterLog> { $0.day >= first && $0.day <= last && $0.deletedAt == nil }
+        )
+        var waterByDay: [String: Double] = [:]
+        for log in (try? context.fetch(water)) ?? [] {
+            waterByDay[log.day, default: 0] += log.amount
         }
-        return await read.value
+        var streak = FetchDescriptor<LogEntry>(
+            predicate: #Predicate<LogEntry> { $0.day >= streakFirst && $0.day <= last && $0.deletedAt == nil && $0.status == eaten }
+        )
+        streak.propertiesToFetch = [\.day, \.time]
+        let days = Set(((try? context.fetch(streak)) ?? []).map(\.dayKey))
+        return PeriodReading(facts: facts, waterByDay: waterByDay, streakDays: days)
     }
 
     /// Measured maintenance as the coach reads it: the morning weights (typed and live Apple

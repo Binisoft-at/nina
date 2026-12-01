@@ -90,8 +90,8 @@ final class WatchModel {
                 self?.scheduleRefresh(remote: false)
             }
         })
-        // Any save of this watch's main context (also one that didn't go through NinaStore): the
-        // store's own change notification for it no longer refreshes (`RemoteChanges`).
+        // Any save of this watch's main context (also one that didn't go through NinaStore), so a
+        // save refreshes even where the store's own notification for it is filtered (`RemoteChanges`).
         observers.append(NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: container.mainContext,
                                                                 queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -100,8 +100,7 @@ final class WatchModel {
             }
         })
         // Changes from the iPhone, iPad or Mac arriving through iCloud while the app runs: new
-        // targets, day types, plans, and the numbers for the face. Not this watch's own saves
-        // (`RemoteChanges`, SYNC-8).
+        // targets, day types, plans, and the numbers for the face (`RemoteChanges`, SYNC-8).
         observers.append(NotificationCenter.default.addObserver(forName: .ninaRemoteChange, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.scheduleRefresh(remote: true) }
         })
