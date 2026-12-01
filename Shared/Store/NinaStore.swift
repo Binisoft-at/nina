@@ -910,9 +910,15 @@ struct NinaStore {
         return items
     }
 
-    /// Saves, refreshes the widget snapshot (not for the tour's or the demo's in-memory stores)
-    /// and tells the app that data changed. A failed save says so (`ninaSaveFailed`, the app shows
-    /// it) instead of looking like a change.
+    /// Whether a save writes the widget snapshot itself. True on the watch, and on the iPhone
+    /// while the app is in the background (Siri, a notification button: the process may be
+    /// suspended right after). False while the iPhone app is in front – its refresh after the
+    /// burst of saves writes the snapshot once (`AppModel`) – and on the Mac, which has no widgets.
+    static var publishesWidgetOnSave = true
+
+    /// Saves, refreshes the widget snapshot (not for the tour's or the demo's in-memory stores;
+    /// see `publishesWidgetOnSave`) and tells the app that data changed. A failed save says so
+    /// (`ninaSaveFailed`, the app shows it) instead of looking like a change.
     func save() {
         do {
             try context.save()
@@ -921,7 +927,7 @@ struct NinaStore {
             NotificationCenter.default.post(name: .ninaSaveFailed, object: nil)
             return
         }
-        if !isInMemory {
+        if Self.publishesWidgetOnSave, !isInMemory {
             WidgetBridge.publish(todaySnapshot())
         }
         NotificationCenter.default.post(name: .ninaDataChanged, object: nil)
