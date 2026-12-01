@@ -380,8 +380,9 @@ struct MealSection: View {
                 }
                 .buttonStyle(.borderless)
                 .dropDestination(for: NinaEntryDrag.self) { drags, _ in
-                    moveDropped(drags)
-                    return true
+                    // False when nothing changes (already in this meal on this day): the drag springs back.
+                    let handled = app.todayDrop(drags, on: day, meal: slot.id)
+                    return handled
                 }
             }
         } header: {

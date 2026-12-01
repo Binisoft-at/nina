@@ -29,8 +29,9 @@ struct NinaEntryDrag: Codable, Transferable {
         text = "\(entry.displayName) · \(Fmt.energy(entry.energy, unit: unit))"
     }
 
-    /// The bundle identifier plus ".diary-entry", as the Info.plists declare it.
-    static let typeIdentifier = (Bundle.main.bundleIdentifier ?? "at.binisoft.\(AppInfo.name.lowercased())") + ".diary-entry"
+    /// The bundle identifier plus ".diary-entry", as the Info.plists declare it (identifiers live in
+    /// Config/Base.xcconfig only; an app always has a bundle identifier).
+    static let typeIdentifier = (Bundle.main.bundleIdentifier ?? AppInfo.name.lowercased()) + ".diary-entry"
 
     static var transferRepresentation: some TransferRepresentation {
         // The id stays inside Nina (other apps don't see this representation at all).
