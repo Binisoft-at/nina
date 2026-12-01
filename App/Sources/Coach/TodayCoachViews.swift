@@ -73,6 +73,12 @@ struct TodayCoachChip: View {
     let chip: CoachBoard.Chip
     let day: DayKey
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// At the accessibility text sizes the chip may wrap instead of pushing the card wider than
+    /// the screen.
+    private var wraps: Bool { dynamicTypeSize.isAccessibilitySize }
+
     var body: some View {
         Menu {
             TodayCoachDayTypeMenu(chip: chip, day: day)
@@ -82,7 +88,7 @@ struct TodayCoachChip: View {
         .menuStyle(.button)
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
-        .fixedSize()
+        .fixedSize(horizontal: !wraps, vertical: true)
         .accessibilityLabel(accessibilityText)
         .accessibilityHint("Choose the day type")
     }
@@ -101,7 +107,7 @@ struct TodayCoachChip: View {
     private var chipFace: some View {
         let face = HStack(spacing: 5) {
             Text(text)
-                .lineLimit(1)
+                .lineLimit(wraps ? 3 : 1)
             Image(systemName: "chevron.down")
                 .font(.caption2.weight(.bold))
         }
@@ -620,6 +626,7 @@ struct TodayCoachPhaseLineView: View {
     let line: TodayCoachPhaseLine
 
     @Environment(AppModel.self) private var app
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         HStack(spacing: 8) {
@@ -672,7 +679,7 @@ struct TodayCoachPhaseLineView: View {
             Text(line.title)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.primary)
-                .lineLimit(1)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
                 .minimumScaleFactor(0.85)
             if let progress = line.progress {
                 BodyPageCapsule(progress: progress)

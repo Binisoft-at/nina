@@ -79,13 +79,16 @@ struct DaySummaryCard: View {
                 Text(Fmt.energy(abs(remaining), showUnit: false))
                     .font(.system(.title, design: .rounded, weight: .bold).monospacedDigit())
                     .contentTransition(.numericText(value: remaining))
-                    .minimumScaleFactor(0.6)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
                 Text(remaining >= 0 ? "kcal left" : "kcal over")
                     .font(.caption)
                     .foregroundStyle(remaining >= 0 ? Color.secondary : Color.orange)
             }
             .padding(.horizontal, 18)
         }
+        // A fixed-size ring: larger text would no longer fit inside it.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .frame(width: 138, height: 138)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(Fmt.energy(abs(remaining))) \(remaining >= 0 ? "left" : "over")")

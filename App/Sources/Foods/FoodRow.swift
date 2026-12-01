@@ -45,6 +45,9 @@ struct FoodRow: View {
             VStack(alignment: .trailing, spacing: 1) {
                 Text(Fmt.energy(portionEnergy, showUnit: false))
                     .font(.subheadline.monospacedDigit())
+                    // A number never breaks over two lines; the name wraps instead.
+                    .lineLimit(1)
+                    .fixedSize()
                 // The portion gives way before the name does.
                 Text(portionLabel)
                     .font(.caption2)

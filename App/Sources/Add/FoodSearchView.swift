@@ -665,6 +665,8 @@ private struct QuickMatchRow: View {
                 Text(Fmt.energy(match.nutrients.energy))
                     .font(.subheadline.monospacedDigit())
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .fixedSize()
             }
         }
     }

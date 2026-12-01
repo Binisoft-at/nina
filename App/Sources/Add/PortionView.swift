@@ -235,6 +235,8 @@ struct NutritionLabel: View {
         }
         .font(.subheadline)
         .padding(.vertical, 4)
+        // A table of three columns: beyond this size its numbers no longer fit side by side.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
     private func row(_ title: String, _ value: Double?, _ portion: Double?, _ nutrient: Nutrient, indent: Bool) -> some View {
