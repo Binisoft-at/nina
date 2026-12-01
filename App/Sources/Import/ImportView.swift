@@ -323,7 +323,8 @@ struct ImportView: View {
                 kind = only.kind
             }
             // Settings first, then foods, so meals, recipes and the diary find the foods of the
-            // same answer.
+            // same answer. Right after launch the library's first build may still be running: wait for it.
+            await app.library.ready()
             var built: [ImportPreview] = []
             var foods = Set<String>()
             for part in parts.sorted(by: { order($0.kind) < order($1.kind) }) {

@@ -5,26 +5,34 @@ import BinisoftKit
 import NinaCore
 
 extension Notification.Name {
-    /// Posted on the main thread when the store got something from elsewhere – another device
-    /// through iCloud, another process – or when that can't be ruled out: `NSPersistentStoreRemoteChange`
-    /// without the ones this app's own saves cause (`RemoteChanges`). The app, the watch and the
-    /// iPhone's link to the watch refresh on this one.
+    /// Posted on the main thread for every `NSPersistentStoreRemoteChange` – an import from another
+    /// device through iCloud, CloudKit's bookkeeping, this app's own saves – except, on a device that
+    /// turned the filter on, the ones that were only this app's own saves (`RemoteChanges`). The
+    /// app, the watch and the iPhone's link to the watch refresh on this one.
     static let ninaRemoteChange = Notification.Name("at.binisoft.nina.remoteChange")
 }
 
 /// SYNC-8: the store posts `NSPersistentStoreRemoteChange` for every transaction written to it –
 /// this app's own saves too (and CloudKit's bookkeeping after an export), not only imports from
 /// the other devices. The app already refreshes after its own saves (`ninaDataChanged`,
-/// `ModelContext.didSave`), so each own save used to cost a second full refresh.
+/// `ModelContext.didSave`), so an own save can cost a second refresh.
 ///
-/// Every save of the main context carries this launch's author (`ModelContext.author`). On each
-/// notification the store's history is read off the main thread, after the newest transaction
-/// looked at last (SwiftData `fetchHistory`, a `DefaultHistoryToken` as the bookmark), and
-/// `.ninaRemoteChange` is posted unless all of it was this launch's own saves or CloudKit's
-/// bookkeeping. The rules (`StoreHistoryCheck`, tested in NinaCore) refresh whenever in doubt: the
-/// first notification of a launch, any other author, a history that can't be read or doesn't add
-/// up. Should reading the history ever end this app, the next launch of the same build doesn't read
-/// it again and passes every notification on, as before.
+/// Every store notification is passed on as `.ninaRemoteChange` – the one name the app, the watch
+/// and the iPhone's link to the watch listen to. The filter that leaves out the app's own saves is
+/// **off unless this device turns it on** (`filterKey`, device-only): it reads the store's history
+/// with SwiftData's `fetchHistory`, and that call ends the app instead of throwing when it can't
+/// map a change (reported for enums, Codable values and many-to-many relationships; untested here
+/// with CloudKit's own records and photos kept in external storage). It would run within seconds of
+/// every launch on every device, for a saving of one refresh after a save. So it stays off until it
+/// has run on a real device.
+///
+/// When on: every save of the main context carries this launch's author (`ModelContext.author`).
+/// On each notification the history after the newest transaction looked at last is read off the
+/// main thread (a `DefaultHistoryToken` as the bookmark), and `.ninaRemoteChange` is posted unless
+/// all of it was this launch's own saves or CloudKit's bookkeeping. The rules (`StoreHistoryCheck`,
+/// tested in NinaCore) refresh whenever in doubt: the first notification of a launch, any other
+/// author, a history that can't be read or doesn't add up. Should reading the history ever end the
+/// app, the next launch of the same build doesn't read it again and passes every notification on.
 @MainActor
 final class RemoteChanges {
     static let shared = RemoteChanges()
@@ -40,9 +48,15 @@ final class RemoteChanges {
     private var lookID = 0
     private var watchdog: Task<Void, Never>?
     private static let stuckAfter: Duration = .seconds(10)
-    /// Reading the history is off for this build (it was interrupted before: see `start`).
-    private var passesEverything = false
+    /// Every notification is passed on without reading the history: the filter is off on this
+    /// device (the default), the store isn't kept on disk, or a read was interrupted in this build.
+    private var passesEverything = true
 
+    /// Device-only switch for the filter (off when missing). To try it on a Mac, in Terminal:
+    /// `defaults write ~/Library/Containers/at.binisoft.nina/Data/Library/Preferences/at.binisoft.nina nina.history.filter -bool YES`,
+    /// then quit and open Nina; the App Log ("perf") lists each store change and the verdict.
+    /// In Xcode: the launch argument `-nina.history.filter YES`.
+    static let filterKey = "nina.history.filter"
     /// Device-only: the build that was reading the history when the app last ended mid-read.
     private static let interruptedKey = "nina.history.interruptedBuild"
     private static let readingKey = "nina.history.reading"
@@ -51,12 +65,13 @@ final class RemoteChanges {
         (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String) ?? "0"
     }
 
-    /// Gives the main context this launch's author and starts looking at the store's change
-    /// notifications. Once per process (`Persistence.shared`).
-    func start(container: ModelContainer) {
+    /// Starts passing the store's change notifications on (`.ninaRemoteChange`). Once per process
+    /// (`Persistence.shared`). `readsHistory`: the store is kept on disk (not the demo's or an
+    /// in-memory fallback) – only then may the filter run, and only when this device turned it on;
+    /// then the main context gets this launch's author.
+    func start(container: ModelContainer, readsHistory: Bool) {
         guard self.container == nil else { return }
         self.container = container
-        container.mainContext.author = StoreHistory.ownAuthor
         let defaults = UserDefaults.standard
         if defaults.bool(forKey: Self.readingKey) {
             // The last launch ended while it read the history: don't read it in this build again.
@@ -64,7 +79,12 @@ final class RemoteChanges {
             defaults.set(false, forKey: Self.readingKey)
             AppLog.warning("Store history read was interrupted; passing every store change on", category: "sync")
         }
-        passesEverything = defaults.string(forKey: Self.interruptedKey) == Self.build
+        let interrupted = defaults.string(forKey: Self.interruptedKey) == Self.build
+        passesEverything = !readsHistory || !defaults.bool(forKey: Self.filterKey) || interrupted
+        if !passesEverything {
+            container.mainContext.author = StoreHistory.ownAuthor
+            AppLog.info("Store change filter is on (this device)", category: "sync")
+        }
         observer = NotificationCenter.default.addObserver(forName: .NSPersistentStoreRemoteChange, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { RemoteChanges.shared.storeChanged() }
         }

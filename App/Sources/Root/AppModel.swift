@@ -134,8 +134,8 @@ final class AppModel {
             MainActor.assumeIsolated { self?.scheduleRefresh() }
         })
         guard !rebuildOnly else { return }
-        // CloudKit imports from other devices – not the store's notifications for this app's own
-        // saves, which the two observers here already cover (`RemoteChanges`, SYNC-8).
+        // CloudKit imports from other devices (`RemoteChanges`, SYNC-8: the store's notifications
+        // for this app's own saves too, unless this device turned the filter on).
         observers.append(center.addObserver(forName: .ninaRemoteChange, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.scheduleRefresh(remote: true) }
         })
@@ -161,13 +161,16 @@ final class AppModel {
             if remote, !self.isSandbox, !self.launch.isDemo {
                 self.store.removeDuplicatePlans(from: self.today, through: self.today.adding(days: 3))
             }
-            self.refresh(reason: remote ? "remote" : "local")
+            self.refresh(reason: remote ? "remote" : "local", libraryInBackground: true)
         }
     }
 
     /// Reads the settings again and refreshes the library, widgets, Apple Health and reminders.
-    /// Logs its reason and time (App Log, category "perf").
-    func refresh(reason: String = "app") {
+    /// Logs its reason and time (App Log, category "perf"). Called directly (an import between its
+    /// parts, a saved or hidden food, a restored backup), the library is current when it returns –
+    /// the next part of an import matches the foods the last one added. The refresh after a burst
+    /// of saves and the one at a new day build the search index off the main thread instead.
+    func refresh(reason: String = "app", libraryInBackground: Bool = false) {
         let started = Date()
         refreshPending = false
         let store = self.store
@@ -188,8 +191,12 @@ final class AppModel {
         }
         // A changed day start can make it another day.
         rollDay()
-        // Reads what changed now; the search index follows off the main thread (`library.version`).
-        library.rebuildInBackground(context: container.mainContext, language: settings.language)
+        if libraryInBackground {
+            // Reads what changed now; the search index follows off the main thread (`library.version`).
+            library.rebuildInBackground(context: container.mainContext, language: settings.language)
+        } else {
+            library.rebuild(context: container.mainContext, language: settings.language)
+        }
         dataVersion += 1
         lastRefresh = Date()
         defer { AppLog.debug("Refresh (\(reason)): \(Int(Date().timeIntervalSince(started) * 1000)) ms", category: "perf") }
@@ -272,7 +279,7 @@ final class AppModel {
     /// sleep, the Mac app coming to the front): a new day refreshes everything.
     func checkDay() {
         guard rollDay() else { return }
-        refresh(reason: "day")
+        refresh(reason: "day", libraryInBackground: true)
         // Today's active energy starts again with the new diary day: read it, so Today and the
         // widget add the new day's (the app was open at the day start; coming back reads it anyway).
         guard !isSandbox, !launch.isDemo, health.isAvailable else { return }
