@@ -1,5 +1,6 @@
 import Foundation
 import SwiftData
+import BinisoftKit
 import NinaCore
 
 // The coach & body data: body measurements, day marks (day types, daily checks, check-ins, phase
