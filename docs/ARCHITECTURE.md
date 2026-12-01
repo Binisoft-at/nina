@@ -167,6 +167,20 @@ Widgets/Sources        widgets (iPhone) and complications (watch) from one sourc
 - **Every mutation** goes through `NinaStore`; `save()` writes, refreshes the widget snapshot and
   posts `.ninaDataChanged`. `AppModel` coalesces those into one refresh: settings, food library,
   Health sync, notification schedule.
+- **Performance**: the food library reads the store on the main actor and builds the catalog
+  merge, A–Z order and search index off the main thread (NinaCore `LibraryBuild`,
+  `FoodLibrary.rebuildInBackground` for the launch and the refresh after a burst of saves;
+  `rebuild` stays synchronous for Siri, imports, the demo and the tour). While the iPhone app is in
+  front, the widget snapshot is written once per burst of saves by the refresh
+  (`NinaStore.publishesWidgetOnSave`); in the background every save writes it; the Mac writes none.
+  Health weigh-in readings are cached by their samples and the day start. Insights reads its
+  period in a context of its own off the main thread (the demo stays on the main context).
+- **Store notifications** (`RemoteChanges`, `.ninaRemoteChange`): the store posts
+  `NSPersistentStoreRemoteChange` for this app's own saves too. A filter that reads the SwiftData
+  history and passes on only changes from elsewhere (NinaCore `StoreHistoryCheck`, refreshing
+  whenever in doubt) is built but off by default, because `fetchHistory` can crash instead of
+  failing; the device-only flag `nina.history.filter` turns it on for a trial. Off, every
+  notification refreshes, as before.
 - **Entries copy their nutrients** when logged (totals of the amount), so editing or deleting a food
   never rewrites history; changing an entry's amount scales its totals.
 - **Catalog foods** live in the bundle, not in iCloud. Favouriting, tagging or correcting one creates
@@ -357,6 +371,7 @@ them when it opens there.
 | Cleared day marks | A clear (Back to Schedule, a check opened again, Log Is Complete) stays the newest decision while it is in the trash; before the 30-day purge, the daily sweep moves the live marks it hides into the trash with the clear's time | Reads never write; the day stays cleared after the purge, a newer mark from any device still wins, and the store doesn't grow |
 | Plan written by two devices at once | The plan stays one JSON (last save wins); Today notices a check-in change that is missing an hour later and offers Apply Again | No schema change; nothing changes the plan without a tap |
 | Weigh-ins in the background | HealthKit background delivery for body mass on iPhone and iPad | The widget and the watch show a scale weigh-in without opening Nina; values stay in memory |
+| Own saves coming back as store notifications | History filter built, off by default (`nina.history.filter`) | One or two extra refreshes per save cost less than a possible `fetchHistory` crash at every launch |
 | Backups list | Restore and Show only; no Delete in the list | Nina keeps the last 4 itself; every destructive action in Nina has an Undo, a deleted folder wouldn't |
 | Energy unit | kcal only; the profile's old `energyUnit` field stays (ignored), an `energy_unit` row in an older settings file is read and left out | The owner's choice ("immer kcal"); old data and files still read |
 | Health on the watch | The iPhone hands its Health-based numbers to the watch over WatchConnectivity, kept in the watch's UserDefaults | Health data never goes through iCloud (5.1.3(ii)); the watch shows the same numbers as the iPhone |
