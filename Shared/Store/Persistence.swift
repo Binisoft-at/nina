@@ -30,12 +30,22 @@ enum Persistence {
     /// One store per process – the app, its App Intents and widgets-triggered actions share it,
     /// so CloudKit mirroring never runs twice.
     @MainActor
-    static let shared: ModelStore.Opened = ModelStore.open(
-        name: AppInfo.name,
-        models: models,
-        initializeCloudKitSchema: isDebugBuild,
-        seedDemo: DemoData.seed
-    )
+    static let shared: ModelStore.Opened = openStore()
+
+    /// Opens the store; its main context's saves carry this launch's author from then on, so the
+    /// store's change notifications for them are told apart from changes made elsewhere
+    /// (`RemoteChanges`, `.ninaRemoteChange`).
+    @MainActor
+    private static func openStore() -> ModelStore.Opened {
+        let opened = ModelStore.open(
+            name: AppInfo.name,
+            models: models,
+            initializeCloudKitSchema: isDebugBuild,
+            seedDemo: DemoData.seed
+        )
+        RemoteChanges.shared.start(container: opened.container)
+        return opened
+    }
 
     /// The tour's practice day: in memory, seeded, never synced, gone when the tour closes.
     @MainActor

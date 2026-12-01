@@ -61,7 +61,13 @@ final class AppModel {
     /// A change from another device waits in the debounced refresh (a local save in between
     /// doesn't drop its plan clean-up).
     @ObservationIgnored private var pendingRemote = false
+    /// A refresh is waiting in the debounce (the widget snapshot of the saves before it isn't
+    /// written yet while the app is in front: `NinaStore.publishesWidgetOnSave`).
+    @ObservationIgnored private var refreshPending = false
     @ObservationIgnored private var lastRefresh: Date?
+    /// The Health weigh-ins as weight-signal readings, made once per new read of Apple Health
+    /// (`healthWeightReadings`), with the samples and the day start they were made from.
+    @ObservationIgnored private var readingsCache: (samples: [HealthWeightSample], dayStartHour: Int, readings: [WeightSignal.Reading])?
     /// Wakes the app at the next diary day start.
     @ObservationIgnored private var dayTask: Task<Void, Never>?
     @ObservationIgnored private var nextDayStart: Date?
@@ -94,10 +100,11 @@ final class AppModel {
             // The practice page and the screenshots need the library right away ("food" screen).
             library.rebuild(context: container.mainContext, language: settings.language)
         } else {
-            // After the first frame: Today doesn't need the food library.
+            // After the first frame: Today doesn't need the food library. The catalog is decoded
+            // and the search index built off the main thread.
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                self.library.rebuild(context: self.container.mainContext, language: self.settings.language)
+                self.library.rebuildInBackground(context: self.container.mainContext, language: self.settings.language)
             }
         }
         guard !isSandbox else {
@@ -105,6 +112,7 @@ final class AppModel {
             return
         }
         observeChanges(rebuildOnly: false)
+        observeAppState()
         observeDayChanges()
         thalia.start()
         applyLaunchOptions()
@@ -127,8 +135,9 @@ final class AppModel {
             MainActor.assumeIsolated { self?.scheduleRefresh() }
         })
         guard !rebuildOnly else { return }
-        // CloudKit imports from other devices.
-        observers.append(center.addObserver(forName: .NSPersistentStoreRemoteChange, object: nil, queue: .main) { [weak self] _ in
+        // CloudKit imports from other devices – not the store's notifications for this app's own
+        // saves, which the two observers here already cover (`RemoteChanges`, SYNC-8).
+        observers.append(center.addObserver(forName: .ninaRemoteChange, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.scheduleRefresh(remote: true) }
         })
         // Saves that don't go through NinaStore – ⌘Z and shake to undo work on the main context –
@@ -142,6 +151,7 @@ final class AppModel {
     /// from another device in the burst keeps its longer wait and its plan clean-up.
     func scheduleRefresh(remote: Bool = false) {
         if remote { pendingRemote = true }
+        refreshPending = true
         refreshTask?.cancel()
         let delay = pendingRemote ? 600 : 150
         refreshTask = Task { @MainActor [weak self] in
@@ -160,6 +170,7 @@ final class AppModel {
     /// Logs its reason and time (App Log, category "perf").
     func refresh(reason: String = "app") {
         let started = Date()
+        refreshPending = false
         let store = self.store
         // The plan, the day-type marks and the real body weight (typed and Health weigh-ins); the
         // weight signal built for it also plans the coach's reminders.
@@ -178,7 +189,8 @@ final class AppModel {
         }
         // A changed day start can make it another day.
         rollDay()
-        library.rebuild(context: container.mainContext, language: settings.language)
+        // Reads what changed now; the search index follows off the main thread (`library.version`).
+        library.rebuildInBackground(context: container.mainContext, language: settings.language)
         dataVersion += 1
         lastRefresh = Date()
         defer { AppLog.debug("Refresh (\(reason)): \(Int(Date().timeIntervalSince(started) * 1000)) ms", category: "perf") }
@@ -186,7 +198,12 @@ final class AppModel {
         // isn't saved (an empty in-memory fallback would empty the widget, reminders and Health).
         guard !isSandbox, !launch.isDemo, AppModel.keepsData(mode) else { return }
         CoachContext.latestHealthReadings = readings
+        #if os(iOS)
+        // Once per burst of saves while the app is in front (`NinaStore.publishesWidgetOnSave`),
+        // and after anything that didn't go through NinaStore: ⌘Z or shake to undo, an import
+        // from another device, a new day, a new read of Apple Health. The Mac has no widgets.
         WidgetBridge.publish(store.todaySnapshot())
+        #endif
         PhoneWatchLink.refreshed() // new Health weigh-ins reach the watch right after they are read
         CoachWidgetFeed.publish(app: self)
         health.scheduleSync(container: container)
@@ -198,6 +215,8 @@ final class AppModel {
     /// Coming back within half a minute on the same day doesn't refresh again.
     func becameActive() {
         guard !isSandbox, !launch.isDemo else { return }
+        // Apple Health is read again now: its weigh-ins are made into readings once more.
+        readingsCache = nil
         let newDay = rollDay()
         if !newDay, launchPlansDone { store.materializePlans(today: today) }
         thalia.becameActive()
@@ -218,6 +237,35 @@ final class AppModel {
         guard let lastRefresh else { return false }
         return Date().timeIntervalSince(lastRefresh) < 30
     }
+
+    /// iPhone: while the app is in front, a save leaves the widget snapshot to the refresh after
+    /// the burst (written once, `refresh`); in the background every save writes it at once, since
+    /// the app may be suspended right after. Mac: nothing reads the snapshot (no widgets).
+    private func observeAppState() {
+        guard !launch.isDemo, AppModel.keepsData(mode) else { return }
+        #if os(iOS)
+        let center = NotificationCenter.default
+        observers.append(center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { NinaStore.publishesWidgetOnSave = false }
+        })
+        observers.append(center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil,
+                                            queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.enteredBackground() }
+        })
+        #elseif os(macOS)
+        NinaStore.publishesWidgetOnSave = false
+        #endif
+    }
+
+    #if os(iOS)
+    /// Into the background: saves write the widget snapshot themselves again, and the one a
+    /// waiting refresh would write goes out now.
+    private func enteredBackground() {
+        NinaStore.publishesWidgetOnSave = true
+        guard refreshPending else { return }
+        WidgetBridge.publish(store.todaySnapshot())
+    }
+    #endif
 
     // MARK: The day
 
@@ -625,12 +673,21 @@ final class AppModel {
 
     // MARK: Coach and body
 
-    /// The weigh-ins read live from Apple Health as weight-signal readings (never stored).
+    /// The weigh-ins read live from Apple Health as weight-signal readings (never stored). Made
+    /// once per new read of Health (up to 2,000 samples) and day start, not on every access: the
+    /// cache goes when the samples change – whoever read them again – and when the app comes to
+    /// the front.
     var healthWeightReadings: [WeightSignal.Reading] {
+        let samples = health.weightSamples
         let dayStartHour = settings.dayStartHour
-        return health.weightSamples.map {
+        if let cache = readingsCache, cache.dayStartHour == dayStartHour, cache.samples == samples {
+            return cache.readings
+        }
+        let readings = samples.map {
             WeightSignal.Reading(time: $0.date, kilograms: $0.kilograms, source: .health, dayStartHour: dayStartHour)
         }
+        readingsCache = (samples: samples, dayStartHour: dayStartHour, readings: readings)
+        return readings
     }
 
     /// Shows a toast whose Undo puts back what a coach write changed (`store.undo`).

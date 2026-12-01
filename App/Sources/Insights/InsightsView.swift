@@ -64,16 +64,18 @@ struct InsightData {
     /// Today is logged (its bar shows in the "Today" style).
     var showsToday: Bool { points.contains { $0.isToday } }
 
+    /// The period's numbers. The entries (thousands on the Year page, each with its nutrients
+    /// decoded), the water and the streak's days are read off the main thread (`readPeriod`); the
+    /// rest is worked out here.
     @MainActor
-    static func load(app: AppModel, range: InsightRange) -> InsightData {
-        let store = app.store
-        let settings = app.settings
+    static func load(app: AppModel, range: InsightRange) async -> InsightData {
         let today = app.today
         let start = today.adding(days: -(range.rawValue - 1))
-        let entries = store.entries(from: start, through: today)
-        let water = store.water(from: start, through: today)
-        let waterByDay = Dictionary(grouping: water, by: \.day).mapValues { $0.map(\.amount).reduce(0, +) }
-        let facts = entries.map(\.facts)
+        let period = await readPeriod(container: app.container, from: start, through: today)
+        let store = app.store
+        let settings = app.settings
+        let waterByDay = period.waterByDay
+        let facts = period.facts
         let factsByDay = Dictionary(grouping: facts, by: \.day)
         let days = DayKey.range(start, through: today)
         let totals = days.map { DayTotals(day: $0, entries: factsByDay[$0] ?? [], water: waterByDay[$0.rawValue] ?? 0) }
@@ -90,7 +92,7 @@ struct InsightData {
         let points = totals.map { point(for: $0, today: today, settings: settings) }
         let signal = store.weightSignal(adding: app.healthWeightReadings, settings: settings)
         return InsightData(range: range, points: points, stats: stats, loggedDays: totals.filter(\.isLogged).count,
-                           streak: Insights.streaks(logged: streakDays(store: store, through: today), today: today),
+                           streak: Insights.streaks(logged: period.streakDays, today: today),
                            entries: facts.filter { $0.status == .eaten },
                            weight: WeightHeader(hasWeighIns: !signal.days.isEmpty || !signal.others.isEmpty,
                                                 average: signal.average(on: today).value, trend: signal.trend(on: today)),
@@ -119,18 +121,46 @@ struct InsightData {
                         verdict: verdict, logged: total.isLogged)
     }
 
-    /// The days with something eaten in the 400 days through `today` (the streak), read without
-    /// the entries' nutrients.
-    @MainActor
-    private static func streakDays(store: NinaStore, through today: DayKey) -> Set<DayKey> {
-        let first = today.adding(days: -400).rawValue, last = today.rawValue
+    /// What the page reads from the store, as plain values.
+    struct PeriodReading: Sendable {
+        /// The period's entries, oldest first (`NinaStore.entries(from:through:)`).
+        var facts: [EntryFacts]
+        /// Water per day (`NinaStore.water(from:through:)`), by the day's raw value.
+        var waterByDay: [String: Double]
+        /// The days with something eaten in the 400 days through the period's end (the streak),
+        /// read without the entries' nutrients.
+        var streakDays: Set<DayKey>
+    }
+
+    /// Reads the period in a context of its own, off the main thread (PERF-5): the same fetches
+    /// as the store's, handing back only plain values. Saves reach Insights after they are
+    /// written (`dataVersion`), so a context of its own sees them.
+    static func readPeriod(container: ModelContainer, from start: DayKey, through end: DayKey) async -> PeriodReading {
+        let first = start.rawValue, last = end.rawValue
+        let streakFirst = end.adding(days: -400).rawValue
         let eaten = EntryStatus.eaten.rawValue
-        var descriptor = FetchDescriptor<LogEntry>(
-            predicate: #Predicate<LogEntry> { $0.day >= first && $0.day <= last && $0.deletedAt == nil && $0.status == eaten }
-        )
-        descriptor.propertiesToFetch = [\.day, \.time]
-        let entries = (try? store.context.fetch(descriptor)) ?? []
-        return Set(entries.map(\.dayKey))
+        let read = Task.detached(priority: .userInitiated) { () -> PeriodReading in
+            let context = ModelContext(container)
+            let entries = FetchDescriptor<LogEntry>(
+                predicate: #Predicate<LogEntry> { $0.day >= first && $0.day <= last && $0.deletedAt == nil },
+                sortBy: [SortDescriptor(\.day), SortDescriptor(\.time)]
+            )
+            let facts: [EntryFacts] = ((try? context.fetch(entries)) ?? []).map(\.facts)
+            let water = FetchDescriptor<WaterLog>(
+                predicate: #Predicate<WaterLog> { $0.day >= first && $0.day <= last && $0.deletedAt == nil }
+            )
+            var waterByDay: [String: Double] = [:]
+            for log in (try? context.fetch(water)) ?? [] {
+                waterByDay[log.day, default: 0] += log.amount
+            }
+            var streak = FetchDescriptor<LogEntry>(
+                predicate: #Predicate<LogEntry> { $0.day >= streakFirst && $0.day <= last && $0.deletedAt == nil && $0.status == eaten }
+            )
+            streak.propertiesToFetch = [\.day, \.time]
+            let days = Set(((try? context.fetch(streak)) ?? []).map(\.dayKey))
+            return PeriodReading(facts: facts, waterByDay: waterByDay, streakDays: days)
+        }
+        return await read.value
     }
 
     /// Measured maintenance as the coach reads it: the morning weights (typed and live Apple
@@ -203,7 +233,10 @@ struct InsightsView: View {
             }
         }
         .task(id: loadKey) {
-            data = InsightData.load(app: app, range: range)
+            let loaded = await InsightData.load(app: app, range: range)
+            // A newer key (another change, another range) loads again.
+            guard !Task.isCancelled else { return }
+            data = loaded
         }
     }
 
