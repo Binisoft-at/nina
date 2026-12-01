@@ -313,8 +313,8 @@ extension NinaStore {
         return (try? context.fetch(descriptor)) ?? []
     }
 
-    /// Day marks of a kind, live and in the trash (the newest-wins readers drop the trashed ones
-    /// older than 30 days), oldest day first.
+    /// Day marks of a kind, live and in the trash (a clear counts as long as it is in the trash,
+    /// `DayMarks.newest`), oldest day first.
     func dayMarksIncludingCleared(_ kind: DayMarkKind, from start: DayKey? = nil, through end: DayKey? = nil) -> [DayMark] {
         let raw = kind.rawValue
         let first = start?.rawValue ?? "", last = end?.rawValue ?? "9999-12-31"
@@ -389,9 +389,8 @@ extension NinaStore {
         // The earlier versions are read only when a change looks missing.
         return CheckInEngine.missingApplied(plan: plan, checkIns: savedCheckIns(), today: today, now: now,
                                             planSavedAt: profile?.modifiedAt,
-                                            calendar: calendar) { (since: Date) -> [CheckInEngine.ReplacedPlan] in
-            planVersions().filter { $0.replacedAt >= since }
-                .map { CheckInEngine.ReplacedPlan(replacedAt: $0.replacedAt, encoded: $0.text) }
+                                            calendar: calendar) { () -> [CheckInEngine.ReplacedPlan] in
+            planVersions().map { CheckInEngine.ReplacedPlan(replacedAt: $0.replacedAt, encoded: $0.text) }
         }
     }
 
@@ -792,12 +791,21 @@ extension NinaStore {
 
     /// One live mark per day, kind and key: the newest is edited (`change`), other copies go to
     /// the trash; `remove` trashes them all. Day types keep one mark per day whatever its key.
+    /// A live mark that a newer clear hides (another device's older mark) already reads as
+    /// cleared: it goes to the trash with the clear's time, as the trash sweep would move it
+    /// (`DayMarks.hidden`), outside Undo, and is never the one edited – edited, the record would
+    /// race the sweep on another device, and Undo would bring its old value back.
     private func writeMark(_ kind: DayMarkKind, on day: DayKey, key: String, remove: Bool,
                            change: (DayMark) -> Void) -> CoachUndo {
         let now = Date()
         var undo = CoachUndo()
-        let marks = dayMarks(kind, on: day).filter { kind == .dayType || $0.key == key }
-            .sorted { $0.modifiedAt > $1.modifiedAt }
+        let group = dayMarksIncludingCleared(kind, from: day, through: day).filter { kind == .dayType || $0.key == key }
+        for item in DayMarks.hidden(group, group: { $0.newestWinsGroup }, modifiedAt: { $0.modifiedAt },
+                                    isTrashed: { $0.deletedAt != nil }) {
+            item.mark.deletedAt = now
+            item.mark.modifiedAt = item.clearedAt
+        }
+        let marks = group.filter { $0.deletedAt == nil }.sorted { $0.modifiedAt > $1.modifiedAt }
         let keep = remove ? nil : marks.first
         for mark in marks where mark !== keep {
             mark.deletedAt = now

@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreData
 import BinisoftKit
 import NinaCore
 
@@ -7,7 +8,9 @@ import NinaCore
 // says Applied. When that is certain (`CheckInEngine.missingApplied`, through
 // `NinaStore.missingCheckInChange`), Today shows a calm card: Apply Again adds the change from
 // tomorrow the way the check-in does, with an Undo toast; Dismiss hides it on this device. Nothing
-// changes the plan without a tap. The card sits under the coach card (DayView lists it).
+// changes the plan without a tap. Worked out with the rest of Today's coach parts
+// (`TodayCoachState.missingChange`, once per data change or clock tick); the card sits under the
+// coach card (DayView lists it).
 
 /// What the card shows and whether it was dismissed on this device.
 @MainActor
@@ -18,19 +21,16 @@ enum TodayCoachSync {
     /// Dismissals kept.
     nonisolated static let keptDismissals = 20
 
-    /// The last answer and the refresh key it belongs to (the card is worked out once per data
-    /// change or clock tick of Today, not on every redraw).
-    private static var memo: (key: String, change: CheckInEngine.MissingChange?)?
-
-    /// The missing change to show on `day`: only on today, not in the tour's practice diary.
-    static func change(app: AppModel, day: DayKey, refreshKey: String) -> CheckInEngine.MissingChange? {
-        let today = app.today
-        guard day == today, !app.isSandbox else { return nil }
-        let key = "\(refreshKey)|\(today.rawValue)"
-        if let memo, memo.key == key { return memo.change }
-        let change: CheckInEngine.MissingChange? = app.store.missingCheckInChange(today: today)
-        memo = (key: key, change: change)
-        return change
+    /// The missing change to show today (`NinaStore.missingCheckInChange`). Only with iCloud on
+    /// and once this launch has finished an import (`TodayCoachSyncImports`): a device still
+    /// importing (a new one, or the Mac after a week asleep) may have the check-in but not yet the
+    /// plan or its earlier versions. Never in the tour's practice diary or the demo (neither syncs).
+    static func change(app: AppModel, today: DayKey, now: Date = Date()) -> CheckInEngine.MissingChange? {
+        guard !app.isSandbox, app.mode.isSynced else { return nil }
+        let imports = TodayCoachSyncImports.shared
+        imports.start()
+        guard imports.hasImported else { return nil }
+        return app.store.missingCheckInChange(today: today, now: now)
     }
 
     nonisolated static func dismissals(_ stored: String) -> [String] {
@@ -58,7 +58,7 @@ enum TodayCoachSync {
     /// One line on what happened.
     nonisolated static func message(_ change: CheckInEngine.MissingChange) -> String {
         "You applied it at your check-in on \(CheckInSheetText.day(change.checkIn.day)), but another device saved your "
-            + "plan at the same time without it. Apply it again from tomorrow?"
+            + "plan around the same time without it. Apply it again from tomorrow?"
     }
 
     nonisolated static let infoTitle = "Why this shows"
@@ -71,23 +71,44 @@ enum TodayCoachSync {
     }
 }
 
+/// Whether this launch has finished an iCloud import (CloudKit mirroring events), for the card.
+/// Listening starts with Today's first load, before the launch's first import has finished; if it
+/// starts later, the card simply waits for the next import.
+@MainActor
+final class TodayCoachSyncImports {
+    static let shared = TodayCoachSyncImports()
+
+    private(set) var hasImported = false
+    private var observer: NSObjectProtocol?
+
+    /// Starts listening (once).
+    func start() {
+        guard observer == nil else { return }
+        observer = NotificationCenter.default.addObserver(forName: NSPersistentCloudKitContainer.eventChangedNotification,
+                                                          object: nil, queue: .main) { (note: Notification) in
+            guard let event = note.userInfo?[NSPersistentCloudKitContainer.eventNotificationUserInfoKey]
+                as? NSPersistentCloudKitContainer.Event,
+                  event.type == .import, event.endDate != nil, event.succeeded else { return }
+            MainActor.assumeIsolated {
+                TodayCoachSyncImports.shared.hasImported = true
+            }
+        }
+    }
+}
+
 /// The card's place in Today's list: a section when there is something to show, else nothing.
 struct TodayCoachSyncSection: View {
-    let day: DayKey
-    /// Today's coach refresh key (data version, day, clock tick): the card is worked out again
-    /// when it changes.
-    let refreshKey: String
+    /// Today's missing change (`TodayCoachState.missingChange`); nil shows nothing.
+    let change: CheckInEngine.MissingChange?
 
-    @Environment(AppModel.self) private var app
     @AppStorage(TodayCoachSync.dismissedKey) private var dismissed = ""
 
-    init(day: DayKey, refreshKey: String) {
-        self.day = day
-        self.refreshKey = refreshKey
+    init(change: CheckInEngine.MissingChange?) {
+        self.change = change
     }
 
     var body: some View {
-        if let change = shownChange {
+        if let change, !TodayCoachSync.isDismissed(change, in: dismissed) {
             Section {
                 TodayCoachSyncCard(change: change, dismissed: $dismissed)
                     .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
@@ -96,11 +117,6 @@ struct TodayCoachSyncSection: View {
             }
             .listSectionSeparator(.hidden)
         }
-    }
-
-    private var shownChange: CheckInEngine.MissingChange? {
-        guard let change = TodayCoachSync.change(app: app, day: day, refreshKey: refreshKey) else { return nil }
-        return TodayCoachSync.isDismissed(change, in: dismissed) ? nil : change
     }
 }
 
@@ -178,10 +194,13 @@ struct TodayCoachSyncCard: View {
     }
 
     /// The check-in's change from tomorrow on the plan as stored now; the toast's Undo puts the
-    /// plan back.
+    /// plan back. Asked again first: a second tap before Today has refreshed, or the plan with
+    /// the change arriving in the meantime, adds nothing.
     private func applyAgain() {
         let store = app.store
-        let tomorrow: DayKey = app.today.adding(days: 1, calendar: store.calendar)
+        let today: DayKey = app.today
+        guard store.missingCheckInChange(today: today)?.id == change.id else { return }
+        let tomorrow: DayKey = today.adding(days: 1, calendar: store.calendar)
         let weightKg: Double = app.settings.bodyWeightKg ?? 0
         let undo: CoachUndo = store.reapplyCheckInChange(change, from: tomorrow, weightKg: weightKg)
         app.showUndo(undo, "\(CheckInSheetText.signedKcal(change.delta)) a day from tomorrow", symbol: "checkmark.circle.fill")

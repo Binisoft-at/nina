@@ -23,6 +23,9 @@ struct TodayCoachState: Equatable, Sendable {
     var offersIncompleteLog = false
     /// The day is marked "incomplete log": check-ins and adherence leave it out.
     var isIncompleteLog = false
+    /// Today's "didn't stick" card: the latest check-in's change another device's plan save
+    /// replaced (`TodayCoachSync.change`); nil on other days and almost always.
+    var missingChange: CheckInEngine.MissingChange?
     /// False until the first load finished (the strip then appears without an animation).
     var isLoaded = false
 
@@ -64,6 +67,9 @@ struct TodayCoachState: Equatable, Sendable {
         if context.isSetUp, day <= today {
             state.offersIncompleteLog = true
             state.isIncompleteLog = app.store.hasDayEvent(TodayCoachEvent.incompleteLog, on: day)
+        }
+        if context.isSetUp, day == today {
+            state.missingChange = TodayCoachSync.change(app: app, today: today, now: now)
         }
         return state
     }
