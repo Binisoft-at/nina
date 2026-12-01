@@ -366,6 +366,35 @@ extension NinaStore {
         Set(dayMarks(.checkIn).map(\.key))
     }
 
+    /// Every saved check-in with the time its record was last saved, oldest first (the newest
+    /// mark per week, as `checkIns()`).
+    func savedCheckIns() -> [CheckInEngine.SavedCheckIn] {
+        var newest: [String: DayMark] = [:]
+        for mark in dayMarks(.checkIn) {
+            if let current = newest[mark.key], current.modifiedAt >= mark.modifiedAt { continue }
+            newest[mark.key] = mark
+        }
+        return newest.values.compactMap { mark -> CheckInEngine.SavedCheckIn? in
+            mark.checkInSnapshot.map { CheckInEngine.SavedCheckIn(snapshot: $0, savedAt: mark.modifiedAt) }
+        }.sorted { $0.snapshot.day < $1.snapshot.day }
+    }
+
+    /// The change of the latest check-in that is missing from the plan because another device
+    /// saved the plan at about the same time (`CheckInEngine.missingApplied`); nil when there is
+    /// none or it isn't certain. Reads only.
+    func missingCheckInChange(today: DayKey, now: Date = Date()) -> CheckInEngine.MissingChange? {
+        let profile = self.profile()
+        let plan = CoachPlan(encoded: profile?.coachPlan ?? "")
+        guard plan.isSetUp else { return nil }
+        // The earlier versions are read only when a change looks missing.
+        return CheckInEngine.missingApplied(plan: plan, checkIns: savedCheckIns(), today: today, now: now,
+                                            planSavedAt: profile?.modifiedAt,
+                                            calendar: calendar) { (since: Date) -> [CheckInEngine.ReplacedPlan] in
+            planVersions().filter { $0.replacedAt >= since }
+                .map { CheckInEngine.ReplacedPlan(replacedAt: $0.replacedAt, encoded: $0.text) }
+        }
+    }
+
     /// Live phase marks (decisions), of one phase or all, oldest first.
     func phaseMarks(_ phaseID: String? = nil) -> [DayMark] {
         guard let phaseID else { return dayMarks(.phase) }
@@ -657,15 +686,22 @@ extension NinaStore {
     @discardableResult
     func applyCheckIn(_ snapshot: CheckInSnapshot, delta: Double, from day: DayKey, weightKg: Double,
                       decision: CheckInDecision = .applied) -> CoachUndo {
-        let settings = self.settings
-        let plan = CheckInEngine.applying(delta, to: settings.plan, from: day, weightKg: weightKg, fallback: settings.targets)
-        // The mirror follows the revision just added (it starts tomorrow): nothing re-mirrors on
-        // the day it takes effect, and older builds would stay one step behind.
-        var undo = writePlan(plan, on: max(day, settings.today(calendar: calendar)), reason: "checkIn")
+        var undo = writeCheckInChange(delta, from: day, weightKg: weightKg)
         var decided = snapshot
         decided.decision = decision
         decided.deltaKcal = delta
         undo.merge(writeCheckIn(decided))
+        save()
+        return undo
+    }
+
+    /// "Apply Again" on Today's "didn't stick" card (`missingCheckInChange`): the check-in's change
+    /// moves the active phase from `day` on (tomorrow), exactly as Apply in the check-in does,
+    /// on the plan as stored now. The check-in record already says Applied and stays as it is.
+    /// Undo: `undo(result)` puts the plan back.
+    @discardableResult
+    func reapplyCheckInChange(_ missing: CheckInEngine.MissingChange, from day: DayKey, weightKg: Double) -> CoachUndo {
+        let undo = writeCheckInChange(missing.delta, from: day, weightKg: weightKg)
         save()
         return undo
     }
@@ -691,6 +727,16 @@ extension NinaStore {
     }
 
     // MARK: Helpers (no save)
+
+    /// A check-in's change on the plan as stored now: the active phase moves by `delta` kcal a day
+    /// from `day` on (`CheckInEngine.applying`), kept as an earlier version with reason "checkIn".
+    private func writeCheckInChange(_ delta: Double, from day: DayKey, weightKg: Double) -> CoachUndo {
+        let settings = self.settings
+        let plan = CheckInEngine.applying(delta, to: settings.plan, from: day, weightKg: weightKg, fallback: settings.targets)
+        // The mirror follows the revision just added (it starts tomorrow): nothing re-mirrors on
+        // the day it takes effect, and older builds would stay one step behind.
+        return writePlan(plan, on: max(day, settings.today(calendar: calendar)), reason: "checkIn")
+    }
 
     /// Writes the plan and its mirror into the profile (creating it on first use). The fields a
     /// newer Nina added to the stored plan are kept (`CoachPlan.encoded(keepingUnknownFrom:)`),

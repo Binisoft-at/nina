@@ -90,6 +90,7 @@ struct DayView: View {
             summarySection(protein: protein)
 
             coachCardSection
+            TodayCoachSyncSection(day: day, refreshKey: coachKey) // "didn't stick" card (TodayCoachSync.swift)
 
             if entries.isEmpty, day == app.today {
                 Section {
