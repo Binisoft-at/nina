@@ -122,7 +122,7 @@ struct ImportView: View {
             ImportRestoreSection(restore: restore, useBackupProfile: $useBackupProfile, onRestore: { restoreBackup() },
                                  onCancel: { self.restore = nil })
         }
-        ImportAutoBackupSection(onChooseFolder: { chooseAutoBackupFolder() }, problem: autoBackupProblem)
+        ImportAutoBackupSection(onChooseFolder: { chooseAutoBackupFolder() }, onRestore: { readBackup($0) }, problem: autoBackupProblem)
     }
 
     /// This device's newest backup, saved by hand or automatically (seconds since 1970).
