@@ -16,7 +16,7 @@ private func at(_ days: Double, hours: Double = 0) -> Date {
 /// A day mark as the store keeps it (a class, like the SwiftData record the sweep changes).
 private final class Mark {
     let day: String
-    let key: String
+    var key: String
     var modifiedAt: Date
     var deletedAt: Date?
 
@@ -70,6 +70,28 @@ private struct Store {
             }
         }
         marks.removeAll { Store.purge.isExpired(deletedAt: $0.deletedAt, now: now) }
+    }
+
+    /// A day type picked by hand on this device (`NinaStore.writeMark`): the live marks a newer
+    /// clear hides go to the trash with the clear's time (outside Undo), then the newest live mark
+    /// is edited, or a new one is added. Returns what Undo needs: the edited mark and its key
+    /// before, or the added mark.
+    mutating func pick(_ key: String, at time: Date, day: String = "2030-01-08") -> (edited: (mark: Mark, key: String)?, added: Mark?) {
+        let group = self.group
+        let ofDay = marks.filter { $0.day == day }
+        for item in DayMarks.hidden(ofDay, group: group, modifiedAt: { $0.modifiedAt }, isTrashed: { $0.deletedAt != nil }) {
+            item.mark.deletedAt = time
+            item.mark.modifiedAt = item.clearedAt
+        }
+        if let keep = ofDay.filter({ $0.deletedAt == nil }).max(by: { $0.modifiedAt < $1.modifiedAt }) {
+            let before = keep.key
+            keep.key = key
+            keep.modifiedAt = time
+            return (edited: (mark: keep, key: before), added: nil)
+        }
+        let added = Mark(day: day, key: key, modifiedAt: time)
+        marks.append(added)
+        return (edited: nil, added: added)
     }
 }
 
@@ -127,6 +149,30 @@ struct ClearedDayMarkTests {
         store.sweep(now: at(40))
         #expect(store.shown == ["2030-01-08": "rest"])
         #expect(store.marks.count == 1)
+    }
+
+    @Test func aPickOverAHiddenMarkStartsAFreshOne() throws {
+        // The phone has its clear and the watch's older Tennis, so the day reads as the schedule.
+        // Rest picked at 11:00 doesn't take over the watch's record: that one goes to the trash
+        // with the clear's time and Rest is a new mark.
+        let day = clearedDay()
+        var store = day.store
+        let picked = store.pick("rest", at: at(0, hours: 2))
+        #expect(picked.edited == nil)
+        #expect(day.watch.deletedAt == at(0, hours: 2))
+        #expect(day.watch.modifiedAt == at(0, hours: 1))
+        #expect(store.shown == ["2030-01-08": "rest"])
+        // Undo moves Rest to the trash: the day is back to the schedule, not to the watch's Tennis.
+        let added = try #require(picked.added)
+        added.deletedAt = at(0, hours: 2.1)
+        added.modifiedAt = at(0, hours: 2.1)
+        #expect(store.shown.isEmpty)
+        // A later pick with nothing hidden edits the newest live mark as before.
+        var plain = Store(marks: [Mark(key: "gym", modifiedAt: at(0))])
+        let edited = plain.pick("tennis", at: at(1))
+        #expect(edited.edited?.key == "gym")
+        #expect(plain.shown == ["2030-01-08": "tennis"])
+        #expect(plain.marks.count == 1)
     }
 
     @Test func tiesAndOlderClearsAreLeftAlone() {
