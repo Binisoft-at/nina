@@ -76,7 +76,7 @@ private struct WatchDayView: View {
             if !planned.isEmpty {
                 Section("Planned") {
                     ForEach(planned) { meal in
-                        WatchPlannedRow(meal: meal, unit: settings.energyUnit) {
+                        WatchPlannedRow(meal: meal) {
                             model.confirm(meal.entries)
                         }
                     }
@@ -85,7 +85,7 @@ private struct WatchDayView: View {
 
             let eatenEntries = entries.filter(\.isEaten)
             if !eatenEntries.isEmpty {
-                Section("Today · \(Fmt.energy(eaten.energy, unit: settings.energyUnit))") {
+                Section("Today · \(Fmt.energy(eaten.energy))") {
                     ForEach(eatenEntries.reversed()) { entry in
                         HStack {
                             Text(settings.meal(entry.meal).emoji)
@@ -96,7 +96,7 @@ private struct WatchDayView: View {
                                 }
                             }
                             Spacer()
-                            Text(Fmt.energy(entry.energy, unit: settings.energyUnit, showUnit: false))
+                            Text(Fmt.energy(entry.energy, showUnit: false))
                                 .font(.caption.monospacedDigit())
                                 .foregroundStyle(.secondary)
                         }
@@ -131,7 +131,7 @@ private struct WatchDayView: View {
             ZStack {
                 ProgressRing(progress: budget > 0 ? eaten.energy / budget : 0, lineWidth: 10)
                 VStack(spacing: -2) {
-                    Text(Fmt.energy(abs(remaining), unit: settings.energyUnit, showUnit: false))
+                    Text(Fmt.energy(abs(remaining), showUnit: false))
                         .font(.system(.title2, design: .rounded, weight: .bold).monospacedDigit())
                         .minimumScaleFactor(0.6)
                     Text(remaining >= 0 ? "left" : "over")
@@ -159,9 +159,8 @@ private struct WatchDayView: View {
 
     /// "1,240 kcal left, including 310 kcal from activity".
     private func ringLabel(remaining: Double, bonus: Double) -> String {
-        let unit = model.settings.energyUnit
-        var text = "\(Fmt.energy(abs(remaining), unit: unit)) \(remaining >= 0 ? "left" : "over")"
-        if bonus >= 1 { text += ", including \(Fmt.energy(bonus, unit: unit)) from activity" }
+        var text = "\(Fmt.energy(abs(remaining))) \(remaining >= 0 ? "left" : "over")"
+        if bonus >= 1 { text += ", including \(Fmt.energy(bonus)) from activity" }
         return text
     }
 
@@ -216,7 +215,6 @@ struct WatchPlannedMeal: Identifiable {
 /// home screen).
 private struct WatchPlannedRow: View {
     let meal: WatchPlannedMeal
-    let unit: EnergyUnit
     let confirm: () -> Void
 
     var body: some View {
@@ -233,12 +231,12 @@ private struct WatchPlannedRow: View {
                 }
             }
         }
-        .accessibilityLabel("\(meal.slotName) planned: \(meal.names), \(Fmt.energy(meal.energy, unit: unit))")
+        .accessibilityLabel("\(meal.slotName) planned: \(meal.names), \(Fmt.energy(meal.energy))")
         .accessibilityHint("Marks it as eaten")
     }
 
     private var detail: String {
-        "\(meal.slotName) · \(Fmt.energy(meal.energy, unit: unit)) · \(Fmt.time(meal.time))"
+        "\(meal.slotName) · \(Fmt.energy(meal.energy)) · \(Fmt.time(meal.time))"
     }
 }
 

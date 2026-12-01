@@ -117,7 +117,7 @@ struct EntryEditor: View {
                     }
                 }
                 Section {
-                    NutritionPreview(values: previewValues, targets: app.settings.targets(for: editedDay), unit: app.energyUnit)
+                    NutritionPreview(values: previewValues, targets: app.settings.targets(for: editedDay))
                 }
                 whenSection
                 noteSection
@@ -338,7 +338,7 @@ struct CopyEntriesView: View {
     /// "3 entries · 1,240 kcal"; a move adds that the times of day stay.
     private var footer: String {
         let energy = entries.map(\.energy).reduce(0, +)
-        let summary = "\(entries.count) \(entries.count == 1 ? "entry" : "entries") · \(Fmt.energy(energy, unit: app.energyUnit))"
+        let summary = "\(entries.count) \(entries.count == 1 ? "entry" : "entries") · \(Fmt.energy(energy))"
         return isMove ? summary + " · same time of day" : summary
     }
 
@@ -391,7 +391,7 @@ struct SaveAsMealView: View {
                         HStack {
                             Text(entry.displayName)
                             Spacer()
-                            Text(Fmt.energy(entry.energy, unit: app.energyUnit)).foregroundStyle(.secondary)
+                            Text(Fmt.energy(entry.energy)).foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -455,7 +455,7 @@ struct DayNutritionView: View {
                         HStack {
                             Text("\(slot.emoji) \(slot.name)")
                             Spacer()
-                            Text(Fmt.energy(energy, unit: app.energyUnit)).monospacedDigit()
+                            Text(Fmt.energy(energy)).monospacedDigit()
                             Text(totals.energy > 0 ? Fmt.percent(energy / totals.energy) : "")
                                 .foregroundStyle(.secondary)
                                 .frame(width: 52, alignment: .trailing)
@@ -501,10 +501,10 @@ struct DayNutritionView: View {
                     HStack {
                         Text(nutrient == .water ? "Water in food" : nutrient.title)
                         Spacer()
-                        Text(Fmt.nutrient(value, nutrient, unit: app.energyUnit))
+                        Text(Fmt.nutrient(value, nutrient))
                             .monospacedDigit()
                         if let target, target > 0, nutrient != .water {
-                            Text("/ \(Fmt.nutrient(target, nutrient, unit: app.energyUnit))")
+                            Text("/ \(Fmt.nutrient(target, nutrient))")
                                 .foregroundStyle(.secondary)
                                 .monospacedDigit()
                         }

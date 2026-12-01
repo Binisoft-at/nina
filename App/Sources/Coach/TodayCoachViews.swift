@@ -56,7 +56,7 @@ struct TodayCoachDayTypeMenu: View {
 
     /// "2,600 kcal · 1 of 2 this week"
     private func optionDetail(_ option: CoachBoard.ChipOption) -> String {
-        let parts: [String?] = [Fmt.energy(option.energy, unit: app.energyUnit), option.quotaText]
+        let parts: [String?] = [Fmt.energy(option.energy), option.quotaText]
         return parts.compactMap { $0 }.joined(separator: " · ")
     }
 
@@ -395,7 +395,7 @@ struct TodayCoachCard: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if !targets.isEmpty {
-                TodayCoachTargetList(rows: targets, unit: app.energyUnit)
+                TodayCoachTargetList(rows: targets)
             }
             buttons
                 .padding(.top, 2)
@@ -579,7 +579,6 @@ struct TodayCoachCard: View {
 /// The phase card's calories a day before and after Start: "🏋️ Gym   2,450 → 2,150 kcal".
 private struct TodayCoachTargetList: View {
     let rows: [CoachBoard.TargetChange]
-    let unit: EnergyUnit
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -600,14 +599,14 @@ private struct TodayCoachTargetList: View {
             Text(row.title)
                 .lineLimit(1)
             Spacer(minLength: 8)
-            Text(row.todayCoachText(unit: unit))
+            Text(row.todayCoachText)
                 .fontWeight(.semibold)
                 .monospacedDigit()
                 .lineLimit(1)
         }
         .font(.subheadline)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(row.todayCoachAccessibility(unit: unit))
+        .accessibilityLabel(row.todayCoachAccessibility)
     }
 }
 

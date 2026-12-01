@@ -122,7 +122,6 @@ final class AppModel {
 
     var store: NinaStore { NinaStore(context: container.mainContext) }
     var language: FoodLanguage { settings.language }
-    var energyUnit: EnergyUnit { settings.energyUnit }
 
     /// Where menu commands act: the practice page during the tour, otherwise this model.
     var commandTarget: AppModel { tourModel ?? self }
@@ -407,7 +406,7 @@ final class AppModel {
         let entry = store.log(record, amount: amount, day: day, meal: meal, time: time, status: status, source: source, language: language)
         let verb = status == .planned ? "Planned" : "Added"
         let undo = undoAdding([entry])
-        toasts.show("\(verb) \(entry.displayName) \(destination(day, meal, status)) · \(Fmt.energy(entry.energy, unit: energyUnit))",
+        toasts.show("\(verb) \(entry.displayName) \(destination(day, meal, status)) · \(Fmt.energy(entry.energy))",
                     symbol: "checkmark.circle.fill", undo: undo)
         return entry
     }
@@ -420,7 +419,7 @@ final class AppModel {
         let energy = entries.map(\.energy).reduce(0, +)
         let verb = status == .planned ? "Planned" : "Added"
         let undo = undoAdding(entries)
-        toasts.show("\(verb) \(recipe.displayName) \(destination(day, meal, status)) · \(Fmt.energy(energy, unit: energyUnit))",
+        toasts.show("\(verb) \(recipe.displayName) \(destination(day, meal, status)) · \(Fmt.energy(energy))",
                     symbol: "checkmark.circle.fill", undo: undo)
     }
 
@@ -461,14 +460,14 @@ final class AppModel {
         let label = created.count == 1 ? created[0].displayName : "\(created.count) foods"
         let verb = status == .planned ? "Planned" : "Added"
         let undo = undoAdding(created)
-        toasts.show("\(verb) \(label) \(destination(day, meal, status)) · \(Fmt.energy(energy, unit: energyUnit))",
+        toasts.show("\(verb) \(label) \(destination(day, meal, status)) · \(Fmt.energy(energy))",
                     symbol: "checkmark.circle.fill", undo: undo)
     }
 
     func logQuick(name: String, nutrients: NutrientValues, day: DayKey, meal: String) {
         let entry = store.logQuick(name: name, nutrients: nutrients, day: day, meal: meal)
         let undo = undoAdding([entry])
-        toasts.show("Added \(entry.displayName) \(destination(day, meal)) · \(Fmt.energy(entry.energy, unit: energyUnit))",
+        toasts.show("Added \(entry.displayName) \(destination(day, meal)) · \(Fmt.energy(entry.energy))",
                     symbol: "checkmark.circle.fill", undo: undo)
     }
 
@@ -477,7 +476,7 @@ final class AppModel {
         let meal = entries.count == 1 ? settings.suggestedMeal().id : nil
         let copies = store.copy(entries, to: today, meal: meal)
         let energy = copies.map(\.energy).reduce(0, +)
-        toasts.show("Logged again · \(Fmt.energy(energy, unit: energyUnit))", symbol: "arrow.clockwise.circle.fill",
+        toasts.show("Logged again · \(Fmt.energy(energy))", symbol: "arrow.clockwise.circle.fill",
                     undo: undoAdding(copies))
     }
 
@@ -538,7 +537,7 @@ final class AppModel {
         let times = planned.map { ($0, $0.time, $0.status) }
         store.confirm(planned)
         let energy = planned.map(\.energy).reduce(0, +)
-        toasts.show("Eaten · \(Fmt.energy(energy, unit: energyUnit))", symbol: "checkmark.circle.fill") { [weak self] in
+        toasts.show("Eaten · \(Fmt.energy(energy))", symbol: "checkmark.circle.fill") { [weak self] in
             guard let self else { return }
             for (entry, time, status) in times {
                 entry.time = time
@@ -894,7 +893,7 @@ final class AppModel {
         let change = store.applyCheckIn(evaluation.snapshot, delta: delta, from: evaluation.applyFrom,
                                         weightKg: evaluation.input.weightKg, decision: decision)
         let sign = delta > 0 ? "+" : "−"
-        showUndo(change, "\(sign)\(Fmt.energy(abs(delta), unit: energyUnit)) a day from tomorrow", symbol: "checkmark.circle.fill")
+        showUndo(change, "\(sign)\(Fmt.energy(abs(delta))) a day from tomorrow", symbol: "checkmark.circle.fill")
     }
 
     /// Saves a check-in without a plan change ("Keep for now", or no proposal).

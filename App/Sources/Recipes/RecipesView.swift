@@ -101,7 +101,7 @@ struct RecipesView: View {
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 1) {
-                    Text(Fmt.energy(recipe.recipeKind == .meal ? recipe.totals.energy : perServing, unit: app.energyUnit))
+                    Text(Fmt.energy(recipe.recipeKind == .meal ? recipe.totals.energy : perServing))
                         .font(.subheadline.monospacedDigit())
                     Text(recipe.recipeKind == .meal ? Self.foodCount(recipe.sortedItems.count) : "per serving")
                         .font(.caption2)
@@ -248,7 +248,7 @@ struct RecipeEditor: View {
                                     Text(Fmt.amount(line.amount)).font(.caption).foregroundStyle(.secondary)
                                 }
                                 Spacer()
-                                Text(Fmt.energy(line.nutrients.energy, unit: app.energyUnit))
+                                Text(Fmt.energy(line.nutrients.energy))
                                     .font(.subheadline.monospacedDigit())
                                     .foregroundStyle(.secondary)
                             }
@@ -285,11 +285,11 @@ struct RecipeEditor: View {
                 }
 
                 Section("Totals") {
-                    LabeledContent(kind == .meal ? "Whole meal" : "Whole recipe", value: Fmt.energy(totals.energy, unit: app.energyUnit))
+                    LabeledContent(kind == .meal ? "Whole meal" : "Whole recipe", value: Fmt.energy(totals.energy))
                     if kind == .recipe {
-                        LabeledContent("Per serving", value: Fmt.energy(totals.energy / max(servings, 1), unit: app.energyUnit))
+                        LabeledContent("Per serving", value: Fmt.energy(totals.energy / max(servings, 1)))
                         if weight > 0 {
-                            LabeledContent("Per 100 g", value: Fmt.energy(totals.energy / weight * 100, unit: app.energyUnit))
+                            LabeledContent("Per 100 g", value: Fmt.energy(totals.energy / weight * 100))
                         }
                     }
                     HStack {
@@ -433,7 +433,7 @@ struct LineAmountEditor: View {
                     AmountPicker(record: record, language: app.language, amount: $amount)
                 }
                 Section {
-                    NutritionPreview(values: record.nutrients(forAmount: amount.total), targets: app.settings.targets, unit: app.energyUnit)
+                    NutritionPreview(values: record.nutrients(forAmount: amount.total), targets: app.settings.targets)
                 }
             }
             .formStyle(.grouped)

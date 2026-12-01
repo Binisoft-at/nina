@@ -72,7 +72,7 @@ struct PortionView: View {
                             Text(item.name)
                             Spacer()
                             Text(Fmt.amount(item.amount)).foregroundStyle(.secondary)
-                            Text(Fmt.energy(item.values.energy, unit: app.energyUnit)).monospacedDigit()
+                            Text(Fmt.energy(item.values.energy)).monospacedDigit()
                         }
                     }
                 }
@@ -86,9 +86,9 @@ struct PortionView: View {
             }
 
             Section {
-                NutritionPreview(values: isSavedMeal ? record.nutrients : values, targets: app.settings.targets(for: day), unit: app.energyUnit)
+                NutritionPreview(values: isSavedMeal ? record.nutrients : values, targets: app.settings.targets(for: day))
                 DisclosureGroup("Nutrition facts", isExpanded: $showsLabel) {
-                    NutritionLabel(record: record, amount: isSavedMeal ? nil : amount, unit: app.energyUnit)
+                    NutritionLabel(record: record, amount: isSavedMeal ? nil : amount)
                 }
             }
 
@@ -161,7 +161,7 @@ struct PortionView: View {
     }
 
     private var addTitle: String {
-        let energy = Fmt.energy(isSavedMeal ? record.nutrients.energy : values.energy, unit: app.energyUnit)
+        let energy = Fmt.energy(isSavedMeal ? record.nutrients.energy : values.energy)
         switch mode {
         case .log: return planLater ? "Plan · \(energy)" : "Add · \(energy)"
         case .pick: return "Add to Meal · \(energy)"
@@ -193,7 +193,6 @@ struct PortionView: View {
 struct NutritionLabel: View {
     let record: FoodRecord
     var amount: AmountText?
-    let unit: EnergyUnit
 
     var body: some View {
         let per100 = record.nutrients
@@ -252,8 +251,7 @@ struct NutritionLabel: View {
 
     private func energyText(_ kcal: Double?) -> String {
         guard let kcal else { return "–" }
-        let kj = Fmt.number((kcal * EnergyUnit.kilojoulesPerKilocalorie).rounded())
-        return unit == .kJ ? "\(kj) kJ" : "\(Fmt.number(kcal.rounded())) kcal"
+        return "\(Fmt.number(kcal.rounded())) kcal"
     }
 }
 
@@ -275,7 +273,7 @@ struct QuickCaloriesView: View {
     /// Only a positive energy can be added (a minus would lower the day's total).
     private var kilocalories: Double? {
         guard let value = NumberText.parse(energy), value > 0 else { return nil }
-        return app.energyUnit.kilocalories(from: value)
+        return value
     }
 
     var body: some View {
@@ -290,7 +288,7 @@ struct QuickCaloriesView: View {
                             #if os(iOS)
                             .keyboardType(.decimalPad)
                             #endif
-                        Text(app.energyUnit.symbol).foregroundStyle(.secondary)
+                        Text("kcal").foregroundStyle(.secondary)
                     }
                 }
                 Section("Macros (optional)") {

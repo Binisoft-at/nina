@@ -309,7 +309,7 @@ struct FoodSearchView: View {
         Button {
             path.append(.portion(record, created: false))
         } label: {
-            FoodRow(record: record, language: app.language, unit: app.energyUnit, usage: library.usage(of: record.ref)) {
+            FoodRow(record: record, language: app.language, usage: library.usage(of: record.ref)) {
                 quickAdd(record)
             }
         }
@@ -374,7 +374,7 @@ struct FoodSearchView: View {
                             } label: {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(record.displayName(app.language)).font(.subheadline.weight(.medium)).lineLimit(1)
-                                    Text(Fmt.energy(record.nutrients(forAmount: record.initialAmount(language: app.language).total).energy, unit: app.energyUnit))
+                                    Text(Fmt.energy(record.nutrients(forAmount: record.initialAmount(language: app.language).total).energy))
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
                                 .padding(.horizontal, 12)
@@ -393,7 +393,7 @@ struct FoodSearchView: View {
     private var quickSection: some View {
         Section {
             ForEach($matches) { $match in
-                QuickMatchRow(match: $match, language: app.language, unit: app.energyUnit) { query in
+                QuickMatchRow(match: $match, language: app.language) { query in
                     text = query
                 }
             }
@@ -402,7 +402,7 @@ struct FoodSearchView: View {
                 logMatches()
             } label: {
                 let energy = resolved.map(\.nutrients.energy).reduce(0, +)
-                Label(resolved.count == 1 ? "Add · \(Fmt.energy(energy, unit: app.energyUnit))" : "Add All \(resolved.count) · \(Fmt.energy(energy, unit: app.energyUnit))",
+                Label(resolved.count == 1 ? "Add · \(Fmt.energy(energy))" : "Add All \(resolved.count) · \(Fmt.energy(energy))",
                       systemImage: "checkmark.circle.fill")
                     .frame(maxWidth: .infinity)
             }
@@ -607,7 +607,6 @@ struct LogNewFoodRequest: Hashable {
 private struct QuickMatchRow: View {
     @Binding var match: QuickMatch
     let language: FoodLanguage
-    let unit: EnergyUnit
     /// A line that found nothing: search for its words instead.
     let onSearch: (String) -> Void
 
@@ -663,7 +662,7 @@ private struct QuickMatchRow: View {
             }
             Spacer()
             if match.isResolved {
-                Text(Fmt.energy(match.nutrients.energy, unit: unit))
+                Text(Fmt.energy(match.nutrients.energy))
                     .font(.subheadline.monospacedDigit())
                     .foregroundStyle(.secondary)
             }

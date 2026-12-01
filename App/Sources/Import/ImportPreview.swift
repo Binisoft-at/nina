@@ -121,18 +121,17 @@ struct ImportPreview {
         }
         let known = existing
         let plan = await Task.detached(priority: .userInitiated) { ImportBox(value: FoodCSV.plan(parsed, existing: known)) }.value.value
-        let unit = app.energyUnit
         let lines = plan.entries.map { entry -> Line in
             let record = entry.record
             let per = "per 100 \(record.unit.symbol)"
-            let energy = Fmt.energy(record.nutrients.energy, unit: unit)
+            let energy = Fmt.energy(record.nutrients.energy)
             guard entry.action == .update, let old = known[entry.key] else {
                 return Line(title: record.name, detail: "\(energy) \(per)", action: label(entry.action))
             }
             // What the update replaces: "was Greek yogurt 2% · 73 → 63 kcal per 100 g".
             var parts: [String] = []
             if old.name != record.name { parts.append("was \(old.name)") }
-            let before = Fmt.energy(old.nutrients.energy, unit: unit)
+            let before = Fmt.energy(old.nutrients.energy)
             parts.append(before == energy ? "\(energy) \(per)" : "\(before) → \(energy) \(per)")
             return Line(title: record.name, detail: parts.joined(separator: " · "), action: label(entry.action))
         }
@@ -166,7 +165,7 @@ struct ImportPreview {
             var warning = false
             let value: String
             if !draft.needsLookup {
-                value = Fmt.energy(draft.nutrients.energy, unit: app.energyUnit)
+                value = Fmt.energy(draft.nutrients.energy)
             } else if let food = app.library.bestMatch(draft.name) {
                 value = "looked up: \(food.displayName(app.language))"
             } else if bundleFoods.contains(SearchText.normalize(draft.name)) {

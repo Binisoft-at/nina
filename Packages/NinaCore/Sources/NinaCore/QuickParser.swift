@@ -42,7 +42,7 @@ public struct QuickItem: Equatable, Sendable {
         guard let quantity else { return nil }
         switch unit {
         case .kilocalories?: return quantity
-        case .kilojoules?: return quantity / EnergyUnit.kilojoulesPerKilocalorie
+        case .kilojoules?: return Energy.kilocalories(fromKilojoules: quantity)
         default: return nil
         }
     }

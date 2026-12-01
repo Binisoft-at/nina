@@ -22,7 +22,6 @@ public struct SettingsState: Equatable, Sendable {
     public var trainingDays: Weekdays
     public var meals: [MealSlot]
     public var language: FoodLanguage
-    public var energyUnit: EnergyUnit
     public var dayStartHour: Int
     public var waterGlass: Double
     public var activityBonusShare: Double
@@ -35,7 +34,7 @@ public struct SettingsState: Equatable, Sendable {
                 activity: ActivityLevel = .light, goal: WeightGoal = .maintain, ratePerWeek: Double = 0.5,
                 targetWeight: Double = 0, macroSplit: MacroSplit = .balanced, targets: DailyTargets = .standard,
                 trainingTargets: DailyTargets? = nil, trainingDays: Weekdays = Weekdays([]),
-                meals: [MealSlot] = MealSlot.defaults, language: FoodLanguage = .english, energyUnit: EnergyUnit = .kcal,
+                meals: [MealSlot] = MealSlot.defaults, language: FoodLanguage = .english,
                 dayStartHour: Int = 0, waterGlass: Double = 250, activityBonusShare: Double = 0,
                 focus: [Nutrient] = [.protein, .carbs, .fat], plan: CoachPlan? = nil) {
         self.sex = sex
@@ -52,7 +51,6 @@ public struct SettingsState: Equatable, Sendable {
         self.trainingDays = trainingDays
         self.meals = meals
         self.language = language
-        self.energyUnit = energyUnit
         self.dayStartHour = dayStartHour
         self.waterGlass = waterGlass
         self.activityBonusShare = activityBonusShare
@@ -106,7 +104,6 @@ public struct SettingsDraft: Equatable, Sendable {
     public var trainingExtra: Double?
     public var meals: [MealSlot]?
     public var language: FoodLanguage?
-    public var energyUnit: EnergyUnit?
     public var dayStartHour: Int?
     public var waterGlass: Double?
     public var activityBonusShare: Double?
@@ -137,7 +134,7 @@ public struct SettingsDraft: Equatable, Sendable {
             && lhs.carbs == rhs.carbs && lhs.fat == rhs.fat && lhs.fiber == rhs.fiber && lhs.sugarMax == rhs.sugarMax
             && lhs.saturatedFatMax == rhs.saturatedFatMax && lhs.saltMax == rhs.saltMax && lhs.water == rhs.water
             && lhs.trainingDays == rhs.trainingDays && lhs.trainingExtra == rhs.trainingExtra && lhs.meals == rhs.meals
-            && lhs.language == rhs.language && lhs.energyUnit == rhs.energyUnit && lhs.dayStartHour == rhs.dayStartHour
+            && lhs.language == rhs.language && lhs.dayStartHour == rhs.dayStartHour
             && lhs.waterGlass == rhs.waterGlass && lhs.activityBonusShare == rhs.activityBonusShare && lhs.focus == rhs.focus
             && lhs.wishes == rhs.wishes && lhs.skipped == rhs.skipped
     }
@@ -433,7 +430,7 @@ public enum SettingsCSV {
         case "calories":
             guard var energy = number(800...6000) else {
                 if let kj = ImportColumns.number(value), value.lowercased().contains("kj"), (3300...25000).contains(kj) {
-                    draft.calories = (kj / EnergyUnit.kilojoulesPerKilocalorie).rounded()
+                    draft.calories = Energy.kilocalories(fromKilojoules: kj).rounded()
                     return nil
                 }
                 return invalid

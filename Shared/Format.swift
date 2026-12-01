@@ -8,17 +8,16 @@ enum Fmt {
         return value.formatted(.number.precision(.fractionLength(0...max(0, decimals))))
     }
 
-    /// "1,240 kcal" / "5,188 kJ"
-    static func energy(_ kilocalories: Double, unit: EnergyUnit, showUnit: Bool = true) -> String {
-        let value = unit.value(fromKilocalories: kilocalories)
-        let text = number(value.rounded(), decimals: 0)
-        return showUnit ? "\(text) \(unit.symbol)" : text
+    /// "1,240 kcal" (energy is always kcal).
+    static func energy(_ kilocalories: Double, showUnit: Bool = true) -> String {
+        let text = number(kilocalories.rounded(), decimals: 0)
+        return showUnit ? "\(text) kcal" : text
     }
 
     /// A nutrient amount the way labels show it: "82 g", "0.4 g", "1.2 g salt", "–" when unknown.
-    static func nutrient(_ value: Double?, _ nutrient: Nutrient, unit: EnergyUnit = .kcal, showUnit: Bool = true) -> String {
+    static func nutrient(_ value: Double?, _ nutrient: Nutrient, showUnit: Bool = true) -> String {
         guard let value else { return "–" }
-        if nutrient == .energy { return energy(value, unit: unit, showUnit: showUnit) }
+        if nutrient == .energy { return energy(value, showUnit: showUnit) }
         let rounded = NumberText.label(value)
         let decimals = abs(rounded) >= 10 ? 0 : (abs(rounded) >= 1 ? 1 : 2)
         let text = number(rounded, decimals: decimals)

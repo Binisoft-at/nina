@@ -100,11 +100,10 @@ struct PlanEditorNoteRow: View {
 struct PlanEditorWeekFooter: View {
     let plan: CoachPlan
     let day: DayKey
-    let unit: EnergyUnit
     let note: String
 
     var body: some View {
-        let lines = PlanEditorData.weekLines(plan: plan, day: day, unit: unit)
+        let lines = PlanEditorData.weekLines(plan: plan, day: day)
         VStack(alignment: .leading, spacing: 4) {
             if let line = lines.line {
                 Text(line)

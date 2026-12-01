@@ -57,7 +57,6 @@ public enum CoachReminders {
         public var dayTypeMarks: [String: String] = [:]
         /// Each day's resolved targets (what Today shows), for "Today 2,400 kcal · 150 g protein".
         public var targets: [DayKey: DailyTargets] = [:]
-        public var energyUnit: EnergyUnit = .kcal
         /// The meals and their usual times (checks timed for a meal).
         public var meals: [MealSlot] = MealSlot.defaults
         /// Days that already have a morning weigh-in.
@@ -240,8 +239,7 @@ public enum CoachReminders {
         for check in folded { lines.append("\(checkTitle(check)) \(timingText(check, input)).") }
         if let measure { lines.append("\(measure.title) today.") }
         if let targets = input.targets[day], targets.energy > 0 {
-            let energy = DisplayNumber.grouped(input.energyUnit.value(fromKilocalories: targets.energy))
-            var line = "Today \(energy) \(input.energyUnit.symbol)"
+            var line = "Today \(DisplayNumber.grouped(targets.energy)) kcal"
             if targets.protein > 0 { line += " · \(DisplayNumber.grouped(targets.protein)) g protein" }
             lines.append(line + ".")
         }

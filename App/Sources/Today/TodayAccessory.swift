@@ -40,7 +40,7 @@ private struct TodayAccessoryContent: View {
                     ProgressRing(progress: fraction, lineWidth: 4)
                         .frame(width: 26, height: 26)
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(TodayLeftText.text(remaining, unit: app.energyUnit, emoji: app.settings.todayCoachEmoji(for: day)))
+                        Text(TodayLeftText.text(remaining, emoji: app.settings.todayCoachEmoji(for: day)))
                             .font(.subheadline.weight(.semibold).monospacedDigit())
                             .foregroundStyle(remaining >= 0 ? Color.primary : Color.orange)
                         if placement != .inline, let first = app.settings.focus.first {
@@ -110,13 +110,13 @@ struct TodaySummaryLine: View {
                     .frame(width: 34, height: 34)
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Today").font(.caption).foregroundStyle(.secondary)
-                    Text(TodayLeftText.text(remaining, unit: app.energyUnit, emoji: app.settings.todayCoachEmoji(for: day)))
+                    Text(TodayLeftText.text(remaining, emoji: app.settings.todayCoachEmoji(for: day)))
                         .font(.subheadline.weight(.semibold).monospacedDigit())
                 }
             }
             ForEach(app.settings.focus.prefix(3), id: \.self) { nutrient in
                 NutrientBar(nutrient: nutrient, value: eaten.value(nutrient), target: targets.target(for: nutrient) ?? 0,
-                            unit: app.energyUnit, compact: true)
+                            compact: true)
             }
         }
         .contentShape(.rect)
@@ -127,8 +127,8 @@ struct TodaySummaryLine: View {
 /// "🏋️ 1,240 kcal left" / "150 kcal over": what's left of the day's target (the plan's day-type
 /// target with a plan), with the day type's emoji in front.
 private enum TodayLeftText {
-    static func text(_ remaining: Double, unit: EnergyUnit, emoji: String?) -> String {
-        let amount = remaining >= 0 ? "\(Fmt.energy(remaining, unit: unit)) left" : "\(Fmt.energy(-remaining, unit: unit)) over"
+    static func text(_ remaining: Double, emoji: String?) -> String {
+        let amount = remaining >= 0 ? "\(Fmt.energy(remaining)) left" : "\(Fmt.energy(-remaining)) over"
         guard let emoji else { return amount }
         return "\(emoji) \(amount)"
     }

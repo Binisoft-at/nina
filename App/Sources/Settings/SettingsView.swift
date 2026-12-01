@@ -38,7 +38,7 @@ struct SettingsView: View {
                     GoalsView(showsDone: false)
                 } label: {
                     LabeledContent {
-                        Text(Fmt.energy(app.settings.targets(for: app.today).energy, unit: .kcal))
+                        Text(Fmt.energy(app.settings.targets(for: app.today).energy))
                     } label: {
                         Label("Goals & Plan", systemImage: "target")
                     }
@@ -689,7 +689,7 @@ struct GoalsView: View {
         }
         targets = calculated
         saveAll()
-        app.toasts.show("Goal set: \(Fmt.energy(calculated.energy, unit: .kcal))", symbol: "target")
+        app.toasts.show("Goal set: \(Fmt.energy(calculated.energy))", symbol: "target")
     }
 
     /// Writes the page into the profile. With a running phase the goal, pace, target weight and

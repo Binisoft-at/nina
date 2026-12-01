@@ -153,7 +153,7 @@ struct BarcodeLookupView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(draft.name).font(.headline)
                     if !draft.brand.isEmpty { Text(draft.brand).font(.subheadline).foregroundStyle(.secondary) }
-                    Text("Per 100 \(draft.unit.symbol): \(Fmt.energy(draft.nutrients.energy, unit: app.energyUnit)) · P \(Fmt.nutrient(draft.nutrients[.protein], .protein)) · C \(Fmt.nutrient(draft.nutrients[.carbs], .carbs)) · F \(Fmt.nutrient(draft.nutrients[.fat], .fat))")
+                    Text("Per 100 \(draft.unit.symbol): \(Fmt.energy(draft.nutrients.energy)) · P \(Fmt.nutrient(draft.nutrients[.protein], .protein)) · C \(Fmt.nutrient(draft.nutrients[.carbs], .carbs)) · F \(Fmt.nutrient(draft.nutrients[.fat], .fat))")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

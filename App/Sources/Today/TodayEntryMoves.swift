@@ -94,9 +94,9 @@ enum TodayEntryClipboard {
     private static var copiedIDs: [UUID] = []
 
     /// What ⌘C puts on the pasteboard for these entries.
-    static func providers(for entries: [LogEntry], unit: EnergyUnit) -> [NSItemProvider] {
+    static func providers(for entries: [LogEntry]) -> [NSItemProvider] {
         guard !entries.isEmpty else { return [] }
-        let text = entries.map { "\($0.displayName) · \(Fmt.energy($0.energy, unit: unit))" }.joined(separator: "\n")
+        let text = entries.map { "\($0.displayName) · \(Fmt.energy($0.energy))" }.joined(separator: "\n")
         copiedText = text
         copiedIDs = entries.map(\.uuid)
         return [NSItemProvider(object: text as NSString)]

@@ -270,7 +270,7 @@ struct TrashView: View {
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Text(Fmt.energy(entry.energy, unit: app.energyUnit)).foregroundStyle(.secondary)
+                    Text(Fmt.energy(entry.energy)).foregroundStyle(.secondary)
                 }
                 .trashActions(restore: { app.store.restore([entry]) },
                               deleteNow: { ask("Delete \u{201C}\(entry.displayName)\u{201D} for good?") { app.store.purge([entry]) } })
@@ -451,7 +451,7 @@ struct GlobalSearchView: View {
                     Button {
                         app.sheet = .food(record)
                     } label: {
-                        FoodRow(record: record, language: app.language, unit: app.energyUnit, usage: app.library.usage(of: record.ref))
+                        FoodRow(record: record, language: app.language, usage: app.library.usage(of: record.ref))
                     }
                     .buttonStyle(.plain)
                 }
@@ -483,7 +483,7 @@ struct GlobalSearchView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            Text(Fmt.energy(entry.energy, unit: app.energyUnit)).foregroundStyle(.secondary)
+            Text(Fmt.energy(entry.energy)).foregroundStyle(.secondary)
         }
         .contentShape(.rect)
     }

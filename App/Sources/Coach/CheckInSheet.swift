@@ -110,10 +110,10 @@ struct CheckInSheet: View {
             CheckInWaistStep(facts: facts, first: $waistFirst, second: $waistSecond,
                              onSave: { saveWaist(facts) }, onFullSet: measureFullSet)
         case 2:
-            CheckInHowItWent(facts: facts, unit: app.energyUnit)
+            CheckInHowItWent(facts: facts)
             CheckInFeelings(ratings: $ratings, note: $note)
         default:
-            CheckInNextWeek(facts: facts, unit: app.energyUnit, step: $step, editing: $editingStep,
+            CheckInNextWeek(facts: facts, step: $step, editing: $editingStep,
                             followUp: followUpTitle(facts),
                             onApply: { apply(facts) }, onKeep: { commit(facts, decision: .kept) },
                             onSave: { commit(facts, decision: nil) }, onFollowUp: { followUp(facts) },
@@ -142,7 +142,7 @@ struct CheckInSheet: View {
 
     private func savedForm(_ facts: CheckInSheetFacts, saved: CheckInSnapshot) -> some View {
         Form {
-            CheckInSavedSections(facts: facts, saved: saved, unit: app.energyUnit, note: facts.savedNote,
+            CheckInSavedSections(facts: facts, saved: saved, note: facts.savedNote,
                                  canRedo: facts.state == .ready, onRedo: startRedo, onCopy: copyForAI)
         }
         .formStyle(.grouped)
@@ -412,7 +412,6 @@ enum CheckInSheetStyle {
 /// "How it went": logged days, calories in range, protein, checks, the weekly grade.
 private struct CheckInHowItWent: View {
     let facts: CheckInSheetFacts
-    let unit: EnergyUnit
 
     private var week: AdherenceSummary { facts.week }
 
@@ -478,7 +477,7 @@ private struct CheckInHowItWent: View {
     }
 
     private func ofText(_ value: Double, _ target: Double) -> String {
-        "\(Fmt.energy(value, unit: unit, showUnit: false)) of \(Fmt.energy(target, unit: unit))"
+        "\(Fmt.energy(value, showUnit: false)) of \(Fmt.energy(target))"
     }
 
     private func typeTitle(_ type: AdherenceSummary.TypeAverage) -> String {
@@ -917,7 +916,6 @@ private struct CheckInRatingRow: View {
 /// and the decision (Apply from tomorrow, Not now, Edit the step) – or Save without a proposal.
 private struct CheckInNextWeek: View {
     let facts: CheckInSheetFacts
-    let unit: EnergyUnit
     @Binding var step: Double
     @Binding var editing: Bool
     /// A button that saves and opens what comes next (the phase review, the phase sheet).
@@ -1023,15 +1021,15 @@ private struct CheckInNextWeek: View {
 
     private var proposalSection: some View {
         Section {
-            LabeledContent("Change", value: "\(CheckInSheetText.signedEnergy(delta, unit: unit)) a day")
+            LabeledContent("Change", value: "\(CheckInSheetText.signedKcal(delta)) a day")
             ForEach(facts.evaluation.preview(delta)) { change in
                 CheckInTypeChangeRow(title: CheckInSheetText.dayType(change.typeID, plan: facts.plan, empty: "Every day"),
-                                     change: change, unit: unit)
+                                     change: change)
             }
             if editing {
                 Picker("Step", selection: $step) {
                     ForEach(facts.stepOptions, id: \.self) { size in
-                        Text(CheckInSheetText.signedEnergy(facts.deltaSign * size, unit: unit)).tag(size)
+                        Text(CheckInSheetText.signedKcal(facts.deltaSign * size)).tag(size)
                     }
                 }
                 .pickerStyle(.segmented)
@@ -1092,7 +1090,6 @@ private struct CheckInPhoneOnlySection: View {
 private struct CheckInTypeChangeRow: View {
     let title: String
     let change: CheckInEngine.TypeChange
-    let unit: EnergyUnit
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -1111,7 +1108,7 @@ private struct CheckInTypeChangeRow: View {
     }
 
     private var energyText: String {
-        "\(Fmt.energy(change.before.energy, unit: unit, showUnit: false)) → \(Fmt.energy(change.after.energy, unit: unit))"
+        "\(Fmt.energy(change.before.energy, showUnit: false)) → \(Fmt.energy(change.after.energy))"
     }
 
     private var macroText: String {
@@ -1123,7 +1120,6 @@ private struct CheckInTypeChangeRow: View {
 private struct CheckInSavedSections: View {
     let facts: CheckInSheetFacts
     let saved: CheckInSnapshot
-    let unit: EnergyUnit
     let note: String
     let canRedo: Bool
     let onRedo: () -> Void
@@ -1167,7 +1163,7 @@ private struct CheckInSavedSections: View {
             }
             if let eaten = saved.kcalAvg, let target = saved.kcalTarget {
                 LabeledContent("Average eaten",
-                               value: "\(Fmt.energy(eaten, unit: unit, showUnit: false)) of \(Fmt.energy(target, unit: unit))")
+                               value: "\(Fmt.energy(eaten, showUnit: false)) of \(Fmt.energy(target))")
             }
             if let meals = saved.proteinMeals, let target = saved.proteinMealsTarget {
                 LabeledContent("Protein meals", value: CheckInSheetText.count(meals, of: target))
@@ -1202,7 +1198,7 @@ private struct CheckInSavedSections: View {
 
     private var decisionText: String {
         if let delta = saved.deltaKcal, delta != 0, saved.decision == .applied || saved.decision == .edited {
-            return CheckInSheetText.signedEnergy(delta, unit: unit)
+            return CheckInSheetText.signedKcal(delta)
         }
         let text = saved.decisionText
         return text.isEmpty ? "Saved" : text
