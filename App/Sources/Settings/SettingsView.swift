@@ -275,6 +275,9 @@ struct GoalsView: View {
     let showsPlanLink: Bool
     /// The page title (default: "Goals & Plan", or "Body & Calculator" without the plan link).
     let title: String?
+    /// In the Mac Settings window the Save button sits under the page: a toolbar button there would
+    /// show up among the tabs.
+    let inSettingsWindow: Bool
 
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
@@ -300,10 +303,11 @@ struct GoalsView: View {
     @State private var showPlan = false
     @State private var loaded = false
 
-    init(showsDone: Bool, showsPlanLink: Bool = true, title: String? = nil) {
+    init(showsDone: Bool, showsPlanLink: Bool = true, title: String? = nil, inSettingsWindow: Bool = false) {
         self.showsDone = showsDone
         self.showsPlanLink = showsPlanLink
         self.title = title
+        self.inSettingsWindow = inSettingsWindow
     }
 
     private var profile: BodyProfile {
@@ -331,12 +335,10 @@ struct GoalsView: View {
         }
         .formStyle(.grouped)
         .navigationTitle(title ?? (showsPlanLink ? "Goals & Plan" : "Body & Calculator"))
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button(showsDone ? "Done" : "Save") {
-                    saveAll()
-                    if showsDone { dismiss() }
-                }
+        .toolbar { saveToolbar }
+        .safeAreaInset(edge: .bottom) {
+            if inSettingsWindow {
+                SettingsSaveBar { saveAll() }
             }
         }
         .background { escapeSaves }
@@ -348,6 +350,18 @@ struct GoalsView: View {
         .onDisappear { if loaded, !showsDone { saveAll() } }
         // In the Mac Settings window its toasts show here (in a sheet, the sheet shows them).
         .ownToasts(app.toasts)
+    }
+
+    @ToolbarContentBuilder
+    private var saveToolbar: some ToolbarContent {
+        if !inSettingsWindow {
+            ToolbarItem(placement: .confirmationAction) {
+                Button(showsDone ? "Done" : "Save") {
+                    saveAll()
+                    if showsDone { dismiss() }
+                }
+            }
+        }
     }
 
     /// Mac sheet: Esc saves and closes, like Done (a sheet closes on Esc only through a button).
@@ -758,9 +772,16 @@ private struct GoalsPlanLink: View {
 /// keep them as they are (the diary lists them under "Other meal"). The toast's Undo brings the
 /// meal back, and the moved entries and routines with it.
 struct MealsSettingsView: View {
+    /// In the Mac Settings window the Save button sits under the page (see GoalsView).
+    let inSettingsWindow: Bool
+
     @Environment(AppModel.self) private var app
     @State private var meals: [MealSlot] = []
     @State private var removal: NinaMealRemoval?
+
+    init(inSettingsWindow: Bool = false) {
+        self.inSettingsWindow = inSettingsWindow
+    }
 
     var body: some View {
         Form {
@@ -794,7 +815,17 @@ struct MealsSettingsView: View {
         } message: { removal in
             Text(removal.detail)
         }
-        .toolbar {
+        .toolbar { saveToolbar }
+        .safeAreaInset(edge: .bottom) {
+            if inSettingsWindow {
+                SettingsSaveBar(action: save)
+            }
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var saveToolbar: some ToolbarContent {
+        if !inSettingsWindow {
             ToolbarItem(placement: .confirmationAction) { Button("Save", action: save) }
         }
     }
@@ -976,5 +1007,23 @@ struct AboutDataSections: View {
         Section("Methods") {
             Text("Goals: Mifflin–St Jeor equation × activity factor (PAL), ±7,700 kcal per kg. Reference intakes: EU Regulation 1169/2011. Limits for sugar, saturated fat and salt: WHO. Badges: EU nutrition claims (Regulation 1924/2006), simplified.")
         }
+    }
+}
+
+/// The Save button under a page of the Mac Settings window (Goals, Meals), where a toolbar button
+/// would sit among the tabs. ⌘S saves too.
+struct SettingsSaveBar: View {
+    let action: @MainActor () -> Void
+
+    var body: some View {
+        HStack {
+            Spacer(minLength: 0)
+            Button("Save", action: action)
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut("s", modifiers: .command)
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 10)
+        .background(.bar)
     }
 }

@@ -50,13 +50,13 @@ struct MacSettingsTabs: View {
                 NavigationStack { MacGeneralSettings() }
             }
             Tab("Goals", systemImage: "target", value: MacSettingsTab.goals) {
-                NavigationStack { GoalsView(showsDone: false, showsPlanLink: false, title: "Goals") }
+                NavigationStack { GoalsView(showsDone: false, showsPlanLink: false, title: "Goals", inSettingsWindow: true) }
             }
             Tab("My Plan", systemImage: "list.bullet.clipboard", value: MacSettingsTab.plan) {
                 NavigationStack { PlanEditorView(showsDone: false) }
             }
             Tab("Meals", systemImage: "fork.knife", value: MacSettingsTab.meals) {
-                NavigationStack { MealsSettingsView() }
+                NavigationStack { MealsSettingsView(inSettingsWindow: true) }
             }
             Tab("Reminders", systemImage: "bell.badge", value: MacSettingsTab.reminders) {
                 NavigationStack { RemindersView() }
