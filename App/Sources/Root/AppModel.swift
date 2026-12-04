@@ -36,6 +36,9 @@ final class AppModel {
     /// iPhone/iPad: the Progress tab's page (Body first once a plan is set up).
     var progressPage: ProgressPage = .body
     var sidebar: SidebarItem? = .today
+    /// Bumped by Search Everything (⇧⌘F): the search field takes the keyboard focus again, also
+    /// when Search is already showing.
+    var searchFocusRequest = 0
     var selectedDay: DayKey
     var sheet: AppSheet?
     var tour: TourRequest?

@@ -440,6 +440,8 @@ struct GlobalSearchView: View {
         }
         #if os(macOS)
         .onAppear { isSearchFocused = true }
+        // ⇧⌘F again while Search shows (after clicking a result): back to typing.
+        .onChange(of: app.searchFocusRequest) { _, _ in isSearchFocused = true }
         #endif
     }
 
