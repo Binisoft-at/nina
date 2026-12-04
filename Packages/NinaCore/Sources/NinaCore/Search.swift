@@ -226,6 +226,8 @@ public struct FoodSearchIndex: Sendable {
         let sides: [Token]
         let secondary: [Token]
         let aliases: [Token]
+        /// A saved meal's or recipe's foods ("Oats" in "Usual breakfast"): found at low weight.
+        let parts: [Token]
         let brand: [Token]
         let tags: [Token]
         let category: [Token]
@@ -238,6 +240,11 @@ public struct FoodSearchIndex: Sendable {
         let aliasPhrases: Set<String>
         /// Name words with a letter (primary and details): longer names rank a little lower.
         let nameWords: Int
+        /// The words with a letter before the first comma, side words included ("milk chocolate",
+        /// "chicken with vegetables"): a query that is only their start names a modifier.
+        let mainWords: [Token]
+        /// Marks a variant ("Wein, alkoholfrei", "Cola light"): offered first only when asked for.
+        let isVariant: Bool
         /// The display name, the last tie-breaker.
         let sortName: String
     }
@@ -245,6 +252,11 @@ public struct FoodSearchIndex: Sendable {
     let entries: [Entry]
     public let language: FoodLanguage
     static let sideMarkers: Set<String> = ["mit", "with", "und", "and", "plus"]
+    /// Name words that make a food a variant of the plain one: alcohol-free, light, zero, diet.
+    static let variantMarkers: Set<String> = [
+        "alkoholfrei", "alkoholfreie", "alkoholfreier", "alkoholfreies", "alkoholfreien", "non", "alcoholic",
+        "nonalcoholic", "alcoholfree", "light", "zero", "diet",
+    ]
 
     public init(_ records: [FoodRecord], language: FoodLanguage) {
         self.init(records, language: language, reusing: nil)
@@ -290,6 +302,7 @@ public struct FoodSearchIndex: Sendable {
             sides: scalars(sides.filter { !sideMarkers.contains($0) }),
             secondary: scalars(SearchText.tokens(otherName)),
             aliases: scalars(record.aliases.flatMap { SearchText.tokens($0) }),
+            parts: scalars(record.parts.flatMap { SearchText.tokens($0) }),
             brand: scalars(SearchText.tokens(record.brand)),
             tags: scalars(record.tags.flatMap { SearchText.tokens($0) }),
             category: scalars(SearchText.tokens(record.category.title)),
@@ -298,6 +311,8 @@ public struct FoodSearchIndex: Sendable {
             length: joined.count,
             aliasPhrases: Set(record.aliases.map { SearchText.tokens($0).joined(separator: " ") }),
             nameWords: (head + details).filter { $0.contains(where: \.isLetter) }.count,
+            mainWords: scalars(main.filter { $0.contains(where: \.isLetter) }),
+            isVariant: primary.contains { variantMarkers.contains($0) },
             sortName: primaryName
         )
     }
@@ -305,8 +320,11 @@ public struct FoodSearchIndex: Sendable {
     public var count: Int { entries.count }
 
     /// Best matches first. An empty query returns nothing (the app shows recents and favorites then).
-    public func search(_ query: String, usage: [FoodRef: FoodUsage] = [:], now: Date = Date(), limit: Int = 60) -> [FoodRecord] {
-        scored(query, usage: usage, now: now, limit: limit).map(\.record)
+    /// `matchingParts: false` leaves out meals and recipes found only by one of their foods (quick
+    /// add and "the food this name means": "oats" is never the breakfast that contains oats).
+    public func search(_ query: String, usage: [FoodRef: FoodUsage] = [:], now: Date = Date(), limit: Int = 60,
+                       matchingParts: Bool = true) -> [FoodRecord] {
+        scored(query, usage: usage, now: now, limit: limit, matchingParts: matchingParts).map(\.record)
     }
 
     /// One query word, prepared once per search.
@@ -329,6 +347,8 @@ public struct FoodSearchIndex: Sendable {
         /// The first word, its plural stems, and whether it is a whole word long enough to be the
         /// start of a compound ("käse" in "Käseflips").
         let first: Word
+        /// The query names a variant itself ("alkoholfreies Bier", "cola light").
+        let asksForVariant: Bool
 
         init?(_ text: String) {
             let tokens = SearchText.tokens(text)
@@ -337,15 +357,17 @@ public struct FoodSearchIndex: Sendable {
             joinedText = tokens.joined(separator: " ")
             joined = SearchText.scalars(joinedText)
             first = Word(firstText)
+            asksForVariant = tokens.contains { FoodSearchIndex.variantMarkers.contains($0) }
         }
     }
 
-    public func scored(_ query: String, usage: [FoodRef: FoodUsage] = [:], now: Date = Date(), limit: Int = 60) -> [(record: FoodRecord, score: Double)] {
+    public func scored(_ query: String, usage: [FoodRef: FoodUsage] = [:], now: Date = Date(), limit: Int = 60,
+                       matchingParts: Bool = true) -> [(record: FoodRecord, score: Double)] {
         guard let prepared = Query(query) else { return [] }
         var buffers = SearchText.DistanceBuffers()
         var results: [(entry: Entry, score: Double)] = []
         for entry in entries {
-            guard var score = Self.score(prepared, entry: entry, buffers: &buffers) else { continue }
+            guard var score = Self.score(prepared, entry: entry, matchingParts: matchingParts, buffers: &buffers) else { continue }
             if let use = usage[entry.record.ref] {
                 score += min(0.6, 0.15 * log2(1 + Double(use.count)))
                 if let last = use.lastUsed, now.timeIntervalSince(last) < 7 * 86_400 { score += 0.1 }
@@ -362,7 +384,7 @@ public struct FoodSearchIndex: Sendable {
         return results.prefix(limit).map { ($0.entry.record, $0.score) }
     }
 
-    static func score(_ query: Query, entry: Entry, buffers: inout SearchText.DistanceBuffers) -> Double? {
+    static func score(_ query: Query, entry: Entry, matchingParts: Bool = true, buffers: inout SearchText.DistanceBuffers) -> Double? {
         var total = 0.0
         for word in query.words {
             var best = bestMatch(word, in: entry.primary, floor: 0, buffers: &buffers)
@@ -372,12 +394,15 @@ public struct FoodSearchIndex: Sendable {
             if best < 1 { best = max(best, 0.8 * bestMatch(word, in: entry.aliases, floor: best / 0.8, buffers: &buffers)) }
             if best < 0.6 { best = max(best, 0.6 * bestMatch(word, in: entry.brand, floor: best / 0.6, buffers: &buffers)) }
             if best < 0.5 { best = max(best, 0.5 * bestMatch(word, in: entry.tags, floor: best / 0.5, buffers: &buffers)) }
+            if matchingParts, best < 0.4 { best = max(best, 0.4 * bestMatch(word, in: entry.parts, floor: best / 0.4, buffers: &buffers)) }
             if best < 0.3 { best = max(best, 0.3 * bestMatch(word, in: entry.category, floor: best / 0.3, buffers: &buffers)) }
             guard best > 0 else { return nil }
             total += best
         }
         let words = query.words
         var score = total / Double(words.count)
+        // "milk" is only the start of "Milk chocolate", like "käse" of "Käseflips": no bonus for that.
+        let modifier = startsLongerName(query, entry: entry)
         if entry.primaryJoined == query.joined {
             score += 1.0
         } else if !entry.aliasPhrases.isEmpty, entry.aliasPhrases.contains(query.joinedText) {
@@ -388,10 +413,10 @@ public struct FoodSearchIndex: Sendable {
             // alias only has the word in it (an AI's answer names foods in English).
             score += 1.0
         } else if hasPrefix(entry.primaryJoined, query.joined),
-                  !(words.count == 1 && isCompoundStart(words[0].scalars, of: entry.primary.first)) {
+                  !modifier, !(words.count == 1 && isCompoundStart(words[0].scalars, of: entry.primary.first)) {
             score += 0.5
         }
-        if let head = entry.primary.first {
+        if !modifier, let head = entry.primary.first {
             let first = query.first
             if (hasPrefix(head, first.scalars) && !isCompoundStart(first.scalars, of: head)) || first.stems.contains(head) {
                 score += 0.25
@@ -399,7 +424,22 @@ public struct FoodSearchIndex: Sendable {
         }
         // Longer names rank a little lower; numbers and "%" ("Vollmilch 3,5 %") don't count.
         score -= 0.03 * Double(max(0, entry.nameWords - words.count))
+        // "Wein" is wine, not "Wein, alkoholfrei": a variant comes first only when asked for.
+        if entry.isVariant, !query.asksForVariant { score -= 0.25 }
         return score
+    }
+
+    /// True when the query is, word for word, only the start of a longer name: "milk" of "Milk
+    /// chocolate", "rice" of "Rice cakes", "chicken" of "Chicken with vegetables", "Pizza" of
+    /// "Pizza Margherita". In English the first word is usually a modifier, so such a name gets no
+    /// bonus for starting with what was typed. Unfinished words ("mil") still do.
+    static func startsLongerName(_ query: Query, entry: Entry) -> Bool {
+        let main = entry.mainWords
+        guard main.count > query.words.count else { return false }
+        for (word, token) in zip(query.words, main) where token != word.scalars && !word.stems.contains(token) {
+            return false
+        }
+        return true
     }
 
     /// Singular forms of a plural: "eggs" → egg, "tomatoes" → tomato, "Bananen" → banane, "Nudeln" → nudel.
