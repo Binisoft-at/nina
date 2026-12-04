@@ -1241,6 +1241,9 @@ final class AppModel {
             sheet = .create
         case "add":
             sheet = .addFood(day: today, meal: "dinner")
+        case "add-quick":
+            // The log sheet with a typed meal (FoodSearchView fills it in), so the quick-add card shows.
+            sheet = .addFood(day: today, meal: "lunch")
         case "quick":
             sheet = .addFood(day: today, meal: "snack")
         case "food":
