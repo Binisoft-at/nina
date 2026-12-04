@@ -162,7 +162,7 @@ Find them under **Progress → Body → Photos** (Mac: **Body** in the sidebar �
 
 ## The measuring schedule
 
-Today's strip shows what is due, so you never have to remember it:
+The foot of Today's summary card shows what is due, so you never have to remember it:
 
 - **Weigh in**: every morning until the cutoff.
 - **Waist** (the weekly sites): on the check-in weekday.
@@ -189,8 +189,8 @@ Today's strip shows what is due, so you never have to remember it:
   decision, also against an older mark from a device that was offline. Nina keeps that decision
   while it is in the trash and hands it on when the trash is emptied, so the day stays as you left
   it.
-- **Daily checks** are what your plan names – a supplement, for example. They sit in the strip on
-  Today: a tap ticks one off, touch and hold gives Not Today. Nina never suggests one.
+- **Daily checks** are what your plan names – a supplement, for example. They sit at the foot of
+  Today's summary card: a tap ticks one off, touch and hold gives Not Today. Nina never suggests one.
 - **Protein per meal**: with a minimum per meal set (or 0.4 g per kg of body weight), each meal
   header shows "32 / 35 g", filled once it's reached.
 

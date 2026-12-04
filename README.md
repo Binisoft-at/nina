@@ -18,8 +18,8 @@ itself stays in your training app.
 
 - **Coach & Body** – a plan with dated phases (gain, maintain, lose) and a pace range, up to four
   day types with their own targets (calorie cycling), daily checks such as a supplement, protein
-  per meal and a long-term goal. Today shows the day-type chip, one strip with what's due (weigh
-  in, waist, creatine …) and at most one coach card. The weekly check-in looks at your 7-day
+  per meal and a long-term goal. Today shows the day-type chip, what's due (weigh in, waist,
+  creatine …) at the foot of the summary card and at most one coach card. The weekly check-in looks at your 7-day
   average weight, its pace and how well you followed the plan, and offers "Apply from tomorrow"
   with Undo. Phase starts and the review weight ask before anything switches. How to measure and
   how the check-in decides: [docs/BODY.md](docs/BODY.md).
@@ -52,7 +52,7 @@ itself stays in your training app.
 - **Explained where it matters** – a small ⓘ next to numbers, cards and settings says in one or two
   sentences what it means and what to do (Today, Body, the check-in, My Plan, import and backup).
 - **Today** – a calorie ring with what's left (swipe it for other days), your priority nutrients,
-  meals with their totals, water in one tap. Planned food shows dimmed; tap ✓ when you've eaten it.
+  meals with their totals, water in one tap. Planned food starts with a dashed circle; tap it when you've eaten it.
 - **Log in seconds** – search ~1,000 foods (USDA data, names in English and German, "Paradeiser",
   "Topfen", "Erdäpfel" welcome) or type `2 eggs, 1 toast and 200 ml milk`, `10 dag Extrawurst`,
   `ein Achtel Rotwein`, `1/4 Wein`, `ein Krügerl` – Nina understands amounts and units and logs
