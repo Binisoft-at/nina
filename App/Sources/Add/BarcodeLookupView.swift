@@ -66,7 +66,7 @@ struct BarcodeLookupView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
             }
             .onAppear {
-                if chosenMeal.isEmpty { chosenMeal = meal ?? app.settings.suggestedMeal().id }
+                if chosenMeal.isEmpty { chosenMeal = meal ?? app.suggestedMeal().id }
             }
             .onChange(of: path) { _, newPath in
                 // Back from the amount page: the camera starts again.

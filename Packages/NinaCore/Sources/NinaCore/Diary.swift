@@ -72,6 +72,33 @@ public struct MealSlot: Codable, Hashable, Sendable, Identifiable {
         return sorted.first { $0.id == "snack" } ?? sorted.min(by: { distance($0) < distance($1) }) ?? .snack
     }
 
+    /// How long (minutes) a main meal with nothing logged stays the suggestion after its time, at
+    /// most: a breakfast at 7:30 still is the suggestion at 11:00 when breakfast is empty.
+    public static let lateWindow = 240
+
+    /// The meal to log to now, knowing what today already has. `logged`: the meals with something
+    /// eaten or skipped today (planned food doesn't count). A main meal whose time has passed and
+    /// that has nothing logged yet stays the suggestion – a late breakfast is still breakfast –
+    /// until the next meal's time (snacks included) or `lateWindow`, unless a main meal coming up
+    /// is nearer and within 75 minutes (the clock's choice). Otherwise the clock rule
+    /// (`suggested(atMinutes:in:)`): a main meal within 75 minutes, else Snacks.
+    public static func suggested(atMinutes minutes: Int, in slots: [MealSlot], logged: [String]) -> MealSlot {
+        let sorted = slots.isEmpty ? defaults : slots
+        let byClock = suggested(atMinutes: minutes, in: sorted)
+        let done = Set(logged)
+        // Minutes from `start` forward to `end` on the clock (0…1439).
+        func forward(_ start: Int, _ end: Int) -> Int { ((end - start) % 1440 + 1440) % 1440 }
+        let mains = sorted.filter { $0.id != snack.id }
+        guard let late = mains.min(by: { forward($0.minutes, minutes) < forward($1.minutes, minutes) }),
+              !done.contains(late.id) else { return byClock }
+        let gone = forward(late.minutes, minutes)
+        let next = sorted.filter { $0.id != late.id }.map { forward(late.minutes, $0.minutes) }.filter { $0 > 0 }.min() ?? 1440
+        guard gone < min(next, lateWindow) else { return byClock }
+        // A main meal coming up sooner than the late one went by wins.
+        if byClock.id != snack.id, byClock.id != late.id, forward(minutes, byClock.minutes) < gone { return byClock }
+        return late
+    }
+
     /// Meal names in CSV files and dictation ("Frühstück", "Jause", "Abendessen").
     public static func matching(_ text: String, in slots: [MealSlot]) -> MealSlot? {
         // A meal's own id as stored ("meal-jause", "meal-3f2a1b9c") – normalising would split it.

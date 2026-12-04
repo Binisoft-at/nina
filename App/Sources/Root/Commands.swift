@@ -238,7 +238,7 @@ struct NinaCreateSheet: View {
 
     private var options: [CreateOption] {
         let day = app.selectedDay
-        let meal = app.settings.suggestedMeal().id
+        let meal = app.suggestedMeal().id
         var options: [CreateOption] = [
             CreateOption(id: "log", title: "Log Food", subtitle: "Search, scan, or type \u{201C}2 eggs and a toast\u{201D}",
                          symbol: "fork.knife") { app.sheet = .addFood(day: day, meal: meal) },

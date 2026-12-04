@@ -21,6 +21,9 @@ struct DayView: View {
     @Environment(AppModel.self) private var app
     @Query private var entries: [LogEntry]
     @Query private var water: [WaterLog]
+    /// The saved meals for every meal's + menu: one query for the day, not one per meal.
+    @Query(filter: #Predicate<Recipe> { $0.deletedAt == nil && $0.kind == "meal" }, sort: \Recipe.sortOrder)
+    private var savedMeals: [Recipe]
     @State private var selection = Set<UUID>()
     @State private var showCalendar = false
     @State private var pickedDate = Date()
@@ -101,7 +104,7 @@ struct DayView: View {
 
             ForEach(slots) { slot in
                 MealSection(slot: slot, day: day, entries: entries.filter { $0.meal == slot.id },
-                            protein: protein?.meal(slot.id))
+                            protein: protein?.meal(slot.id), savedMeals: savedMeals)
             }
 
             Section {
@@ -326,8 +329,17 @@ struct DayView: View {
     private func selectionMenu(_ ids: Set<UUID>) -> some View {
         let chosen = entries.filter { ids.contains($0.uuid) }
         if !chosen.isEmpty {
-            EntryActions(entries: chosen, day: day)
+            EntryActions(entries: chosen, day: day, together: loggedTogether(chosen))
         }
+    }
+
+    /// The meal the chosen entries were logged together with (a saved meal in one tap, a quick
+    /// add): its entries for "Edit Meal…" (`MealAdjust.loggedTogether`), else none.
+    private func loggedTogether(_ chosen: [LogEntry]) -> [LogEntry] {
+        let all = entries
+        let ids = Set(chosen.map(\.uuid))
+        let indexes = all.indices.filter { ids.contains(all[$0].uuid) }
+        return MealAdjust.loggedTogether(chosen: indexes, groupIDs: all.map(\.groupID), meals: all.map(\.meal)).map { all[$0] }
     }
 
     @ViewBuilder
@@ -338,7 +350,9 @@ struct DayView: View {
             app.copy(entries.filter { $0.entryStatus != .skipped }, to: app.today.adding(days: 1), status: .planned)
         }
         Button("Copy to Another Day…", systemImage: "calendar") { app.todayOpenDaySheet(entries, move: false) }
+        // Eaten food only (planned food when nothing is eaten yet, never skipped food): SaveAsMealView.
         Button("Save Day as Meal…", systemImage: "square.and.arrow.down.on.square") { app.sheet = .saveAsMeal(entries) }
+            .disabled(!entries.contains { $0.entryStatus != .skipped })
     }
 
     /// A past day's daily checks: a tap marks one done (or open again), with Undo.
@@ -407,7 +421,7 @@ struct DayView: View {
         if editMode.isEditing, !selection.isEmpty {
             ToolbarItem(placement: .bottomBar) {
                 Menu {
-                    EntryActions(entries: selectedEntries, day: day)
+                    EntryActions(entries: selectedEntries, day: day, together: loggedTogether(selectedEntries))
                 } label: {
                     Label("\(selection.count) Selected", systemImage: "checklist")
                 }
@@ -473,6 +487,8 @@ struct DayView: View {
 struct EntryActions: View {
     let entries: [LogEntry]
     let day: DayKey
+    /// The meal these entries were logged together with (two or more foods): "Edit Meal…".
+    var together: [LogEntry] = []
 
     @Environment(AppModel.self) private var app
 
@@ -480,6 +496,9 @@ struct EntryActions: View {
         let planned = entries.filter { !$0.isEaten }
         if entries.count == 1, let entry = entries.first {
             Button("Edit…", systemImage: "pencil") { app.sheet = .editEntry(entry) }
+        }
+        if together.count >= 2 {
+            Button("Edit Meal…", systemImage: "slider.horizontal.3") { app.editMeal(together) }
         }
         if !planned.isEmpty {
             Button("Mark as Eaten", systemImage: "checkmark.circle") { app.confirm(planned) }

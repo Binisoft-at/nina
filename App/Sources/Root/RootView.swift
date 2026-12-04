@@ -376,6 +376,8 @@ private struct SheetContent: View {
             FoodEditor(food: nil, draft: draft)
         case .editFood(let food):
             FoodEditor(food: food, draft: nil)
+        case .customizeFood(let record):
+            FoodEditor(food: nil, draft: nil, customizing: record)
         case .recipe(let recipe, let kind):
             RecipeEditor(recipe: recipe, kind: kind)
         case .saveAsMeal(let entries):

@@ -208,29 +208,21 @@ final class WatchModel {
         offerAdded([entry], name: entry.displayName)
     }
 
+    /// Logs the dictated lines found (NinaStore+Diary: a saved meal still planned there is eaten as
+    /// planned); lines not found are named in the Undo bar. One Undo takes it all back.
     func logMatches(_ matches: [QuickMatch], meal: String) {
-        let store = self.store
-        let day = today
-        let group = matches.count > 1 ? UUID().uuidString : ""
-        var created: [LogEntry] = []
-        for match in matches where match.isResolved {
-            if match.item.isEnergyOnly {
-                created.append(store.logQuick(name: match.item.query.isEmpty ? "Quick entry" : match.item.query, nutrients: match.nutrients,
-                                              day: day, meal: meal, source: "watch"))
-            } else if let food = match.food, let amount = match.amountText {
-                // A saved meal: its foods, as one tap logs them (NinaStore+MealAdjust).
-                if let foods = store.logSavedMeal(food, servings: amount.total, day: day, meal: meal, source: "watch", saveNow: false) {
-                    created += foods
-                    continue
-                }
-                created.append(store.log(food, amount: amount, day: day, meal: meal, source: "watch", language: settings.language,
-                                         groupID: group, saveNow: false))
-            }
-        }
-        store.save()
+        let logged = store.logQuickMatches(matches, day: today, meal: meal, source: "watch", language: settings.language)
         WKHaptics.success()
-        guard !created.isEmpty else { return }
-        offerAdded(created, name: created.count == 1 ? created[0].displayName : "\(created.count) foods")
+        guard !logged.isEmpty else { return }
+        let missing = matches.filter { !$0.isResolved }.map { QuickAddOutcome.missingName($0.item) }
+        let message = QuickAddOutcome.message(names: logged.names, plansEaten: logged.plans.count, verb: "Added", destination: "",
+                                              energy: Fmt.energy(logged.energy), missing: missing)
+        let created = logged.created
+        let plans = logged.plans
+        offerUndo(message, symbol: "checkmark.circle.fill") { [weak self] in
+            for plan in plans.reversed() { self?.store.undo(plan) }
+            self?.store.purge(created)
+        }
     }
 
     func logRecipe(_ recipe: Recipe, meal: String) {
@@ -261,18 +253,16 @@ final class WatchModel {
         offerAdded([entry], name: entry.displayName)
     }
 
-    /// A meal's planned foods → eaten in one tap; Undo makes them planned again at their times.
+    /// A meal's planned foods → eaten in one tap; Undo puts them back exactly as they were
+    /// (planned, at their times, a routine's still untouched – NinaStore+Diary).
     func confirm(_ entries: [LogEntry]) {
         let planned = entries.filter { !$0.isEaten }
         guard !planned.isEmpty else { return }
-        let times: [(entry: LogEntry, time: Date)] = planned.map { (entry: $0, time: $0.time) }
-        store.confirm(planned)
-        WKHaptics.success()
         let energy = planned.map(\.energy).reduce(0, +)
+        let change = store.eat(planned)
+        WKHaptics.success()
         offerUndo("Eaten · \(Fmt.energy(energy))", symbol: "checkmark.circle.fill") { [weak self] in
-            guard let self else { return }
-            for item in times { item.entry.time = item.time }
-            self.store.setStatus(planned, .planned)
+            self?.store.undo(change)
         }
     }
 

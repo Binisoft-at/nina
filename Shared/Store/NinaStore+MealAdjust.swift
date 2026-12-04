@@ -127,8 +127,16 @@ struct MealEditUndo {
     var trashed: [UUID] = []
     /// Entries added.
     var added: [UUID] = []
+    /// The change dates of the entries changed, as they were: Undo puts them back too, so a
+    /// routine's planned entry is untouched again (`PlanSchedule.isUntouched`).
+    var modified: [UUID: Date] = [:]
 
     var isEmpty: Bool { previous.isEmpty && confirmed.isEmpty && trashed.isEmpty && added.isEmpty }
+
+    /// Keeps an entry's change date before its first change here.
+    mutating func noteChange(_ entry: LogEntry) {
+        if modified[entry.uuid] == nil { modified[entry.uuid] = entry.modifiedAt }
+    }
 }
 
 // MARK: - Store
@@ -312,6 +320,7 @@ extension NinaStore {
         let isToday = group.day == settings.today(now: now, calendar: calendar)
         for part in changes.resized {
             guard let entry = byID[part.id], entry.deletedAt == nil, entry.amount != part.amount else { continue }
+            change.noteChange(entry)
             change.previous.append(MealAdjustAmount(entry: entry))
             // The rule of `update(_:amount:)`: the values scale with the amount (quick entries keep theirs).
             if entry.totalAmount > 0, part.amount.total > 0 {
@@ -325,11 +334,13 @@ extension NinaStore {
         }
         for part in changes.leftOut {
             guard let entry = byID[part.id], entry.deletedAt == nil else { continue }
+            change.noteChange(entry)
             entry.moveToTrash(now: now)
             change.trashed.append(entry.uuid)
         }
         for id in confirming {
             guard let entry = byID[id], entry.deletedAt == nil, !entry.isEaten else { continue }
+            change.noteChange(entry)
             change.confirmed.append(MealConfirmedEntry(id: entry.uuid, time: entry.time, status: entry.status))
             entry.status = EntryStatus.eaten.rawValue
             if isToday, entry.time > now { entry.time = now }
@@ -357,8 +368,8 @@ extension NinaStore {
         return change
     }
 
-    /// Undo of "Edit Meal…": amounts, times and statuses as they were, removed entries back, added
-    /// ones gone for good.
+    /// Undo of "Edit Meal…": amounts, times, statuses and change dates as they were, removed entries
+    /// back, added ones gone for good.
     func undo(_ change: MealEditUndo) {
         let byID = entriesByID(on: change.day)
         let now = Date()
@@ -379,6 +390,9 @@ extension NinaStore {
         }
         for id in change.added {
             if let entry = byID[id.uuidString] { context.delete(entry) }
+        }
+        for (id, date) in change.modified {
+            byID[id.uuidString]?.modifiedAt = date
         }
         save()
     }

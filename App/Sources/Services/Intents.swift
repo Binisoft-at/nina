@@ -38,18 +38,18 @@ struct LogFoodIntent: AppIntent {
             return .result(dialog: "I couldn't find \u{201C}\(text)\u{201D} in Nina. Open the app to create it.")
         }
         let day = settings.today()
-        let meal = settings.suggestedMeal().id
-        let logged: [LogEntry]
+        // The meal now, knowing what today has: a late breakfast goes to breakfast (NinaStore+Diary).
+        let meal = store.suggestedMeal().id
+        // A saved meal still planned there is eaten as planned, like one tap (NinaStore+Diary).
+        let logged: QuickLogResult
         if let app = NinaIntentContext.app {
             // The running app logs it: its toast with Undo, as for quick add.
-            logged = app.logMatches(matches, day: day, meal: meal, source: "shortcut")
+            logged = app.logMatches(matches, day: day, meal: meal, source: "shortcut", missing: missing)
         } else {
-            logged = Self.log(matches, store: store, day: day, meal: meal, language: settings.language)
+            logged = store.logQuickMatches(matches, day: day, meal: meal, source: "shortcut", language: settings.language)
         }
         NinaIntentContext.refreshWidgets(store)
-        let names = logged.map(\.displayName)
-        let energy = logged.map(\.energy).reduce(0, +)
-        var answer = "Logged \(names.joined(separator: ", ")) to \(settings.meal(meal).name.lowercased()) – \(NinaIntentContext.kcal(energy))."
+        var answer = "Logged \(logged.names.joined(separator: ", ")) to \(settings.meal(meal).name.lowercased()) – \(NinaIntentContext.kcal(logged.energy))."
         if !missing.isEmpty {
             let quoted = missing.map { "\u{201C}\($0)\u{201D}" }.joined(separator: ", ")
             answer += " Couldn't find \(quoted) – open Nina to add it."
@@ -59,27 +59,6 @@ struct LogFoodIntent: AppIntent {
             answer += " Couldn't tell how much \(quoted) was – open Nina to add it with the amount."
         }
         return .result(dialog: "\(answer)")
-    }
-
-    /// Without the app running: straight into the store (one save).
-    @MainActor
-    private static func log(_ matches: [QuickMatch], store: NinaStore, day: DayKey, meal: String, language: FoodLanguage) -> [LogEntry] {
-        var logged: [LogEntry] = []
-        for match in matches {
-            if match.item.isEnergyOnly {
-                logged.append(store.logQuick(name: match.item.query.isEmpty ? "Quick entry" : match.item.query, nutrients: match.nutrients,
-                                             day: day, meal: meal, source: "shortcut"))
-            } else if let food = match.food, let amount = match.amountText {
-                // A saved meal: its foods, as one tap logs them (NinaStore+MealAdjust).
-                if let foods = store.logSavedMeal(food, servings: amount.total, day: day, meal: meal, source: "shortcut", saveNow: false) {
-                    logged += foods
-                    continue
-                }
-                logged.append(store.log(food, amount: amount, day: day, meal: meal, source: "shortcut", language: language, saveNow: false))
-            }
-        }
-        store.save()
-        return logged
     }
 }
 

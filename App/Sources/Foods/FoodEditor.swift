@@ -6,12 +6,15 @@ import NinaCore
 /// Create or edit a food from its label: per 100 g (or 100 ml), the EU label nutrients, more on
 /// request, household portions, barcode, tags. Warns when the calories don't fit the macros.
 /// Opened as its own sheet, or pushed inside the log sheet (`onCreated`): "not found → create it →
-/// log it" then stays in one place.
+/// log it" then stays in one place. "Customize…" on a built-in food opens it with the built-in
+/// values (`customizing`): the own version is made on Save, so Cancel leaves nothing behind.
 struct FoodEditor: View {
     let food: Food?
     /// Set when the editor is pushed inside the log or barcode sheet: Save hands the new food
     /// over (the sheet shows its amount page next) instead of opening the food's page.
     let onCreated: ((FoodRecord) -> Void)?
+    /// The built-in food being customized (no own version yet); Save makes one.
+    let customizing: FoodRecord?
 
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
@@ -40,10 +43,11 @@ struct FoodEditor: View {
     /// The stored calories (kcal): filled in as a whole number on appear.
     private let initialEnergy: Double?
 
-    init(food: Food?, draft: FoodDraft?, onCreated: ((FoodRecord) -> Void)? = nil) {
+    init(food: Food?, draft: FoodDraft?, onCreated: ((FoodRecord) -> Void)? = nil, customizing: FoodRecord? = nil) {
         self.food = food
         self.onCreated = onCreated
-        let source = food?.draft ?? draft ?? FoodDraft(name: "", nutrients: NutrientValues())
+        self.customizing = food == nil ? customizing : nil
+        let source = food?.draft ?? draft ?? customizing.map(FoodDraft.init(customizing:)) ?? FoodDraft(name: "", nutrients: NutrientValues())
         _name = State(initialValue: source.name)
         _nameDE = State(initialValue: source.nameDE)
         _brand = State(initialValue: source.brand)
@@ -55,7 +59,7 @@ struct FoodEditor: View {
                 texts[nutrient] = Fmt.editableNumber(value, decimals: 2)
             }
         }
-        let isBlank = draft != nil && food == nil && source.nutrients == .zero
+        let isBlank = draft != nil && food == nil && customizing == nil && source.nutrients == .zero
         if isBlank { texts = [:] }
         initialEnergy = isBlank || source.nutrients.isEmpty ? nil : source.nutrients[.energy]
         _values = State(initialValue: texts)
@@ -122,7 +126,7 @@ struct FoodEditor: View {
 
     private var editor: some View {
         form
-            .navigationTitle(food == nil ? "New Food" : "Edit Food")
+            .navigationTitle(title)
             .inlineNavigationTitle()
             .toolbar { toolbar }
             .onAppear(perform: prefill)
@@ -133,19 +137,19 @@ struct FoodEditor: View {
             }
     }
 
+    private var title: String {
+        if customizing != nil { return "Customize Food" }
+        return food == nil ? "New Food" : "Edit Food"
+    }
+
     private var form: some View {
         Form {
             namesSection
             nutritionSection
             portionsSection
             moreSection
-            if let food, food.catalogID.isEmpty {
-                Section {
-                    Button("Delete Food", systemImage: "trash", role: .destructive) {
-                        app.trash(food)
-                        dismiss()
-                    }
-                }
+            if let food {
+                removeSection(food)
             }
         }
         .formStyle(.grouped)
@@ -251,6 +255,28 @@ struct FoodEditor: View {
             Toggle("Favorite", isOn: $isFavorite)
             TextField("Notes", text: $notes, axis: .vertical)
                 .lineLimit(1...4)
+        }
+    }
+
+    /// Delete an own food; an own version of a built-in food goes back to the built-in values.
+    @ViewBuilder
+    private func removeSection(_ food: Food) -> some View {
+        if food.catalogID.isEmpty {
+            Section {
+                Button("Delete Food", systemImage: "trash", role: .destructive) {
+                    app.trash(food)
+                    dismiss()
+                }
+            }
+        } else {
+            Section {
+                Button("Reset to Built-in Values", systemImage: "arrow.uturn.backward", role: .destructive) {
+                    app.resetToBuiltIn(food)
+                    dismiss()
+                }
+            } footer: {
+                Text("Your changes to it go, its tags and favorite star too; the built-in food stays.")
+            }
         }
     }
 
@@ -369,10 +395,12 @@ struct FoodEditor: View {
             isFavorite: isFavorite,
             notes: notes
         )
-        let saved = app.store.saveFood(draft, editing: food, source: barcode.isEmpty ? .custom : .barcode)
+        // A built-in food being customized gets its own version now (not when the editor opened).
+        let target = food ?? customizing.map { app.store.personalize($0) }
+        let saved = app.store.saveFood(draft, editing: target, source: barcode.isEmpty ? .custom : .barcode)
         app.refresh()
-        app.toasts.show(food == nil ? "Saved \u{201C}\(saved.name)\u{201D}" : "Updated \u{201C}\(saved.name)\u{201D}", symbol: "checkmark.circle.fill")
-        guard food == nil else {
+        app.toasts.show(target == nil ? "Saved \u{201C}\(saved.name)\u{201D}" : "Updated \u{201C}\(saved.name)\u{201D}", symbol: "checkmark.circle.fill")
+        guard target == nil else {
             dismiss()
             return
         }
@@ -381,6 +409,15 @@ struct FoodEditor: View {
         } else {
             app.present(.food(saved.record))
         }
+    }
+}
+
+extension FoodDraft {
+    /// A built-in food's values as the editor's starting point ("Customize…").
+    init(customizing record: FoodRecord) {
+        self.init(name: record.name, nameDE: record.nameDE, brand: record.brand, category: record.category, tags: record.tags,
+                  unit: record.unit == .milliliter ? .milliliter : .gram, nutrients: record.nutrients, servings: record.servings,
+                  barcode: record.barcode, isFavorite: record.isFavorite)
     }
 }
 

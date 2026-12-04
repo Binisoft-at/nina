@@ -127,6 +127,28 @@ public enum RecentFoods {
         return hint(for: slot)
     }
 
+    /// The Recent list while foods are being added from it (the log sheet stays open for the next
+    /// one): the order shown so far stays, so the next tap never hits a row that just moved. A food
+    /// still in `current` keeps its place; one no longer there drops out (the leading "Mostly at"
+    /// part shrinks with it); a food new to the list joins at the end. `lead`: how many of `shown`
+    /// lead as "Mostly at …".
+    public static func keptOrder(shown: [FoodRef], lead: Int, current: [FoodRef]) -> (refs: [FoodRef], lead: Int) {
+        let present = Set(current)
+        var refs: [FoodRef] = []
+        var kept = Set<FoodRef>()
+        var keptLead = 0
+        for (index, ref) in shown.enumerated() where present.contains(ref) && !kept.contains(ref) {
+            refs.append(ref)
+            kept.insert(ref)
+            if index < lead { keptLead += 1 }
+        }
+        for ref in current where !kept.contains(ref) {
+            refs.append(ref)
+            kept.insert(ref)
+        }
+        return (refs, keptLead)
+    }
+
     // MARK: Order
 
     /// Most often at the meal first, then the latest there, then by reference (a stable order).

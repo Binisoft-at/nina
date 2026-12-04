@@ -129,6 +129,8 @@ enum AppSheet: Identifiable {
     case food(FoodRecord)
     case newFood(FoodDraft?)
     case editFood(Food)
+    /// "Customize…" on a built-in food: the editor with its values; the own version is made on Save.
+    case customizeFood(FoodRecord)
     case recipe(Recipe?, kind: RecipeKind)
     case saveAsMeal([LogEntry])
     /// "Adjust & Log…" of a saved meal, or "Edit Meal…" of a logged one (`MealAdjustSheet`).
@@ -172,6 +174,7 @@ enum AppSheet: Identifiable {
         case .food(let record): "food-" + record.ref.rawValue
         case .newFood: "new-food"
         case .editFood(let food): "edit-food-" + food.uuid.uuidString
+        case .customizeFood(let record): "customize-food-" + record.ref.rawValue
         case .recipe(let recipe, let kind): "recipe-\(recipe?.uuid.uuidString ?? "new")-\(kind.rawValue)"
         case .saveAsMeal: "save-as-meal"
         case .mealAdjust(let session): "meal-adjust-" + session.id.uuidString
