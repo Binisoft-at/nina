@@ -135,8 +135,8 @@ struct ImportPreview {
             parts.append(before == energy ? "\(energy) \(per)" : "\(before) → \(energy) \(per)")
             return Line(title: record.name, detail: parts.joined(separator: " · "), action: label(entry.action))
         }
-        var preview = ImportPreview(kind: .foods, lines: lines, skipped: plan.skipped, summary: plan.summary, hasChanges: plan.hasChanges,
-                                    foodPlan: plan)
+        var preview = ImportPreview(kind: .foods, lines: lines, skipped: parsed.notes + plan.skipped, summary: plan.summary,
+                                    hasChanges: plan.hasChanges, foodPlan: plan)
         preview.foodNames = Set(plan.entries.filter { $0.action != .unchanged }.map { SearchText.normalize($0.record.name) })
         return preview
     }
@@ -148,7 +148,7 @@ struct ImportPreview {
         let parsed = await Task.detached(priority: .userInitiated) { DiaryCSV.parse(text) }.value
         let wanted = Set(parsed.rows.map(\.key))
         var existing: [String: DiaryDraft] = [:]
-        for entry in allEntries(app) {
+        for entry in matchingEntries(DiaryCSV.lookup(parsed.rows), app: app) {
             let entryKeys = DiaryCSV.storedKeys(uuid: entry.uuid, importKey: entry.importKey, draft: { entry.draft }).filter(wanted.contains)
             guard !entryKeys.isEmpty else { continue }
             let draft = entry.draft
@@ -176,16 +176,37 @@ struct ImportPreview {
             }
             return Line(title: draft.name, detail: "\(draft.day.rawValue) · \(meal) · \(value)", action: label(entry.action), warning: warning)
         }
-        var preview = ImportPreview(kind: .diary, lines: lines, skipped: plan.skipped, summary: plan.summary, hasChanges: plan.hasChanges,
-                                    diaryPlan: plan)
+        var preview = ImportPreview(kind: .diary, lines: lines, skipped: parsed.notes + plan.skipped, summary: plan.summary,
+                                    hasChanges: plan.hasChanges, diaryPlan: plan)
         preview.recentRows = plan.entries.filter { $0.action != .unchanged && $0.record.day >= recent && $0.record.status == .eaten }.count
         return preview
     }
 
-    /// Every live diary entry (the diary formats reach from 2000 to a year ahead).
+    /// The live diary entries a file's rows can match (`DiaryCSV.Lookup`: its Nina ids, its keys
+    /// and the days of its rows without an id) – not the whole diary. Oldest first, as the diary
+    /// lists them (a key two entries answer to goes to the later one).
     @MainActor
-    static func allEntries(_ app: AppModel) -> [LogEntry] {
-        app.store.entries(from: DayKey(year: 2000, month: 1, day: 1), through: app.today.adding(days: 366))
+    static func matchingEntries(_ lookup: DiaryCSV.Lookup, app: AppModel) -> [LogEntry] {
+        let context = app.store.context
+        var found: [ObjectIdentifier: LogEntry] = [:]
+        func add(_ descriptor: FetchDescriptor<LogEntry>) {
+            for entry in (try? context.fetch(descriptor)) ?? [] { found[ObjectIdentifier(entry)] = entry }
+        }
+        for ids in chunks(lookup.uuids) {
+            add(FetchDescriptor<LogEntry>(predicate: #Predicate<LogEntry> { ids.contains($0.uuid) && $0.deletedAt == nil }))
+        }
+        for keys in chunks(lookup.keys) {
+            add(FetchDescriptor<LogEntry>(predicate: #Predicate<LogEntry> { keys.contains($0.importKey) && $0.deletedAt == nil }))
+        }
+        for days in chunks(lookup.days) {
+            add(FetchDescriptor<LogEntry>(predicate: #Predicate<LogEntry> { days.contains($0.day) && $0.deletedAt == nil }))
+        }
+        return found.values.sorted { ($0.day, $0.time) < ($1.day, $1.time) }
+    }
+
+    /// 500 at a time, for a fetch by a list of values.
+    private static func chunks<Value>(_ values: [Value]) -> [[Value]] {
+        stride(from: 0, to: values.count, by: 500).map { Array(values[$0..<min($0 + 500, values.count)]) }
     }
 
     // MARK: Meals & recipes
@@ -198,8 +219,12 @@ struct ImportPreview {
             if existing[key] == nil { existing[key] = recipe.draft }
         }
         let known = existing
-        let plan = await Task.detached(priority: .userInitiated) { ImportBox(value: RecipeCSV.planImport(text, existing: known)) }.value.value
-        var skipped = plan.skipped
+        let made = await Task.detached(priority: .userInitiated) { () -> ImportBox<(plan: ImportPlan<RecipeDraft>, notes: [String])> in
+            let parsed = RecipeCSV.parse(text)
+            return ImportBox(value: (RecipeCSV.planImport(parsed, columns: ImportColumns.headerColumns(text), existing: known), parsed.notes))
+        }.value.value
+        let plan = made.plan
+        var skipped = made.notes + plan.skipped
         let lines = plan.entries.map { entry -> Line in
             let record = entry.record
             let count = record.items.count
@@ -252,7 +277,7 @@ struct ImportPreview {
                 store.bodyHistoryPlan($0, cutoffMinutes: app.settings.plan.routine.morningCutoffMinutes, today: app.today)
             } ?? preview
             // Imported weigh-ins are not written to Apple Health.
-            let added = store.importBodyHistory(plan)
+            let added = store.importBodyHistory(plan, dayStartHour: app.settings.dayStartHour)
             undo.weights = added.weights
             undo.measurements = added.measurements
             AppLog.info("Import \(kind.rawValue): \(plan.records.count) new, \(plan.duplicates) already saved", category: "import")
@@ -276,11 +301,14 @@ struct ImportCount {
     var skipped = 0
     /// Meals and recipes left out because an ingredient wasn't found.
     var notSaved: [String] = []
+    /// Updated foods' saved meals and recipes: "also in 2 meals" (`FoodUseUpdate.text`).
+    var uses: String?
 
-    /// "Imported: 3 new, 1 updated, 2 not found".
+    /// "Imported: 3 new, 1 updated, 2 not found · also in 2 meals".
     var text: String {
         var text = "Imported: \(created) new, \(updated) updated"
         if skipped > 0 { text += ", \(skipped) not found" }
+        if let uses { text += " · \(uses)" }
         if !notSaved.isEmpty { text += " · not saved: \(notSaved.joined(separator: ", "))" }
         return text
     }
@@ -299,11 +327,13 @@ enum ImportApply {
         for food in store.foods() {
             for key in ImportPreview.keys(food) where wanted.contains(key) && byKey[key] == nil { byKey[key] = food }
         }
+        var updated: [Food] = []
         for entry in plan.entries where entry.action != .unchanged {
             if entry.action == .update, let food = byKey[entry.key] {
                 undo.foodDrafts.append(ImportFoodState(food: food, draft: food.draft))
                 food.apply(entry.record)
                 food.touch()
+                updated.append(food)
                 count.updated += 1
             } else {
                 // New (also an update whose food is gone): the row's key finds it next time.
@@ -316,15 +346,22 @@ enum ImportApply {
                 count.created += 1
             }
         }
+        // A corrected food reaches the saved meals and recipes that use it (the import's Undo puts them back).
+        let uses = store.updateUses(of: updated, saveNow: false)
+        if !uses.isEmpty {
+            undo.foodUses.append(uses)
+            count.uses = uses.text
+        }
         store.save()
     }
 
     static func diary(_ plan: ImportPlan<DiaryDraft>, app: AppModel, writeToHealth: Bool, count: inout ImportCount,
                       undo: inout ImportRowsUndo) {
         let store = app.store
-        let wanted = Set(plan.entries.filter { $0.action == .update }.map(\.key))
+        let updates = plan.entries.filter { $0.action == .update }
+        let wanted = Set(updates.map(\.key))
         var byKey: [String: LogEntry] = [:]
-        for entry in ImportPreview.allEntries(app) {
+        for entry in ImportPreview.matchingEntries(DiaryCSV.lookup(updates.map { (key: $0.key, draft: $0.record) }), app: app) {
             for key in DiaryCSV.storedKeys(uuid: entry.uuid, importKey: entry.importKey, draft: { entry.draft }) where wanted.contains(key) {
                 byKey[key] = entry
             }
@@ -356,7 +393,7 @@ enum ImportApply {
                 lookedUp = (amount, found.unit)
                 food = found
             }
-            let time = draft.minutes.map { draft.day.date(minutes: $0) } ?? draft.day.date(minutes: settings.meal(mealID).minutes)
+            let time = diaryTime(draft, mealID: mealID, settings: settings)
             let entry = LogEntry(day: draft.day, time: time, meal: mealID, name: draft.name)
             store.context.insert(entry)
             undo.entries.append(entry)
@@ -394,7 +431,7 @@ enum ImportApply {
         let mealID = draft.meal == stored.meal ? entry.meal : DiaryCSV.mealID(draft, in: settings.meals)
         if draft.day != stored.day || draft.minutes != stored.minutes {
             entry.day = draft.day.rawValue
-            entry.time = draft.minutes.map { draft.day.date(minutes: $0) } ?? draft.day.date(minutes: settings.meal(mealID).minutes)
+            entry.time = diaryTime(draft, mealID: mealID, settings: settings)
         }
         if mealID != entry.meal { entry.meal = mealID }
         if draft.name != stored.name { entry.name = draft.name }
@@ -405,6 +442,13 @@ enum ImportApply {
         if draft.status != stored.status { entry.status = draft.status.rawValue }
         entry.touch()
         return true
+    }
+
+    /// A row's time on its diary day: a time before the day start (a 00:30 snack with the day
+    /// starting at 3:00) is the night after, as everywhere in the diary – also the meal's usual time.
+    private static func diaryTime(_ draft: DiaryDraft, mealID: String, settings: NinaSettings) -> Date {
+        let minutes = draft.minutes ?? settings.meal(mealID).minutes
+        return draft.day.date(minutes: minutes, dayStartHour: settings.dayStartHour)
     }
 
     /// The base amount of a row the food was looked up for: its grams, else its count and unit.
@@ -496,10 +540,12 @@ struct ImportRowsUndo {
     var recipeStates: [ImportRecipeState] = []
     var weights: [WeightEntry] = []
     var measurements: [BodyMeasurement] = []
+    /// Saved meals and recipes an updated food changed.
+    var foodUses: [FoodUseUpdate] = []
 
     var isEmpty: Bool {
         foods.isEmpty && foodDrafts.isEmpty && entries.isEmpty && entryStates.isEmpty && recipes.isEmpty && recipeStates.isEmpty
-            && weights.isEmpty && measurements.isEmpty
+            && weights.isEmpty && measurements.isEmpty && foodUses.isEmpty
     }
 
     mutating func merge(_ other: ImportRowsUndo) {
@@ -511,10 +557,11 @@ struct ImportRowsUndo {
         recipeStates += other.recipeStates
         weights += other.weights
         measurements += other.measurements
+        foodUses += other.foodUses
     }
 
     /// Puts everything back, last imported first: weigh-ins and measurements, recipes, then diary
-    /// entries, then foods.
+    /// entries, then the meals and recipes updated foods changed, then foods.
     @MainActor
     func undo(store: NinaStore) {
         guard !isEmpty else { return }
@@ -522,6 +569,7 @@ struct ImportRowsUndo {
         if !weights.isEmpty { store.trash(weights) }
         for state in recipeStates.reversed() { state.restore(store: store) }
         for state in entryStates.reversed() { state.restore() }
+        for uses in foodUses.reversed() { store.undo(uses, saveNow: false) }
         for state in foodDrafts.reversed() { state.restore() }
         if !recipes.isEmpty { store.trash(recipes) }
         if !entries.isEmpty { store.trash(entries) }

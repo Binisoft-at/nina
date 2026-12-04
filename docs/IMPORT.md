@@ -90,7 +90,8 @@ A usual meal arrives as a saved meal: one tap in search logs all its parts at th
 
 iCloud sync keeps your iPhone, iPad, Mac and Apple Watch the same – but it isn't a backup: a
 deletion, a bad import or "Delete data" in iCloud settings reaches every device. Settings →
-Import & Export → **Back Up Everything…** (on the Mac also File → Back Up Nina…) saves one folder,
+Import & Export → **Back Up Everything…** (on the Mac also File → Back Up Nina… ⇧⌘B, which starts it
+right away) saves one folder,
 `Nina Backup 2030-01-07`, wherever you choose – Files, iCloud Drive, a USB stick or your Mac:
 
 - `manifest.json` – what's inside (format version, date, device, counts);
@@ -100,7 +101,8 @@ Import & Export → **Back Up Everything…** (on the Mac also File → Back Up 
   switch), measurements, day marks (day types, checks, check-ins,
   phase decisions) and Recently Deleted;
 - `photos/` – your progress photos as JPEG files (switch **Include Progress Photos** off for a
-  small backup).
+  small backup). They are written a few at a time, so a backup with a year of photos never holds
+  them all in memory.
 
 Nothing from Apple Health is in it (Nina stores none), and nothing that only lives on one device
 (reminder settings, the record of what Nina wrote to Health). Import & Export shows when this
@@ -155,6 +157,24 @@ is added, with its original dates, so the links between diary, foods, recipes, r
 and photos stay intact. Things deleted more than 30 days before the backup stay out. If your goals
 & plan differ from the backup's, yours stay unless you switch on **Use the Backup's Goals & Plan**.
 One Undo takes the whole restore back (what it added goes to Recently Deleted).
+
+- **New device? Let iCloud finish first.** iCloud tells records apart by its own ids, not Nina's,
+  so a record restored while iCloud is still bringing the same one down would show up twice (every
+  diary entry, weigh-in and food). Until iCloud has synced since Nina opened – or while it catches
+  up after a long break, like a Mac asleep for a week – the preview says "iCloud is still bringing
+  your data to this device" and **Restore** waits; it turns on by itself when iCloud is done. When
+  iCloud reports a problem, the preview says so (Settings → iCloud & Data says why). **Restore
+  Anyway** is there for a device that really won't sync. Without iCloud (or signed out) Restore
+  runs at once.
+- **Restore checks again**: tapping Restore looks at what Nina has at that moment, so whatever
+  iCloud brought since the preview isn't added a second time ("Nothing to restore – Nina has
+  everything in this backup" when it brought it all).
+- **Big backups**: the records are added in batches in the background with a progress bar, the
+  photos a few at a time, so Nina stays responsive and never holds every photo at once. If a batch
+  can't be saved, the restore stops there: what it added stays (Undo takes it back), and restoring
+  again adds the rest.
+- **The message** says what happened: "Restored 1,204 records · goals & plan · 2 photos missing",
+  or "Goals & plan restored" when only the goals & plan changed.
 
 **What the CSV exports cover**: goals & settings with the plan, foods, diary, meals & recipes and
 the weight & body history – not photos, water, check-ins, day types, daily checks or routines. For
@@ -351,9 +371,21 @@ number is how many there will be).
   · 73 → 63 kcal per 100 g"); a meal or recipe lists each ingredient Nina looks up ("Oats → Oats,
   rolled · Kidney beans → not found"). One that has an ingredient Nina can't find is listed in
   orange and not saved, rather than saved lighter than it is.
-- **Diary rows and Apple Health**: when Nina writes your meals to Apple Health and the file has rows
-  from the last 14 days, the preview asks **Also write these to Apple Health** – off by default,
-  because rows from another app (Yazio, MyFitnessPal …) are usually in Health already.
+- **A corrected food reaches your meals**: when an import (or an AI Package answer) updates one of
+  your foods, the saved meals and recipes that use it get its new values for their amounts – the
+  message says so ("Imported: 0 new, 1 updated · also in 2 meals") and the same Undo puts them
+  back. The food editor does the same ("Updated “Greek yogurt” · also in 2 meals", with Undo).
+  Diary entries you already logged keep their values.
+- **Diary rows and Apple Health**: when this device writes your meals to Apple Health and the file
+  has rows from the last 14 days, the preview asks **Also write these to Apple Health** – off by
+  default, because rows from another app (Yazio, MyFitnessPal …) are usually in Health already.
+  Rows imported where the switch isn't shown (on the Mac, with Meals and nutrients off, or only
+  older rows) are never written to Health – not later by the iPhone either.
+- **Day starts at** (Settings): a diary row or weigh-in at 00:30 with the day starting at 3:00
+  belongs to the end of its day, as when you log it – so an export imported again comes back
+  exactly the same.
+- **Only what the file needs is read**: a diary file is matched against the entries with its ids
+  and on its days, not your whole diary, so even a big diary previews quickly.
 - The first import that sets up a plan asks once: **"Turn on coach reminders?"** (Turn On / Not
   Now). You can change them any time in Settings → Reminders → Coach.
 - **Imported checks remind you** (a supplement at its meal or time) unless the file says
@@ -432,6 +464,13 @@ date,time,weight_kg,body_fat_pct,body_fat_method,device,lean_kg,fat_kg,bone_kg,n
 - **Delimiters**: comma, semicolon, tab or `|` – detected from the header line.
 - **Numbers**: `4.5`, `4,5`, `1.234,5`, `1 234`, `120 kcal`, `4,5 g` all work, and so do
   approximations and limits: `~52`, `≈ 52`, `ca. 52`, `<0.5` (as EU labels print it), `12.5 (est.)`.
+- **Thousands** in kcal, kJ and gram columns: `1.050` or `1,050` can mean 1.05 or 1050. Nina reads
+  it the way the rest of the file writes decimals (`4,5` elsewhere → `1.050` is 1050; `4.5`
+  elsewhere → `1,050` is 1050); otherwise by what fits the row (kcal against its protein, carbs and
+  fat; grams against their kcal), and kcal under 10 without macros as thousands. A recipe's cooked
+  weight is never a few grams. The preview says what it read as thousands ("Row 3 (Pizza): “1.050”
+  kcal read as 1050 kcal") and which small amounts could mean more ("“5.000” g read as 5 g").
+  Files Nina exported (rows with Nina's id) are read exactly as written.
 - **Units and amounts**: a food's unit `ml`, `100 ml` or `per 100 ml` means millilitres. In the
   diary and recipes an amount with its unit (`40.00 g`, `0.2 l`, `2 slices`) works without a unit
   column, and in the diary and recipes `cl` and `dl` are converted to ml. In meals & recipes, an

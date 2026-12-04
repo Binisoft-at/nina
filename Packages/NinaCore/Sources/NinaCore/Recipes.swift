@@ -120,6 +120,8 @@ public enum RecipeCSV {
     public struct Parsed {
         public var rows: [(key: String, draft: RecipeDraft)]
         public var skipped: [String]
+        /// What the preview says about numbers like "1.050" (`ImportNumbers`); nothing is left out for them.
+        public var notes: [String] = []
     }
 
     public static func parse(_ text: String) -> Parsed {
@@ -130,6 +132,7 @@ public enum RecipeCSV {
         var order: [String] = []
         var drafts: [String: RecipeDraft] = [:]
         var skipped: [String] = []
+        var numbers = ImportNumbers(rows: records)
         for (offset, record) in records.enumerated() {
             let line = offset + 2
             let name = (record["recipe"] ?? "").trimmingCharacters(in: .whitespaces)
@@ -143,12 +146,22 @@ public enum RecipeCSV {
             if drafts[key] == nil { order.append(key) }
             if let kind = record["kind"], !kind.isEmpty { draft.kind = RecipeKind(text: kind) }
             if let servings = ImportColumns.number(record["servings"]), servings > 0 { draft.servings = servings }
-            if let weight = ImportColumns.number(record["total_weight_g"]), weight > 0 { draft.totalWeight = weight }
+            // Read once per recipe (an export repeats it on each ingredient's row).
+            if draft.totalWeight == 0,
+               let weight = numbers.grams(record["total_weight_g"], energy: nil, smallIsLikely: false, record: record, row: "Row \(line) (\(name))"),
+               weight > 0 {
+                draft.totalWeight = weight
+            }
             if let notes = record["notes"], !notes.isEmpty, draft.notes.isEmpty { draft.notes = notes }
             if !ingredient.isEmpty {
                 let unitText = (record["unit"] ?? "").trimmingCharacters(in: .whitespaces)
-                let quantity = ImportColumns.number(record["amount"]) ?? 1
-                var amount = ImportColumns.number(record["grams"]) ?? 0
+                let row = "Row \(line) (\(name): \(ingredient))"
+                var values = numbers.nutrients(record, row: row)
+                // "1.050" in grams can mean 1050 g (`ImportNumbers`); a count of slices is read as written.
+                let measure = DiaryCSV.measureSymbol(unitText)
+                let quantity = (measure.map { numbers.grams(record["amount"], unit: $0, energy: values[.energy], record: record, row: row) }
+                    ?? ImportColumns.number(record["amount"])) ?? 1
+                var amount = numbers.grams(record["grams"], unit: measure ?? "g", energy: values[.energy], record: record, row: row) ?? 0
                 var unit = BaseUnit.gram
                 switch SearchText.normalize(unitText) {
                 case "g", "gram", "grams", "gramm": if amount == 0 { amount = quantity }
@@ -157,7 +170,6 @@ public enum RecipeCSV {
                 case "l", "liter": if amount == 0 { amount = quantity * 1000 }; unit = .milliliter
                 default: break
                 }
-                var values = ImportColumns.nutrients(record)
                 if values[.energy] != nil {
                     for nutrient in [Nutrient.protein, .carbs, .fat] where values[nutrient] == nil { values[nutrient] = 0 }
                 }
@@ -175,7 +187,7 @@ public enum RecipeCSV {
             }
             rows.append((key, draft))
         }
-        return Parsed(rows: rows, skipped: skipped)
+        return Parsed(rows: rows, skipped: skipped, notes: numbers.notes)
     }
 
     public static func plan(_ text: String, existing: [String: RecipeDraft]) -> ImportPlan<RecipeDraft> {

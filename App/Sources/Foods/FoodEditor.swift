@@ -397,9 +397,25 @@ struct FoodEditor: View {
         )
         // A built-in food being customized gets its own version now (not when the editor opened).
         let target = food ?? customizing.map { app.store.personalize($0) }
+        let before = target.map { (food: $0, draft: $0.draft) }
         let saved = app.store.saveFood(draft, editing: target, source: barcode.isEmpty ? .custom : .barcode)
+        // A corrected food reaches the saved meals and recipes that use it; Undo puts both back.
+        let uses = target == nil ? FoodUseUpdate() : app.store.updateUses(of: [saved])
         app.refresh()
-        app.toasts.show(target == nil ? "Saved \u{201C}\(saved.name)\u{201D}" : "Updated \u{201C}\(saved.name)\u{201D}", symbol: "checkmark.circle.fill")
+        if let before, let usesText = uses.text {
+            let model = app
+            app.toasts.show("Updated \u{201C}\(saved.name)\u{201D} · \(usesText)", symbol: "checkmark.circle.fill") { [weak model] in
+                guard let model else { return }
+                let store = model.store
+                store.undo(uses, saveNow: false)
+                before.food.apply(before.draft)
+                before.food.touch()
+                store.save()
+                model.refresh()
+            }
+        } else {
+            app.toasts.show(target == nil ? "Saved \u{201C}\(saved.name)\u{201D}" : "Updated \u{201C}\(saved.name)\u{201D}", symbol: "checkmark.circle.fill")
+        }
         guard target == nil else {
             dismiss()
             return

@@ -54,6 +54,12 @@ enum ThaliaExchange {
         return ThaliaFeed.catalog(try? Data(contentsOf: ThaliaFeed.catalogURL(groupRoot: root)))
     }
 
+    /// A failure for the app log, without folder paths: the writer's reason (the day file and the
+    /// error's domain and code), or the error's domain and code (`LogText`).
+    static func logText(_ error: Error) -> String {
+        (error as? ThaliaExchangeWriter.SyncFailure)?.reason ?? LogText.error(error)
+    }
+
     /// Tells Thalia that files changed: the Darwin notification `at.binisoft.exchange.changed`.
     static func postChanged() {
         #if os(iOS) || os(macOS)
@@ -294,7 +300,7 @@ final class ThaliaDelivery {
                 if try ThaliaExchangeWriter.removeExpired(appFolder: folder, today: today) { ThaliaExchange.postChanged() }
             } catch {
                 if (error as? ThaliaExchangeWriter.SyncFailure)?.changed == true { ThaliaExchange.postChanged() }
-                AppLog.warning("Thalia: old day files not deleted: \(error.localizedDescription)", category: "thalia")
+                AppLog.warning("Thalia: old day files not deleted: \(ThaliaExchange.logText(error))", category: "thalia")
             }
         }
     }
@@ -401,7 +407,7 @@ final class ThaliaDelivery {
             failed = true
             // The other days were still written: Thalia hears about those.
             if (error as? ThaliaExchangeWriter.SyncFailure)?.changed == true { changed = true }
-            AppLog.warning("Thalia: day files not written: \(error.localizedDescription)", category: "thalia")
+            AppLog.warning("Thalia: day files not written: \(ThaliaExchange.logText(error))", category: "thalia")
         }
         if deliver {
             do {
@@ -410,7 +416,7 @@ final class ThaliaDelivery {
                 if try ThaliaExchangeWriter.syncSource(info, appFolder: folder, today: today, timeZone: timeZone) { changed = true }
             } catch {
                 failed = true
-                AppLog.warning("Thalia: source.json not written: \(error.localizedDescription)", category: "thalia")
+                AppLog.warning("Thalia: source.json not written: \(ThaliaExchange.logText(error))", category: "thalia")
             }
         }
         guard changed else { return failed ? .failed : .unchanged }

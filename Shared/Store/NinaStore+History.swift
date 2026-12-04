@@ -56,12 +56,14 @@ extension NinaStore {
 
     /// Adds the plan's weigh-ins and measurements in one save; returns them for Undo
     /// (`trash(weights)`, `trash(measurements)`). Measurements keep their row's import key.
+    /// `dayStartHour` (Settings → Day starts at): a time before it is the night after the row's
+    /// day, as everywhere in the diary, so an export of a 00:30 weigh-in comes back the same.
     @discardableResult
-    func importBodyHistory(_ plan: BodyHistoryPlan) -> (weights: [WeightEntry], measurements: [BodyMeasurement]) {
+    func importBodyHistory(_ plan: BodyHistoryPlan, dayStartHour: Int) -> (weights: [WeightEntry], measurements: [BodyMeasurement]) {
         var weights: [WeightEntry] = []
         var measurements: [BodyMeasurement] = []
         for record in plan.records {
-            let time = record.day.date(minutes: record.minutes, calendar: calendar)
+            let time = record.day.date(minutes: record.minutes, dayStartHour: dayStartHour, calendar: calendar)
             guard let kind = record.kind.recordKind else {
                 let entry = WeightEntry(day: record.day, time: time, kilograms: record.kilograms)
                 entry.bodyFat = record.bodyFat

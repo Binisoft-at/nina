@@ -55,7 +55,7 @@ public enum ThaliaExchangeWriter {
                 try BinisoftExchange.write(try file.encoded(), to: url)
                 changed = true
             } catch {
-                failure = failure ?? "\(BinisoftExchange.dayFileName(day)): \(error.localizedDescription)"
+                failure = failure ?? "\(BinisoftExchange.dayFileName(day)): \(LogText.error(error))"
             }
         }
         do {
@@ -81,7 +81,7 @@ public enum ThaliaExchangeWriter {
                 try FileManager.default.removeItem(at: folder.appendingPathComponent(name))
                 removed = true
             } catch {
-                failure = failure ?? "\(name): \(error.localizedDescription)"
+                failure = failure ?? "\(name): \(LogText.error(error))"
             }
         }
         if let failure { throw SyncFailure(changed: removed, reason: failure) }

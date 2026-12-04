@@ -98,8 +98,9 @@ private struct NinaFileCommands: View {
             target.sheet = .importData(nil)
         }
         NinaCommandButton(title: "AI Package…", isDisabled: busy) { target.sheet = .aiPackage }
-        // Import & Export → Back Up Everything.
+        // Import & Export → Back Up Everything, started right away (the folder picker follows).
         NinaCommandButton(title: "Back Up \(AppInfo.name)…", shortcut: KeyboardShortcut("b", modifiers: [.command, .shift]), isDisabled: busy) {
+            ImportBackupRequest.request()
             target.sheet = .importData(nil)
         }
     }

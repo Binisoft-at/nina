@@ -159,9 +159,14 @@ struct ImportBackupSection: View {
 }
 
 /// What restoring a chosen backup would do, with the switch for the goals & plan and Restore.
+/// While iCloud is still bringing this device's data, Restore waits (it would add those records a
+/// second time) and says why; Restore Anyway is there for a device that can't sync.
 struct ImportRestoreSection: View {
     let restore: ImportRestore
     @Binding var useBackupProfile: Bool
+    /// Whether restoring now can't add what iCloud is still bringing (`BackupRestoreReadiness`).
+    let readiness: BackupRestoreReadiness
+    let progress: ImportRestoreProgress
     let onRestore: () -> Void
     let onCancel: () -> Void
 
@@ -173,27 +178,47 @@ struct ImportRestoreSection: View {
                 ImportRestoreLine(line: line)
             }
             if restore.plan.profileState == .differs {
-                Toggle(isOn: $useBackupProfile) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("Use the Backup's Goals & Plan")
-                        Text("Yours differ from the backup's. Off: yours stay as they are.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
+                profileToggle
             }
             ForEach(notes, id: \.self) { note in
                 Text(note).font(.caption).foregroundStyle(.orange)
             }
-            Button("Restore", action: onRestore)
-                .primaryActionStyle()
-                .disabled(!canRestore)
-            Button("Cancel", role: .cancel, action: onCancel)
+            if progress.isRunning {
+                ImportRestoreProgressRow(progress: progress)
+            } else {
+                buttons
+            }
         } header: {
             Text("Restore · \(restore.folder.name)").info(ImportInfo.restoreTitle, ImportInfo.restore)
         } footer: {
             Text("Nothing Nina has is changed or deleted: only what is missing is added, with its original dates. One Undo takes it back.")
         }
+    }
+
+    private var profileToggle: some View {
+        Toggle(isOn: $useBackupProfile) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Use the Backup's Goals & Plan")
+                Text("Yours differ from the backup's. Off: yours stay as they are.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var buttons: some View {
+        if let message = readiness.message {
+            ImportRestoreWaitRow(message: message, isWaiting: readiness == .waiting)
+        }
+        Button("Restore", action: onRestore)
+            .primaryActionStyle()
+            .disabled(!canRestore || !readiness.isReady)
+        if !readiness.isReady {
+            Button("Restore Anyway", action: onRestore)
+                .disabled(!canRestore)
+        }
+        Button("Cancel", role: .cancel, action: onCancel)
     }
 
     private var canRestore: Bool {
@@ -225,6 +250,40 @@ struct ImportRestoreSection: View {
     }
 }
 
+/// Why Restore waits: iCloud is still bringing data (with a spinner), or isn't syncing.
+private struct ImportRestoreWaitRow: View {
+    let message: String
+    let isWaiting: Bool
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            if isWaiting {
+                ProgressView()
+            } else {
+                Image(systemName: "icloud.slash").foregroundStyle(.orange)
+            }
+            Text(message)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// "Restoring… 1,200 of 4,310" with a bar.
+private struct ImportRestoreProgressRow: View {
+    let progress: ImportRestoreProgress
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ProgressView(value: progress.fraction)
+            Text(progress.text)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
 private struct ImportRestoreLine: View {
     let line: BackupRestorePlan.Line
 
@@ -235,5 +294,83 @@ private struct ImportRestoreLine: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
+    }
+}
+
+/// A restore that is running: how far it is (records saved so far, of how many).
+@MainActor
+@Observable
+final class ImportRestoreProgress {
+    private(set) var isRunning = false
+    var done = 0
+    var total = 0
+
+    func start(total: Int) {
+        isRunning = true
+        done = 0
+        self.total = total
+    }
+
+    func finish() {
+        isRunning = false
+    }
+
+    var fraction: Double {
+        total > 0 ? min(1, Double(done) / Double(total)) : 0
+    }
+
+    /// "Restoring… 1,200 of 4,310", "Restoring…" before the first batch is in.
+    var text: String {
+        guard total > 0, done > 0 else { return "Restoring…" }
+        return "Restoring… \(done.formatted()) of \(total.formatted())"
+    }
+}
+
+/// Restore from Backup's plan, made off the main thread from what the store has (saved) right now:
+/// when the backup is read, and again when Restore is tapped – iCloud may have brought some of the
+/// same records in between, and those must not be added a second time.
+enum ImportRestorePlanning {
+    @MainActor
+    static func plan(_ folder: ImportBackupFolder, app: AppModel) async -> BackupRestorePlan {
+        // What was just changed counts too: the plan reads the saved store on a context of its own.
+        let context = app.store.context
+        if context.hasChanges { try? context.save() }
+        let container = app.container
+        return await Task.detached(priority: .userInitiated) {
+            let writer = NinaBackupWriter(context: ModelContext(container))
+            return BackupRestorePlan(folder.records, existing: writer.existing(), currentProfile: writer.profileRecord())
+        }.value
+    }
+
+    /// Adds the plan's records off the main thread in batches (photos a few at a time, read from the
+    /// folder within its access), reporting how far it is to `progress`.
+    @MainActor
+    static func add(_ plan: BackupRestorePlan, from folder: ImportBackupFolder, app: AppModel,
+                    progress: ImportRestoreProgress) async -> BackupRestoreAdded {
+        let container = app.container
+        let batches = plan.batches()
+        return await Task.detached(priority: .userInitiated) {
+            let scoped = folder.url.startAccessingSecurityScopedResource()
+            defer { if scoped { folder.url.stopAccessingSecurityScopedResource() } }
+            let restorer = NinaBackupRestorer(container: container)
+            return restorer.restore(batches, photo: { (record: BackupRecord) in folder.photo(record) }) { (done: Int) in
+                Task { @MainActor in progress.done = done }
+            }
+        }.value
+    }
+}
+
+/// Reading a file the person chose or another app sent: coordinated (a file that is only in iCloud
+/// Drive is downloaded first, which can take a while) and off the main thread. A copy another app
+/// sent to Nina (Documents/Inbox) is removed once read.
+enum ImportFileReader {
+    static func read(_ url: URL, received: Bool) async throws -> ImportLoadedFile {
+        let file = try await Task.detached(priority: .userInitiated) { () throws -> ImportLoadedFile in
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            return ImportLoadedFile(name: url.lastPathComponent, text: CSV.decode(try ImportBackupFolder.read(url)))
+        }.value
+        if received { ImportInbox.removeCopy(url) }
+        return file
     }
 }
