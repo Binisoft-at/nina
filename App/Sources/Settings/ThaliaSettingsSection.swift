@@ -12,11 +12,9 @@ struct ThaliaSettingsSection: View {
         let thalia = app.thalia
         Section {
             Toggle(isOn: Binding(get: { thalia.isOn }, set: { thalia.setDeliver($0) })) {
-                Label("An Thalia liefern", systemImage: "arrow.up.forward.app")
+                SettingsTileRow("An Thalia liefern", symbol: "arrow.up.forward.app.fill", hue: .app, detail: thalia.statusText)
             }
-            Text(thalia.statusText)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+            .tint(NinaColor.actionFill)
         } header: {
             Text("Thalia")
                 .info(SettingsInfo.thalia.title, SettingsInfo.thalia.text)

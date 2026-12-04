@@ -55,7 +55,7 @@ enum SettingsInfo {
     /// Settings → Menu Bar (Mac only).
     static let menuBar: Item = (
         title: "Menu bar",
-        text: "The number next to Nina's icon is what's left of today's calories – the same as Today's ring. You can also ⌘-drag the icon out of the menu bar; that turns Show in menu bar off."
+        text: "Nina's icon is a ring that fills as you eat, and the number next to it is what's left of today's calories – the same as Today's ring. You can also ⌘-drag the icon out of the menu bar; that turns Show in menu bar off."
     )
 
     /// German, like the Thalia section (the owner's choice).
@@ -67,6 +67,8 @@ enum SettingsInfo {
 
 /// A settings row whose title carries an ⓘ, with the control (its label hidden, so VoiceOver
 /// still reads it) on the trailing side. Used for pickers, whose own label row may open the menu.
+/// When title, ⓘ and control don't fit on one line (large text), the control moves under the
+/// title instead of the title breaking word by word.
 struct SettingsInfoRow<Control: View>: View {
     let title: String
     let info: SettingsInfo.Item
@@ -79,13 +81,27 @@ struct SettingsInfoRow<Control: View>: View {
     }
 
     var body: some View {
-        HStack(spacing: 8) {
-            Text(title)
-                .info(info.title, info.text)
-            Spacer(minLength: 8)
-            control
-                .labelsHidden()
-                .fixedSize()
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: NinaSpace.s) {
+                label
+                Spacer(minLength: NinaSpace.s)
+                trailingControl
+            }
+            VStack(alignment: .leading, spacing: NinaSpace.xs) {
+                label
+                trailingControl
+            }
         }
+    }
+
+    private var label: some View {
+        Text(title)
+            .info(info.title, info.text)
+    }
+
+    private var trailingControl: some View {
+        control
+            .labelsHidden()
+            .fixedSize()
     }
 }
