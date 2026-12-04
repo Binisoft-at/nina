@@ -120,19 +120,21 @@ struct MacroMeters: View {
 
     private var isCompact: Bool { style == .compact }
 
-    private func columns(_ items: [MacroMeter]) -> some View {
-        HStack(alignment: .top, spacing: isCompact ? NinaSpace.s : NinaSpace.m) {
+    /// Equal columns 8 pt apart, as wide as the widest one needs: ViewThatFits takes them only when
+    /// every value fits ("155 /315 g" never becomes "1…/315 g").
+    private func columns(_ items: [MacroMeter], count: Int? = nil) -> some View {
+        MacroMeterColumns(spacing: NinaSpace.s, count: count ?? items.count) {
             ForEach(items) { (meter: MacroMeter) in
                 MacroMeterColumn(meter: meter, compact: isCompact)
             }
         }
     }
 
-    /// Two per line.
+    /// Two per line (a last single meter keeps the width of one column).
     private var grid: some View {
         VStack(alignment: .leading, spacing: NinaSpace.m) {
             ForEach(Array(stride(from: 0, to: meters.count, by: 2)), id: \.self) { (start: Int) in
-                columns(Array(meters[start..<min(start + 2, meters.count)]))
+                columns(Array(meters[start..<min(start + 2, meters.count)]), count: 2)
             }
         }
     }
@@ -142,6 +144,45 @@ struct MacroMeters: View {
             ForEach(meters) { (meter: MacroMeter) in
                 MacroMeterRow(meter: meter)
             }
+        }
+    }
+}
+
+/// Columns of one width side by side. Unlike an HStack of flexible columns (which reports the sum
+/// of their ideal widths and then cuts the widest one), the ideal width is `count` times the widest
+/// column, so a ViewThatFits around it falls back as soon as one column would be cut.
+private struct MacroMeterColumns: Layout {
+    var spacing: CGFloat
+    var count: Int
+
+    private func columns(_ subviews: Subviews) -> Int { max(count, subviews.count, 1) }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard !subviews.isEmpty else { return .zero }
+        let n = CGFloat(columns(subviews))
+        let gaps = spacing * (n - 1)
+        let width: CGFloat
+        if let proposed = proposal.width, proposed.isFinite {
+            width = proposed
+        } else {
+            let widest = subviews.map { (subview: LayoutSubview) -> CGFloat in subview.sizeThatFits(.unspecified).width }.max() ?? 0
+            width = widest * n + gaps
+        }
+        let column = max(0, (width - gaps) / n)
+        let height = subviews.map { (subview: LayoutSubview) -> CGFloat in
+            subview.sizeThatFits(ProposedViewSize(width: column, height: nil)).height
+        }.max() ?? 0
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let n = CGFloat(columns(subviews))
+        let column = max(0, (bounds.width - spacing * (n - 1)) / n)
+        var x = bounds.minX
+        for subview in subviews {
+            subview.place(at: CGPoint(x: x, y: bounds.minY), anchor: .topLeading,
+                          proposal: ProposedViewSize(width: column, height: nil))
+            x += column + spacing
         }
     }
 }
