@@ -55,16 +55,18 @@ itself stays in your training app.
 - **Log in seconds** – search ~1,000 foods (USDA data, names in English and German, "Paradeiser",
   "Topfen", "Erdäpfel" welcome) or type `2 eggs, 1 toast and 200 ml milk`, `10 dag Extrawurst`,
   `ein Achtel Rotwein`, `1/4 Wein`, `ein Krügerl` – Nina understands amounts and units and logs
-  everything at once. Recents
-  sorted for the meal you're logging ("Mostly at breakfast" first), favourites, saved meals, quick
-  calories, barcode scan (Open Food Facts).
+  everything at once; a line it doesn't know stays in the search field to look up or create, never
+  dropped. The meal is picked for you (a late breakfast still goes to breakfast). Recents sorted for
+  the meal you're logging ("Mostly at breakfast" first) that stay put while you add several,
+  favourites, saved meals, quick calories, barcode scan (Open Food Facts).
 - **Gestures everywhere** – swipe right to log again or confirm, left to delete (with Undo), drag
   entries between meals or onto a day of the week strip to move them there (on the Mac ⌥ copies),
   or into another app as a line like "Banana · 105 kcal"; drop a picture on a photo pose to add a
   progress photo; select many and move, copy or save them as a meal; ⌘Z and shake to undo.
 - **Foods, your way** – group by category, brand, tag or letter; sort by most logged, recent,
   calories or protein per calorie; filter by category, "high protein", "high fiber", "light",
-  "low sugar" and your own tags. Customise any built-in food with your label's values.
+  "low sugar" and your own tags. Customise any built-in food with your label's values (Reset to
+  Built-in Values takes it back).
 - **Plan** – routines ("usual breakfast, Mon–Fri 07:30") plan themselves; "plan tomorrow like today";
   the notification asks "Lunch planned – eaten?" with ✓ right in the banner.
 - **Meals & recipes** – meals log their foods in one tap; recipes compute per serving and per 100 g
@@ -72,8 +74,9 @@ itself stays in your training app.
   Recipes, or a meal's + menu on Today) shows the meal's foods with their usual amounts: − and + in
   steps that fit the unit, tap the number to type one, untick a food for today, add one, live totals,
   then Log – optionally remembering the new amounts in the meal, with one Undo for both. **Edit
-  Meal…** in the + menu changes a meal already logged the same way. A meal a routine already planned
-  is eaten as planned instead of logged twice, and the meals you log most lead "Your meals".
+  Meal…** in the + menu (or an entry's touch-and-hold menu) changes a meal already logged the same
+  way. A meal a routine already planned is eaten as planned instead of logged twice – also when you
+  type, say or dictate it – and the meals you log most lead "Your meals".
 - **Goals & Plan** – the standard calculator (Mifflin–St Jeor) with every step explained with your
   numbers, a pace from 0.05 to 1 kg a week, which nutrients matter most to you, and **My Plan**:
   phases, day types, daily checks, measuring, adjustments, protein per meal, long-term goal, notes,

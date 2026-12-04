@@ -8,7 +8,11 @@ Packages/NinaCore      logic without Apple UI frameworks (Swift Testing, runs on
   Catalog              the bundled foods.json (USDA SR28 + DACH staples), loaded once
   Search               normalisation (umlauts, "ae"→a, accents), typo-tolerant ranked search with usage
   RecentFoods          usage per meal; the log sheet's Recent list for the meal being logged
-                       ("Mostly at breakfast" first, then the rest by recency)
+                       ("Mostly at breakfast" first, then the rest by recency; `keptOrder` keeps
+                       the order shown while foods are added from it)
+  QuickAddOutcome      quick add's lines not found: "Add 2 of 3", the toast naming them, what
+                       stays in the search field
+  FoodCustomization    an own version of a built-in food that changes it (only those are "My Foods")
   QuickParser          "200 g chicken, 2 eggs and 1 Semmel" → items with amounts (EN/DE, dag, Achtel …);
                        a guess never logs more than 2,500 kcal from one line (`guessLimit`)
   QuickChoice          a quick-add line's food: the words decide, the unit settles close calls
@@ -16,7 +20,9 @@ Packages/NinaCore      logic without Apple UI frameworks (Swift Testing, runs on
   Goals                Mifflin–St Jeor calculator with explainable steps, targets, macro splits
   GoalSetupPrompt      when Today shows "Set your goal" (no plan; starting targets or no body
                        data) and its "Not now" (7 days) / "Don't show again" (device-only)
-  Days, Diary          day keys (optional late-night day start), meals, day totals and progress
+  Days, Diary          day keys (optional late-night day start), meals, day totals and progress;
+                       the meal to log to now (`MealSlot.suggested(atMinutes:in:logged:)`: a late
+                       breakfast with nothing logged yet is still breakfast)
   Insights             period stats, streaks, top foods, weight trend, measured maintenance
   Plan                 weekday rules, materialisation keys, multi-device duplicate convergence
   FoodCSV, DiaryCSV,   the three import/export formats and their AI prompts; header aliases
@@ -101,6 +107,10 @@ Shared/                compiled into the app, the Mac app and the watch app
                        soft delete, save, widget snapshot, change notification, settings import
   Store/NinaStore+Coach  reading and writing body records and day marks, the plan (with its
                        mirror), check-ins and phase decisions – each write returns a CoachUndo
+  Store/NinaStore+Diary  the meal to log to now; quick add for the log sheet, Siri and the watch
+                       (a saved meal planned there is eaten as planned; one Undo); Eaten, Mark as
+                       Planned and Delete with an exact Undo (status, time, trash, change date, so a
+                       routine's planned entry stays untouched); the usual amount's Undo
   Store/NinaStore+History  the weight & body history: Nina's own weigh-ins and measurements as
                        BodyHistoryRecord, the import plan and the import (imported weigh-ins get
                        the #import tag), the export – never Apple Health values
