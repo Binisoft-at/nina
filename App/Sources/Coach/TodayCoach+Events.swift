@@ -48,9 +48,9 @@ extension AppModel {
         let store = self.store
         let change = store.setDayEvent(TodayCoachEvent.incompleteLog, on: day, isOn: isOn)
         if isOn {
-            showUndo(change, "Log marked as incomplete", symbol: "exclamationmark.circle.fill")
+            showUndo(change, "Not everything logged · left out of your check-in", symbol: "exclamationmark.circle.fill")
         } else {
-            showUndo(change, "Log marked as complete", symbol: "checkmark.circle.fill")
+            showUndo(change, "Everything logged · back in your check-in", symbol: "checkmark.circle.fill")
         }
     }
 }
