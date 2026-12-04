@@ -168,8 +168,8 @@ private struct PlanEditorCutoffWarning: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Label(warning, systemImage: "exclamationmark.triangle.fill")
-                .font(.footnote)
-                .foregroundStyle(Color.orange)
+                .font(NinaFont.note)
+                .foregroundStyle(NinaColor.outsideInk)
             Button("Move the Cutoff to \(ClockTime.text(fix))", action: apply)
                 .font(.footnote.weight(.semibold))
                 .buttonStyle(.borderless)
@@ -364,7 +364,7 @@ struct PlanEditorLongTermView: View {
             Section {
                 ForEach(issues) { (issue: BodyGoalIssue) in
                     Label(issue.message, systemImage: issue.isWarning ? "exclamationmark.triangle" : "xmark.octagon")
-                        .foregroundStyle(issue.isWarning ? Color.orange : Color.red)
+                        .foregroundStyle(issue.isWarning ? NinaColor.outsideInk : NinaColor.alertInk)
                 }
             } footer: {
                 Text("A goal with a number out of range isn't saved.")

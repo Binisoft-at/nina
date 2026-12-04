@@ -1,6 +1,9 @@
 import Foundation
 import AppIntents
 import NinaCore
+#if os(iOS)
+import WidgetKit
+#endif
 
 /// Keeps what lives outside the app's window current after every data change: the coach widget's
 /// snapshot (`CoachSnapshot` through `WidgetBridge`, iPhone only – the Mac has no widgets) and
@@ -20,6 +23,9 @@ enum CoachWidgetFeed {
     private static var task: Task<Void, Never>?
     /// The day types and checks Siri was told about last.
     private static var shortcutKey: String?
+    /// The Today widget's next open check as last written ("<day>|<check id>"; nil before the
+    /// first write in this launch).
+    private static var todayCheckKey: String?
 
     /// After a refresh of the real store: remember the app, open a link a control asked for before
     /// the app was ready, tell Siri about changed day types or checks, and write the widget's
@@ -56,9 +62,23 @@ enum CoachWidgetFeed {
         let snapshot = CoachSnapshot(input(store: store, health: health, now: now))
         #if os(iOS)
         WidgetBridge.publishCoach(snapshot)
+        reloadTodayIfNextCheckChanged(snapshot, now: now)
         #endif
         return snapshot
     }
+
+    #if os(iOS)
+    /// The Today widget (medium) shows the coach's next open check: its timeline reloads when that
+    /// check changes (ticking one changes nothing in today's numbers, so its own snapshot doesn't
+    /// reload it).
+    private static func reloadTodayIfNextCheckChanged(_ snapshot: CoachSnapshot, now: Date) {
+        let shown = snapshot.shown(at: now)
+        let key = "\(shown.day.rawValue)|\(shown.openChecks.first?.id ?? "")"
+        guard key != todayCheckKey else { return }
+        todayCheckKey = key
+        WidgetCenter.shared.reloadTimelines(ofKind: WidgetFace.todayKind)
+    }
+    #endif
 
     /// The snapshot's plain values from the store: today's and tomorrow's targets as Today shows
     /// them, the measuring schedule, the morning weight signal (typed and Health weigh-ins) and

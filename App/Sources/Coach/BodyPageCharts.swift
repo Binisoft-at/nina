@@ -3,22 +3,25 @@ import Charts
 import BinisoftKit
 import NinaCore
 
-// The weight card (F4) and the body composition card (F7) of the body page, with their charts.
+// The weight card (F4) and the body composition card (F7) of the body page, with their charts
+// (round 6: the chart grammar of `NinaChart` – horizontal gridlines, a trailing y axis, the plan
+// corridor as a band instead of a line, a callout while you scrub).
 
 // MARK: - Weight
 
-/// 7-day average, weekly change and rate, then the chart: morning weigh-ins, the 7-day average,
-/// the phase corridor, the target and review lines, tagged readings and paused spans.
+/// The 7-day average (the big number) with the change against last week and the rate, then the
+/// chart: morning weigh-ins, the 7-day average, the phase corridor, the target and review lines,
+/// tagged readings and paused spans. One ⓘ in the header explains the numbers and the chart.
 struct BodyPageWeightCard: View {
     let weight: BodyPageWeight
-    /// The newest weigh-in for the header ("Today 67.3 kg"); the 7-day average is the tile below.
+    /// The newest weigh-in for the header ("Today 67.3 kg"); the 7-day average is the big number.
     var latest: String?
     @Environment(AppModel.self) private var app
     @AppStorage("nina.body.weightRange") private var range: BodyPageRange = .month
     @AppStorage("nina.body.tip.highCarb") private var tipSeen = false
 
     var body: some View {
-        CardSection(title: "Weight", symbol: "scalemass.fill", trailing: trailing) {
+        NinaCard("Weight", symbol: "scalemass.fill", tint: NinaColor.body, value: trailing, info: info) {
             if weight.hasWeighIns {
                 BodyPageWeightStats(weight: weight)
                 Picker("Range", selection: $range) {
@@ -28,31 +31,51 @@ struct BodyPageWeightCard: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                if let chart = weight.chart(range) {
-                    BodyPageWeightChartView(chart: chart)
-                        .frame(height: 220)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("Weight chart")
-                        .accessibilityValue(weight.summaryText)
-                    legend(chart)
-                }
+                chartSection
                 notes
             } else {
-                Text("Weigh yourself in the morning, after the bathroom and before breakfast. Nina shows your 7-day average and how fast it moves – single days swing with water.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Button("Log Weight", systemImage: "plus") {
-                    app.sheet = .weight(nil)
-                }
-                if let note = macHealthNote {
-                    Text(note)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                empty
             }
         }
+    }
+
+    @ViewBuilder
+    private var chartSection: some View {
+        if let chart = weight.chart(range) {
+            if chart.isEmpty {
+                NinaChartPlaceholder(weight.averagePrompt ?? "No weigh-ins in this range yet")
+            } else {
+                BodyPageWeightChartView(chart: chart, summary: weight.summaryText)
+                    .frame(height: 220)
+                BodyPageWeightLegend(chart: chart)
+            }
+        }
+    }
+
+    private var empty: some View {
+        VStack(alignment: .leading, spacing: NinaSpace.m) {
+            Text("Weigh yourself in the morning, after the bathroom and before breakfast. Nina shows your 7-day average and how fast it moves – single days swing with water.")
+                .font(NinaFont.rowDetail)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Button("Log Weight", systemImage: "plus") {
+                app.sheet = .weight(nil)
+            }
+            .ninaCardAction()
+            if let note = macHealthNote {
+                Text(note)
+                    .font(NinaFont.note)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    /// The average, the rate and the chart in one ⓘ.
+    private var info: NinaInfo {
+        let hasCorridor = weight.chart(range)?.corridor.isEmpty == false
+        return BodyPageInfo.combined([BodyPageInfo.average, weight.rateInfo, BodyPageInfo.chart(hasCorridor: hasCorridor)],
+                                     title: "Weight").ninaInfo
     }
 
     /// Mac: a scale's weigh-ins reach Apple Health on the iPhone only (Health isn't on the Mac,
@@ -66,38 +89,22 @@ struct BodyPageWeightCard: View {
         #endif
     }
 
-    /// The newest weigh-in when it is from today or yesterday (the average is in the tile).
+    /// The newest weigh-in when it is from today or yesterday (the average is the big number).
     private var trailing: String? {
         weight.hasWeighIns ? latest : nil
-    }
-
-    /// What the marks mean, with an ⓘ on the corridor (or the marks without a phase).
-    private func legend(_ chart: BodyPageWeightChart) -> some View {
-        HStack(alignment: .top, spacing: 8) {
-            BodyPageWeightLegend(chart: chart)
-            Spacer(minLength: 4)
-            InfoButton(BodyPageInfo.chart(hasCorridor: !chart.corridor.isEmpty))
-        }
     }
 
     @ViewBuilder
     private var notes: some View {
         ForEach(noteLines, id: \.self) { line in
             Text(line)
-                .font(.footnote)
+                .font(NinaFont.note)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         if !tipSeen {
-            HStack(alignment: .top, spacing: 8) {
-                Image(systemName: "lightbulb")
-                    .foregroundStyle(Brand.accent)
-                Text("The morning after a high-carb day often reads 0.3–0.6 kg heavier; the 7-day average evens it out.")
-                    .font(.footnote)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 4)
-                Button("OK") { tipSeen = true }
-                    .font(.footnote.weight(.semibold))
+            BodyPageTip(text: "The morning after a high-carb day often reads 0.3–0.6 kg heavier; the 7-day average evens it out.") {
+                tipSeen = true
             }
         }
     }
@@ -120,50 +127,112 @@ struct BodyPageWeightCard: View {
     }
 }
 
-/// 7-day average · change against last week · rate.
+/// A one-time tip: a lightbulb, the sentence and OK.
+struct BodyPageTip: View {
+    let text: String
+    let dismiss: () -> Void
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: NinaSpace.s) {
+            Image(systemName: "lightbulb")
+                .foregroundStyle(NinaColor.accent)
+                .accessibilityHidden(true)
+            Text(text)
+                .font(NinaFont.note)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: NinaSpace.xs)
+            Button("OK", action: dismiss)
+                .font(.footnote.weight(.semibold))
+                .ninaLink()
+                .accessibilityLabel("Got it")
+        }
+        .ninaInner()
+    }
+}
+
+/// The 7-day average as the card's big number with this week's change as a pill under it, and
+/// the rate beside it (under it when narrow).
 struct BodyPageWeightStats: View {
     let weight: BodyPageWeight
 
     var body: some View {
-        HStack(alignment: .top, spacing: 20) {
-            BodyPageInfoStat(title: "7-day average", value: averageText, detail: averageDetail, tint: Brand.accent,
-                             about: BodyPageInfo.average)
-            StatTile(title: "vs last week", value: weekText, detail: weekDetail)
-            BodyPageInfoStat(title: "Rate", value: rateText, detail: weight.rate == nil ? nil : "a week", about: weight.rateInfo)
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: NinaSpace.xxl) {
+                average
+                rate
+                Spacer(minLength: 0)
+            }
+            VStack(alignment: .leading, spacing: NinaSpace.m) {
+                average
+                rate
+            }
         }
-        .lineLimit(1)
-        .minimumScaleFactor(0.7)
+    }
+
+    private var average: some View {
+        VStack(alignment: .leading, spacing: NinaSpace.xs) {
+            Text(weight.average == nil && weight.estimate != nil ? "Estimate" : "7-day average")
+                .font(NinaFont.label)
+                .foregroundStyle(.secondary)
+            MetricText(value: averageText, unit: averageValue == nil ? nil : "kg", font: NinaFont.metricL,
+                       numericValue: averageValue)
+            if let change = weight.weeklyChange {
+                StatusPill(tone: .neutral, text: weekText(change), symbol: weekSymbol(change.kilograms))
+                    .fixedSize()
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var rate: some View {
+        VStack(alignment: .leading, spacing: NinaSpace.xs) {
+            Text("Rate")
+                .font(NinaFont.label)
+                .foregroundStyle(.secondary)
+            if let value = weight.rate {
+                MetricText(value: BodyPageText.signed(value, decimals: 2), unit: "kg a week", font: NinaFont.metricM,
+                           numericValue: value)
+            } else {
+                Text("Learning")
+                    .font(NinaFont.metricM)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var averageValue: Double? {
+        weight.average ?? weight.estimate
     }
 
     private var averageText: String {
-        if let average = weight.average { return Fmt.kilograms(average) }
-        return weight.estimate.map { Fmt.kilograms($0) } ?? "–"
+        guard let value = averageValue else { return "–" }
+        return value.formatted(.number.precision(.fractionLength(1)))
     }
 
-    private var averageDetail: String? {
-        weight.average == nil && weight.estimate != nil ? "estimate" : nil
+    /// "+0.01 kg vs last week" (with "+0.4 %" when it reads more than 0.0 %).
+    private func weekText(_ change: WeightSignal.Change) -> String {
+        var text = BodyPageText.signed(change.kilograms, decimals: 2) + " kg vs last week"
+        if abs(change.percent) >= 0.05 {
+            text += " · " + BodyPageText.signed(change.percent, decimals: 1) + " %"
+        }
+        return text
     }
 
-    private var weekText: String {
-        guard let change = weight.weeklyChange else { return "–" }
-        return BodyPageText.signed(change.kilograms, decimals: 2) + " kg"
-    }
-
-    /// "+0.4 %"; left out while it would read "0.0 %" under a change in kg.
-    private var weekDetail: String? {
-        guard let change = weight.weeklyChange, abs(change.percent) >= 0.05 else { return nil }
-        return BodyPageText.signed(change.percent, decimals: 1) + " %"
-    }
-
-    private var rateText: String {
-        guard let rate = weight.rate else { return "–" }
-        return BodyPageText.signed(rate, decimals: 2) + " kg"
+    private func weekSymbol(_ kilograms: Double) -> String {
+        if kilograms > 0.005 { return "arrow.up.right" }
+        if kilograms < -0.005 { return "arrow.down.right" }
+        return "arrow.right"
     }
 }
 
-/// The weight chart of one range.
+/// The weight chart of one range. Scrub (drag, or hover on the Mac) to read a day: a rule and a
+/// callout with that day's 7-day average and morning weight.
 struct BodyPageWeightChartView: View {
     let chart: BodyPageWeightChart
+    /// What VoiceOver reads for the chart.
+    var summary: String = ""
+    @State private var selection: Date?
 
     var body: some View {
         Chart {
@@ -174,17 +243,54 @@ struct BodyPageWeightChartView: View {
             morningMarks
             averageMarks
             lineMarks
+            selectionMarks
         }
         .chartXScale(domain: chart.start...chart.end)
         .chartYScale(domain: chart.yDomain)
+        .ninaChartAxes()
+        .chartXSelection(value: $selection)
+        .sensoryFeedback(NinaHaptic.selection, trigger: selectedDay)
+        .overlay(alignment: .topLeading) {
+            callout
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Weight chart")
+        .accessibilityValue(summary)
     }
+
+    // MARK: Selection
+
+    private var selectedDay: DayKey? {
+        selection.map { DayKey(date: $0) }
+    }
+
+    @ViewBuilder
+    private var callout: some View {
+        if let day = selectedDay, let reading = BodyPageChartReading(chart: chart, day: day) {
+            NinaChartCallout(title: reading.title, value: reading.value, unit: "kg")
+                .padding(NinaSpace.xs)
+                .allowsHitTesting(false)
+                .transition(.opacity)
+        }
+    }
+
+    @ChartContentBuilder
+    private var selectionMarks: some ChartContent {
+        if let selection {
+            RuleMark(x: .value("Selected", selection))
+                .lineStyle(StrokeStyle(lineWidth: 1))
+                .foregroundStyle(Color.secondary.opacity(0.5))
+        }
+    }
+
+    // MARK: Marks
 
     @ChartContentBuilder
     private var pauseMarks: some ChartContent {
         ForEach(chart.pauses) { span in
             RectangleMark(xStart: .value("Paused from", span.start), xEnd: .value("Paused until", span.end),
                           yStart: .value("Low", chart.yDomain.lowerBound), yEnd: .value("High", chart.yDomain.upperBound))
-                .foregroundStyle(Color.secondary.opacity(0.12))
+                .foregroundStyle(Color.secondary.opacity(0.1))
         }
     }
 
@@ -193,22 +299,35 @@ struct BodyPageWeightChartView: View {
         if let review = chart.review {
             RectangleMark(xStart: .value("From", chart.start), xEnd: .value("To", chart.end),
                           yStart: .value("Review from", review.lowerBound), yEnd: .value("Review to", review.upperBound))
-                .foregroundStyle(Color.purple.opacity(0.08))
+                .foregroundStyle(NinaColor.body.opacity(0.08))
             RuleMark(y: .value("Review", review.lowerBound))
-                .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
-                .foregroundStyle(Color.purple.opacity(0.7))
+                .lineStyle(NinaChart.corridorEdge)
+                .foregroundStyle(NinaColor.body.opacity(0.7))
                 .annotation(position: .bottom, alignment: .leading) {
-                    Text("Review").font(.caption2).foregroundStyle(.secondary)
+                    Text("Review").font(NinaFont.micro).foregroundStyle(.secondary)
                 }
         }
     }
 
+    /// The plan corridor: a band with dashed edges.
     @ChartContentBuilder
     private var corridorMarks: some ChartContent {
         ForEach(chart.corridor) { band in
             AreaMark(x: .value("Day", band.date, unit: .day),
                      yStart: .value("Corridor from", band.low), yEnd: .value("Corridor to", band.high))
-                .foregroundStyle(Brand.accent.opacity(0.14))
+                .foregroundStyle(NinaChart.corridorFill)
+        }
+        ForEach(chart.corridor) { band in
+            LineMark(x: .value("Day", band.date, unit: .day), y: .value("Corridor low", band.low),
+                     series: .value("Line", "Corridor low"))
+                .lineStyle(NinaChart.corridorEdge)
+                .foregroundStyle(NinaChart.corridorEdgeColor)
+        }
+        ForEach(chart.corridor) { band in
+            LineMark(x: .value("Day", band.date, unit: .day), y: .value("Corridor high", band.high),
+                     series: .value("Line", "Corridor high"))
+                .lineStyle(NinaChart.corridorEdge)
+                .foregroundStyle(NinaChart.corridorEdgeColor)
         }
     }
 
@@ -225,12 +344,12 @@ struct BodyPageWeightChartView: View {
     private var morningMarks: some ChartContent {
         ForEach(chart.plainMornings) { dot in
             PointMark(x: .value("Day", dot.date, unit: .day), y: .value("Morning weight", dot.kilograms))
-                .foregroundStyle(Color.secondary.opacity(0.6))
-                .symbolSize(18)
+                .foregroundStyle(NinaChart.rawPoint)
+                .symbolSize(NinaChart.pointSize)
         }
         ForEach(chart.taggedMornings) { dot in
             PointMark(x: .value("Day", dot.date, unit: .day), y: .value("Tagged weight", dot.kilograms))
-                .foregroundStyle(Color.orange)
+                .foregroundStyle(NinaColor.outside)
                 .symbol(.diamond)
                 .symbolSize(36)
         }
@@ -249,8 +368,8 @@ struct BodyPageWeightChartView: View {
             LineMark(x: .value("Day", point.date, unit: .day), y: .value("7-day average", point.kilograms),
                      series: .value("Line", "7-day average"))
                 .interpolationMethod(.monotone)
-                .foregroundStyle(Brand.accent)
-                .lineStyle(StrokeStyle(lineWidth: 2.5))
+                .foregroundStyle(NinaColor.accent)
+                .lineStyle(NinaChart.line)
         }
     }
 
@@ -258,18 +377,18 @@ struct BodyPageWeightChartView: View {
     private var lineMarks: some ChartContent {
         if let target = chart.target {
             RuleMark(y: .value("Target", target))
-                .lineStyle(StrokeStyle(lineWidth: 1.2, dash: [5, 4]))
-                .foregroundStyle(.secondary)
+                .lineStyle(StrokeStyle(lineWidth: 1, dash: [5, 4]))
+                .foregroundStyle(Color.secondary)
                 .annotation(position: .top, alignment: .leading) {
-                    Text("Target \(Fmt.kilograms(target))").font(.caption2).foregroundStyle(.secondary)
+                    Text("Target \(Fmt.kilograms(target))").font(NinaFont.micro).foregroundStyle(.secondary)
                 }
         }
         if let end = chart.phaseEnd {
             RuleMark(x: .value("Phase end", end))
                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.secondary)
                 .annotation(position: .top, alignment: .trailing) {
-                    Text("Phase end").font(.caption2).foregroundStyle(.secondary)
+                    Text("Phase end").font(NinaFont.micro).foregroundStyle(.secondary)
                 }
         }
         ForEach(chart.events) { event in
@@ -277,58 +396,63 @@ struct BodyPageWeightChartView: View {
                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
                 .foregroundStyle(BodyPageStyle.event)
                 .annotation(position: .top, alignment: .leading) {
-                    Text(event.title).font(.caption2).foregroundStyle(.secondary)
+                    Text(event.title).font(NinaFont.micro).foregroundStyle(.secondary)
                 }
         }
     }
 }
 
-/// What the marks mean.
+/// The values of one day under the scrubbing finger: the 7-day average (else the morning weight).
+struct BodyPageChartReading {
+    let title: String
+    let value: String
+
+    init?(chart: BodyPageWeightChart, day: DayKey) {
+        let average = chart.averages.first { DayKey(date: $0.date) == day }?.kilograms
+        let morning = chart.mornings.first { $0.day == day }?.kilograms
+        let dayText = Fmt.shortDay(day)
+        if let average {
+            var title = dayText + " · 7-day average"
+            if let morning { title += " · morning " + Fmt.kilograms(morning) }
+            self.init(title: title, value: average.formatted(.number.precision(.fractionLength(1))))
+        } else if let morning {
+            self.init(title: dayText + " · morning", value: morning.formatted(.number.precision(.fractionLength(1))))
+        } else {
+            return nil
+        }
+    }
+
+    init(title: String, value: String) {
+        self.title = title
+        self.value = value
+    }
+}
+
+/// What the marks mean, wrapping onto a second line when narrow.
 struct BodyPageWeightLegend: View {
     let chart: BodyPageWeightChart
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 12) {
-                item("Morning", shape: AnyView(Circle().fill(Color.secondary.opacity(0.6)).frame(width: 7, height: 7)))
-                item("7-day average", shape: AnyView(Capsule().fill(Brand.accent).frame(width: 14, height: 3)))
-                if !chart.trend.isEmpty {
-                    item("Trend", shape: AnyView(Capsule().fill(Color.secondary.opacity(0.7)).frame(width: 10, height: 1.5)))
-                }
+        NinaFlow(spacing: NinaSpace.m, lineSpacing: NinaSpace.xs) {
+            NinaChartLegendItem("7-day average", color: NinaColor.accent)
+            NinaChartLegendItem("Morning", color: NinaChart.rawPoint, mark: .dot)
+            if !chart.trend.isEmpty {
+                NinaChartLegendItem("Trend", color: Color.secondary.opacity(0.7))
             }
-            if hasSecondRow {
-                HStack(spacing: 12) {
-                    if !chart.corridor.isEmpty {
-                        item("Your corridor", shape: AnyView(RoundedRectangle(cornerRadius: 2).fill(Brand.accent.opacity(0.25)).frame(width: 12, height: 9)))
-                    }
-                    if chart.hasTagged {
-                        item("Tagged", shape: AnyView(Image(systemName: "diamond.fill").font(.system(size: 8)).foregroundStyle(Color.orange)))
-                    }
-                    if !chart.pauses.isEmpty {
-                        item("Paused", shape: AnyView(RoundedRectangle(cornerRadius: 2).fill(Color.secondary.opacity(0.25)).frame(width: 12, height: 9)))
-                    }
-                    if !chart.events.isEmpty {
-                        item("Check started", shape: AnyView(Capsule().fill(BodyPageStyle.event).frame(width: 2, height: 10)))
-                    }
-                }
+            if !chart.corridor.isEmpty {
+                NinaChartLegendItem("Your corridor", color: NinaColor.accent.opacity(0.25), mark: .band)
+            }
+            if chart.hasTagged {
+                NinaChartLegendItem("Tagged", color: NinaColor.outside, mark: .dot)
+            }
+            if !chart.pauses.isEmpty {
+                NinaChartLegendItem("Paused", color: Color.secondary.opacity(0.25), mark: .band)
+            }
+            if !chart.events.isEmpty {
+                NinaChartLegendItem("Check started", color: BodyPageStyle.event)
             }
         }
-        .font(.caption2)
-        .foregroundStyle(.secondary)
-        .lineLimit(1)
-        .minimumScaleFactor(0.8)
         .accessibilityHidden(true)
-    }
-
-    private var hasSecondRow: Bool {
-        !chart.corridor.isEmpty || chart.hasTagged || !chart.pauses.isEmpty || !chart.events.isEmpty
-    }
-
-    private func item(_ title: String, shape: AnyView) -> some View {
-        HStack(spacing: 4) {
-            shape
-            Text(title)
-        }
     }
 }
 
@@ -345,7 +469,7 @@ struct BodyPageCompositionCard: View {
 
     var body: some View {
         BodyPageInfoSection(title: "Body composition", symbol: "percent", trailing: composition.latestTitle,
-                            about: BodyPageInfo.composition) {
+                            about: BodyPageInfo.composition, tint: NinaColor.body) {
             if composition.hasBodyFat {
                 BodyPageFatChart(points: composition.points)
                     .frame(height: 180)
@@ -357,7 +481,7 @@ struct BodyPageCompositionCard: View {
                 }
             } else {
                 Text("No body-fat value yet. Add one from a scale, a DEXA scan or a BIA device, or measure your waist and neck for the free tape estimate.")
-                    .font(.subheadline)
+                    .font(NinaFont.rowDetail)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -366,12 +490,14 @@ struct BodyPageCompositionCard: View {
             }
             ForEach(changeLines, id: \.self) { line in
                 Text(line)
-                    .font(.footnote)
+                    .font(NinaFont.note)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if showsGlycogenNote {
-                glycogenNote
+                BodyPageTip(text: BodyComposition.glycogenNote) {
+                    glycogenSeen = true
+                }
             }
             if composition.needsFormula {
                 formulaPicker
@@ -379,7 +505,7 @@ struct BodyPageCompositionCard: View {
             ratios
             ForEach(footLines, id: \.self) { line in
                 Text(line)
-                    .font(.footnote)
+                    .font(NinaFont.note)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -389,7 +515,7 @@ struct BodyPageCompositionCard: View {
     @ViewBuilder
     private var ratios: some View {
         if composition.waistToHeight != nil || composition.ffmi != nil || composition.waistToHip != nil {
-            HStack(alignment: .top, spacing: 20) {
+            NinaFlow(spacing: NinaSpace.xl, lineSpacing: NinaSpace.m) {
                 if let ratio = composition.waistToHeight {
                     BodyPageInfoStat(title: "Waist-to-height", value: ratio.formatted(.number.precision(.fractionLength(2))),
                                      detail: BodyComposition.waistToHeightNote, about: BodyPageInfo.waistToHeight)
@@ -410,24 +536,11 @@ struct BodyPageCompositionCard: View {
         composition.isGainPhase && composition.change != nil && !glycogenSeen
     }
 
-    private var glycogenNote: some View {
-        HStack(alignment: .top, spacing: 8) {
-            Image(systemName: "lightbulb")
-                .foregroundStyle(Brand.accent)
-            Text(BodyComposition.glycogenNote)
-                .font(.footnote)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 4)
-            Button("OK") { glycogenSeen = true }
-                .font(.footnote.weight(.semibold))
-        }
-    }
-
     /// Sex "Prefer not to say": asks once which tape formula to use and remembers it on this device.
     private var formulaPicker: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: NinaSpace.s) {
             Text("Pick a formula for the tape estimate (your sex is set to “Prefer not to say”). Nina remembers it on this device.")
-                .font(.footnote)
+                .font(NinaFont.note)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Picker("Tape formula", selection: $navyFormula) {
@@ -484,7 +597,8 @@ struct BodyPageCompositionCard: View {
     }
 }
 
-/// The body-fat values per method and device, with each method's error band.
+/// The body-fat values per method and device, with each method's error band; one colour per
+/// series from the body palette.
 struct BodyPageFatChart: View {
     let points: [BodyPageFatPoint]
 
@@ -494,7 +608,23 @@ struct BodyPageFatChart: View {
             valueMarks
         }
         .chartYScale(domain: .automatic(includesZero: false))
+        .chartForegroundStyleScale(domain: seriesNames, range: seriesColors)
         .chartLegend(position: .bottom)
+        .ninaChartAxes(yValues: 3, xValues: 4)
+    }
+
+    /// The series in the order they first appear.
+    private var seriesNames: [String] {
+        var names: [String] = []
+        for point in points where !names.contains(point.series) {
+            names.append(point.series)
+        }
+        return names
+    }
+
+    private var seriesColors: [Color] {
+        let palette: [Color] = [NinaColor.body, NinaColor.accent, NinaColor.water, NinaColor.carbs, NinaColor.under]
+        return seriesNames.indices.map { palette[$0 % palette.count] }
     }
 
     @ChartContentBuilder
@@ -516,6 +646,8 @@ struct BodyPageFatChart: View {
             LineMark(x: .value("Day", point.date, unit: .day), y: .value("Body fat", point.bodyFat),
                      series: .value("Method", point.series))
                 .foregroundStyle(by: .value("Method", point.series))
+                .interpolationMethod(.monotone)
+                .lineStyle(NinaChart.line)
             PointMark(x: .value("Day", point.date, unit: .day), y: .value("Body fat", point.bodyFat))
                 .foregroundStyle(by: .value("Method", point.series))
                 .symbolSize(24)
@@ -528,18 +660,19 @@ struct BodyPageFatSeriesRow: View {
     let series: BodyPageFatSeries
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            VStack(alignment: .leading, spacing: 1) {
+        HStack(alignment: .firstTextBaseline, spacing: NinaSpace.s) {
+            VStack(alignment: .leading, spacing: NinaSpace.xxs) {
                 Text(series.title)
-                    .font(.subheadline)
+                    .font(NinaFont.row)
                     .lineLimit(1)
                 Text(detail)
-                    .font(.caption2)
+                    .font(NinaFont.note)
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer(minLength: 4)
+            Spacer(minLength: NinaSpace.xs)
             Text(BodyPageText.percent(series.latest))
-                .font(.subheadline.weight(.semibold).monospacedDigit())
+                .font(NinaFont.metricS)
         }
         .accessibilityElement(children: .combine)
     }
@@ -554,34 +687,33 @@ struct BodyPageFatSeriesRow: View {
     }
 }
 
-/// Lean and fat mass as one split bar.
+/// Lean and fat mass as one split bar: lean in the body tint, fat a calm slate.
 struct BodyPageLeanFatBar: View {
     let composition: BodyComposition
     let day: DayKey?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text("Lean \(Fmt.kilograms(composition.leanKg))")
-                    .foregroundStyle(Color.green)
-                Spacer()
-                Text("Fat \(Fmt.kilograms(composition.fatKg))")
-                    .foregroundStyle(Color.orange)
+        VStack(alignment: .leading, spacing: NinaSpace.s) {
+            HStack(alignment: .firstTextBaseline) {
+                MetricText(value: Fmt.number(composition.leanKg, decimals: 1), unit: "kg lean", font: NinaFont.metricS,
+                           tint: NinaColor.bodyInk)
+                Spacer(minLength: NinaSpace.s)
+                MetricText(value: Fmt.number(composition.fatKg, decimals: 1), unit: "kg fat", font: NinaFont.metricS,
+                           tint: NinaColor.underInk)
             }
-            .font(.subheadline.weight(.medium).monospacedDigit())
-            GeometryReader { proxy in
+            GeometryReader { (proxy: GeometryProxy) in
                 HStack(spacing: 2) {
                     Capsule()
-                        .fill(Color.green.gradient)
+                        .fill(NinaColor.body)
                         .frame(width: max(4, proxy.size.width * CGFloat(leanShare) - 1))
                     Capsule()
-                        .fill(Color.orange.gradient)
+                        .fill(NinaColor.under)
                 }
             }
             .frame(height: 10)
             if let source {
                 Text(source)
-                    .font(.caption2)
+                    .font(NinaFont.note)
                     .foregroundStyle(.secondary)
             }
         }

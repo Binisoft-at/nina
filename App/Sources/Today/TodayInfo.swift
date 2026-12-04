@@ -52,12 +52,22 @@ enum TodayInfo {
                         + "means it follows your schedule.")
     }
 
-    /// The small line at the bottom of the summary card: "Week avg …" and/or "Protein meals …".
+    /// The hero's one ⓘ in its header: what "kcal left" counts and, with a plan, the day type and
+    /// the phase status – short paragraphs, each led by its name. Only the calories: that note.
+    static func hero(calories: Note, dayType: Note?, phase: Note?) -> Note {
+        guard dayType != nil || phase != nil else { return calories }
+        var parts: [String] = ["\(calories.title) – \(calories.text)"]
+        if let dayType { parts.append("\(dayType.title) – \(dayType.text)") }
+        if let phase { parts.append("\(phase.title) – \(phase.text)") }
+        return Note(title: "Your day", text: parts.joined(separator: "\n\n"))
+    }
+
+    /// The small line at the bottom of the hero: "Week avg …" and/or the protein meals' dots.
     static func footnotes(weekAverage: Bool, proteinMeals: Bool) -> Note {
         let week = "Week avg is what you ate per day on average over this week's finished days with a log, against "
-            + "those days' targets (days marked Log Is Incomplete stay out)."
-        let protein = "Protein meals counts this day's meals whose eaten protein reached your minimum per meal (the "
-            + "pill in each meal's header fills), out of the number your plan asks for."
+            + "those days' targets (days marked Not Everything Is Logged stay out)."
+        let protein = "The dots are this day's protein meals: one per meal your plan asks for, filled once a meal's "
+            + "eaten protein reaches your minimum (the pill in its header shows how far it is)."
         switch (weekAverage, proteinMeals) {
         case (true, true): return Note(title: "Week average and protein meals", text: week + " " + protein)
         case (true, false): return Note(title: "Week average", text: week)
@@ -65,7 +75,7 @@ enum TodayInfo {
         }
     }
 
-    /// The water card: the glass button's hidden "other amounts".
+    /// The water meter: the glass button's hidden "other amounts".
     static var water: Note {
         #if os(macOS)
         let more = "or use its arrow for other amounts"
@@ -77,9 +87,21 @@ enum TodayInfo {
                         + "\(more). − takes the last one back.")
     }
 
+    /// The one-tap rows in an empty meal ("Usual breakfast · 456 kcal").
+    static var suggestions: Note {
+        #if os(macOS)
+        let more = "Click the row for other amounts; right-click for Not Today."
+        #else
+        let more = "Tap the row for other amounts; touch and hold for Not Today."
+        #endif
+        return Note(title: "Your usual",
+                    text: "What you logged at this meal on at least \(MealSuggestions.minimumDays) of the last "
+                        + "\(MealSuggestions.windowDays) days. + logs it at your usual amount, with Undo. " + more)
+    }
+
     // MARK: Coach
 
-    /// The checks strip under the summary card.
+    /// The checks row at the foot of the hero.
     static var checks: Note {
         #if os(macOS)
         let act = "Click one to do it; right-click a check for Not Today."

@@ -66,10 +66,10 @@ struct BodyPageBaselineGrid: View {
                     BodyPageBaselineValue(value: row.to.value, day: row.to.day)
                     Text(BodyPageText.signed(row.change, decimals: 1) + " cm")
                         .font(.footnote.monospacedDigit())
-                        .foregroundStyle(row.isClear ? Brand.accent : Color.primary)
+                        .foregroundStyle(row.isClear ? NinaColor.bodyInk : Color.primary)
                     Text(row.isClear ? "Yes" : "No")
                         .font(row.isClear ? Font.footnote.weight(.semibold) : Font.footnote)
-                        .foregroundStyle(row.isClear ? Brand.accent : Color.secondary)
+                        .foregroundStyle(row.isClear ? NinaColor.bodyInk : Color.secondary)
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)

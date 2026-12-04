@@ -23,9 +23,12 @@ extension EnvironmentValues {
     }
 }
 
-/// Settings on iPhone and iPad (on the Mac only as a sheet): goals & plan, diary preferences,
-/// Apple Health, reminders, Thalia, appearance, the menu bar (Mac), help, iCloud & data,
-/// import/export, the app log, about. The Mac's Settings window shows the same parts in tabs
+/// Settings on iPhone and iPad (on the Mac only as a sheet), round 6: a summary row on top
+/// ("Lean gain · 2,400 kcal · Gym day" → Goals & Plan) and Meals; Diary; Apple Health and
+/// Reminders; Thalia (German, the owner's choice); appearance; the menu bar (Mac); Data (iCloud with
+/// its status, Import & Export, Back Up Everything, Recently Deleted, Hidden Foods); Help (the tour
+/// by chapter, hints); the app log; About. Every row leads with an icon tile in one of the four
+/// category hues (SettingsRows.swift). The Mac's Settings window shows the same parts in tabs
 /// (SettingsMacTabs.swift), sharing the sections below.
 struct SettingsView: View {
     @Environment(AppModel.self) private var app
@@ -33,107 +36,21 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
-            Section {
-                NavigationLink {
-                    GoalsView(showsDone: false)
-                } label: {
-                    LabeledContent {
-                        Text(Fmt.energy(app.settings.targets(for: app.today).energy))
-                    } label: {
-                        Label("Goals & Plan", systemImage: "target")
-                    }
-                }
-                NavigationLink {
-                    MealsSettingsView()
-                } label: {
-                    Label("Meals", systemImage: "fork.knife")
-                }
-            }
-
+            goalsSection
             SettingsDiarySection()
-
-            #if os(iOS)
-            Section {
-                NavigationLink {
-                    HealthSettingsView()
-                } label: {
-                    LabeledContent {
-                        Text(app.health.isConnected ? "On" : "Off")
-                    } label: {
-                        Label("Apple Health", systemImage: "heart.fill")
-                    }
-                }
-                NavigationLink {
-                    RemindersView()
-                } label: {
-                    Label("Reminders", systemImage: "bell.badge")
-                }
-            }
-            #else
-            Section {
-                NavigationLink {
-                    RemindersView()
-                } label: {
-                    Label("Reminders", systemImage: "bell.badge")
-                }
-            }
-            #endif
-
+            healthSection
             ThaliaSettingsSection()
-
             Section {
                 AppearancePicker()
             }
-
             #if os(macOS)
             // Settings → Menu Bar (MenuBar.swift): Nina's menu bar extra on this Mac.
             NinaMenuBarSettingsSection()
             #endif
-
+            SettingsDataSection()
             SettingsHelpSection { app.startTour() }
-
-            SyncStatusSection(monitor: app.sync, footer: SettingsView.syncFooter) {
-                DataLocationView(sections: SettingsView.dataSections, monitor: app.sync)
-            }
-
-            Section("Your data") {
-                Button("Import & Export…", systemImage: "square.and.arrow.up.on.square") {
-                    app.present(.importData(nil))
-                }
-                NavigationLink {
-                    TrashView()
-                } label: {
-                    Label("Recently Deleted", systemImage: "trash")
-                }
-                NavigationLink {
-                    HiddenFoodsView()
-                } label: {
-                    Label("Hidden Foods", systemImage: "eye.slash")
-                }
-            }
-
-            Section {
-                NavigationLink {
-                    LogView(appName: AppInfo.name, mode: app.mode)
-                } label: {
-                    Label("App Log", systemImage: "doc.text.magnifyingglass")
-                }
-            } header: {
-                Text("Diagnostics")
-            } footer: {
-                Text(SettingsView.diagnosticsFooter)
-            }
-
-            Section("About") {
-                LabeledContent("Version", value: AppVersion.main.display)
-                LabeledContent("Storage", value: app.mode.title)
-                LabeledContent("Built-in foods", value: "\(app.library.catalog.foods.count)")
-                NavigationLink {
-                    AboutDataView()
-                } label: {
-                    Text("Food data and licences")
-                }
-            }
+            diagnosticsSection
+            aboutSection
         }
         .formStyle(.grouped)
         .navigationTitle("Settings")
@@ -144,6 +61,67 @@ struct SettingsView: View {
             }
         }
         #endif
+    }
+
+    /// The summary row (→ Goals & Plan) and Meals.
+    private var goalsSection: some View {
+        Section {
+            NavigationLink {
+                GoalsView(showsDone: false)
+            } label: {
+                SettingsTileRow("Goals & Plan", symbol: "target", hue: .food, detail: SettingsSummary.goals(app))
+            }
+            NavigationLink {
+                MealsSettingsView()
+            } label: {
+                SettingsTileRow("Meals", symbol: "fork.knife", hue: .food)
+            }
+        }
+    }
+
+    /// Apple Health (iPhone and iPad) and Reminders.
+    private var healthSection: some View {
+        Section {
+            #if os(iOS)
+            NavigationLink {
+                HealthSettingsView()
+            } label: {
+                SettingsTileRow("Apple Health", symbol: "heart.fill", hue: .body, value: app.health.isConnected ? "On" : "Off")
+            }
+            #endif
+            NavigationLink {
+                RemindersView()
+            } label: {
+                SettingsTileRow("Reminders", symbol: "bell.fill", hue: .app)
+            }
+        }
+    }
+
+    private var diagnosticsSection: some View {
+        Section {
+            NavigationLink {
+                LogView(appName: AppInfo.name, mode: app.mode)
+            } label: {
+                SettingsTileRow("App Log", symbol: "doc.text.magnifyingglass", hue: .app)
+            }
+        } header: {
+            Text("Diagnostics")
+        } footer: {
+            Text(SettingsView.diagnosticsFooter)
+        }
+    }
+
+    private var aboutSection: some View {
+        Section("About") {
+            LabeledContent("Version", value: AppVersion.main.display)
+            LabeledContent("Storage", value: app.mode.title)
+            LabeledContent("Built-in foods", value: "\(app.library.catalog.foods.count)")
+            NavigationLink {
+                AboutDataView()
+            } label: {
+                SettingsTileRow("Food data and licences", symbol: "books.vertical.fill", hue: .app)
+            }
+        }
     }
 
     /// Under iCloud & Data.
@@ -213,29 +191,85 @@ struct SettingsDiarySection: View {
     }
 }
 
-/// Settings → Help (iPhone, iPad; the Mac's General tab): Replay the Tour and Show Hints Again.
+/// Settings → Help (iPhone, iPad; the Mac's General tab): Replay the Tour – a menu of its chapters
+/// (Basics, The Coach, Everywhere, Everything; `AppModel.tourChapter` tells the tour which) – and
+/// Show Hints Again.
 struct SettingsHelpSection: View {
     /// Starts the tour (from the Mac Settings window: in the main window).
     let replayTour: () -> Void
+    @Environment(AppModel.self) private var app
     @State private var hintsReset = false
 
     var body: some View {
         Section {
-            Button("Replay the Tour", systemImage: "graduationcap") { replayTour() }
-            Button(hintsReset ? "Hints Come Back at the Next Launch" : "Show Hints Again", systemImage: "lightbulb") {
-                BinisoftTips.requestReset()
-                // The coach's one-time tips (Body page, measuring guide) come back too.
-                for key in ["nina.body.tip.highCarb", "nina.body.tip.glycogen", "nina.coach.measureGuideSeen"] {
-                    UserDefaults.standard.removeObject(forKey: key)
-                }
-                hintsReset = true
+            tourMenu
+            Button(action: resetHints) {
+                SettingsTileRow(hintsReset ? "Hints Come Back at the Next Launch" : "Show Hints Again", symbol: "lightbulb.fill",
+                                hue: .app)
             }
+            .settingsRowButton()
             .disabled(hintsReset)
         } header: {
             Text("Help")
         } footer: {
-            Text("The tour runs on a practice day, so nothing you do there touches your diary.")
+            Text("The tour runs on a practice day, so nothing you do there touches your diary. Basics takes about 2 minutes.")
         }
+    }
+
+    /// A row that opens the chapters; on the Mac drawn like the Show Hints Again row under it
+    /// (a bare pop-up button sat indented, without its tile).
+    @ViewBuilder
+    private var tourMenu: some View {
+        #if os(macOS)
+        Menu {
+            chapterItems
+        } label: {
+            SettingsTileRow("Replay the Tour", symbol: "graduationcap.fill", hue: .app, trailing: .menu)
+                .contentShape(Rectangle())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .accessibilityHint("Choose a chapter")
+        #else
+        Menu {
+            chapterItems
+        } label: {
+            SettingsTileRow("Replay the Tour", symbol: "graduationcap.fill", hue: .app, trailing: .menu)
+        }
+        .accessibilityHint("Choose a chapter")
+        #endif
+    }
+
+    @ViewBuilder
+    private var chapterItems: some View {
+        ForEach(NinaTour.chapters) { (chapter: NinaTourChapter) in
+            Button {
+                replay(chapter.id)
+            } label: {
+                Label("\(chapter.title) · \(NinaTour.stepCount(chapter: chapter.id)) Steps", systemImage: chapter.symbol)
+            }
+        }
+        Divider()
+        Button {
+            replay(NinaTour.everything)
+        } label: {
+            Label("Everything · \(NinaTour.stepCount(chapter: NinaTour.everything)) Steps", systemImage: "list.bullet")
+        }
+    }
+
+    private func replay(_ chapter: String) {
+        app.tourChapter = chapter
+        replayTour()
+    }
+
+    private func resetHints() {
+        BinisoftTips.requestReset()
+        // The coach's one-time tips (Body page, measuring guide) come back too.
+        for key in ["nina.body.tip.highCarb", "nina.body.tip.glycogen", "nina.coach.measureGuideSeen"] {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
+        hintsReset = true
     }
 }
 
@@ -430,7 +464,7 @@ private struct MealSlotRow: View {
             if !slot.isBuiltIn {
                 Button(action: onDelete) {
                     Image(systemName: "minus.circle.fill")
-                        .foregroundStyle(.red)
+                        .foregroundStyle(NinaColor.alert)
                 }
                 .buttonStyle(.borderless)
                 .help("Delete Meal")
@@ -522,21 +556,26 @@ struct AboutDataSections: View {
 
 /// The Save button under a page of the Mac Settings window (Goals, Meals), where a toolbar button
 /// would sit among the tabs. ⌘S saves too. Greyed out while there is nothing to save; a save shows
-/// a toast with Undo.
+/// a toast with Undo. The same footer as a Mac sheet's (`SheetActionBar`): a hairline, then the
+/// button on the right in `actionFill`.
 struct SettingsSaveBar: View {
     var isEnabled = true
     let action: @MainActor () -> Void
 
     var body: some View {
-        HStack {
-            Spacer(minLength: 0)
-            Button("Save", action: action)
-                .buttonStyle(.borderedProminent)
-                .keyboardShortcut("s", modifiers: .command)
-                .disabled(!isEnabled)
+        VStack(spacing: 0) {
+            Divider()
+            HStack {
+                Spacer(minLength: 0)
+                Button("Save", action: action)
+                    .buttonStyle(.borderedProminent)
+                    .tint(NinaColor.actionFill)
+                    .keyboardShortcut("s", modifiers: .command)
+                    .disabled(!isEnabled)
+            }
+            .padding(.horizontal, NinaSpace.xl)
+            .padding(.vertical, NinaSpace.m)
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 10)
         .background(.bar)
     }
 }

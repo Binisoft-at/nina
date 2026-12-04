@@ -1,9 +1,9 @@
 import SwiftUI
 import NinaCore
 
-// The coach on the home screen (with a set-up plan): the day-type chip under the ring, the checks
-// row, the status line and a short Undo; and the screens they open – the day types, the weigh-in
-// and the weekly tape with the Digital Crown (0.1 kg or 0.1 cm per detent).
+// The screens the Today and Coach pages open: the day types, the weigh-in and the weekly tape
+// with the Digital Crown (0.1 kg or 0.1 cm per detent, big rounded digits on a body-tinted
+// background), and the Undo bar every page shows after a write.
 
 /// Numbers in the person's locale with fixed decimals ("74.6", "74,6").
 enum WatchNumber {
@@ -12,335 +12,40 @@ enum WatchNumber {
     }
 }
 
-/// Under the ring: the chip, the checks row and the status line (the Undo of the last write sits
-/// under it on the home screen, with or without a plan).
-struct WatchCoachSummary: View {
-    let coach: WatchCoachData
-    let remaining: Double
-    @Binding var route: WatchCoachRoute?
-
-    var body: some View {
-        VStack(spacing: 4) {
-            if let chip = coach.chip {
-                WatchCoachChip(chip: chip, remaining: remaining) { route = .dayType }
-            }
-            if !coach.pills.isEmpty {
-                WatchCoachPills(coach: coach, route: $route)
-            }
-            if coach.status != nil || coach.healthMorning != nil {
-                WatchCoachStatusLine(status: coach.status, isFromPhone: coach.statusIsFromPhone,
-                                     healthMorning: coach.healthMorning, showsHealthHint: coach.showsHealthHint)
-            }
-        }
-    }
-}
-
-/// "🎾 Tennis · 2,400 kcal" (the day type and its target; the ring shows what is left): filled when
-/// the day type was picked by hand, tinted when it comes from the schedule. A tap opens the day types.
-private struct WatchCoachChip: View {
-    let chip: CoachBoard.Chip
-    let remaining: Double
-    let action: () -> Void
-
-    @Environment(WatchModel.self) private var model
-
-    private var text: String {
-        WatchCoach.chipText(chip) { Fmt.energy($0) }
-    }
-
-    var body: some View {
-        Button(action: action) {
-            face
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(WatchCoach.chipAccessibility(chip) { Fmt.number($0) + " kilocalories" })
-        .accessibilityHint("Choose the day type")
-    }
-
-    @ViewBuilder
-    private var face: some View {
-        let label = HStack(spacing: 4) {
-            Text(text)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            Image(systemName: "chevron.right")
-                .font(.caption2.weight(.bold))
-                .opacity(0.7)
-        }
-        .font(.caption2.weight(.semibold))
-        .padding(.horizontal, 10)
-        .padding(.vertical, 4)
-        if chip.isManual {
-            label
-                .foregroundStyle(Color.white)
-                .background(Color.accentColor, in: Capsule())
-        } else {
-            label
-                .foregroundStyle(Color.accentColor)
-                .background(Color.accentColor.opacity(0.2), in: Capsule())
-        }
-    }
-}
-
-/// The weigh-in, the weekly tape and the daily checks as small pills in one row (centred when
-/// they fit, else it scrolls sideways). Done checks shrink to a check mark; a tap opens them again.
-private struct WatchCoachPills: View {
-    let coach: WatchCoachData
-    @Binding var route: WatchCoachRoute?
-
-    @Environment(WatchModel.self) private var model
-
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            row
-            ScrollView(.horizontal, showsIndicators: false) {
-                row
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Checks")
-    }
-
-    private var row: some View {
-        HStack(spacing: 6) {
-            ForEach(coach.pills) { item in
-                WatchCoachPill(item: item, title: WatchCoach.pillTitle(item, plan: coach.plan)) {
-                    tap(item)
-                }
-            }
-        }
-    }
-
-    private func tap(_ item: CoachBoard.StripItem) {
-        switch WatchCoach.act(for: item) {
-        case .weighIn?:
-            route = .weighIn
-        case .measure(let sites)?:
-            route = .measure(sites)
-        case .check(let id)?:
-            model.toggleCheck(id, on: coach.day)
-        case nil:
-            break
-        }
-    }
-}
-
-private struct WatchCoachPill: View {
-    let item: CoachBoard.StripItem
-    let title: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            face
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(accessibilityText)
-    }
-
-    private var accessibilityText: String {
-        switch item.state {
-        case .done: return "\(title), done"
-        case .skipped: return "\(title), not today"
-        case .open: return [title, item.detail].compactMap { $0 }.joined(separator: ", ")
-        }
-    }
-
-    @ViewBuilder
-    private var face: some View {
-        switch item.state {
-        case .done:
-            compact(badge: "checkmark", tint: Color.accentColor)
-        case .skipped:
-            compact(badge: "minus", tint: Color.gray)
-        case .open:
-            openFace
-        }
-    }
-
-    private var openFace: some View {
-        HStack(spacing: 4) {
-            icon
-            Text(title)
-                .lineLimit(1)
-        }
-        .font(.caption2.weight(.semibold))
-        .padding(.horizontal, 9)
-        .padding(.vertical, 5)
-        .background(Color.gray.opacity(0.3), in: Capsule())
-    }
-
-    @ViewBuilder
-    private var icon: some View {
-        if !item.emoji.isEmpty {
-            Text(item.emoji)
-        } else {
-            Image(systemName: item.symbol.isEmpty ? "circle" : item.symbol)
-                .foregroundStyle(item.detail == nil ? Color.accentColor : Color.orange)
-        }
-    }
-
-    /// A done or skipped check keeps its emoji or symbol in a 32 pt circle with a small ✓ or –
-    /// badge (two done checks can be told apart); a 44 pt tap area without widening the row.
-    private func compact(badge: String, tint: Color) -> some View {
-        icon
-            .font(.caption.weight(.semibold))
-            .frame(width: 32, height: 32)
-            .background(tint.opacity(0.3), in: Circle())
-            .overlay(alignment: .bottomTrailing) {
-                Image(systemName: badge)
-                    .font(.system(size: 8, weight: .heavy))
-                    .foregroundStyle(Color.white)
-                    .frame(width: 14, height: 14)
-                    .background(tint, in: Circle())
-                    .offset(x: 2, y: 2)
-            }
-            .padding(6)
-            .contentShape(Rectangle())
-            .padding(-6)
-    }
-}
-
-/// The status of the active phase in the phone's words, coloured like the phone, with the 7-day
-/// average and the rate under it: "Slower than planned" / "avg 74.6 · +0.15/wk" – the iPhone's
-/// numbers (Apple Health weigh-ins included) while they are at least as fresh as the watch's own.
-/// Under it this morning's weigh-in from Apple Health when the iPhone reported one, and, under the
-/// watch's own numbers, a note that weigh-ins from Apple Health count on the iPhone.
-private struct WatchCoachStatusLine: View {
-    let status: WatchCoach.Status?
-    let isFromPhone: Bool
-    let healthMorning: WatchSnapshotRelay.Morning?
-    let showsHealthHint: Bool
-
-    /// VoiceOver: where the numbers come from.
-    private var source: String {
-        isFromPhone ? "Worked out on your iPhone" : ""
-    }
-
-    var body: some View {
-        VStack(spacing: 0) {
-            if let status {
-                WatchCoachStatusNumbers(status: status)
-            }
-            if let healthMorning {
-                WatchHealthMorningLine(morning: healthMorning)
-            }
-            if showsHealthHint, status != nil {
-                Text("Weigh-ins from Apple Health count on your iPhone")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
-            }
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityHint(source)
-    }
-}
-
-/// "♥ This morning 74.6 kg": the morning weigh-in the iPhone read from Apple Health (shown only,
-/// never saved on the watch).
-private struct WatchHealthMorningLine: View {
-    let morning: WatchSnapshotRelay.Morning
-
-    var body: some View {
-        HStack(spacing: 3) {
-            Image(systemName: "heart.fill")
-                .foregroundStyle(Color.pink)
-                .imageScale(.small)
-            Text(WatchCoach.morningText(morning.kilograms, number: WatchNumber.fixed))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-        }
-        .font(.caption2)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("This morning's weigh-in from Apple Health, \(WatchNumber.fixed(morning.kilograms, 1)) kilograms")
-    }
-}
-
-/// "In range" over "avg 74.6 · +0.15/wk".
-private struct WatchCoachStatusNumbers: View {
-    let status: WatchCoach.Status
-
-    var body: some View {
-        if let word = status.word {
-            Text(word)
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(color)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-        }
-        numbers
-    }
-
-    @ViewBuilder
-    private var numbers: some View {
-        let text = status.numbersText(number: WatchNumber.fixed)
-        if !text.isEmpty {
-            Text(text)
-                .font(.caption2.monospacedDigit())
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .accessibilityLabel(spokenNumbers)
-        }
-    }
-
-    /// "7-day average 74.6 kilograms, gaining 0.15 kilograms a week" – not "slash w k".
-    private var spokenNumbers: String {
-        var parts: [String] = []
-        if let average = status.average {
-            parts.append("7-day average \(WatchNumber.fixed(average, 1)) kilograms")
-        }
-        if let rate = status.rate {
-            let amount = "\(WatchNumber.fixed(abs(rate), 2)) kilograms a week"
-            if abs(rate) < 0.005 {
-                parts.append("steady")
-            } else {
-                parts.append(rate > 0 ? "gaining \(amount)" : "losing \(amount)")
-            }
-        }
-        return parts.joined(separator: ", ")
-    }
-
-    private var color: Color {
-        switch status.tone {
-        case .good: .green
-        case .watch: .orange
-        case .alert: .red
-        case .neutral: .secondary
-        }
-    }
-}
-
-/// "Creatine done · Undo" or "Added Skyr · 180 kcal · Undo" for a few seconds after a write.
+/// "✓ Creatine done  [Undo]" or "✓ Added Skyr · 180 kcal  [Undo]" for a few seconds after a write,
+/// floating at the bottom of the page.
 struct WatchUndoBar: View {
     let undo: WatchUndo
 
     @Environment(WatchModel.self) private var model
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: NinaSpace.xs + 2) {
             Image(systemName: undo.symbol)
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(ForestStyle.brand)
             Text(undo.message)
+                .foregroundStyle(ForestStyle.primary)
                 .lineLimit(2)
                 .minimumScaleFactor(0.8)
-            Spacer(minLength: 2)
+            Spacer(minLength: NinaSpace.xxs)
             Button {
                 model.performUndo()
             } label: {
                 Text("Undo")
                     .fontWeight(.semibold)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(Color.accentColor.opacity(0.25), in: Capsule())
+                    .foregroundStyle(NinaColor.forestDeep)
+                    .padding(.horizontal, NinaSpace.m - 2)
+                    .padding(.vertical, NinaSpace.xs + 2)
+                    .background(ForestStyle.brand, in: Capsule())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Undo")
         }
         .font(.caption2)
+        .padding(.leading, NinaSpace.m - 2)
+        .padding(.trailing, NinaSpace.xs)
+        .padding(.vertical, NinaSpace.xs)
+        .ninaGlass(in: Capsule())
     }
 }
 
@@ -380,6 +85,7 @@ struct WatchDayTypeList: View {
             }
         }
         .navigationTitle("Day Type")
+        .containerBackground(WatchStyle.background, for: .navigation)
     }
 
     private func detail(_ option: CoachBoard.ChipOption) -> String {
@@ -403,12 +109,12 @@ private struct WatchDayTypeRow: View {
                     .lineLimit(1)
                 Text(detail)
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(ForestStyle.secondary)
             }
             Spacer(minLength: 4)
             if option.isSelected {
                 Image(systemName: "checkmark")
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(ForestStyle.brand)
             }
         }
         .accessibilityAddTraits(option.isSelected ? .isSelected : [])
@@ -418,7 +124,7 @@ private struct WatchDayTypeRow: View {
 // MARK: - Weigh-in
 
 /// The weight with the Digital Crown, 0.1 kg per detent from the last weight typed in Nina; Save
-/// logs it now (Undo on the home screen). A weight far from the 7-day average says so first.
+/// logs it now (Undo at the bottom of the Coach page). A weight far from the 7-day average says so first.
 struct WatchWeighInView: View {
     let latest: Double?
     let reference: Double?
@@ -437,27 +143,36 @@ struct WatchWeighInView: View {
     private var value: Double { WatchCoach.snapped(kilograms, in: range) }
 
     var body: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: NinaSpace.xs) {
             number
             hint
+            Spacer(minLength: 0)
             Button(action: save) {
                 Label("Save", systemImage: "checkmark")
+                    .frame(maxWidth: .infinity)
             }
-            .tint(Color.accentColor)
+            .buttonStyle(.borderedProminent)
+            .tint(NinaColor.actionFill)
         }
-        .padding(.horizontal, 4)
+        .padding(.horizontal, NinaSpace.xs)
         .navigationTitle("Weigh In")
+        .containerBackground(WatchStyle.bodyBackground, for: .navigation)
     }
 
     private var number: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 3) {
+        HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xxs + 1) {
             Text(WatchNumber.fixed(value, 1))
-                .font(.system(size: 40, weight: .bold, design: .rounded).monospacedDigit())
+                .font(NinaFont.entry(42))
+                .foregroundStyle(ForestStyle.primary)
                 .minimumScaleFactor(0.7)
+                .contentTransition(.numericText(value: value))
             Text("kg")
                 .font(.headline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(ForestStyle.secondary)
         }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, NinaSpace.xs)
+        .background(WatchStyle.fill, in: .rect(cornerRadius: NinaRadius.inner, style: .continuous))
         .focusable()
         .digitalCrownRotation($kilograms, from: range.lowerBound, through: range.upperBound, by: WatchCoach.step,
                               sensitivity: .medium, isContinuous: false, isHapticFeedbackEnabled: true)
@@ -484,7 +199,7 @@ struct WatchWeighInView: View {
         }
         return Text(text)
             .font(.caption2)
-            .foregroundStyle(isWarning ? Color.orange : Color.secondary)
+            .foregroundStyle(isWarning ? NinaColor.outside : ForestStyle.secondary)
             .multilineTextAlignment(.center)
             .lineLimit(2)
     }
@@ -533,10 +248,11 @@ struct WatchMeasureView: View {
             } else {
                 Image(systemName: "checkmark.circle.fill")
                     .font(.largeTitle)
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(ForestStyle.brand)
             }
         }
         .navigationTitle(flow.progress ?? "Measure")
+        .containerBackground(WatchStyle.bodyBackground, for: .navigation)
     }
 
     private func previous(_ site: BodySite) -> GirthReading? {
@@ -581,27 +297,32 @@ private struct WatchMeasurePage: View {
     private var value: Double { WatchCoach.snapped(centimeters, in: range) }
 
     var body: some View {
-        VStack(spacing: 3) {
+        VStack(spacing: NinaSpace.xs - 1) {
             Text(site.hasSides && !site.isLeft ? "\(site.title) (right)" : site.title)
                 .font(.headline)
+                .foregroundStyle(ForestStyle.primary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
             number
             note
             buttons
         }
-        .padding(.horizontal, 4)
+        .padding(.horizontal, NinaSpace.xs)
     }
 
     private var number: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 3) {
+        HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xxs + 1) {
             Text(WatchNumber.fixed(value, 1))
-                .font(.system(size: 38, weight: .bold, design: .rounded).monospacedDigit())
+                .font(NinaFont.entry(40))
+                .foregroundStyle(ForestStyle.primary)
                 .minimumScaleFactor(0.7)
+                .contentTransition(.numericText(value: value))
             Text("cm")
                 .font(.headline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(ForestStyle.secondary)
         }
+        .frame(maxWidth: .infinity)
+        .background(WatchStyle.fill, in: .rect(cornerRadius: NinaRadius.inner, style: .continuous))
         .focusable()
         .digitalCrownRotation($centimeters, from: range.lowerBound, through: range.upperBound, by: WatchCoach.step,
                               sensitivity: .medium, isContinuous: false, isHapticFeedbackEnabled: true)
@@ -636,20 +357,21 @@ private struct WatchMeasurePage: View {
         }
         return Text(text)
             .font(.caption2)
-            .foregroundStyle(isWarning ? Color.orange : Color.secondary)
+            .foregroundStyle(isWarning ? NinaColor.outside : ForestStyle.secondary)
             .multilineTextAlignment(.center)
             .lineLimit(2)
     }
 
     private var buttons: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: NinaSpace.xs + 2) {
             if hasNext {
                 Button("Skip", action: skip)
             }
             Button(action: save) {
                 Text("Save")
             }
-            .tint(Color.accentColor)
+            .buttonStyle(.borderedProminent)
+            .tint(NinaColor.actionFill)
         }
     }
 }

@@ -7,7 +7,8 @@ import NinaCore
 /// The watch app syncs on its own through the app's iCloud container (same store code as the phone)
 /// and feeds the complications through the watch's App Group snapshot. The iPhone also sends its
 /// snapshot device to device (`WatchPhoneLink`), so the face follows what is logged on the iPhone
-/// or the Mac while this app isn't running.
+/// or the Mac while this app isn't running. Its screen is three pages the Digital Crown scrolls
+/// through – Today, Coach and Log (`WatchHomeView`).
 @main
 struct NinaWatchApp: App {
     @State private var model: WatchModel
@@ -25,6 +26,9 @@ struct NinaWatchApp: App {
             NavigationStack {
                 WatchHomeView()
             }
+            // The page titles ("Coach", "Log") and back chevrons follow the watch's AccentColor
+            // asset, which is lime (5.13 : 1 on forest). A `.tint` here would fill the toolbar's
+            // glass buttons with lime instead (and hide the + on Today).
             .environment(model)
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { model.becameActive() }
@@ -39,6 +43,23 @@ struct NinaWatchApp: App {
     }
 }
 
+/// The watch's pages, top to bottom: the Digital Crown scrolls from one to the next.
+enum WatchPage: String, Hashable, CaseIterable, Sendable {
+    /// What's left, the day type and the priorities.
+    case today
+    /// The checks as tiles, the weigh-in and the pace (with a set-up coach plan).
+    case coach
+    /// Dictation, saved meals, recent foods, planned meals and today's entries.
+    case log
+
+    /// `-Demo -DemoScreen today|coach|log` (CI screenshots) opens that page – only with the demo
+    /// store, like the iPhone's demo screens.
+    static func demo(_ launch: LaunchOptions) -> WatchPage? {
+        guard launch.isDemo, let screen = launch.screen else { return nil }
+        return WatchPage(rawValue: screen)
+    }
+}
+
 /// State for the watch: settings, the food library and logging with haptics and a short Undo.
 /// Plans are made on the iPhone, iPad or Mac (they reach the watch through iCloud), so the watch
 /// never creates planned meals itself.
@@ -46,20 +67,23 @@ struct NinaWatchApp: App {
 @Observable
 final class WatchModel {
     let container: ModelContainer
+    /// The page on screen. Logging from the Log page moves to Today (`showToday`), where the ring
+    /// shows the new "left" number and the Undo.
+    var page: WatchPage = WatchPage.demo(LaunchOptions.current) ?? .today
     /// The foods for the Log screen: built the first time it opens (`prepareLibrary`), not at
-    /// launch – the home screen doesn't need it.
+    /// launch – the Today page doesn't need it.
     private(set) var library: FoodLibrary? = nil
     private(set) var settings: NinaSettings
-    /// The day the home screen shows: set on every refresh, so it moves on to a new day when the
+    /// The day the pages show: set on every refresh, so it moves on to a new day when the
     /// app comes back after midnight (settings alone don't change then).
     private(set) var homeDay: DayKey
-    /// Bumped on every refresh: the coach on the home screen reloads on it.
+    /// Bumped on every refresh: the coach on the pages reloads on it.
     private(set) var dataVersion = 0
     /// What the home day's budget gains from activity (kcal): the iPhone's active energy from Apple
     /// Health times "Add to my budget", as on the iPhone (`WatchPhoneLink.activeEnergy`). Never
     /// stored in the synced store.
     private(set) var activityBonus: Double
-    /// The last write the home screen offers to undo for a few seconds (`WatchModel+Coach`).
+    /// The last write the pages offer to undo for a few seconds (`WatchModel+Coach`).
     var undo: WatchUndo?
     /// The Log screen is on screen: refreshes keep the library current right away.
     @ObservationIgnored var logIsVisible = false
@@ -113,6 +137,11 @@ final class WatchModel {
 
     var store: NinaStore { NinaStore(context: container.mainContext) }
     var today: DayKey { settings.today() }
+
+    /// Back to the Today page after logging (the ring shows the new number, the Undo sits below).
+    func showToday() {
+        page = .today
+    }
 
     // MARK: Refresh
 

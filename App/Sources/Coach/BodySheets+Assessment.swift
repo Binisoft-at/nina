@@ -25,7 +25,7 @@ struct AssessmentSheet: View {
     @State private var note: String
     @State private var context: BodySheetAssessmentContext?
     @State private var confirmsDiscard = false
-    @FocusState private var focused: Bool
+    @State private var isSaved = false
     /// What the sheet opened with, for "Discard changes?".
     private let initialTyped: [String]
     private let initialMethod: BodyMethod
@@ -144,30 +144,19 @@ struct AssessmentSheet: View {
 
     private var valueSection: some View {
         Section {
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                TextField("Body fat", text: $bodyFat, prompt: Text(BodySheetNumber.text(0)))
-                    .labelsHidden()
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 48, weight: .semibold, design: .rounded).monospacedDigit())
-                    .multilineTextAlignment(.center)
-                    .fixedSize()
-                    .focused($focused)
-                    #if os(iOS)
-                    .keyboardType(.decimalPad)
-                    #endif
-                    .accessibilityLabel("Body fat in percent")
-                Text(verbatim: "%")
-                    .font(.title2)
-                    .foregroundStyle(.secondary)
+            BigNumberEntry(text: $bodyFat, unit: "%", label: "Body fat in percent", step: 0.1, stepText: "0.1",
+                           placeholder: BodySheetNumber.text(0), isInvalid: bodyFatIsInvalid,
+                           focusOnAppear: record == nil, onSameAsLast: nil) { (delta: Double) in
+                bodyFat = BodySheetNumber.stepped(bodyFat, by: delta, fallback: nil, range: BodySheetAssessment.bodyFatRange)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 6)
+            .onSubmit(save)
+            .padding(.vertical, NinaSpace.xs)
         } header: {
             Text("Body fat")
         } footer: {
             if bodyFatIsInvalid {
                 Text(verbatim: "Body fat from 2 to 70 % only – a typo?")
-                    .foregroundStyle(.red)
+                    .foregroundStyle(NinaColor.alertInk)
             }
         }
     }
@@ -264,7 +253,7 @@ struct AssessmentSheet: View {
         method = loaded.defaultMethod
         device = loaded.devices[loaded.defaultMethod] ?? ""
         setAutomaticConditions(loaded)
-        focused = true
+        // A new assessment: the big number takes the focus itself (`valueSection`).
     }
 
     /// A new assessment takes the device last used with the method.
@@ -283,7 +272,9 @@ struct AssessmentSheet: View {
     }
 
     private func save() {
-        guard let fat = bodyFatValue, !massIsInvalid else { return }
+        // Once only: Return in the field and the Save button can both arrive (a Mac keyboard).
+        guard let fat = bodyFatValue, !massIsInvalid, !isSaved else { return }
+        isSaved = true
         let assessment = context ?? BodySheetAssessmentContext.load(app: app, editing: record)
         let values = BodySheetAssessment.values(base: record?.bodyValues ?? BodyValues(), bodyFat: fat,
                                                 leanKg: BodySheetNumber.parse(leanKg), fatKg: BodySheetNumber.parse(fatKg),

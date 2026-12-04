@@ -28,10 +28,12 @@ public struct NinaTourSnapshot: Equatable, Sendable {
 }
 
 /// Nina's interactive tour. To teach a new feature: add a step with `since: version + 1` and bump
-/// `version`; people who already took the tour then get just the new steps as "What's new".
-/// `swift test` checks the catalog.
+/// `version`; people who already took the tour then get just the new steps as "What's new". Then
+/// put the step into one of the `chapters` (NinaTour+Chapters.swift): every step is in exactly one.
+/// The iPhone texts have at most two sentences; the Mac texts may say more (menus and shortcuts).
+/// `swift test` checks the catalog and the chapters.
 public enum NinaTour {
-    public static let version = 8
+    public static let version = 9
 
     public static let catalog = TourCatalog<NinaTourSnapshot>.standard(
         appName: "Nina",
@@ -47,8 +49,8 @@ public enum NinaTour {
             ),
             TourStep(
                 id: "setup-ai", since: 2, symbol: "sparkles", title: "Let your AI set Nina up",
-                body: "In ⋯ → Create… → Import My Data, tap Copy the Setup Prompt. Paste it into ChatGPT or Claude with a few lines about you and the foods you eat, then paste its answer back: your goal, daily targets, meal times, foods and usual meals are set in one go – with a preview first.",
-                macBody: "In Create → Import My Data, click Copy the Setup Prompt. Paste it into ChatGPT or Claude with a few lines about you and the foods you eat, then paste its answer back: goal, targets, meal times, foods and meals are set in one go – with a preview first.",
+                body: "In ⋯ → Create… → Import My Data, tap Copy Prompt under Set Up Nina with Your AI. Paste it into ChatGPT or Claude with a few lines about you, then paste its answer back: goal, targets, meal times, foods and meals arrive in one go, with a preview first.",
+                macBody: "In Create → Import My Data, click Copy Prompt under Set Up Nina with Your AI. Paste it into ChatGPT or Claude with a few lines about you and the foods you eat, then paste its answer back: goal, targets, meal times, foods and meals are set in one go – with a preview first.",
                 goal: .none
             ),
             TourStep(
@@ -59,13 +61,13 @@ public enum NinaTour {
             ),
             TourStep(
                 id: "quick", symbol: "text.bubble", title: "Type it like a message",
-                body: "In the same search field, write \u{201C}2 eggs, 1 toast and 200 ml milk\u{201D}. Nina understands amounts and units (also \u{201C}10 dag Extrawurst\u{201D} or \u{201C}ein Achtel Rotwein\u{201D}) and logs everything at once.",
+                body: "In the search field, type a whole meal like a message: \u{201C}2 eggs, 1 toast and 200 ml milk\u{201D}. Return logs it all – \u{201C}10 dag Extrawurst\u{201D} or \u{201C}ein Achtel Rotwein\u{201D} too.",
                 macBody: "In the search field, write \u{201C}2 eggs, 1 toast and 200 ml milk\u{201D} and press Return. Nina understands amounts and units and logs everything at once.",
                 goal: .increased(\.eatenCount)
             ),
             TourStep(
                 id: "recentsPerMeal", since: 6, symbol: "clock.arrow.circlepath", title: "Recents for this meal",
-                body: "When you log, the foods you usually have at that meal come first – under \u{201C}Mostly at breakfast\u{201D}. Everything else you logged lately follows, newest first. Change the meal at the top and the list follows – on your Apple Watch too.",
+                body: "When you log, the foods you usually have at that meal come first, under \u{201C}Mostly at breakfast\u{201D}. Change the meal at the top and the list follows – on your Apple Watch too.",
                 macBody: "When you log (⌘N), the foods you usually have at that meal come first – under \u{201C}Mostly at breakfast\u{201D}. Everything else you logged lately follows, newest first. Change the meal at the top and the list follows.",
                 goal: .none
             ),
@@ -83,14 +85,14 @@ public enum NinaTour {
             ),
             TourStep(
                 id: "plan", symbol: "checklist", title: "Plan, then just confirm",
-                body: "Dimmed entries are planned. Tap the circle next to the planned dinner when you've eaten it – that's all the logging it needs.",
-                macBody: "Dimmed entries are planned. Click the circle next to the planned dinner when you've eaten it – that's all the logging it needs.",
+                body: "Planned entries start with a dashed circle. Tap the one next to the planned dinner once you've eaten it – that's all the logging it needs.",
+                macBody: "Planned entries start with a dashed circle. Click the one next to the planned dinner once you've eaten it – that's all the logging it needs.",
                 goal: .decreased(\.plannedCount)
             ),
             TourStep(
                 id: "water", symbol: "drop.fill", title: "Water in one tap",
-                body: "Tap the glass in the water card to add 250 ml. Touch and hold it for other amounts.",
-                macBody: "Click the glass in the water card to add 250 ml. Right-click it for other amounts.",
+                body: "Tap + in the water card to add a glass. Touch and hold it for other amounts.",
+                macBody: "Click + in the water card to add a glass. Right-click it for other amounts.",
                 goal: .increased(\.water)
             ),
             TourStep(
@@ -101,7 +103,7 @@ public enum NinaTour {
             ),
             TourStep(
                 id: "plan-ahead", since: 3, symbol: "calendar", title: "Plan ahead",
-                body: "Tennis on Thursday? Touch and hold that day in the week strip and pick its type. Its targets are ready when the day comes.",
+                body: "Tennis on Thursday? Touch and hold that day in the week strip and pick its type – its targets are ready when the day comes.",
                 macBody: "Tennis on Thursday? Right-click that day in the week strip and choose its type. Its targets are ready when the day comes.",
                 goal: .increased(\.plannedDayTypes)
             ),
@@ -113,26 +115,26 @@ public enum NinaTour {
             ),
             TourStep(
                 id: "checks", since: 3, symbol: "pills", title: "Daily checks",
-                body: "What your plan asks for every day – creatine, say – sits in the strip under the summary. Tap Creatine to tick it off. Touch and hold it for Not Today.",
-                macBody: "What your plan asks for every day – creatine, say – sits in the strip under the summary. Click Creatine to tick it off. Right-click it for Not Today.",
+                body: "Your plan's daily checks – creatine, say – sit at the foot of the summary card. Tap Creatine to tick it off, or touch and hold it for Not Today.",
+                macBody: "What your plan asks for every day – creatine, say – sits at the foot of the summary card. Click Creatine to tick it off. Right-click it for Not Today.",
                 goal: .increased(\.checksDone)
             ),
             TourStep(
                 id: "protein", since: 3, symbol: "fork.knife", title: "Protein per meal",
-                body: "With a protein minimum in your plan, each meal header shows a pill like 17 / 25 g. It fills once the meal has enough. When you add food, search says what's missing: +8 g protein to reach 25.",
+                body: "With a protein minimum in your plan, each meal header shows a pill like 17 / 25 g that fills once the meal has enough. When you add food, Nina says what's missing: +8 g protein to reach 25.",
                 macBody: "With a protein minimum in your plan, each meal header shows a pill like 17 / 25 g. It fills once the meal has enough. When you add food (⌘N), search says what's missing: +8 g protein to reach 25.",
                 goal: .none
             ),
             TourStep(
                 id: "weigh-in", since: 3, symbol: "scalemass", title: "Weigh in",
-                body: "Each morning, tap Weigh in in the strip – or ⋯ → Create… → Weight. Your last weight is already there: adjust it and tap Save. A salty dinner or a late meal? Pick it under More, and that morning won't count for your pace.",
-                macBody: "Each morning, click Weigh in in the strip, or choose Log Weight… in the File menu. Your last weight is already there: adjust it and click Save. A salty dinner or a late meal? Pick it under More, and that morning won't count for your pace.",
+                body: "Each morning, tap Weigh in on the summary card (or ⋯ → Create… → Weight), adjust your last weight and tap Save. After a salty dinner or a late meal, pick it under More so that morning won't count for your pace.",
+                macBody: "Each morning, click Weigh in on the summary card, or choose Log Weight… in the File menu. Your last weight is already there: adjust it and click Save. A salty dinner or a late meal? Pick it under More, and that morning won't count for your pace.",
                 goal: .increased(\.weighIns)
             ),
             TourStep(
                 id: "measure", since: 3, symbol: "ruler", title: "Measure in seconds",
-                body: "Tap ⋯ → Create… → Measurements. One site per page, with last time's value already there: type your waist – or nudge it with − and + – and tap Done. The strip tells you when the next measurement is due.",
-                macBody: "Choose File → Log Measurements… (⇧⌘M). One site per page, with last time's value already there: type your waist and click Done. The strip tells you when the next measurement is due.",
+                body: "Tap ⋯ → Create… → Measurements: one site per page, last time's value already there – type your waist or nudge it with − and +, then tap Done. The summary card tells you when the next one is due.",
+                macBody: "Choose File → Log Measurements… (⇧⌘M). One site per page, with last time's value already there: type your waist and click Done. The summary card tells you when the next measurement is due.",
                 goal: .increased(\.measureCount)
             ),
             TourStep(
@@ -149,31 +151,31 @@ public enum NinaTour {
             ),
             TourStep(
                 id: "photos", since: 4, symbol: "camera", title: "Progress photos",
-                body: "Progress → Body → Photos → Take Photos. Front, side and back – your last photo shows faintly over the camera, so you stand the same way. Compare puts two days side by side with your weight and waist. Photos sync only to your iCloud; lock them with Face ID in the card's ⋯ menu.",
+                body: "Progress → Body → Photos → Take Photos: front, side and back, with your last photo faintly over the camera so you stand the same way. Compare puts two days side by side; the photos sync only to your iCloud, and the card's ⋯ menu locks them with Face ID.",
                 macBody: "Body → Photos → Add Photos: pick front, side and back from Photos or a file. Compare shows two days side by side, or one over the other with a slider, with your weight and waist. Photos sync only to your iCloud; lock them with Touch ID in the card's ⋯ menu.",
                 goal: .none
             ),
             TourStep(
                 id: "watchCoach", since: 4, symbol: "applewatch", title: "Coach on your watch",
-                body: "With a plan, your Apple Watch shows today's day type under the ring – tap it to switch. Weigh in or measure your waist with the Digital Crown, tap Creatine when you've had it, and see how your weight is going.",
+                body: "With a plan, your Apple Watch shows today's day type under the ring – tap it to switch. Weigh in or measure your waist with the Digital Crown, tick Creatine when you've had it, and see how your weight is going.",
                 macBody: "With a plan, Nina on your Apple Watch shows today's day type, your checks and how your weight is going. Weigh in and measure your waist with the Digital Crown.",
                 goal: .none
             ),
             TourStep(
                 id: "watchHealth", since: 6, symbol: "applewatch", title: "Your iPhone's numbers on your watch",
-                body: "Your Apple Watch now shows the same weight numbers as your iPhone, including weigh-ins from your scale in Apple Health. Weighed on the scale this morning? The watch shows it and skips Weigh in. Your iPhone passes it on in the background – no need to open Nina.",
+                body: "Your Apple Watch shows the same weight numbers as your iPhone, weigh-ins from your scale in Apple Health included. Your iPhone passes them on in the background – no need to open Nina.",
                 macBody: "Your Apple Watch now shows the same weight numbers as your iPhone, including weigh-ins from your scale in Apple Health. Your iPhone passes them on directly, never through iCloud. This Mac can't read Apple Health, so its numbers only count weigh-ins typed in Nina.",
                 goal: .none
             ),
             TourStep(
                 id: "healthBody", since: 4, symbol: "heart.text.square", title: "Body data from Apple Health",
-                body: "Turn on Body in Settings → Apple Health: body fat, lean mass and waist from your scale show in Progress → Body as their own series, marked Health. After a workout, Today asks \u{201C}Make it a tennis day?\u{201D} – only your tap changes the day.",
+                body: "Turn on Body in Settings → Apple Health: body fat, lean mass and waist from your scale show in Progress → Body as their own series, marked Health. After a workout, Today offers to make it a tennis day – only your tap changes the day.",
                 macBody: "List workouts in My Plan → a day type → Apple Health workouts (tennis, strength …). After a matching workout, your iPhone asks whether to make it that kind of day – only your tap changes it.",
                 goal: .none
             ),
             TourStep(
                 id: "history", since: 4, symbol: "clock.arrow.circlepath", title: "Bring your history",
-                body: "Old weigh-ins, tape logs or a DEXA, InBody or 3D-scan report? ⋯ → Create… → Import My Data → Body: copy the prompt, give it to your AI with your data and paste its answer back. Nina adds only what's new, and Undo takes it all back.",
+                body: "Old weigh-ins, tape logs or a DEXA, InBody or 3D-scan report? ⋯ → Create… → Import My Data → Body: copy its prompt, give it to your AI with your data and paste the answer back – Nina adds only what's new, with one Undo.",
                 macBody: "Old weigh-ins, tape logs or a DEXA, InBody or 3D-scan report? File → Import & Export… (⇧⌘I) → Body: copy the prompt, give it to your AI with your data and paste its answer back. Nina adds only what's new, and Undo takes it all back.",
                 goal: .none
             ),
@@ -185,13 +187,13 @@ public enum NinaTour {
             ),
             TourStep(
                 id: "backup", since: 6, symbol: "externaldrive", title: "Back up, move, find",
-                body: "Settings → Import & Export → Back Up Everything saves all your Nina data in one folder – photos and check-ins too, nothing from Apple Health. Logged something on the wrong day? Touch and hold the entry → Move to Day…",
+                body: "Settings → Import & Export → Back Up Everything saves all your Nina data in one folder – photos and check-ins too, nothing from Apple Health. Logged something on the wrong day: touch and hold the entry → Move to Day…",
                 macBody: "File → Back Up Nina… (⇧⌘B) saves all your Nina data in one folder – photos and check-ins too. Search in the sidebar (⇧⌘F) finds any food or day. On Today, ⌫ deletes the selected entries, ⌘C and then ⌘V on another day copies them, and right-click → Move to Day… moves them.",
                 goal: .none
             ),
             TourStep(
                 id: "autobackup", since: 6, symbol: "clock.badge.checkmark", title: "A backup every week",
-                body: "Nina now saves a full backup once a week by itself and keeps the last 4 – in the Files app under On My iPhone → Nina. Settings → Import & Export → Choose Folder… keeps them in iCloud Drive instead. (On iPad, switch on Back Up Automatically Every Week there.)",
+                body: "Nina saves a full backup once a week by itself and keeps the last 4 – in the Files app under On My iPhone → Nina, or in iCloud Drive with Choose Folder… in Settings → Import & Export. On iPad, switch on Back Up Automatically Every Week there first.",
                 macBody: "Settings (⌘,) → Data → Import & Export… → Back Up Automatically Every Week saves a full backup once a week and keeps the last 4 – in Nina's own folder (Show in Finder) or a folder you choose. It's off on the Mac until you switch it on. File → Back Up Nina… (⇧⌘B) still saves one whenever you like.",
                 goal: .none
             ),
@@ -215,13 +217,13 @@ public enum NinaTour {
             ),
             TourStep(
                 id: "dragdrop", since: 7, symbol: "hand.draw", title: "Drag to another day",
-                body: "Logged it on the wrong day? Touch and hold an entry, then drag it onto a day in the week strip: it moves there at the same time of day, and Undo puts it back. On iPad, drag a picture from Photos or Files onto a pose of your progress photos.",
+                body: "Touch and hold an entry and drag it onto a day in the week strip: it moves there at the same time of day, and Undo puts it back. On iPad, drag a picture from Photos or Files onto a pose of your progress photos.",
                 macBody: "Drag entries onto a day in the week strip to move them there – hold ⌥ to copy them instead – and Undo puts them back. Drop a picture from Finder on a pose to add a progress photo. Settings (⌘,) now has a tab for each topic: General, Goals, My Plan, Meals, Reminders, Data and About.",
                 goal: .none
             ),
             TourStep(
                 id: "backgroundWeighIns", since: 7, symbol: "scalemass", title: "Scale weigh-ins without opening Nina",
-                body: "Weighed on your scale? Nina now picks it up from Apple Health in the background: the Coach widget and your Apple Watch show it without opening Nina. It needs Settings → Apple Health → Weight on.",
+                body: "Weighed on your scale? Nina picks it up from Apple Health in the background, so the Coach widget and your Apple Watch show it without opening Nina – with Settings → Apple Health → Weight on.",
                 macBody: "Weighed on your scale? Nina on your iPhone now picks it up from Apple Health in the background, so its Coach widget and your Apple Watch show it without opening Nina. This Mac still counts only weigh-ins typed in Nina.",
                 goal: .none
             ),
@@ -239,14 +241,58 @@ public enum NinaTour {
             ),
             TourStep(
                 id: "quickAddSmarter", since: 8, symbol: "text.bubble", title: "Quick add, smarter",
-                body: "Type a whole meal: \u{201C}ein Viertel Wein\u{201D}, \u{201C}ein Krügerl\u{201D}, \u{201C}1 Pizza\u{201D} (the whole one) and \u{201C}250 ml milk\u{201D} now land on the right food and amount. A line Nina doesn't know stays in the search field after you add the rest, and an amount Nina had to guess says so.",
+                body: "Type a whole meal: \u{201C}ein Viertel Wein\u{201D}, \u{201C}ein Krügerl\u{201D}, \u{201C}1 Pizza\u{201D} (the whole one) and \u{201C}250 ml milk\u{201D} land on the right food and amount. A line Nina doesn't know stays in the search field, and an amount Nina had to guess says so.",
                 macBody: "Type a whole meal and press Return: \u{201C}ein Viertel Wein\u{201D}, \u{201C}ein Krügerl\u{201D}, \u{201C}1 Pizza\u{201D} (the whole one) and \u{201C}250 ml milk\u{201D} now land on the right food and amount. A line Nina doesn't know stays in the search field, and an amount Nina had to guess says so.",
                 goal: .none
             ),
             TourStep(
                 id: "adjustMeal", since: 8, symbol: "slider.horizontal.3", title: "Your usual meal, adjusted",
-                body: "Touch and hold one of Your meals when logging – or tap a meal's + on Today → Adjust & Log – to see its foods with their usual amounts. Tap − or + (or the number to type one), untick what you skip, add a food, then Log. Remember these amounts keeps them. A meal your routine planned is now ticked off instead of logged twice.",
+                body: "Touch and hold one of Your meals when logging – or use a meal's + menu on Today → Adjust & Log – to change its usual amounts with − and +, untick what you skip, then Log. Remember these amounts keeps them for next time.",
                 macBody: "Right-click one of Your meals when logging – or click a meal's + on Today → Adjust & Log – to see its foods with their usual amounts. Click − or + or type a number, untick what you skip, add a food, then press Return to log. Remember these amounts keeps them; Edit Meal… in the meal's + menu changes a meal you logged already.",
+                goal: .none
+            ),
+            // Version 9: the redesign. Each is read-only (the practice page has no suggestion
+            // history, no bottom bar and no menu bar).
+            TourStep(
+                id: "usualMeal", since: 9, symbol: "hand.tap", title: "Your usual meal, one tap",
+                body: "An empty meal on Today now suggests what you usually have there, like \u{201C}Usual breakfast · 456 kcal\u{201D}. Tap its + to log it in one go, or touch and hold it for Adjust & Log and Not Today.",
+                macBody: "An empty meal on Today now suggests what you usually have there, like \u{201C}Usual breakfast · 456 kcal\u{201D}. Click its + to log it in one go, or right-click it for Adjust & Log… and Not Today.",
+                goal: .none
+            ),
+            TourStep(
+                id: "undoBar", since: 9, symbol: "arrow.uturn.backward.circle", title: "Undo, right where you look",
+                body: "On iPhone, Undo now shows in the bar at the bottom of the screen for a few seconds after you log, delete or tick something. Shaking your iPhone still undoes too.",
+                macBody: "Every change still shows a message with Undo at the bottom of the window, and ⌘Z undoes it. Sheets now end in one row of buttons: Cancel on the left, the main button on the right – Return presses it, Esc cancels.",
+                goal: .none
+            ),
+            TourStep(
+                id: "allChecked", since: 9, symbol: "checkmark.seal", title: "Everything checked",
+                body: "Your daily checks now sit at the foot of the summary card. Tick the last one and the row folds into \u{201C}All done today\u{201D}.",
+                macBody: "Your daily checks now sit at the foot of the summary card in the day column. Click the last one and the row folds into \u{201C}All done today\u{201D}.",
+                goal: .none
+            ),
+            TourStep(
+                id: "menubarChecks", since: 9, symbol: "menubar.rectangle", title: "A ring in the menu bar",
+                body: "On a Mac, Nina's menu bar icon is now a ring that fills as you eat. Its menu ticks off today's checks too.",
+                macBody: "Nina's menu bar icon is now a ring that fills as you eat, next to what's left today. Its menu lists Today's Checks: click one to tick it off, with Undo in the window.",
+                goal: .none
+            ),
+            TourStep(
+                id: "checkinFast", since: 9, symbol: "forward.end", title: "Skip to Next Week",
+                body: "Your weekly check-in opens with Nina's verdict. Tap Skip to Next Week to decide right away – every step stays one tap away.",
+                macBody: "Your weekly check-in opens with Nina's verdict. Click Skip to Next Week to decide straight away – every step stays one click away.",
+                goal: .none
+            ),
+            TourStep(
+                id: "chartScrub", since: 9, symbol: "hand.point.up.left", title: "Read any day on a chart",
+                body: "Touch and slide along the weight or calories chart. That day's numbers show at the top.",
+                macBody: "Click and drag across the weight or calories chart: that day's numbers show at the top.",
+                goal: .none
+            ),
+            TourStep(
+                id: "watchPages", since: 9, symbol: "applewatch", title: "Three pages on your watch",
+                body: "On your Apple Watch, turn the Digital Crown: Today, Coach and Log. On Coach, tap a check's tile when it's done – Undo sits at the bottom.",
+                macBody: "On your Apple Watch, turn the Digital Crown: Today, Coach and Log. Your checks are big tiles there – one tap when done.",
                 goal: .none
             ),
             TourStep(

@@ -1,0 +1,384 @@
+import SwiftUI
+
+// Chips and pills (round 6, §5.4). Pills on cards are solid tinted capsules – glass is only for
+// floating controls. Colour never stands alone: every state has a symbol and a word.
+//
+//     StatusPill(tone: .outside, text: "Slower than planned")
+//     StatusPill(tone: .outside, text: "Faster than planned", symbol: "arrow.down.right")
+//     Menu { … } label: { DayTypeChip(emoji: "🎾", title: "Tennis", quota: "2 of 2 this week", state: .manual) }
+//         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+//     Button { tick() } label: { CheckPill(title: "Creatine", emoji: "💊", state: .done) }.buttonStyle(.plain)
+//     ProteinPill(grams: 40, goal: 25)
+//     FilterChip("Recent", isOn: scope == .recent) { scope = .recent }
+//     NinaFlow { ForEach(items) { … } }      // wraps chips onto the next line
+
+/// A state in a pill: the tone's symbol, a word or two, the tone's ink on its 14 % / 22 % tint.
+/// Replaces `Chip(text:tint:)` for every status ("Slower than planned", "Gathering data",
+/// "Running · week 4 of 15", "Done", "Planned").
+struct StatusPill: View {
+    let tone: NinaTone
+    let text: String
+    let symbol: String?
+
+    init(tone: NinaTone, text: String, symbol: String? = nil) {
+        self.tone = tone
+        self.text = text
+        self.symbol = symbol
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs + 1) {
+            Image(systemName: symbol ?? tone.symbol)
+                .imageScale(.small)
+            Text(text)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.footnote.weight(.semibold))
+        .foregroundStyle(tone.ink)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .ninaTinted(tone.fill, in: Capsule())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(text)
+    }
+}
+
+/// How a day type was chosen: by hand (filled), from the schedule (outlined) or only suggested
+/// ("Make it a tennis day?", dashed).
+enum DayTypeChipState: Sendable {
+    case manual, schedule, suggested
+}
+
+/// The day-type chip's face: emoji · name · quota · chevron, 36 pt high. Put it in a `Menu` label
+/// (as `TodayCoachChip` does); it wraps at the accessibility sizes.
+struct DayTypeChip: View {
+    let emoji: String
+    let title: String
+    let quota: String?
+    let state: DayTypeChipState
+    let showsChevron: Bool
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    init(emoji: String, title: String, quota: String? = nil, state: DayTypeChipState = .schedule, showsChevron: Bool = true) {
+        self.emoji = emoji
+        self.title = title
+        self.quota = quota
+        self.state = state
+        self.showsChevron = showsChevron
+    }
+
+    private var wraps: Bool { typeSize.isAccessibilitySize }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs + 2) {
+            if !emoji.isEmpty {
+                Text(emoji)
+            }
+            label
+                .lineLimit(wraps ? 3 : 1)
+            if showsChevron {
+                Image(systemName: "chevron.down")
+                    .font(.caption2.weight(.bold))
+                    .accessibilityHidden(true)
+            }
+        }
+        .font(NinaFont.pill)
+        .foregroundStyle(foreground)
+        .padding(.horizontal, NinaSpace.pillHorizontal)
+        .padding(.vertical, NinaSpace.pillVertical)
+        .frame(minHeight: NinaSpace.pillMinHeight)
+        .background { background }
+        .contentShape(.capsule)
+        .fixedSize(horizontal: !wraps, vertical: true)
+    }
+
+    /// "Tennis · 2 of 2 this week" with the quota in a lighter weight.
+    private var label: Text {
+        guard let quota, !quota.isEmpty else { return Text(title) }
+        return Text("\(Text(title)) \(Text("· " + quota).fontWeight(.regular))")
+    }
+
+    private var foreground: Color {
+        state == .manual ? Color.white : NinaColor.accentInk
+    }
+
+    @ViewBuilder
+    private var background: some View {
+        switch state {
+        case .manual:
+            Capsule().fill(NinaColor.actionFill)
+        case .schedule:
+            Capsule()
+                .fill(NinaColor.accent.opacity(0.12))
+                .overlay { Capsule().strokeBorder(NinaColor.accent, lineWidth: 1) }
+        case .suggested:
+            Capsule()
+                .strokeBorder(NinaColor.accent, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+        }
+    }
+}
+
+/// A check's state in `CheckPill`.
+enum CheckPillState: Equatable, Sendable {
+    case open
+    /// Done: actionFill, a white ✓, the emoji and the title stay (no anonymous ✓ circle).
+    case done
+    /// "Not today": neutral, "–" and the title in secondary.
+    case skipped
+    /// Right after a weigh-in: "✓ 67.3 · avg 67.1" for a moment.
+    case flash(String)
+}
+
+/// The face of one of today's checks (weigh-in, tape, daily checks), 36 pt high. Open: the
+/// tone's tint (`.body` for weigh-in and tape, `.onTrack` for daily checks) with an optional
+/// "overdue 3 days" line. Put it in a `Button` with `.buttonStyle(.plain)`; the ✓ changes with
+/// a symbol transition, add `.sensoryFeedback(NinaHaptic.success, trigger: …)` on the button.
+struct CheckPill: View {
+    let title: String
+    let emoji: String
+    let symbol: String
+    let detail: String?
+    let state: CheckPillState
+    let tone: NinaTone
+
+    init(title: String, emoji: String = "", symbol: String = "", detail: String? = nil,
+         state: CheckPillState = .open, tone: NinaTone = .onTrack) {
+        self.title = title
+        self.emoji = emoji
+        self.symbol = symbol
+        self.detail = detail
+        self.state = state
+        self.tone = tone
+    }
+
+    var body: some View {
+        face
+            .padding(.horizontal, NinaSpace.pillHorizontal)
+            .padding(.vertical, NinaSpace.pillVertical)
+            .frame(minHeight: NinaSpace.pillMinHeight)
+            .background { background }
+            .contentShape(.capsule)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(spoken)
+    }
+
+    @ViewBuilder
+    private var face: some View {
+        switch state {
+        case .open:
+            openFace
+        case .done:
+            doneFace(title)
+        case .skipped:
+            skippedFace
+        case .flash(let text):
+            doneFace(text)
+        }
+    }
+
+    private var openFace: some View {
+        HStack(spacing: NinaSpace.xs + 2) {
+            icon
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title)
+                    .font(NinaFont.pill)
+                    .foregroundStyle(tone.ink)
+                if let detail {
+                    Text(detail)
+                        .font(NinaFont.note)
+                        .foregroundStyle(NinaColor.outsideInk)
+                }
+            }
+            .lineLimit(1)
+        }
+    }
+
+    private func doneFace(_ text: String) -> some View {
+        HStack(spacing: NinaSpace.xs + 2) {
+            Image(systemName: "checkmark")
+                .font(.subheadline.weight(.bold))
+                .contentTransition(.symbolEffect(.replace))
+            if !emoji.isEmpty, state == .done {
+                Text(emoji)
+            }
+            Text(text)
+                .font(NinaFont.pill)
+                .lineLimit(1)
+        }
+        .foregroundStyle(Color.white)
+    }
+
+    private var skippedFace: some View {
+        HStack(spacing: NinaSpace.xs + 2) {
+            Image(systemName: "minus")
+                .font(.subheadline.weight(.bold))
+            Text(title)
+                .font(NinaFont.pill)
+                .lineLimit(1)
+        }
+        .foregroundStyle(.secondary)
+    }
+
+    @ViewBuilder
+    private var icon: some View {
+        if !emoji.isEmpty {
+            Text(emoji)
+        } else {
+            Image(systemName: symbol.isEmpty ? "circle" : symbol)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(tone.fill)
+        }
+    }
+
+    @ViewBuilder
+    private var background: some View {
+        switch state {
+        case .open:
+            Capsule().fill(Color.clear).ninaTinted(tone.fill, in: Capsule())
+        case .done, .flash:
+            Capsule().fill(NinaColor.actionFill)
+        case .skipped:
+            Capsule().fill(Color.secondary.opacity(0.12))
+        }
+    }
+
+    private var spoken: String {
+        switch state {
+        case .open: detail.map { "\(title), \($0)" } ?? title
+        case .done: "\(title), done"
+        case .skipped: "\(title), not today"
+        case .flash(let text): text
+        }
+    }
+}
+
+/// A meal's protein against its per-meal rule: "40 / 25 g", with ✓ once reached.
+struct ProteinPill: View {
+    let grams: Double
+    let goal: Double
+
+    init(grams: Double, goal: Double) {
+        self.grams = grams
+        self.goal = goal
+    }
+
+    private var reached: Bool { goal > 0 && grams >= goal }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs) {
+            Text("\(Fmt.number(grams)) / \(Fmt.grams(goal))")
+                .font(NinaFont.metricXS)
+                .contentTransition(.numericText(value: grams))
+            if reached {
+                Image(systemName: "checkmark")
+                    .font(.caption.weight(.bold))
+            }
+        }
+        .foregroundStyle(NinaColor.proteinInk)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 4)
+        .ninaTinted(NinaColor.protein, in: Capsule())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Protein \(Fmt.number(grams)) of \(Fmt.grams(goal))\(reached ? ", reached" : "")")
+    }
+}
+
+/// A filter or scope chip: off = a neutral capsule, on = filled in the text colour (selection is
+/// not an action, so not green). Scales with Dynamic Type – use a row of these instead of a
+/// segmented control where text can grow (scroll the row horizontally or wrap it in `NinaFlow`).
+struct FilterChip: View {
+    let title: String
+    let count: Int?
+    let symbol: String?
+    let isOn: Bool
+    let action: () -> Void
+
+    init(_ title: String, count: Int? = nil, symbol: String? = nil, isOn: Bool, action: @escaping () -> Void) {
+        self.title = title
+        self.count = count
+        self.symbol = symbol
+        self.isOn = isOn
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: NinaSpace.xs + 2) {
+                if let symbol {
+                    Image(systemName: symbol)
+                }
+                Text(title)
+                if let count {
+                    Text(count.formatted())
+                        .font(NinaFont.metricXS)
+                        .opacity(0.75)
+                }
+            }
+            .font(.subheadline.weight(.medium))
+            .lineLimit(1)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 6)
+            .frame(minHeight: 32)
+            .foregroundStyle(isOn ? NinaColor.card : Color.primary)
+            .background(isOn ? Color.primary : Color.secondary.opacity(0.12), in: .capsule)
+            .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isOn ? [.isSelected] : [])
+    }
+}
+
+/// Lays chips and pills out in lines, wrapping to the next line when one doesn't fit (pills
+/// at the accessibility sizes, highlight chips, quick amounts).
+struct NinaFlow: Layout {
+    var spacing: CGFloat
+    var lineSpacing: CGFloat
+
+    init(spacing: CGFloat = NinaSpace.s, lineSpacing: CGFloat = NinaSpace.s) {
+        self.spacing = spacing
+        self.lineSpacing = lineSpacing
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let lines = arrange(width: proposal.width ?? .infinity, subviews: subviews)
+        return CGSize(width: lines.width, height: lines.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let lines = arrange(width: bounds.width, subviews: subviews)
+        for index in subviews.indices {
+            let point = lines.points[index]
+            subviews[index].place(at: CGPoint(x: bounds.minX + point.x, y: bounds.minY + point.y),
+                                  anchor: .topLeading, proposal: ProposedViewSize(lines.sizes[index]))
+        }
+    }
+
+    /// Each subview's top-left corner and size, and the size of the whole.
+    private func arrange(width: CGFloat, subviews: Subviews) -> (points: [CGPoint], sizes: [CGSize], width: CGFloat, height: CGFloat) {
+        var points: [CGPoint] = []
+        var sizes: [CGSize] = []
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var lineHeight: CGFloat = 0
+        var widest: CGFloat = 0
+        for subview in subviews {
+            var size = subview.sizeThatFits(.unspecified)
+            if size.width > width {
+                // Wider than a whole line: it wraps its own text.
+                size = subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
+            }
+            if x > 0, x + size.width > width {
+                x = 0
+                y += lineHeight + lineSpacing
+                lineHeight = 0
+            }
+            points.append(CGPoint(x: x, y: y))
+            sizes.append(size)
+            widest = max(widest, x + size.width)
+            x += size.width + spacing
+            lineHeight = max(lineHeight, size.height)
+        }
+        return (points, sizes, widest, y + lineHeight)
+    }
+}

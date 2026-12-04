@@ -164,6 +164,9 @@ enum AppSheet: Identifiable {
     case aiPackage
     case settings
     case trash
+    /// Screenshot-only pages (`-DemoScreen gallery…`, `widgets`): the design system's gallery and
+    /// the widget faces (`DemoPageSheet`, ComponentGallery.swift).
+    case demo(DemoPage)
 
     var id: String {
         switch self {
@@ -197,6 +200,7 @@ enum AppSheet: Identifiable {
         case .aiPackage: "ai-package"
         case .settings: "settings"
         case .trash: "trash"
+        case .demo(let page): "demo-" + page.id
         }
     }
 }

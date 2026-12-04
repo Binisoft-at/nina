@@ -6,6 +6,11 @@ import NinaCore
 /// amounts filled in, − and + in steps that fit the unit (or type the number), a tick to leave a
 /// food out, "Add Food…", live totals and one primary button. Logging can also remember the new
 /// amounts in the saved meal; the toast's Undo takes back both.
+///
+/// Round 6: the meal's name in full on top, each food's name on its own line with the amount
+/// control (`AmountControl`) under or beside its numbers, the total with macro meters, and the
+/// primary button in the action bar the content scrolls under (iPhone) or a footer – Cancel ·
+/// the meal · Log – on the Mac.
 struct MealAdjustSheet: View {
     let session: MealAdjustSession
 
@@ -29,10 +34,14 @@ struct MealAdjustSheet: View {
     var body: some View {
         NavigationStack {
             form
-                .navigationTitle(session.title)
+                .navigationTitle(session.isLogging ? "Adjust & Log" : session.title)
                 .inlineNavigationTitle()
+                #if os(macOS)
+                .safeAreaInset(edge: .bottom, spacing: 0) { macFooter }
+                #else
                 .toolbar { toolbar }
-                .safeAreaInset(edge: .bottom) { primaryButton }
+                .sheetActionBar(primary: primaryAction)
+                #endif
                 .sheet(isPresented: $showPicker) { picker }
                 .interactiveDismissDisabled(!changes.isEmpty)
                 .confirmationDialog("Discard changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
@@ -45,9 +54,13 @@ struct MealAdjustSheet: View {
 
     private var form: some View {
         Form {
+            if session.isLogging {
+                headerSection
+            }
             partsSection
             Section {
                 NutritionPreview(values: totals, targets: app.settings.targets(for: session.day))
+                    .padding(.vertical, NinaSpace.xs)
             } header: {
                 Text(session.isLogging ? "Total" : "Meal total")
             }
@@ -62,6 +75,22 @@ struct MealAdjustSheet: View {
     }
 
     // MARK: Sections
+
+    /// The saved meal's name in full (the inline title would cut it at large text) and what is in it.
+    private var headerSection: some View {
+        Section {
+            SheetHero(session.title, subtitle: headerSubtitle, alignment: .leading)
+        }
+        // On the screen, not a card; the rows' own insets keep it in line with the foods.
+        .listRowBackground(Color.clear)
+    }
+
+    /// "3 foods · today", "4 foods · yesterday".
+    private var headerSubtitle: String {
+        let count = parts.filter(\.isIncluded).count
+        let foods = count == 1 ? "1 food" : "\(count) foods"
+        return "\(foods) · \(Fmt.dayTitle(session.day, today: app.today))"
+    }
 
     private var partsSection: some View {
         Section {
@@ -104,14 +133,13 @@ struct MealAdjustSheet: View {
             : "Only this log changes; \(name) stays as it is."
     }
 
-    // MARK: Toolbar and button
+    // MARK: Toolbar, action bar and the Mac footer
 
+    #if !os(macOS)
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            Button("Cancel") {
-                if changes.isEmpty { dismiss() } else { confirmDiscard = true }
-            }
+            Button("Cancel", action: cancel)
         }
         if session.isLogging {
             ToolbarItem(placement: .primaryAction) {
@@ -119,6 +147,36 @@ struct MealAdjustSheet: View {
             }
         }
     }
+    #endif
+
+    #if os(macOS)
+    /// Cancel (Esc) · the meal · Log (Return): the Mac's own sheet footer, no button floating over
+    /// the content.
+    private var macFooter: some View {
+        VStack(spacing: 0) {
+            Divider()
+            HStack(spacing: NinaSpace.m) {
+                Button("Cancel", role: .cancel, action: cancel)
+                    .keyboardShortcut(.cancelAction)
+                Spacer(minLength: 0)
+                if session.isLogging {
+                    mealMenu
+                        .fixedSize()
+                }
+                Button(action: finish) {
+                    NinaButtonLabel(primaryTitle, symbol: primarySymbol)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(NinaColor.actionFill)
+                .keyboardShortcut(.defaultAction)
+                .disabled(isFinishDisabled)
+            }
+            .padding(.horizontal, NinaSpace.xl)
+            .padding(.vertical, NinaSpace.m)
+        }
+        .background(.bar)
+    }
+    #endif
 
     /// The meal it is logged to (the usual one first).
     private var mealMenu: some View {
@@ -134,20 +192,13 @@ struct MealAdjustSheet: View {
         .accessibilityLabel("Log to \(app.settings.meal(meal).name)")
     }
 
-    private var primaryButton: some View {
-        Button(action: finish) {
-            Label(primaryTitle, systemImage: session.isLogging ? "plus" : "checkmark")
-                .font(.headline)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 6)
-        }
-        .primaryActionStyle()
-        .controlSize(.large)
-        .padding(.horizontal)
-        .padding(.bottom, 8)
-        .keyboardShortcut(.defaultAction)
-        .disabled(session.isLogging && !parts.contains(where: \.isIncluded))
+    private var primaryAction: SheetAction {
+        SheetAction(primaryTitle, symbol: primarySymbol, isDisabled: isFinishDisabled, isDefault: true, action: finish)
     }
+
+    private var primarySymbol: String { session.isLogging ? "plus" : "checkmark" }
+
+    private var isFinishDisabled: Bool { session.isLogging && !parts.contains(where: \.isIncluded) }
 
     /// "Log · 512 kcal"; editing: "Save · 512 kcal", or "Done" while nothing changed.
     private var primaryTitle: String {
@@ -162,6 +213,10 @@ struct MealAdjustSheet: View {
     }
 
     // MARK: Actions
+
+    private func cancel() {
+        if changes.isEmpty { dismiss() } else { confirmDiscard = true }
+    }
 
     private func add(_ line: RecipeLine) {
         parts.append(MealAdjust.Part(added: line))
@@ -179,31 +234,55 @@ struct MealAdjustSheet: View {
     }
 }
 
-/// One food: a tick, its name and energy, and the amount with − and +.
+/// One food: a tick and its name on their own line; under it the food's numbers and the amount
+/// (− amount +) side by side – starting under the name where there is room, under the tick on a
+/// narrow phone, and one under the other at large text. Nothing is cut.
 private struct MealAdjustRow: View {
     @Binding var part: MealAdjust.Part
     let isLogging: Bool
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    /// The tick's column: the second line starts under the name.
+    private let indent: CGFloat = NinaSpace.hitTarget + NinaSpace.s
+
     var body: some View {
-        if typeSize.isAccessibilitySize {
-            // Large text: the amount on its own line under the name.
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 10) {
-                    tick
-                    label
-                }
-                amount
-            }
-        } else {
-            HStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: NinaSpace.xxs) {
+            HStack(alignment: .center, spacing: NinaSpace.s) {
                 tick
-                label
-                Spacer(minLength: 6)
-                amount
+                Text(part.name)
+                    .font(NinaFont.row)
+                    .foregroundStyle(part.isIncluded ? Color.primary : Color.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if typeSize.isAccessibilitySize {
+                stacked
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    sideBySide
+                        .padding(.leading, indent)
+                    sideBySide
+                    stacked
+                }
             }
         }
+        .padding(.bottom, NinaSpace.xs)
+    }
+
+    private var sideBySide: some View {
+        HStack(alignment: .center, spacing: NinaSpace.s) {
+            detailText
+            Spacer(minLength: NinaSpace.s)
+            amount
+        }
+    }
+
+    private var stacked: some View {
+        VStack(alignment: .leading, spacing: NinaSpace.xs + 2) {
+            detailText
+            amount
+        }
+        .padding(.leading, indent)
     }
 
     @ViewBuilder
@@ -212,23 +291,27 @@ private struct MealAdjustRow: View {
             MealAdjustAmountControl(part: $part)
         } else {
             Text(Fmt.amount(part.amount))
-                .font(.subheadline)
+                .font(NinaFont.rowDetail)
                 .foregroundStyle(.secondary)
-                .lineLimit(1)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
+    /// ✓ in a filled circle (white on actionFill) or an empty circle; 44 pt to tap.
     private var tick: some View {
         Button {
             part.isIncluded.toggle()
         } label: {
             Image(systemName: part.isIncluded ? "checkmark.circle.fill" : "circle")
-                .font(.title3)
-                .foregroundStyle(part.isIncluded ? Brand.accent : Color.secondary)
-                .frame(minWidth: 28, minHeight: 36)
+                .font(.title2)
+                .symbolRenderingMode(part.isIncluded ? SymbolRenderingMode.palette : SymbolRenderingMode.monochrome)
+                .foregroundStyle(part.isIncluded ? Color.white : Color.secondary, NinaColor.actionFill)
+                .frame(width: NinaSpace.hitTarget, height: NinaSpace.hitTarget)
                 .contentShape(.rect)
+                .contentTransition(.symbolEffect(.replace))
         }
         .buttonStyle(.borderless)
+        .sensoryFeedback(NinaHaptic.selection, trigger: part.isIncluded)
         .accessibilityLabel(part.name)
         .accessibilityValue(tickValue)
         .accessibilityHint(tickHint)
@@ -237,16 +320,12 @@ private struct MealAdjustRow: View {
     private var tickValue: String { part.isIncluded ? "Included" : "Left out" }
     private var tickHint: String { part.isIncluded ? "Leaves it out" : "Puts it back" }
 
-    private var label: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(part.name)
-                .lineLimit(2)
-                .foregroundStyle(part.isIncluded ? Color.primary : Color.secondary)
-            Text(detail)
-                .font(.caption.monospacedDigit())
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-        }
+    private var detailText: some View {
+        Text(detail)
+            .font(NinaFont.rowDetail.monospacedDigit())
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .contentTransition(.numericText(value: part.nutrients.energy))
     }
 
     /// "233 kcal · P 8 g", "Added · 49 kcal", "Left out today".
@@ -263,44 +342,24 @@ private struct MealAdjustAmountControl: View {
     @Binding var part: MealAdjust.Part
 
     @State private var text = ""
-    /// Bumped by − and +: their taps tick, typed digits don't.
-    @State private var ticks = 0
-    @FocusState private var focused: Bool
 
     var body: some View {
-        HStack(spacing: 4) {
-            stepButton(up: false)
-            field
-            Text(unitText)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .fixedSize()
-            stepButton(up: true)
+        AmountControl(text: typedText, unit: unitText, label: part.name, step: 1, canDecrease: part.canDecrease) { delta in
+            part.step(up: delta > 0)
+            text = Fmt.amountField(part.amount.quantity)
         }
         .onAppear { text = Fmt.amountField(part.amount.quantity) }
         .onChange(of: part.amount.quantity) { _, newValue in
             if NumberText.parse(text) != newValue { text = Fmt.amountField(newValue) }
         }
-        .onChange(of: focused) { _, isFocused in
-            // Left empty, 0 or not a number: the field shows the amount that is logged again.
-            if !isFocused, NumberText.parse(text) != part.amount.quantity { text = Fmt.amountField(part.amount.quantity) }
-        }
-        .sensoryFeedback(.selection, trigger: ticks)
     }
 
-    private var field: some View {
-        TextField("Amount", text: $text)
-            .labelsHidden()
-            .focused($focused)
-            .multilineTextAlignment(.trailing)
-            .font(.body.monospacedDigit())
-            .frame(width: 56)
-            #if os(iOS)
-            .keyboardType(.decimalPad)
-            #endif
-            .onChange(of: text) { _, newValue in typed(newValue) }
-            .accessibilityLabel("Amount of \(part.name)")
+    /// The field's text; what the person types sets the amount (`typed`).
+    private var typedText: Binding<String> {
+        Binding(get: { text }, set: { newValue in
+            text = newValue
+            typed(newValue)
+        })
     }
 
     /// "g", "ml", "medium", "slice", "servings".
@@ -311,26 +370,6 @@ private struct MealAdjustAmountControl: View {
             return amount.quantity <= 1 ? "serving" : "servings"
         }
         return PortionLabel.display(amount.unitLabel, baseUnit: amount.baseUnit)
-    }
-
-    private func stepButton(up: Bool) -> some View {
-        let enabled = up || part.canDecrease
-        let label: String = up ? "More \(part.name)" : "Less \(part.name)"
-        return Button {
-            part.step(up: up)
-            text = Fmt.amountField(part.amount.quantity)
-            ticks += 1
-        } label: {
-            Image(systemName: up ? "plus.circle.fill" : "minus.circle.fill")
-                .font(.title2)
-                .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(enabled ? Brand.accent : Color.secondary)
-                .frame(minWidth: 32, minHeight: 36)
-                .contentShape(.rect)
-        }
-        .buttonStyle(.borderless)
-        .disabled(!enabled)
-        .accessibilityLabel(label)
     }
 
     /// A typed amount. The text the field shows for the current amount never writes back, so an

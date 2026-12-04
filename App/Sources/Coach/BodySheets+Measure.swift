@@ -37,6 +37,7 @@ struct MeasureSheet: View {
     /// The pager's page (a new session).
     @State private var page: BodySheetMeasurePage = .start
     @FocusState private var focus: BodySheetMeasureFocus?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// `site` measures that one site on its own (the same as `mode: .site(site)`).
     init(mode: MeasureMode, record: BodyMeasurement?, site: BodySite? = nil) {
@@ -153,8 +154,10 @@ struct MeasureSheet: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .cancellationAction) {
-            Button("Cancel") { dismiss() }
+        if showsToolbarCancel {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Cancel") { dismiss() }
+            }
         }
         if showsToolbarSave {
             ToolbarItem(placement: .confirmationAction) {
@@ -162,6 +165,16 @@ struct MeasureSheet: View {
                     .disabled(!canSave)
             }
         }
+    }
+
+    /// On the Mac the pager's footer has Cancel (Esc) next to Back, Skip and Next, so the toolbar
+    /// (which the Mac draws as a second bottom row) leaves it out; editing a record keeps it.
+    private var showsToolbarCancel: Bool {
+        #if os(macOS)
+        return record != nil
+        #else
+        return true
+        #endif
     }
 
     /// The pager's last page has Done at the bottom instead. On the Mac the pager has no Save up
@@ -279,47 +292,87 @@ struct MeasureSheet: View {
 
     // MARK: Bottom bar
 
+    /// iPhone and iPad: Skip (glass) and the one prominent "Next: Chest" / "Done". Mac: a footer
+    /// – Cancel (Esc), Back, Skip, and Next as the default button (Return).
     private var bottomBar: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: NinaSpace.s) {
             if let site = invalidSite {
-                Button("Check \(siteTitle(site)) – that value looks off") { go(to: .site(site), focusing: true) }
-                    .font(.footnote)
-                    .buttonStyle(.borderless)
-            }
-            HStack(spacing: 12) {
-                leadingButtons
-                Spacer(minLength: 8)
-                Button(action: next) {
-                    Text(nextTitle)
-                        .font(.headline)
-                        .lineLimit(1)
-                        .padding(.horizontal, 6)
+                Button {
+                    go(to: .site(site), focusing: true)
+                } label: {
+                    Label("Check \(siteTitle(site)) – that value looks off", systemImage: "exclamationmark.triangle.fill")
                 }
-                .primaryActionStyle()
-                .disabled(nextIsDisabled)
-                #if os(macOS)
-                .keyboardShortcut(.defaultAction)
-                #endif
+                .font(NinaFont.note)
+                .buttonStyle(.borderless)
+                .tint(NinaColor.alertInk)
             }
+            #if os(macOS)
+            macFooter
+            #else
+            phoneBar
+            #endif
         }
-        .controlSize(.large)
-        .padding(.horizontal)
-        .padding(.vertical, 10)
     }
 
-    @ViewBuilder
-    private var leadingButtons: some View {
-        #if os(macOS)
-        if let previous = pager.previous(before: page) {
-            Button("Back") { go(to: previous, focusing: false) }
-                .buttonStyle(.glass)
+    #if os(macOS)
+    private var macFooter: some View {
+        VStack(spacing: 0) {
+            Divider()
+            HStack(spacing: NinaSpace.m) {
+                Button("Cancel", role: .cancel) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Spacer(minLength: NinaSpace.s)
+                if let previous = pager.previous(before: page) {
+                    Button("Back") { go(to: previous, focusing: false) }
+                        .buttonStyle(.bordered)
+                }
+                skipButton
+                    .buttonStyle(.bordered)
+                Button(action: next) {
+                    Text(nextTitle)
+                        .lineLimit(1)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(NinaColor.actionFill)
+                .disabled(nextIsDisabled)
+                .keyboardShortcut(.defaultAction)
+            }
+            .padding(.horizontal, NinaSpace.xl)
+            .padding(.vertical, NinaSpace.m)
         }
-        #endif
+        .background(.bar)
+    }
+    #else
+    private var phoneBar: some View {
+        HStack(spacing: NinaSpace.m) {
+            skipButton
+                .ninaSecondaryAction()
+            Button(action: next) {
+                NinaButtonLabel(nextTitle, symbol: nextSymbol)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity)
+            }
+            .ninaPrimaryAction()
+            .disabled(nextIsDisabled)
+        }
+        .padding(.horizontal, NinaSpace.l)
+        .padding(.top, NinaSpace.xs)
+        .padding(.bottom, NinaSpace.s)
+    }
+    #endif
+
+    @ViewBuilder
+    private var skipButton: some View {
         if let site = page.site {
             Button("Skip") { skip(site) }
-                .buttonStyle(.glass)
                 .accessibilityHint("Leaves \(siteTitle(site)) out of this session.")
         }
+    }
+
+    /// A checkmark on Done, an arrow on Next.
+    private var nextSymbol: String? {
+        if case .done = nextStep { return "checkmark" }
+        return nil
     }
 
     /// On the last page: a site elsewhere whose value is off (Done waits for it).
@@ -375,7 +428,7 @@ struct MeasureSheet: View {
     }
 
     private func go(to target: BodySheetMeasurePage, focusing: Bool) {
-        withAnimation { page = target }
+        NinaMotion.animate(NinaMotion.snappy, reduceMotion: reduceMotion) { page = target }
         guard let site = target.site else {
             focus = nil
             return
@@ -591,16 +644,16 @@ private struct BodySheetSiteRow: View {
         VStack(alignment: .leading, spacing: 8) {
             header
             Text(hint)
-                .font(.caption)
+                .font(NinaFont.note)
                 .foregroundStyle(.secondary)
             fields
             if let message = state.message {
                 Text(message)
-                    .font(.caption)
-                    .foregroundStyle(state.isInvalid ? Color.red : Color.secondary)
+                    .font(NinaFont.note)
+                    .foregroundStyle(state.isInvalid ? NinaColor.alertInk : Color.secondary)
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, NinaSpace.xs)
     }
 
     private var header: some View {
@@ -610,7 +663,8 @@ private struct BodySheetSiteRow: View {
             Spacer()
             if let previous = state.previousText {
                 Text(previous)
-                    .font(.caption.monospacedDigit())
+                    .font(NinaFont.note)
+                    .monospacedDigit()
                     .foregroundStyle(.secondary)
             }
         }
@@ -666,11 +720,11 @@ private struct BodySheetReadingField: View {
             .labelsHidden()
             .textFieldStyle(.plain)
             .multilineTextAlignment(.center)
-            .font(.title3.monospacedDigit())
-            .padding(.vertical, 8)
-            .padding(.horizontal, 6)
+            .font(NinaFont.metricM)
+            .padding(.vertical, NinaSpace.s)
+            .padding(.horizontal, NinaSpace.xs + 2)
             .frame(maxWidth: .infinity)
-            .background(Color.secondary.opacity(0.1), in: .rect(cornerRadius: 10, style: .continuous))
+            .background(NinaColor.inner, in: .rect(cornerRadius: NinaRadius.callout, style: .continuous))
             #if os(iOS)
             .keyboardType(.decimalPad)
             #endif

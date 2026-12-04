@@ -4,12 +4,14 @@ import UniformTypeIdentifiers
 import BinisoftKit
 import NinaCore
 
-/// The AI package (`AppSheet.aiPackage`): three steps on one screen. 1. Photos of labels, foods,
-/// recipes and usual meals, and notes – each with a kind and a note; they stay on this device.
-/// 2. Download: one zip with the photos, the notes, a README for the AI and what Nina already has,
-/// to send to any AI with a short message. 3. Import the answer: the AI's CSV file (chosen,
-/// shared to Nina, dropped or pasted) goes into Import & Export's own preview and import with its
-/// one Undo; afterwards Nina offers to remove what was sent. Owns its NavigationStack.
+/// The AI package (`AppSheet.aiPackage`), round 6: a "Step 1 of 3" header and the three steps as a
+/// timeline. 1. Photos of labels, foods, recipes and usual meals, and notes – a grid of tiles with
+/// their kind; a tap changes the kind and the note; they stay on this device. 2. Download: one zip
+/// with the photos, the notes, a README for the AI and what Nina already has, to send to any AI
+/// with a short message – the sheet's primary button (iPhone: the bottom bar; Mac: the footer).
+/// 3. Import the answer: the AI's CSV file (chosen, shared to Nina, dropped or pasted) goes into
+/// Import & Export's own preview and import with its one Undo; afterwards Nina offers to remove
+/// what was sent.
 struct AIPackageView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
@@ -31,79 +33,119 @@ struct AIPackageView: View {
     @State private var imported = false
     @State private var askRemove = false
     @State private var problem: String?
+    /// The photo or note open in the edit sheet.
+    @State private var editing: AIPackageEdit?
 
     private var store: AIPackageStore { AIPackageStore.current(app) }
 
     var body: some View {
+        container
+            .modifier(AIPackageFilePanels(showsFiles: $showsFiles, pick: filePick, onPicked: filesPicked, document: $zipDocument,
+                                          documentName: zipName, onSaved: zipSaved))
+            .modifier(AIPackageCameraPresenter(isPresented: $showsCamera, taken: cameraTaken, onPhoto: cameraPhoto))
+            .sheet(item: $answer, onDismiss: answerClosed) { answer in
+                importSheet(answer)
+            }
+            .confirmationDialog(removeQuestion, isPresented: $askRemove, titleVisibility: .visible) {
+                Button("Remove", role: .destructive, action: removeSent)
+                Button("Keep", role: .cancel) {}
+            } message: {
+                Text("They're only on this \(AIPackageText.device). Keep them to send them again.")
+            }
+            .onChange(of: pickerItems) { _, items in picked(items) }
+            .onChange(of: app.pendingImport) { _, _ in pickUpPendingImport() }
+            .onAppear {
+                store.prepare()
+                pickUpPendingImport()
+            }
+            .onDisappear { store.flush() }
+    }
+
+    /// iPhone and iPad: Close in the navigation bar, Download in the bottom bar. The Mac: the
+    /// sheet's footer – Close (Esc) and Download AI Package (Return).
+    @ViewBuilder
+    private var container: some View {
+        #if os(macOS)
+        SheetScaffold(title: "AI Package", closeTitle: "Close", primary: downloadAction, onClose: close, minWidth: 600, minHeight: 560) {
+            page
+        }
+        #else
         NavigationStack {
-            form
-                .formStyle(.grouped)
+            page
                 .navigationTitle("AI Package")
                 .inlineNavigationTitle()
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Close", action: close) }
                 }
-                .dropDestination(for: AIPackageDropped.self) { items, _ in
-                    let handled = dropped(items)
-                    return handled
-                }
+                .safeAreaBar(edge: .bottom) { downloadBar }
         }
-        .modifier(AIPackageFilePanels(showsFiles: $showsFiles, pick: filePick, onPicked: filesPicked, document: $zipDocument,
-                                      documentName: zipName, onSaved: zipSaved))
-        .modifier(AIPackageCameraPresenter(isPresented: $showsCamera, taken: cameraTaken, onPhoto: cameraPhoto))
-        .sheet(item: $answer, onDismiss: answerClosed) { answer in
-            importSheet(answer)
-        }
-        .confirmationDialog(removeQuestion, isPresented: $askRemove, titleVisibility: .visible) {
-            Button("Remove", role: .destructive, action: removeSent)
-            Button("Keep", role: .cancel) {}
-        } message: {
-            Text("They're only on this \(AIPackageText.device). Keep them to send them again.")
-        }
-        .onChange(of: pickerItems) { _, items in picked(items) }
-        .onChange(of: app.pendingImport) { _, _ in pickUpPendingImport() }
-        .onAppear {
-            store.prepare()
-            pickUpPendingImport()
-        }
-        .onDisappear { store.flush() }
         .sheetFrame(minWidth: 600, minHeight: 560)
+        #endif
     }
 
-    private var form: some View {
-        Form {
-            addSection
-            downloadSection
-            importSection
-            if let problem {
-                Section { Text(problem).foregroundStyle(.red) }
+    private var page: some View {
+        let current = AIPackage.currentStep(items: store.items)
+        return ScrollView {
+            VStack(alignment: .leading, spacing: NinaSpace.xl) {
+                StepHeader(index: current, count: 3, title: AIPackageText.stepTitle(current), note: AIPackage.stepNote(items: store.items))
+                VStack(alignment: .leading, spacing: 0) {
+                    AIPackageStep(number: 1, title: "Add Photos and Notes", state: .of(0, current: current),
+                                  info: NinaInfo(AIPackageText.addTitle, AIPackageText.addInfo)) {
+                        addStep
+                    }
+                    AIPackageStep(number: 2, title: "Download the Package", state: .of(1, current: current),
+                                  info: NinaInfo(AIPackageText.downloadInfoTitle, AIPackageText.downloadInfo)) {
+                        downloadStep
+                    }
+                    AIPackageStep(number: 3, title: "Import the Answer", state: .of(2, current: current),
+                                  info: NinaInfo(AIPackageText.importInfoTitle, AIPackageText.importInfo), isLast: true) {
+                        importStep
+                    }
+                }
+                if let problem {
+                    Label(problem, systemImage: NinaTone.alert.symbol)
+                        .foregroundStyle(NinaColor.alertInk)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
+            .padding(NinaSpace.l)
+            .readableWidth()
+        }
+        .background(NinaColor.screen)
+        .dropDestination(for: AIPackageDropped.self) { items, _ in
+            let handled = dropped(items)
+            return handled
+        }
+        .sheet(item: $editing) { (edit: AIPackageEdit) in
+            editSheet(edit.id)
         }
     }
 
     // MARK: 1. Photos and notes
 
-    private var addSection: some View {
-        Section {
-            addButtons
+    private var addStep: some View {
+        VStack(alignment: .leading, spacing: NinaSpace.m) {
+            NinaFlow {
+                addButtons
+            }
             if store.items.isEmpty {
                 Text(AIPackageText.empty)
-                    .font(.callout)
+                    .font(NinaFont.rowDetail)
                     .foregroundStyle(.secondary)
-            }
-            ForEach(store.items) { item in
-                itemRow(item)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                grid
             }
             if store.working > 0 {
-                HStack {
+                HStack(spacing: NinaSpace.s) {
                     ProgressView()
                     Text("Adding photos…").foregroundStyle(.secondary)
                 }
             }
-        } header: {
-            Text("1 · Add Photos and Notes").info(AIPackageText.addTitle, AIPackageText.addInfo)
-        } footer: {
             Text(AIPackageText.addFooter)
+                .font(NinaFont.note)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -111,69 +153,105 @@ struct AIPackageView: View {
     private var addButtons: some View {
         if BodyPhotoCameraSupport.isAvailable {
             Button("Take Photos", systemImage: "camera", action: openCamera)
+                .ninaCardAction()
         }
         PhotosPicker(selection: $pickerItems, maxSelectionCount: 30, selectionBehavior: .ordered, matching: .images) {
             Label("Choose Photos", systemImage: "photo.on.rectangle.angled")
         }
+        .ninaCardAction()
         #if os(macOS)
         Button("Choose Images…", systemImage: "folder") { pickFiles(.images) }
+            .ninaCardAction()
         #endif
-        Button("Add a Note", systemImage: "note.text.badge.plus") { _ = store.addNote() }
+        Button("Add a Note", systemImage: "note.text.badge.plus") { editing = AIPackageEdit(id: store.addNote()) }
+            .ninaCardAction()
     }
 
-    private func itemRow(_ item: AIPackageItem) -> some View {
+    /// Three square tiles a row (four on the Mac); touch and hold (right-click) for Edit and Remove.
+    private var grid: some View {
         let store = self.store
-        let id = item.id
-        return AIPackageItemRow(item: item, thumbnail: store.thumbnailURL(id),
-                                onKind: { kind in store.setKind(kind, for: id) },
-                                onNote: { text in store.setNote(text, for: id) },
-                                onRemove: { remove([id]) })
-            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                Button("Remove", systemImage: "trash", role: .destructive) { remove([id]) }
+        return LazyVGrid(columns: gridColumns, alignment: .leading, spacing: NinaSpace.m) {
+            ForEach(store.items) { (item: AIPackageItem) in
+                AIPackageTile(item: item, thumbnail: store.thumbnailURL(item.id)) {
+                    editing = AIPackageEdit(id: item.id)
+                }
+                .contextMenu {
+                    Button("Edit…", systemImage: "pencil") { editing = AIPackageEdit(id: item.id) }
+                    Button("Remove", systemImage: "trash", role: .destructive) { remove([item.id]) }
+                }
             }
-            .contextMenu {
-                Button("Remove", systemImage: "trash", role: .destructive) { remove([id]) }
-            }
+        }
+    }
+
+    private var gridColumns: [GridItem] {
+        #if os(macOS)
+        let count = 4
+        #else
+        let count = 3
+        #endif
+        return Array(repeating: GridItem(.flexible(), spacing: NinaSpace.s, alignment: .top), count: count)
+    }
+
+    private func editSheet(_ id: UUID) -> some View {
+        AIPackageItemSheet(store: store, id: id) { remove([id]) }
+            .environment(app)
+            .appearanceFromSettings()
     }
 
     // MARK: 2. Download
 
-    private var downloadSection: some View {
-        Section {
-            downloadButton
-            Button(messageCopied ? "Message Copied" : "Copy the Message", systemImage: messageCopied ? "checkmark" : "doc.on.doc") {
-                Clipboard.copy(AIPackage.message(appName: AppInfo.name))
-                messageCopied = true
-            }
-        } header: {
-            Text("2 · Download AI Package").info(AIPackageText.downloadInfoTitle, AIPackageText.downloadInfo)
-        } footer: {
+    private var downloadStep: some View {
+        VStack(alignment: .leading, spacing: NinaSpace.m) {
+            Text(downloadSummary)
+                .font(NinaFont.row)
+                .fixedSize(horizontal: false, vertical: true)
             Text(AIPackageText.downloadFooter)
+                .font(NinaFont.note)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            NinaFlow {
+                Button(messageCopied ? "Message Copied" : "Copy the Message", systemImage: messageCopied ? "checkmark" : "doc.on.doc") {
+                    Clipboard.copy(AIPackage.message(appName: AppInfo.name))
+                    messageCopied = true
+                }
+                .ninaCardAction()
+                #if os(macOS)
+                ShareLink(item: shareFile, message: Text(message), preview: SharePreview("\(AppInfo.name) AI Package")) {
+                    Label("Share…", systemImage: "square.and.arrow.up")
+                }
+                .ninaCardAction()
+                .disabled(store.items.isEmpty)
+                #endif
+            }
         }
     }
 
-    @ViewBuilder
-    private var downloadButton: some View {
-        #if os(macOS)
-        HStack(spacing: 10) {
-            Button(action: saveZip) {
-                downloadLabel
-            }
-            .primaryActionStyle()
-            .disabled(store.items.isEmpty || isBuilding)
-            ShareLink(item: shareFile, message: Text(message), preview: SharePreview("\(AppInfo.name) AI Package")) {
-                Label("Share…", systemImage: "square.and.arrow.up")
-            }
-            .disabled(store.items.isEmpty)
-            if isBuilding { ProgressView().controlSize(.small) }
+    /// "12 photos and 2 notes, about 2.4 MB – with a README for the AI." / what to do first.
+    private var downloadSummary: String {
+        guard !store.items.isEmpty else { return "Add a photo or a note first – then the package is one tap away." }
+        let size = AIPackage.sizeText(bytes: AIPackage.estimatedBytes(photoBytes: store.photoBytes))
+        return "\(AIPackage.countText(photos: store.photoCount, notes: store.noteCount)), about \(size) – with a README for the AI."
+    }
+
+    /// The Mac's footer button: the zip is made, then the save panel opens.
+    private var downloadAction: SheetAction {
+        SheetAction(AIPackage.downloadTitle(photos: store.photoCount, notes: store.noteCount, photoBytes: store.photoBytes),
+                    symbol: "arrow.down.circle", isDisabled: store.items.isEmpty, isWorking: isBuilding) {
+            saveZip()
         }
-        #else
+    }
+
+    /// iPhone and iPad: Download AI Package shares the zip (built when a target is picked), with
+    /// "12 photos · 2.4 MB" under it.
+    private var downloadBar: some View {
         ShareLink(item: shareFile, message: Text(message), preview: SharePreview("\(AppInfo.name) AI Package")) {
             downloadLabel
         }
-        .primaryActionStyle()
+        .ninaPrimaryAction()
         .disabled(store.items.isEmpty)
-        #endif
+        .padding(.horizontal, NinaSpace.l)
+        .padding(.top, NinaSpace.s)
+        .padding(.bottom, NinaSpace.xs)
     }
 
     /// "Download AI Package" with "12 photos · 2.4 MB" under it.
@@ -183,7 +261,7 @@ struct AIPackageView: View {
                 .font(.headline)
             if !store.items.isEmpty {
                 Text(AIPackage.downloadDetail(photos: store.photoCount, notes: store.noteCount, photoBytes: store.photoBytes))
-                    .font(.caption)
+                    .font(NinaFont.note)
             }
         }
         .frame(maxWidth: .infinity)
@@ -202,22 +280,37 @@ struct AIPackageView: View {
 
     // MARK: 3. Import the answer
 
-    private var importSection: some View {
-        Section {
-            Button("Choose the CSV File…", systemImage: "doc") { pickFiles(.answer) }
-            LabeledContent {
+    private var importStep: some View {
+        VStack(alignment: .leading, spacing: NinaSpace.m) {
+            Label(dropText, systemImage: "arrow.down.doc")
+                .font(NinaFont.row)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, minHeight: 64)
+                .padding(NinaSpace.m)
+                .background {
+                    RoundedRectangle(cornerRadius: NinaRadius.inner, style: .continuous)
+                        .strokeBorder(Color.secondary.opacity(0.45), style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
+                }
+            NinaFlow {
+                Button("Choose the CSV File…", systemImage: "doc") { pickFiles(.answer) }
+                    .ninaCardAction()
                 PasteButton(payloadType: String.self) { strings in
                     Task { @MainActor in pasted(strings) }
                 }
                 .labelStyle(.titleAndIcon)
-            } label: {
-                Label("Paste the Answer", systemImage: "doc.on.clipboard")
+                .buttonBorderShape(.capsule)
+                .tint(NinaColor.actionFill)
             }
-        } header: {
-            Text("3 · Import the Answer").info(AIPackageText.importInfoTitle, AIPackageText.importInfo)
-        } footer: {
             Text(AIPackageText.importFooter)
+                .font(NinaFont.note)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    /// The drop zone's words: iPhone takes the file from the AI's app or Files; iPad and Mac also a drop.
+    private var dropText: String {
+        PlatformInfo.isPhone ? "The AI answers with one file: nina-import.csv" : "Drop the AI's answer here (nina-import.csv)"
     }
 
     /// Import & Export's preview and import for this answer (one Undo for all of it).

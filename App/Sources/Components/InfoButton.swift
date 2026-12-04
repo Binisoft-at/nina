@@ -75,11 +75,40 @@ private struct InfoButtonPopover: View {
 }
 
 extension View {
-    /// This view with an `InfoButton` right after it, e.g. `Text("Rate").info("Rate", "…")`.
+    /// This view with an `InfoButton` right after it, on the label's first baseline, e.g.
+    /// `Text("Rate").info("Rate", "…")`. At the accessibility text sizes the ⓘ moves to the start
+    /// of the next line when the label and the ⓘ don't fit on one (never clipped at the edge).
     func info(_ title: String, _ text: String) -> some View {
-        HStack(spacing: 4) {
-            self
-            InfoButton(title, text)
+        modifier(InfoAfterLabel(title: title, text: text))
+    }
+}
+
+/// `.info(_:_:)`: the ⓘ after the label on its baseline; under it at the accessibility sizes when
+/// the line is too narrow.
+private struct InfoAfterLabel: ViewModifier {
+    let title: String
+    let text: String
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if typeSize.isAccessibilitySize {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs) {
+                    content
+                    InfoButton(title, text)
+                }
+                VStack(alignment: .leading, spacing: NinaSpace.xxs) {
+                    content
+                    InfoButton(title, text)
+                }
+            }
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs) {
+                content
+                InfoButton(title, text)
+            }
         }
     }
 }

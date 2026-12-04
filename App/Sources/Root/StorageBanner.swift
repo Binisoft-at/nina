@@ -64,8 +64,9 @@ enum StorageBannerClock {
     }
 }
 
-/// The banner itself: red and white when nothing is saved, a light orange otherwise – opaque, so
-/// the list scrolling under it never shows through.
+/// The banner itself: white on the alert red when nothing is saved (the light-mode red in dark mode
+/// too, where white still reads at 4.9 : 1), a warm tint of `outside` otherwise – opaque, so the
+/// list scrolling under it never shows through. The one place in Nina that is meant to be loud.
 private struct StorageBannerRow: View {
     let notice: NinaStorageNotice
     let showSettings: () -> Void
@@ -77,18 +78,18 @@ private struct StorageBannerRow: View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: isCritical ? "exclamationmark.octagon.fill" : "exclamationmark.icloud.fill")
                 .font(.body.weight(.semibold))
-                .foregroundStyle(isCritical ? Color.white : Color.orange)
+                .foregroundStyle(isCritical ? Color.white : NinaColor.outside)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(notice.title)
                     .font(.subheadline.weight(.semibold))
-                Text(notice.message)
-                    .font(.caption)
-                    .fixedSize(horizontal: false, vertical: true)
+                message
                 Button(action: showSettings) {
                     Text("Open Settings")
-                        .font(.caption.weight(.semibold))
+                        .font(NinaFont.label)
                         .underline()
+                        .frame(minHeight: 28)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
@@ -101,14 +102,30 @@ private struct StorageBannerRow: View {
         .background { bannerFill }
     }
 
+    /// iPhone and iPad: always whole. The Mac: at most four lines – the window takes its smallest
+    /// size from the content, and a text that must stay whole at any width asked for a window
+    /// taller than the screen (the page slid up under the toolbar, the sidebar looked empty).
+    @ViewBuilder
+    private var message: some View {
+        #if os(macOS)
+        Text(notice.message)
+            .font(NinaFont.note)
+            .lineLimit(4)
+        #else
+        Text(notice.message)
+            .font(NinaFont.note)
+            .fixedSize(horizontal: false, vertical: true)
+        #endif
+    }
+
     @ViewBuilder
     private var bannerFill: some View {
         if isCritical {
-            Color.red
+            Color(hex: NinaPalette.alert.light)
         } else {
             ZStack {
                 Rectangle().fill(.background)
-                Color.orange.opacity(0.18)
+                NinaColor.outside.opacity(0.18)
             }
         }
     }
@@ -117,10 +134,21 @@ private struct StorageBannerRow: View {
 extension View {
     /// The storage banner as a bar under the navigation bar of the page it is on (nothing when all
     /// is well). Put it on the root page inside a NavigationStack, not on the stack: outside, the
-    /// banner sat on top of the bar and hid its title and buttons.
+    /// banner sat on top of the bar and hid its title and buttons (the round-5 fix).
+    /// iPhone and iPad: a `safeAreaBar`, the list scrolling under it. The Mac: the banner simply
+    /// stacked above the page – in the Mac shots the bar left the page scrolled away under the
+    /// toolbar and the sidebar empty.
+    @ViewBuilder
     func storageBannerBar() -> some View {
+        #if os(macOS)
+        VStack(spacing: 0) {
+            StorageBanner()
+            self
+        }
+        #else
         safeAreaBar(edge: .top, spacing: 0) {
             StorageBanner()
         }
+        #endif
     }
 }

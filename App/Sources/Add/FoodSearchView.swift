@@ -6,6 +6,12 @@ import NinaCore
 /// Logging: search ~1,000 foods plus your own, or type a whole meal ("2 eggs, 1 toast and 200 ml
 /// milk") and log it in one go. Also used to pick ingredients for meals and recipes. A food that
 /// isn't there is created and logged without leaving the sheet.
+///
+/// Round 6: a context bar under the search field always says where it goes ("To 🍝 Dinner ⌄ ·
+/// Yesterday", the protein hint) – also while typing – with the scopes as chips under it; your
+/// saved meals as cards; rows that never cut the portion; quick add as a card whose "Add All"
+/// sits in the action bar above the keyboard; "Can't find it?" as three tiles. The Mac's search
+/// field is a large Spotlight-style field at the top (↑/↓, Return opens, ⌘Return adds).
 struct FoodSearchView: View {
     let mode: FoodPickMode
 
@@ -29,6 +35,9 @@ struct FoodSearchView: View {
     @State private var shownKey = ""
     /// Mac: the result Return opens and ⌘Return adds; ↑ and ↓ move it.
     @State private var highlighted: FoodRef?
+    /// Mac: bumped by ↑/↓ only, so the list follows the keys but not a new search (which would
+    /// scroll "Understood" out of sight).
+    @State private var highlightMoves = 0
     /// The search text the shown results belong to: a new one highlights the first result.
     @State private var shownText = ""
     /// The Recent list as last shown (its order and how many lead) and the scope, meal and language
@@ -40,7 +49,12 @@ struct FoodSearchView: View {
     @State private var added = 0
     /// "+18 g protein to reach 35" for the meal being logged to (with a protein minimum).
     @State private var proteinHint: String? = nil
+    /// The saved meals' own emoji (`Recipe.symbol`) for their cards, read once per library build.
+    @State private var mealSymbols: [UUID: String] = [:]
     @FocusState private var searchFocused: Bool
+    /// The meal cards grow with the text size.
+    @ScaledMetric(relativeTo: .subheadline) private var mealCardWidth: CGFloat = 156
+    @ScaledMetric(relativeTo: .subheadline) private var mealCardHeight: CGFloat = 100
 
     enum Scope: String, CaseIterable, Identifiable {
         case all, favorites, recent, mine, meals
@@ -85,18 +99,24 @@ struct FoodSearchView: View {
                 .onSubmit(of: .search) { submit() }
                 #endif
                 .task(id: searchKey) { await refreshResults() }
-                .safeAreaInset(edge: .top, spacing: 0) {
-                    topBar
-                }
+                .modifier(LogContextBarPlacement(bar: topBar))
+                #if os(iOS)
+                .safeAreaBar(edge: .bottom) { quickAddBar }
+                #endif
                 .navigationTitle(title)
                 .inlineNavigationTitle()
                 .navigationDestination(for: FoodSearchRoute.self) { route in
                     destination(route)
                 }
                 .toolbar { toolbar }
+                // Each food added from here (a row's +, a meal card, the Portion page, quick add).
+                .sensoryFeedback(NinaHaptic.success, trigger: added)
                 .onAppear(perform: start)
                 .task(id: proteinHintKey) {
                     proteinHint = loadProteinHint()
+                }
+                .task(id: library.version) {
+                    mealSymbols = loadMealSymbols()
                 }
                 #if os(macOS)
                 .background { macKeys }
@@ -121,8 +141,8 @@ struct FoodSearchView: View {
                 actionsSection
             }
             #if os(macOS)
-            .onChange(of: highlighted) { _, ref in
-                if let ref { proxy.scrollTo(ref) }
+            .onChange(of: highlightMoves) {
+                if let highlighted { proxy.scrollTo(highlighted) }
             }
             #endif
         }
@@ -130,34 +150,108 @@ struct FoodSearchView: View {
 
     private static let searchPrompt = "Food, or \u{201C}2 eggs and a toast\u{201D}"
 
-    /// The scope picker, and the protein hint for the meal when it is below the minimum. On the
-    /// Mac the search field heads it, across the sheet.
+    // MARK: Context bar
+
+    /// Under the search field (Mac: under its own large field): where it goes and the protein the
+    /// meal still needs, then the scopes as chips. Stays while typing – the title and toolbar hide
+    /// behind an active search field on iPhone.
     private var topBar: some View {
-        VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: NinaSpace.s) {
             #if os(macOS)
             macSearchField
             #endif
-            Picker("Show", selection: $scope) {
-                ForEach(Scope.allCases) { scope in Text(scope.title).tag(scope) }
+            if mode.isLogging {
+                contextLine
+                    .padding(.horizontal, NinaSpace.l)
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .padding(.horizontal)
-            .padding(.vertical, 6)
-            if let proteinHint {
-                // On a material capsule: the list scrolls under this bar.
-                Text(proteinHint)
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(NutrientStyle.color(.protein))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(.regularMaterial, in: .capsule)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal)
-                    .padding(.bottom, 6)
-                    .accessibilityLabel("\(app.settings.meal(meal).name): \(proteinHint)")
+            scopeChips
+        }
+        .padding(.top, NinaSpace.xs)
+        .padding(.bottom, NinaSpace.s)
+    }
+
+    /// "To 🍝 Dinner ⌄ · Yesterday" on the left, "+18 g protein to reach 35" on the right; one under
+    /// the other when they don't fit side by side.
+    private var contextLine: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: NinaSpace.s) {
+                destinationMenu
+                Spacer(minLength: NinaSpace.s)
+                proteinHintText
+            }
+            VStack(alignment: .leading, spacing: NinaSpace.xs) {
+                destinationMenu
+                proteinHintText
             }
         }
+    }
+
+    /// The meal it logs to (a menu) and, on another day than today, the day.
+    private var destinationMenu: some View {
+        let slot = app.settings.meal(meal)
+        return HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs + 2) {
+            Menu {
+                Picker("Meal", selection: $meal) {
+                    ForEach(app.settings.meals) { (option: MealSlot) in
+                        Text("\(option.emoji) \(option.name)").tag(option.id)
+                    }
+                }
+            } label: {
+                HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs) {
+                    Text("To \(slot.emoji) \(slot.name)")
+                        .font(.subheadline.weight(.semibold))
+                    Image(systemName: "chevron.down")
+                        .font(.caption.weight(.bold))
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(NinaColor.accent)
+                .padding(.vertical, NinaSpace.xs)
+                .contentShape(.rect)
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .accessibilityLabel(destinationSpoken)
+            .accessibilityHint("Choose the meal to log to")
+            if day != app.today {
+                Text("· \(Fmt.dayTitle(day, today: app.today))")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+
+    /// "Log to Dinner, yesterday".
+    private var destinationSpoken: String {
+        let name = app.settings.meal(meal).name
+        guard day != app.today else { return "Log to \(name)" }
+        return "Log to \(name), \(Fmt.dayTitle(day, today: app.today))"
+    }
+
+    @ViewBuilder
+    private var proteinHintText: some View {
+        if let proteinHint {
+            Text(proteinHint)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(NinaColor.proteinInk)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityLabel("\(app.settings.meal(meal).name): \(proteinHint)")
+        }
+    }
+
+    /// All · Favorites · Recent · Mine · Meals – chips grow with the text (a segmented control can't).
+    private var scopeChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: NinaSpace.s) {
+                ForEach(Scope.allCases) { (item: Scope) in
+                    FilterChip(item.title, isOn: scope == item) { scope = item }
+                }
+            }
+            .padding(.horizontal, NinaSpace.l)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Show")
     }
 
     // MARK: Protein hint
@@ -174,15 +268,17 @@ struct FoodSearchView: View {
     }
 
     #if os(macOS)
-    /// Mac: the search field across the top of the sheet, with room for the whole hint (a toolbar
-    /// field cut it off). Return searches or adds the quick add, like the iPhone's search field.
+    /// Mac: a large Spotlight-style field across the top of the sheet, with room for the whole hint
+    /// (a toolbar field cut it off). Return searches or adds the quick add, like the iPhone's field.
     private var macSearchField: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: NinaSpace.s + 2) {
             Image(systemName: "magnifyingglass")
+                .font(.title3)
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
             TextField("Search", text: $text, prompt: Text(Self.searchPrompt))
                 .textFieldStyle(.plain)
+                .font(.title3)
                 .focused($searchFocused)
                 .onSubmit { submit() }
             if !text.isEmpty {
@@ -196,22 +292,24 @@ struct FoodSearchView: View {
                 .accessibilityLabel("Clear")
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 7)
-        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .padding(.horizontal)
-        .padding(.top, 8)
-        .padding(.bottom, 4)
+        .padding(.horizontal, NinaSpace.m)
+        .padding(.vertical, NinaSpace.s + 2)
+        .background(NinaColor.card, in: .rect(cornerRadius: NinaRadius.inner, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: NinaRadius.inner, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
+        }
+        .padding(.horizontal, NinaSpace.l)
+        .padding(.top, NinaSpace.s)
     }
     #endif
 
-    /// "Log to Lunch", "Log to Dinner · Yesterday" (another day than today is always named).
+    /// "Log Food", "2 added"; picking an ingredient: "Add Ingredient". Where it goes is in the
+    /// context bar.
     private var title: String {
         switch mode {
         case .log:
-            if added > 0 { return "\(added) added" }
-            let target = "Log to \(app.settings.meal(meal).name)"
-            return day == app.today ? target : "\(target) · \(Fmt.dayTitle(day, today: app.today))"
+            return added > 0 ? "\(added) added" : "Log Food"
         case .pick:
             return "Add Ingredient"
         }
@@ -385,7 +483,7 @@ struct FoodSearchView: View {
         .id(record.ref)
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             Button("Add", systemImage: "plus") { quickAdd(record) }
-                .tint(Brand.accent)
+                .tint(NinaColor.actionFill)
         }
         .swipeActions(edge: .trailing) {
             Button(record.isFavorite ? "Unfavorite" : "Favorite", systemImage: record.isFavorite ? "star.slash" : "star") {
@@ -394,6 +492,11 @@ struct FoodSearchView: View {
             .tint(.yellow)
         }
         .contextMenu {
+            // "Logged 70 times": the count the rows no longer show.
+            if let count = library.usage(of: record.ref)?.count, count > 0 {
+                Button(count == 1 ? "Logged Once" : "Logged \(count) Times", systemImage: "clock.arrow.circlepath") {}
+                    .disabled(true)
+            }
             Button("Add \(Fmt.amount(record.initialAmount(language: app.language)))", systemImage: "plus") { quickAdd(record) }
             Button(record.isFavorite ? "Remove from Favorites" : "Add to Favorites", systemImage: "star") { app.toggleFavorite(record) }
         }
@@ -402,7 +505,7 @@ struct FoodSearchView: View {
     /// Mac: the highlighted result (↑/↓, Return) is tinted.
     private func rowBackground(_ record: FoodRecord) -> Color? {
         #if os(macOS)
-        record.ref == highlighted && results.count > 1 ? Brand.accent.opacity(0.14) : nil
+        record.ref == highlighted && results.count > 1 ? NinaColor.accent.opacity(0.14) : nil
         #else
         nil
         #endif
@@ -416,6 +519,8 @@ struct FoodSearchView: View {
         }
     }
 
+    // MARK: Your meals
+
     /// Saved meals and recipes that are favourites or were logged lately (a saved meal counts its own
     /// use, `SavedMealUse`); the ones mostly logged at this meal first, then the most recent.
     private var savedMeals: [FoodRecord] {
@@ -425,44 +530,96 @@ struct FoodSearchView: View {
         return order.compactMap { library.record($0) }
     }
 
+    /// The saved meals' and recipes' own emoji, by id.
+    private func loadMealSymbols() -> [UUID: String] {
+        var symbols: [UUID: String] = [:]
+        for recipe in app.store.recipes() {
+            symbols[recipe.uuid] = recipe.symbol
+        }
+        return symbols
+    }
+
     @ViewBuilder
     private var savedMealsRow: some View {
         let meals = savedMeals
         if !meals.isEmpty {
             Section("Your meals") {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
+                    HStack(alignment: .top, spacing: NinaSpace.s + 2) {
                         ForEach(meals.prefix(12)) { record in
-                            savedMealChip(record)
+                            savedMealCard(record)
                         }
                     }
+                    .padding(.horizontal, NinaSpace.m)
+                    .padding(.vertical, NinaSpace.m)
                 }
-                .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
+                .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
             }
         }
     }
 
-    /// A tap logs the meal; hold (or right-click) for "Adjust & Log…".
-    private func savedMealChip(_ record: FoodRecord) -> some View {
-        Button {
+    /// A saved meal as a card: its emoji, the name (two lines), "456 kcal · 3 foods" and ⊕. A tap
+    /// on the card or ⊕ logs it; touch and hold (right-click) for "Adjust & Log…".
+    private func savedMealCard(_ record: FoodRecord) -> some View {
+        let name = record.displayName(app.language)
+        return Button {
             quickAdd(record)
         } label: {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(record.displayName(app.language)).font(.subheadline.weight(.medium)).lineLimit(1)
-                Text(Fmt.energy(record.nutrients(forAmount: record.initialAmount(language: app.language).total).energy))
-                    .font(.caption).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: NinaSpace.xs) {
+                Text(mealSymbol(record))
+                    .font(.title3)
+                    .frame(width: 32, height: 32)
+                    .background(NinaColor.card, in: .rect(cornerRadius: NinaRadius.badge(32), style: .continuous))
+                    .accessibilityHidden(true)
+                Text(name)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Text(mealCardDetail(record))
+                    .font(NinaFont.note)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(Color.teal.opacity(0.14), in: .rect(cornerRadius: 12, style: .continuous))
+            .padding(NinaSpace.s + 2)
+            .frame(width: mealCardWidth, height: mealCardHeight, alignment: .topLeading)
+            .background(NinaColor.inner, in: .rect(cornerRadius: NinaRadius.inner, style: .continuous))
+            .contentShape(.rect(cornerRadius: NinaRadius.inner, style: .continuous))
         }
         .buttonStyle(.plain)
+        .accessibilityLabel("\(name), \(mealCardDetail(record))")
+        .accessibilityHint("Logs it. Touch and hold to adjust the amounts first.")
+        .overlay(alignment: .topTrailing) {
+            RowAddButton("Log \(name)") { quickAdd(record) }
+        }
         .contextMenu {
             Button("Adjust & Log…", systemImage: "slider.horizontal.3") { adjust(record) }
             Button("Log", systemImage: "plus") { quickAdd(record) }
         }
     }
 
+    private func mealSymbol(_ record: FoodRecord) -> String {
+        if let id = record.recordID, let symbol = mealSymbols[id] { return symbol }
+        return record.unit == .serving && record.servings.isEmpty ? "🍱" : "🍲"
+    }
+
+    /// "456 kcal · 3 foods"; a recipe: "315 kcal · 1 serving (350 g)".
+    private func mealCardDetail(_ record: FoodRecord) -> String {
+        let amount = record.initialAmount(language: app.language)
+        let energy = Fmt.energy(record.nutrients(forAmount: amount.total).energy)
+        if record.unit == .serving, record.servings.isEmpty, !record.parts.isEmpty {
+            let count = record.parts.count
+            return "\(energy) · \(count == 1 ? "1 food" : "\(count) foods")"
+        }
+        return "\(energy) · \(Fmt.amount(amount))"
+    }
+
+    // MARK: Quick add
+
+    /// "Understood": one line per food Nina read, with its amount and kcal (a guessed amount
+    /// marked). Its "Add All" is in the action bar above the keyboard on iPhone (Return adds too);
+    /// on the Mac it is the card's button (Return or ⌘Return adds).
     private var quickSection: some View {
         Section {
             ForEach($matches) { $match in
@@ -470,7 +627,17 @@ struct FoodSearchView: View {
                     text = query
                 }
             }
-            quickAddButton
+            #if os(macOS)
+            Button {
+                logMatches()
+            } label: {
+                NinaButtonLabel(quickAddTitle, symbol: "checkmark.circle.fill")
+                    .frame(maxWidth: .infinity)
+            }
+            .ninaPrimaryAction()
+            .disabled(!matches.contains(where: \.isResolved))
+            .listRowBackground(Color.clear)
+            #endif
         } header: {
             Text("Understood")
                 .info(LogInfo.quickAdd.title, LogInfo.quickAdd.text)
@@ -480,19 +647,19 @@ struct FoodSearchView: View {
     }
 
     /// "Add All 3 · 540 kcal"; with lines not found "Add 2 of 3 · 360 kcal" (`QuickAddOutcome`).
-    private var quickAddButton: some View {
+    private var quickAddTitle: String {
         let resolved = matches.filter(\.isResolved)
         let energy = resolved.map(\.nutrients.energy).reduce(0, +)
-        let title = QuickAddOutcome.buttonTitle(resolved: resolved.count, total: matches.count, energy: Fmt.energy(energy))
-        return Button {
-            logMatches()
-        } label: {
-            Label(title, systemImage: "checkmark.circle.fill")
-                .frame(maxWidth: .infinity)
+        return QuickAddOutcome.buttonTitle(resolved: resolved.count, total: matches.count, energy: Fmt.energy(energy))
+    }
+
+    /// iPhone: the quick add's primary button, above the keyboard while there is one.
+    @ViewBuilder
+    private var quickAddBar: some View {
+        if isQuick, !matches.isEmpty {
+            SheetActionBar(primary: SheetAction(quickAddTitle, symbol: "checkmark.circle.fill",
+                                                isDisabled: !matches.contains(where: \.isResolved)) { logMatches() })
         }
-        .primaryActionStyle()
-        .disabled(resolved.isEmpty)
-        .listRowBackground(Color.clear)
     }
 
     /// How to change a line, and what Return does – also with lines not found.
@@ -505,28 +672,61 @@ struct FoodSearchView: View {
         #endif
     }
 
+    // MARK: Can't find it?
+
+    /// Quick Calories, a barcode and a new food as three tiles (stacked when they don't fit).
     private var actionsSection: some View {
         Section {
-            if mode.isLogging {
-                Button("Quick Calories", systemImage: "bolt.fill") {
-                    app.present(.quickCalories(day: day, meal: meal))
-                }
-                #if os(iOS)
-                Button("Scan a Barcode", systemImage: "barcode.viewfinder") {
-                    app.present(.scanBarcode(day: day, meal: meal))
-                }
-                #else
-                Button("Look Up a Barcode", systemImage: "barcode") {
-                    app.present(.scanBarcode(day: day, meal: meal))
-                }
-                #endif
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: NinaSpace.s) { actionTiles }
+                VStack(spacing: NinaSpace.s) { actionTiles }
             }
-            Button("Create a Food", systemImage: "square.and.pencil") {
-                var draft = FoodDraft(name: text.trimmingCharacters(in: .whitespaces), nutrients: .zero)
-                draft.category = .other
-                path.append(.newFood(LogNewFoodRequest(draft: draft)))
-            }
+            .padding(.vertical, NinaSpace.xs)
+        } header: {
+            Text("Can\u{2019}t find it?")
         }
+    }
+
+    @ViewBuilder
+    private var actionTiles: some View {
+        if mode.isLogging {
+            actionTile("Quick Calories", symbol: "bolt.fill", hue: .food) {
+                app.present(.quickCalories(day: day, meal: meal))
+            }
+            #if os(iOS)
+            actionTile("Scan a Barcode", symbol: "barcode.viewfinder", hue: .app) {
+                app.present(.scanBarcode(day: day, meal: meal))
+            }
+            #else
+            actionTile("Look Up a Barcode", symbol: "barcode", hue: .app) {
+                app.present(.scanBarcode(day: day, meal: meal))
+            }
+            #endif
+        }
+        actionTile("Create a Food", symbol: "square.and.pencil", hue: .food) {
+            var draft = FoodDraft(name: text.trimmingCharacters(in: .whitespaces), nutrients: .zero)
+            draft.category = .other
+            path.append(.newFood(LogNewFoodRequest(draft: draft)))
+        }
+    }
+
+    private func actionTile(_ title: String, symbol: String, hue: NinaTileHue, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: NinaSpace.xs + 2) {
+                NinaIconTile(symbol, hue: hue)
+                Text(title)
+                    .font(.footnote.weight(.semibold))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, NinaSpace.m)
+            .padding(.horizontal, NinaSpace.xs)
+            .background(NinaColor.inner, in: .rect(cornerRadius: NinaRadius.inner, style: .continuous))
+            .contentShape(.rect(cornerRadius: NinaRadius.inner, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
     }
 
     @ViewBuilder
@@ -549,24 +749,25 @@ struct FoodSearchView: View {
         }
     }
 
+    /// iPhone: Cancel on the leading side; once something was added, Done on the trailing side.
+    /// Mac: Cancel or Done (Esc) – never the default button, Return belongs to the search field.
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
+        #if os(macOS)
         ToolbarItem(placement: .cancellationAction) {
             Button(added > 0 ? "Done" : "Cancel") { dismiss() }
         }
-        if mode.isLogging {
-            ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    Picker("Meal", selection: $meal) {
-                        ForEach(app.settings.meals) { slot in
-                            Text("\(slot.emoji) \(slot.name)").tag(slot.id)
-                        }
-                    }
-                } label: {
-                    Text("\(app.settings.meal(meal).emoji) \(app.settings.meal(meal).name)")
-                }
+        #else
+        if added > 0 {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Done") { dismiss() }
+            }
+        } else {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Cancel") { dismiss() }
             }
         }
+        #endif
     }
 
     #if os(macOS)
@@ -591,6 +792,7 @@ struct FoodSearchView: View {
         let index = results.firstIndex { $0.ref == highlighted } ?? -1
         let next = min(max(index + step, 0), results.count - 1)
         highlighted = results[next].ref
+        highlightMoves += 1
     }
 
     private func addHighlighted() {
@@ -607,6 +809,16 @@ struct FoodSearchView: View {
 
     private func start() {
         if meal.isEmpty { meal = suggestedMeal() }
+        // `-DemoScreen portion` (screenshots): straight to a food's Portion page.
+        if let demo = app.demoPortion {
+            app.demoPortion = nil
+            path = [.portion(demo, created: false)]
+            return
+        }
+        // `-DemoScreen add-quick` (screenshots): a typed meal, so the quick-add card and its bar show.
+        if app.launch.isDemo, app.launch.screen == "add-quick", text.isEmpty, added == 0 {
+            text = "2 eggs, 1 toast and 200 ml milk"
+        }
         searchFocused = true
     }
 
@@ -632,7 +844,7 @@ struct FoodSearchView: View {
         }
     }
 
-    /// "Adjust & Log…" on a "Your meals" chip: a saved meal opens with its usual amounts to change
+    /// "Adjust & Log…" on a "Your meals" card: a saved meal opens with its usual amounts to change
     /// (MealAdjustSheet); a recipe opens its amount page.
     private func adjust(_ record: FoodRecord) {
         guard !app.adjustAndLog(record, day: day, meal: meal) else { return }
@@ -697,97 +909,4 @@ struct LogNewFoodRequest: Hashable {
 
     static func == (lhs: LogNewFoodRequest, rhs: LogNewFoodRequest) -> Bool { lhs.id == rhs.id }
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
-}
-
-/// One understood line of a quick add: the food it matched (tap for alternatives) and the amount.
-private struct QuickMatchRow: View {
-    @Binding var match: QuickMatch
-    let language: FoodLanguage
-    /// A line that found nothing: search for its words instead.
-    let onSearch: (String) -> Void
-
-    var body: some View {
-        Menu {
-            menuContent
-        } label: {
-            label
-        }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-    }
-
-    @ViewBuilder
-    private var menuContent: some View {
-        if let food = match.food {
-            Section("Matched") {
-                Text(food.displayName(language))
-            }
-        }
-        if !match.alternatives.isEmpty {
-            Section("Use instead") {
-                ForEach(match.alternatives) { alternative in
-                    Button(alternative.displayName(language)) { choose(alternative) }
-                }
-            }
-        }
-        if match.food == nil, !match.item.isEnergyOnly, !match.item.query.isEmpty {
-            Button("Search for \u{201C}\(match.item.query)\u{201D}", systemImage: "magnifyingglass") {
-                onSearch(match.item.query)
-            }
-        }
-    }
-
-    private var label: some View {
-        HStack(spacing: 12) {
-            if let food = match.food {
-                CategoryBadge(category: food.category, emoji: food.emoji, size: 32)
-            } else {
-                Image(systemName: match.item.isEnergyOnly ? "bolt.circle.fill" : "questionmark.circle")
-                    .font(.title2)
-                    .foregroundStyle(match.item.isEnergyOnly ? Color.orange : Color.secondary)
-                    .frame(width: 32, height: 32)
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(lineTitle)
-                    .foregroundStyle(match.isResolved ? Color.primary : Color.secondary)
-                    .lineLimit(1)
-                Text(lineSubtitle)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                // Nina guessed the amount (one portion): say so before it is added.
-                if match.amountIsGuess {
-                    Text("Amount guessed – tap to check, or type it")
-                        .font(.caption)
-                        .foregroundStyle(Color.orange)
-                        .lineLimit(2)
-                }
-            }
-            Spacer()
-            if match.isResolved {
-                Text(Fmt.energy(match.nutrients.energy))
-                    .font(.subheadline.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .fixedSize()
-            }
-        }
-    }
-
-    private var lineTitle: String {
-        if match.item.isEnergyOnly { return match.item.query.isEmpty ? "Quick entry" : match.item.query.capitalized }
-        return match.food?.displayName(language) ?? "\u{201C}\(match.item.query)\u{201D} – not found"
-    }
-
-    private var lineSubtitle: String {
-        if let amount = match.amountText { return "\(Fmt.amount(amount)) · from \u{201C}\(match.item.original)\u{201D}" }
-        return match.item.original
-    }
-
-    private func choose(_ food: FoodRecord) {
-        var alternatives = match.alternatives.filter { $0.ref != food.ref }
-        if let current = match.food { alternatives.insert(current, at: 0) }
-        match = QuickMatch(item: match.item, food: food, alternatives: alternatives,
-                           amount: QuickParser.amount(for: match.item, food: food), language: match.language)
-    }
 }

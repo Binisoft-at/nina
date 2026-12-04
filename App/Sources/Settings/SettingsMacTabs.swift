@@ -38,35 +38,46 @@ enum MacSettingsSheet: String, Identifiable {
     var id: String { rawValue }
 }
 
-/// The tabs: General, Goals, My Plan, Meals, Reminders, Data, About.
+/// The tabs: General, Goals, My Plan, Meals, Reminders, Data, About – each page at most 640 pt
+/// wide, centred, however wide the window is.
 struct MacSettingsTabs: View {
     @Binding var tab: MacSettingsTab
     /// Opens one of the window's sheets.
     let open: (MacSettingsSheet) -> Void
 
+    /// A tab page's readable width.
+    static let pageWidth: CGFloat = 640
+
     var body: some View {
         TabView(selection: $tab) {
             Tab("General", systemImage: "gearshape", value: MacSettingsTab.general) {
-                NavigationStack { MacGeneralSettings() }
+                page { MacGeneralSettings() }
             }
             Tab("Goals", systemImage: "target", value: MacSettingsTab.goals) {
-                NavigationStack { GoalsView(showsDone: false, showsPlanLink: false, title: "Goals", inSettingsWindow: true) }
+                page { GoalsView(showsDone: false, showsPlanLink: false, title: "Goals", inSettingsWindow: true) }
             }
             Tab("My Plan", systemImage: "list.bullet.clipboard", value: MacSettingsTab.plan) {
-                NavigationStack { PlanEditorView(showsDone: false) }
+                page { PlanEditorView(showsDone: false) }
             }
             Tab("Meals", systemImage: "fork.knife", value: MacSettingsTab.meals) {
-                NavigationStack { MealsSettingsView(inSettingsWindow: true) }
+                page { MealsSettingsView(inSettingsWindow: true) }
             }
             Tab("Reminders", systemImage: "bell.badge", value: MacSettingsTab.reminders) {
-                NavigationStack { RemindersView() }
+                page { RemindersView() }
             }
             Tab("Data", systemImage: "externaldrive", value: MacSettingsTab.data) {
-                NavigationStack { MacDataSettings(open: open) }
+                page { MacDataSettings(open: open) }
             }
             Tab("About", systemImage: "info.circle", value: MacSettingsTab.about) {
-                NavigationStack { MacAboutSettings() }
+                page { MacAboutSettings() }
             }
+        }
+    }
+
+    private func page<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        let root: Content = content()
+        return NavigationStack {
+            root.readableWidth(Self.pageWidth)
         }
     }
 }
@@ -99,8 +110,8 @@ struct MacGeneralSettings: View {
     }
 }
 
-/// Data: iCloud sync, Import & Export, Recently Deleted, Hidden Foods, Thalia and the app log.
-/// Each page opens as a sheet on the Settings window.
+/// Data: iCloud sync, Import & Export, Back Up Everything, Recently Deleted, Hidden Foods, Thalia
+/// and the app log – rows with a chevron, each opening its page as a sheet on the Settings window.
 struct MacDataSettings: View {
     let open: (MacSettingsSheet) -> Void
 
@@ -108,13 +119,18 @@ struct MacDataSettings: View {
         Form {
             MacSyncSection { open(.dataLocation) }
             Section("Your data") {
-                Button("Import & Export…", systemImage: "square.and.arrow.up.on.square") { open(.importData) }
-                Button("Recently Deleted…", systemImage: "trash") { open(.trash) }
-                Button("Hidden Foods…", systemImage: "eye.slash") { open(.hiddenFoods) }
+                row("Import & Export", symbol: "square.and.arrow.up.on.square.fill") { open(.importData) }
+                // Import & Export opens and starts Back Up Everything (the folder picker follows).
+                row("Back Up Everything", symbol: "externaldrive.fill") {
+                    ImportBackupRequest.request()
+                    open(.importData)
+                }
+                row("Recently Deleted", symbol: "trash.fill") { open(.trash) }
+                row("Hidden Foods", symbol: "eye.slash.fill") { open(.hiddenFoods) }
             }
             ThaliaSettingsSection()
             Section {
-                Button("App Log…", systemImage: "doc.text.magnifyingglass") { open(.appLog) }
+                row("App Log", symbol: "doc.text.magnifyingglass") { open(.appLog) }
             } header: {
                 Text("Diagnostics")
             } footer: {
@@ -123,6 +139,14 @@ struct MacDataSettings: View {
         }
         .formStyle(.grouped)
         .navigationTitle("Data")
+    }
+
+    private func row(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            SettingsTileRow(title, symbol: symbol, hue: .app, trailing: .chevron)
+        }
+        .settingsRowButton()
+        .accessibilityHint("Opens \(title)")
     }
 }
 
@@ -135,23 +159,20 @@ private struct MacSyncSection: View {
     var body: some View {
         let monitor = app.sync
         Section {
-            LabeledContent("iCloud sync") {
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(monitor.state.isHealthy ? Color.green : Color.orange)
-                        .frame(width: 8, height: 8)
-                    Text(monitor.summary)
-                }
-            }
+            SettingsTileRow("iCloud sync", symbol: "icloud.fill", hue: .app, detail: monitor.summary,
+                            status: SettingsSummary.syncTone(monitor))
             if monitor.state.mode.isSynced {
                 LabeledContent("iCloud account", value: monitor.state.account.title)
             }
             if let error = monitor.state.lastError {
-                Text(error)
-                    .font(.caption)
-                    .foregroundStyle(.orange)
+                Label(error, systemImage: NinaTone.alert.symbol)
+                    .font(NinaFont.note)
+                    .foregroundStyle(NinaColor.alertInk)
             }
-            Button("Where Your Data Lives…", systemImage: "lock.icloud") { showDataLocation() }
+            Button(action: showDataLocation) {
+                SettingsTileRow("Where Your Data Lives", symbol: "lock.icloud.fill", hue: .app, trailing: .chevron)
+            }
+            .settingsRowButton()
         } header: {
             Text("iCloud & Data")
         } footer: {

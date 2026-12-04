@@ -535,11 +535,11 @@ struct ImportAutoBackupSection: View {
             Button(title, systemImage: "magnifyingglass") { show() }
         }
         if let problem {
-            Text(problem).font(.callout).foregroundStyle(.orange)
+            Text(problem).font(.callout).foregroundStyle(NinaColor.outsideInk)
         }
         Text(BackupSchedule.status(auto.state, now: Date()))
             .font(.callout)
-            .foregroundStyle(auto.state.problem == nil ? Color.secondary : Color.orange)
+            .foregroundStyle(auto.state.problem == nil ? Color.secondary : NinaColor.outsideInk)
         backUpNow
     }
 

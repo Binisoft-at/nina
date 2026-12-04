@@ -3,57 +3,9 @@ import UniformTypeIdentifiers
 import BinisoftKit
 import NinaCore
 
-// The AI package's parts: a photo or note row (thumbnail, kind, note), the thumbnail, the words,
-// and the camera, file panels and save panel as modifiers (so the screen's body stays small).
-
-/// One photo or note: its thumbnail (or a note icon), its kind as a menu, its note.
-struct AIPackageItemRow: View {
-    let item: AIPackageItem
-    let thumbnail: URL?
-    let onKind: (AIPackageKind) -> Void
-    let onNote: (String) -> Void
-    let onRemove: () -> Void
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            AIPackageThumbnail(item: item, url: thumbnail)
-                .frame(width: 64, height: 64)
-            VStack(alignment: .leading, spacing: 4) {
-                kindPicker
-                TextField("Note", text: noteBinding, prompt: Text("What is it? Amounts?"), axis: .vertical)
-                    .lineLimit(1...5)
-                    .font(.callout)
-            }
-            #if os(macOS)
-            Button("Remove", systemImage: "minus.circle", action: onRemove)
-                .labelStyle(.iconOnly)
-                .buttonStyle(.borderless)
-                .foregroundStyle(.secondary)
-                .help("Remove")
-            #endif
-        }
-        .padding(.vertical, 2)
-    }
-
-    private var kindPicker: some View {
-        Picker("Kind", selection: kindBinding) {
-            ForEach(AIPackageKind.allCases) { kind in
-                Label(kind.title, systemImage: AIPackageText.symbol(kind)).tag(kind)
-            }
-        }
-        .pickerStyle(.menu)
-        .labelsHidden()
-        .fixedSize()
-    }
-
-    private var kindBinding: Binding<AIPackageKind> {
-        Binding(get: { item.kind }, set: { kind in onKind(kind) })
-    }
-
-    private var noteBinding: Binding<String> {
-        Binding(get: { item.note }, set: { text in onNote(text) })
-    }
-}
+// The AI package's parts: the thumbnail, the words, and the camera, file panels and save panel as
+// modifiers (so the screen's body stays small). The timeline, the grid's tiles and the edit sheet
+// are in AIPackageTimeline.swift.
 
 /// A photo's thumbnail, read and decoded off the main thread; a note icon for a note.
 struct AIPackageThumbnail: View {

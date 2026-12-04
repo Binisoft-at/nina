@@ -71,7 +71,10 @@ enum FoodScope: String, CaseIterable, Identifiable {
 }
 
 /// Every food, grouped, sorted and filtered the way you want – the settings are remembered, the
-/// search and the filter chips per window (they survive switching sidebar sections).
+/// search and the filter chips per window (they survive switching sidebar sections). Round 6: a
+/// row of filter chips under the search field (the active filters, the quick highlights and your
+/// tags), food rows that never cut the portion, and on iPhone a zoom from a row's badge into its
+/// Food detail.
 struct FoodLibraryView: View {
     @Environment(AppModel.self) private var app
     @AppStorage("nina.foods.grouping") private var grouping: FoodGrouping = .category
@@ -85,6 +88,8 @@ struct FoodLibraryView: View {
     @State private var tags: Set<String> = []
     @State private var restoredFilters = false
     @State private var showFilters = false
+    /// iPhone: a row's badge zooms into its Food detail.
+    @Namespace private var zoom
 
     private var library: FoodLibrary { app.library }
 
@@ -190,7 +195,7 @@ struct FoodLibraryView: View {
             .searchable(text: $query, prompt: "Search \(foodCount) foods")
             .navigationTitle("Foods")
             .navigationDestination(for: FoodRecord.self) { record in
-                FoodDetailView(record: record, mode: .log(day: app.selectedDay, meal: nil))
+                detail(record)
             }
             .toolbar { toolbar }
             .sheet(isPresented: $showFilters) {
@@ -204,30 +209,11 @@ struct FoodLibraryView: View {
 
     private func list(_ groups: [FoodGroup]) -> some View {
         List {
-            if activeFilterCount > 0 || scope != .all {
+            if !library.records.isEmpty {
                 Section {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
-                            if scope != .all {
-                                Button { scope = .all } label: { Chip(text: scope.title, symbol: "xmark", tint: Brand.accent, isSelected: true) }
-                                    .buttonStyle(.plain)
-                            }
-                            ForEach(Array(categories), id: \.self) { category in
-                                Button { categories.remove(category) } label: { Chip(text: "\(category.emoji) \(category.title)", symbol: "xmark", tint: Brand.accent, isSelected: true) }
-                                    .buttonStyle(.plain)
-                            }
-                            ForEach(Array(highlights), id: \.self) { highlight in
-                                Button { highlights.remove(highlight) } label: { Chip(text: highlight.title, symbol: "xmark", tint: Brand.accent, isSelected: true) }
-                                    .buttonStyle(.plain)
-                            }
-                            ForEach(Array(tags), id: \.self) { tag in
-                                Button { tags.remove(tag) } label: { Chip(text: "#" + tag, symbol: "xmark", tint: Brand.accent, isSelected: true) }
-                                    .buttonStyle(.plain)
-                            }
-                        }
-                    }
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
+                    filterChips
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                 }
             }
             ForEach(groups) { group in
@@ -241,6 +227,7 @@ struct FoodLibraryView: View {
                             Text(group.title)
                             Spacer()
                             Text("\(group.records.count)")
+                                .monospacedDigit()
                         }
                     }
                 }
@@ -248,18 +235,88 @@ struct FoodLibraryView: View {
         }
     }
 
+    /// Food detail; on iPhone it zooms out of the row's badge.
+    @ViewBuilder
+    private func detail(_ record: FoodRecord) -> some View {
+        #if os(iOS)
+        FoodDetailView(record: record, mode: .log(day: app.selectedDay, meal: nil))
+            .navigationTransition(.zoom(sourceID: record.ref, in: zoom))
+        #else
+        FoodDetailView(record: record, mode: .log(day: app.selectedDay, meal: nil))
+        #endif
+    }
+
+    // MARK: Filter chips
+
+    /// The highlights offered as one-tap filters (Salty only once it is chosen in Filters).
+    private static let quickHighlights: [FoodHighlight] = [.highProtein, .highFiber, .light, .lowSugar]
+
+    /// Under the search field: the scope and categories that are on (tap to remove), the quick
+    /// highlights, your tags, and Filters for the rest. Scrolls sideways; scales with the text.
+    private var filterChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: NinaSpace.s) {
+                if scope != .all {
+                    FilterChip(scope.title, symbol: "xmark", isOn: true) { scope = .all }
+                        .accessibilityHint("Shows all foods again")
+                }
+                ForEach(shownCategories, id: \.self) { (category: FoodCategory) in
+                    FilterChip("\(category.emoji) \(category.title)", symbol: "xmark", isOn: true) { categories.remove(category) }
+                        .accessibilityHint("Removes this filter")
+                }
+                ForEach(shownHighlights, id: \.self) { (highlight: FoodHighlight) in
+                    FilterChip(highlight.title, isOn: highlights.contains(highlight)) { toggle(highlight) }
+                }
+                ForEach(shownTags, id: \.self) { (tag: String) in
+                    FilterChip("#" + tag, isOn: tags.contains(tag)) { toggle(tag) }
+                }
+                FilterChip("Filters", count: activeFilterCount > 0 ? activeFilterCount : nil,
+                           symbol: "line.3.horizontal.decrease", isOn: false) { showFilters = true }
+            }
+            .padding(.horizontal, NinaSpace.l)
+            .padding(.vertical, NinaSpace.xs)
+        }
+    }
+
+    /// The categories that are on, in the list's order.
+    private var shownCategories: [FoodCategory] {
+        FoodCategory.allCases.filter { categories.contains($0) }
+    }
+
+    /// The quick highlights, plus any other one that is on.
+    private var shownHighlights: [FoodHighlight] {
+        FoodHighlight.allCases.filter { Self.quickHighlights.contains($0) || highlights.contains($0) }
+    }
+
+    /// Your tags (the ones that are on first), eight at most unless more are on; the rest are in
+    /// Filters.
+    private var shownTags: [String] {
+        let all = allTags
+        let on = all.filter { tags.contains($0) }
+        let off = all.filter { !tags.contains($0) }
+        return Array((on + off).prefix(max(8, on.count)))
+    }
+
+    private func toggle(_ highlight: FoodHighlight) {
+        if highlights.contains(highlight) { highlights.remove(highlight) } else { highlights.insert(highlight) }
+    }
+
+    private func toggle(_ tag: String) {
+        if tags.contains(tag) { tags.remove(tag) } else { tags.insert(tag) }
+    }
+
     /// Swipe right logs (as on Today and in Meals & Recipes), swipe left marks a favorite.
     private func row(_ record: FoodRecord) -> some View {
         NavigationLink(value: record) {
-            FoodRow(record: record, language: app.language,
-                    usage: library.usage(of: record.ref), showsHighlights: sorting == .protein || !highlights.isEmpty)
+            FoodRow(record: record, language: app.language, usage: library.usage(of: record.ref),
+                    showsHighlights: sorting == .protein || !highlights.isEmpty, transition: zoomSource)
         }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             Button("Log", systemImage: "plus") {
                 app.log(record, amount: record.initialAmount(language: app.language), day: app.selectedDay,
                         meal: app.suggestedMeal().id)
             }
-            .tint(Brand.accent)
+            .tint(NinaColor.actionFill)
         }
         .swipeActions(edge: .trailing) {
             Button(record.isFavorite ? "Unfavorite" : "Favorite", systemImage: record.isFavorite ? "star.slash" : "star") {
@@ -268,6 +325,15 @@ struct FoodLibraryView: View {
             .tint(.yellow)
         }
         .contextMenu { FoodActions(record: record) }
+    }
+
+    /// The zoom's source (iPhone only; the Mac pushes without it).
+    private var zoomSource: Namespace.ID? {
+        #if os(iOS)
+        return zoom
+        #else
+        return nil
+        #endif
     }
 
     @ViewBuilder
@@ -385,6 +451,11 @@ struct FoodActions: View {
     }
 
     var body: some View {
+        // "Logged 70 times": the count the rows no longer show.
+        if let count = app.library.usage(of: record.ref)?.count, count > 0 {
+            Button(count == 1 ? "Logged Once" : "Logged \(count) Times", systemImage: "clock.arrow.circlepath") {}
+                .disabled(true)
+        }
         Button("Log \(Fmt.amount(record.initialAmount(language: app.language)))", systemImage: "plus") {
             app.log(record, amount: record.initialAmount(language: app.language), day: app.selectedDay, meal: app.suggestedMeal().id)
         }
@@ -438,7 +509,7 @@ struct FoodFilterSheet: View {
                         Toggle(isOn: binding(highlight, in: $highlights)) {
                             VStack(alignment: .leading) {
                                 Text(highlight.title)
-                                Text(highlight.explanation).font(.caption).foregroundStyle(.secondary)
+                                Text(highlight.explanation).font(NinaFont.note).foregroundStyle(.secondary)
                             }
                         }
                     }
@@ -449,7 +520,8 @@ struct FoodFilterSheet: View {
                             Button {
                                 if categories.contains(category) { categories.remove(category) } else { categories.insert(category) }
                             } label: {
-                                Chip(text: "\(category.emoji) \(category.title)", tint: Brand.accent, isSelected: categories.contains(category))
+                                Chip(text: "\(category.emoji) \(category.title)", tint: NinaColor.accent,
+                                     isSelected: categories.contains(category), ink: NinaColor.accentInk)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                             }
                             .buttonStyle(.plain)

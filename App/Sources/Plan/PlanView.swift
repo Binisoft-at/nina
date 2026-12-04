@@ -3,9 +3,11 @@ import SwiftData
 import BinisoftKit
 import NinaCore
 
-/// The week ahead: planned meals per day, routines that plan themselves, and quick ways to plan.
-/// Planned food shows dimmed in the diary and counts once confirmed – logging becomes one tap.
-/// Built from `app.today` (with "Day starts at"), so its seven days move on with the day.
+/// The week ahead (round 6, §6 Plan tab): My Plan, then a week board – each of the next 7 days
+/// with what's planned (the foods' emoji, "577 of 2,400 kcal" and a thin bar) or, with nothing
+/// planned, the day's target ("Gym day · 2,450 kcal") – the quick ways to plan, and the routines
+/// that plan themselves. Planned food counts once confirmed – logging becomes one tap. Built from
+/// `app.today` (with "Day starts at"), so its seven days move on with the day.
 struct PlanView: View {
     @Environment(AppModel.self) private var app
 
@@ -36,9 +38,12 @@ private struct PlanWeekView: View {
         List {
             myPlanSection
             daysSection
-            routinesSection
             quickSection
+            routinesSection
         }
+        #if os(iOS)
+        .listStyle(.insetGrouped)
+        #endif
         .navigationTitle("Plan")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -80,7 +85,7 @@ private struct PlanWeekView: View {
         return "Phases, day types and daily checks"
     }
 
-    // MARK: The next 7 days
+    // MARK: The week board
 
     private var daysSection: some View {
         Section {
@@ -90,22 +95,19 @@ private struct PlanWeekView: View {
         } header: {
             Text("Next 7 days")
                 .info(daysInfo.title, daysInfo.text)
-        } footer: {
-            // Wraps on the Mac too, where a list footer stays one line otherwise.
-            Text(daysFooter)
-                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
-    /// A day: tap to open it; with plan day types its type's emoji on the right sets the type.
+    /// A day: tap to open it; with plan day types its type on the right sets the type.
     private func dayRow(_ day: DayKey) -> some View {
         let entries = planned.filter { $0.day == day.rawValue }
         let chip: CoachBoard.Chip? = app.settings.todayCoachChip(for: day, today: today)
-        return HStack(spacing: 6) {
+        return HStack(spacing: NinaSpace.s) {
             Button {
                 app.show(day: day)
             } label: {
-                DayPlanRow(day: day, today: today, entries: entries)
+                PlanBoardDayRow(day: day, today: today, entries: entries, chip: chip,
+                                target: app.settings.targets(for: day).energy)
             }
             .buttonStyle(.plain)
             if let chip {
@@ -133,60 +135,27 @@ private struct PlanWeekView: View {
         }
     }
 
-    /// What planned food is and, with plan day types, what the symbol on the right means.
+    /// What planned food is, how to open a day and, with plan day types, what the button on the
+    /// right does (the list's old footnote).
     private var daysInfo: (title: String, text: String) {
         PlanInfo.days(hasDayTypes: app.settings.todayCoachHasDayTypes)
-    }
-
-    private var daysFooter: String {
-        #if os(macOS)
-        let open = "Click a day to open it. Planned foods count once you click ✓ next to them – or answer the reminder."
-        let types = " Click a day's symbol on the right to change its day type."
-        #else
-        let open = "Tap a day to open it. Planned foods count once you tap ✓ next to them – or answer the reminder."
-        let types = " Tap a day's symbol on the right to change its day type."
-        #endif
-        return app.settings.todayCoachHasDayTypes ? open + types : open
-    }
-
-    // MARK: Routines
-
-    private var routinesSection: some View {
-        Section {
-            ForEach(rules) { rule in
-                routineRow(rule)
-            }
-            Button("New Routine", systemImage: "plus.circle") { app.sheet = .planRule(nil, recipe: nil) }
-        } header: {
-            Text("Routines")
-                .info(PlanInfo.routines.title, PlanInfo.routines.text)
-        } footer: {
-            Text("A routine plans a saved meal on chosen weekdays, e.g. your usual breakfast Mon–Fri at 7:30.")
-        }
-    }
-
-    private func routineRow(_ rule: PlanRule) -> some View {
-        RoutineRow(rule: rule)
-            .contentShape(.rect)
-            .onTapGesture { app.sheet = .planRule(rule, recipe: nil) }
-            .contextMenu {
-                Button("Edit…", systemImage: "pencil") { app.sheet = .planRule(rule, recipe: nil) }
-                Button("Delete", systemImage: "trash", role: .destructive) { app.trash(rule) }
-            }
-            .swipeActions {
-                Button("Delete", systemImage: "trash", role: .destructive) { app.trash(rule) }
-            }
     }
 
     // MARK: Plan quickly
 
     private var quickSection: some View {
         Section {
-            Button("Plan Tomorrow Like Today", systemImage: "calendar.badge.plus") {
+            Button {
                 planTomorrowLikeToday()
+            } label: {
+                Label("Plan Tomorrow Like Today", systemImage: "calendar.badge.plus")
+                    .foregroundStyle(NinaColor.accent)
             }
-            Button("Plan the Week Like Last Week", systemImage: "calendar") {
+            Button {
                 app.planLikeLastWeek(Array(days.dropFirst()))
+            } label: {
+                Label("Plan the Week Like Last Week", systemImage: "calendar")
+                    .foregroundStyle(NinaColor.accent)
             }
         } header: {
             Text("Plan quickly")
@@ -204,19 +173,59 @@ private struct PlanWeekView: View {
         }
         app.copy(todays, to: today.adding(days: 1), status: .planned)
     }
+
+    // MARK: Routines
+
+    private var routinesSection: some View {
+        Section {
+            ForEach(rules) { rule in
+                routineRow(rule)
+            }
+            Button {
+                app.sheet = .planRule(nil, recipe: nil)
+            } label: {
+                Label("New Routine", systemImage: "plus.circle")
+                    .foregroundStyle(NinaColor.accent)
+            }
+        } header: {
+            Text("Routines")
+                .info(PlanInfo.routines.title, PlanInfo.routines.text)
+        } footer: {
+            Text("A routine plans a saved meal on chosen weekdays, e.g. your usual breakfast Mon–Fri at 7:30.")
+        }
+    }
+
+    private func routineRow(_ rule: PlanRule) -> some View {
+        RoutineRow(rule: rule, today: today)
+            .contentShape(.rect)
+            .onTapGesture { app.sheet = .planRule(rule, recipe: nil) }
+            .contextMenu {
+                Button("Edit…", systemImage: "pencil") { app.sheet = .planRule(rule, recipe: nil) }
+                Button("Delete", systemImage: "trash", role: .destructive) { app.trash(rule) }
+            }
+            .swipeActions {
+                Button("Delete", systemImage: "trash", role: .destructive) { app.trash(rule) }
+            }
+    }
 }
 
 /// The ⓘ texts of the Plan tab: planned food and day types, routines, planning quickly.
 private enum PlanInfo {
     /// "Next 7 days".
     static func days(hasDayTypes: Bool) -> (title: String, text: String) {
-        let planned = "Planned food shows dimmed in your diary and only counts once you mark it eaten."
+        #if os(macOS)
+        let open = "Click a day to open it."
+        let types = " The button on the right is the day's type, with its own calories – click it to change it; filled means you picked it by hand."
+        #else
+        let open = "Tap a day to open it."
+        let types = " The button on the right is the day's type, with its own calories – tap it to change it; filled means you picked it by hand."
+        #endif
+        let planned = "Each day shows what's planned against its goal, or the goal when nothing is planned yet. Planned food "
+            + "counts once you mark it eaten – or answer the reminder."
         guard hasDayTypes else {
-            return ("Planned food", planned + " To plan a food, open the day and switch on Plan for later as you log it.")
+            return ("Planned food", "\(planned) \(open) To plan a food, switch on Plan for later as you log it.")
         }
-        return ("Planned food and day types",
-                planned + " The symbol on the right is the day's type, with its own calories – tinted means you picked it by "
-                    + "hand.")
+        return ("Planned food and day types", "\(planned) \(open)" + types)
     }
 
     static let routines: (title: String, text: String) = (
@@ -237,32 +246,32 @@ private struct PlanMyPlanRow: View {
     let detail: String
 
     var body: some View {
-        HStack(spacing: 14) {
-            Image(systemName: "calendar.badge.checkmark")
-                .font(.title2)
-                .foregroundStyle(Brand.accent)
-                .frame(width: 34)
-            VStack(alignment: .leading, spacing: 2) {
+        HStack(spacing: NinaSpace.m) {
+            NinaIconTile("calendar.badge.checkmark", hue: .body, size: 36)
+            VStack(alignment: .leading, spacing: NinaSpace.xxs) {
                 Text("My Plan")
-                    .font(.headline)
+                    .font(NinaFont.cardTitle)
                     .foregroundStyle(.primary)
                 Text(detail)
-                    .font(.subheadline)
+                    .font(NinaFont.rowDetail)
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer(minLength: 8)
+            Spacer(minLength: NinaSpace.s)
             Image(systemName: "chevron.right")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, NinaSpace.xs)
         .contentShape(.rect)
     }
 }
 
-/// A Plan day's type as its emoji (or first letter) in a small circle: filled when picked by hand,
-/// plain when it comes from the schedule. A tap opens the week strip's day-type menu (every type
-/// with the day's kcal, "Back to Schedule"); picking one shows a toast with Undo.
+/// A Plan day's type (§5.4 `DayTypeChip` without the name): its emoji (or first letter) in a
+/// round button – filled when picked by hand, outlined when it comes from the schedule. A tap
+/// opens the week strip's day-type menu (every type with the day's kcal, "Back to Schedule");
+/// picking one shows a toast with Undo.
 private struct PlanDayTypeButton: View {
     let chip: CoachBoard.Chip
     let day: DayKey
@@ -301,98 +310,214 @@ private struct PlanDayTypeButton: View {
     private var face: some View {
         Text(mark)
             .font(chip.emoji.isEmpty ? Font.subheadline.weight(.semibold) : Font.title3)
-            .foregroundStyle(Brand.accent)
+            .foregroundStyle(chip.isManual ? Color.white : NinaColor.accentInk)
             .frame(width: 36, height: 36)
-            .background(circleFill, in: .circle)
-            .overlay {
-                Circle().strokeBorder(Brand.accent.opacity(chip.isManual ? 0.9 : 0), lineWidth: 1.5)
-            }
-            .frame(width: 44, height: 44)
+            .background { background }
+            .frame(width: NinaSpace.hitTarget, height: NinaSpace.hitTarget)
             .contentShape(.circle)
     }
 
-    /// Accent-tinted when picked by hand, a quiet grey from the schedule.
-    private var circleFill: Color {
-        chip.isManual ? Brand.accent.opacity(0.18) : Color.secondary.opacity(0.1)
+    /// Filled (the action fill) when picked by hand, the accent tint with a ring from the schedule
+    /// – the same two looks as the day-type chip on Today.
+    @ViewBuilder
+    private var background: some View {
+        if chip.isManual {
+            Circle().fill(NinaColor.actionFill)
+        } else {
+            Circle()
+                .fill(NinaColor.accent.opacity(0.12))
+                .overlay { Circle().strokeBorder(NinaColor.accent.opacity(0.6), lineWidth: 1) }
+        }
     }
 }
 
-private struct DayPlanRow: View {
+/// One day of the week board: the date (weekday letter over the number, today in the accent),
+/// "Today" / "Tomorrow" / "Thu, 3 Dec", then what's planned – the foods' emoji, "577 of 2,400
+/// kcal" and a thin bar – or, with nothing planned, the day's target ("Gym day · 2,450 kcal").
+private struct PlanBoardDayRow: View {
     let day: DayKey
     let today: DayKey
     let entries: [LogEntry]
-    @Environment(AppModel.self) private var app
+    let chip: CoachBoard.Chip?
+    /// The day's kcal target.
+    let target: Double
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var plannedEnergy: Double { entries.map(\.energy).reduce(0, +) }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .center, spacing: NinaSpace.m) {
             dateColumn
-            VStack(alignment: .leading, spacing: 4) {
-                Text(Fmt.dayTitle(day, today: today)).font(.subheadline.weight(.semibold))
+            VStack(alignment: .leading, spacing: NinaSpace.xs) {
+                Text(Fmt.dayTitle(day, today: today))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
                 if entries.isEmpty {
-                    Text("Nothing planned").font(.caption).foregroundStyle(.secondary)
+                    targetLine
                 } else {
-                    ForEach(slots) { slot in
-                        mealLine(slot)
-                    }
+                    plannedSummary
                 }
             }
-            Spacer()
-            if !entries.isEmpty {
-                Text(Fmt.energy(entries.map(\.energy).reduce(0, +)))
-                    .font(.subheadline.monospacedDigit())
-                    .foregroundStyle(.secondary)
-            }
+            Spacer(minLength: 0)
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, NinaSpace.xs)
         .contentShape(.rect)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spokenText)
+        .accessibilityHint("Opens the day")
     }
 
     private var dateColumn: some View {
         VStack(spacing: 0) {
-            Text(Fmt.weekdayLetter(day)).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-            Text("\(day.day)").font(.title3.weight(.semibold).monospacedDigit())
-                .foregroundStyle(day == today ? Brand.accent : .primary)
+            Text(Fmt.weekdayLetter(day))
+                .font(NinaFont.micro)
+                .foregroundStyle(day == today ? NinaColor.accent : Color.secondary)
+            Text("\(day.day)")
+                .font(NinaFont.metricM)
+                .foregroundStyle(day == today ? NinaColor.accent : Color.primary)
         }
-        .frame(width: 36)
+        .frame(minWidth: 36)
     }
 
-    /// The meals with something planned, in the order the day runs (from "Day starts at").
-    private var slots: [MealSlot] {
-        let start = app.settings.dayStartHour
-        let used = Set(entries.map(\.meal))
-        return app.settings.meals.filter { used.contains($0.id) }.sorted { a, b in
-            ClockTime.diaryMinutes(a.minutes, dayStartHour: start) < ClockTime.diaryMinutes(b.minutes, dayStartHour: start)
-        }
-    }
-
-    /// "🍳 Oat porridge · Blueberries" – names with commas stay readable.
-    private func mealLine(_ slot: MealSlot) -> some View {
-        let names = entries.filter { $0.meal == slot.id }.map(\.displayName).joined(separator: " · ")
-        return Text("\(slot.emoji) \(names)")
-            .font(.caption)
+    /// "Gym day · 2,450 kcal", or "2,400 kcal goal" without plan day types.
+    private var targetLine: some View {
+        Text(targetText)
+            .font(NinaFont.rowDetail)
             .foregroundStyle(.secondary)
-            .lineLimit(1)
+            .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+    }
+
+    private var targetText: String {
+        guard target > 0 else { return "Nothing planned" }
+        if let chip { return "\(chip.title) · \(Fmt.energy(target))" }
+        return "\(Fmt.energy(target)) goal"
+    }
+
+    /// The foods' emoji, "577 of 2,400 kcal" and a thin bar of the planned share.
+    private var plannedSummary: some View {
+        VStack(alignment: .leading, spacing: NinaSpace.xs + 2) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: NinaSpace.s) {
+                    PlanEmojiStack(emojis: emojis)
+                    plannedText
+                }
+                VStack(alignment: .leading, spacing: NinaSpace.xs) {
+                    PlanEmojiStack(emojis: emojis)
+                    plannedText
+                }
+            }
+            if target > 0 {
+                MeterBar(fraction: plannedEnergy / target, fill: NinaColor.accent, height: 4)
+                    .frame(maxWidth: 220)
+            }
+        }
+    }
+
+    private var plannedText: some View {
+        let amount = Fmt.energy(plannedEnergy, showUnit: false)
+        let text = target > 0 ? "\(amount) of \(Fmt.energy(target))" : Fmt.energy(plannedEnergy)
+        // Two lines rather than "577 of 2,450 k…" at the large text sizes.
+        return Text(text)
+            .font(NinaFont.metricXS)
+            .foregroundStyle(.secondary)
+            .lineLimit(2)
+    }
+
+    /// The planned foods' emoji in the order the day runs, each once, at most four.
+    private var emojis: [String] {
+        var seen = Set<String>()
+        var result: [String] = []
+        for entry in entries {
+            let emoji = entry.foodEmoji
+            if seen.insert(emoji).inserted { result.append(emoji) }
+            if result.count == 4 { break }
+        }
+        return result
+    }
+
+    /// "Tomorrow, gym day. Planned: Oat porridge, Blueberries, 577 of 2,400 kilocalories."
+    private var spokenText: String {
+        var parts: [String] = [Fmt.dayTitle(day, today: today)]
+        if let chip { parts.append(chip.title) }
+        if entries.isEmpty {
+            parts.append(target > 0 ? "Nothing planned, goal \(Fmt.energy(target))" : "Nothing planned")
+        } else {
+            let names = entries.map(\.displayName).joined(separator: ", ")
+            let energy = Fmt.energy(plannedEnergy, showUnit: false)
+            parts.append("Planned: \(names), \(energy) of \(Fmt.energy(target))")
+        }
+        return parts.joined(separator: ". ")
     }
 }
 
+/// Up to four emoji in small overlapping circles.
+private struct PlanEmojiStack: View {
+    let emojis: [String]
+
+    var body: some View {
+        HStack(spacing: -6) {
+            ForEach(Array(emojis.enumerated()), id: \.offset) { (item: (offset: Int, element: String)) in
+                Text(item.element)
+                    .font(.system(size: 13))
+                    .frame(width: 24, height: 24)
+                    .background(NinaColor.inner, in: .circle)
+                    .overlay { Circle().strokeBorder(NinaColor.card, lineWidth: 1.5) }
+                    .zIndex(Double(emojis.count - item.offset))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// A routine: its meal's emoji, the saved meal, "Breakfast · 7:30 · Mon–Fri", when it plans next
+/// ("next: tomorrow") and the switch that pauses it.
 private struct RoutineRow: View {
     let rule: PlanRule
+    let today: DayKey
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: NinaSpace.m) {
             Text(app.settings.meal(rule.meal).emoji)
                 .font(.title3)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(rule.title).foregroundStyle(rule.isActive ? .primary : .secondary)
-                Text("\(app.settings.meal(rule.meal).name) · \(Fmt.clock(rule.minutes)) · \(rule.days.summary)")
-                    .font(.caption)
+                .frame(width: 36, height: 36)
+                .background(NinaColor.inner, in: .rect(cornerRadius: NinaRadius.badge(36), style: .continuous))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: NinaSpace.xxs) {
+                Text(rule.title)
+                    .foregroundStyle(rule.isActive ? Color.primary : Color.secondary)
+                Text(detail)
+                    .font(NinaFont.rowDetail)
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer()
+            Spacer(minLength: NinaSpace.s)
             Toggle("Active", isOn: Binding(get: { rule.isActive }, set: { app.setActive(rule, $0) }))
                 .labelsHidden()
+                .tint(NinaColor.actionFill)
+                .accessibilityLabel("\(rule.title) active")
         }
+    }
+
+    /// "Breakfast · 7:30 · Mon–Fri · next: tomorrow" ("paused" while off).
+    private var detail: String {
+        let base = "\(app.settings.meal(rule.meal).name) · \(Fmt.clock(rule.minutes)) · \(rule.days.summary)"
+        guard rule.isActive else { return base + " · paused" }
+        guard let next = nextDay else { return base }
+        return base + " · next: " + nextText(next)
+    }
+
+    /// The next day (from today, within a week) on the routine's weekdays.
+    private var nextDay: DayKey? {
+        let days = rule.days
+        return (0..<7).map { today.adding(days: $0) }.first { days.contains($0) }
+    }
+
+    /// "today", "tomorrow" or "Thu, 3 Dec".
+    private func nextText(_ day: DayKey) -> String {
+        let distance = today.days(to: day)
+        return distance <= 1 ? Fmt.dayTitle(day, today: today).lowercased() : Fmt.dayTitle(day, today: today)
     }
 }
 
@@ -448,13 +573,15 @@ struct PlanRuleEditor: View {
                                 weekdays.toggle(weekday)
                             } label: {
                                 Text(String(Weekdays.shortNames[weekday - 1].prefix(2)))
-                                    .font(.caption.weight(.semibold))
-                                    .frame(maxWidth: .infinity, minHeight: 30)
+                                    .font(.footnote.weight(.semibold))
+                                    .frame(maxWidth: .infinity, minHeight: 36)
                                     .foregroundStyle(weekdays.days.contains(weekday) ? Color.white : .primary)
-                                    .background(weekdays.days.contains(weekday) ? AnyShapeStyle(Brand.accent) : AnyShapeStyle(Color.secondary.opacity(0.12)),
-                                                in: .rect(cornerRadius: 8, style: .continuous))
+                                    .background(weekdays.days.contains(weekday) ? AnyShapeStyle(NinaColor.actionFill) : AnyShapeStyle(Color.secondary.opacity(0.12)),
+                                                in: .rect(cornerRadius: NinaRadius.tile, style: .continuous))
                             }
                             .buttonStyle(.plain)
+                            .accessibilityLabel(Weekdays.shortNames[weekday - 1])
+                            .accessibilityAddTraits(weekdays.days.contains(weekday) ? .isSelected : [])
                         }
                     }
                     Toggle("Remind me to confirm", isOn: $notify)

@@ -3,8 +3,10 @@ import SwiftData
 import BinisoftKit
 import NinaCore
 
-/// How much of a food: amount with its unit, live nutrition against the day, meal and
-/// "plan for later". The Add button floats on Liquid Glass.
+/// How much of a food (round 6): the food on top, the amount as the page's task (big digits, − and
+/// +, unit and quick chips), what it does to your day ("leaves 540 kcal", the macros after it), the
+/// nutrition facts, the meal and "plan for later" in one line, and "Add · 248 kcal" in the action
+/// bar (a footer with Return on the Mac).
 struct PortionView: View {
     let record: FoodRecord
     let mode: FoodPickMode
@@ -19,6 +21,9 @@ struct PortionView: View {
     /// Set once the person picks a time: then a meal change no longer moves it to the meal's time.
     @State private var timeEdited = false
     @State private var showsLabel = false
+    /// The day as it stands before this food (eaten so far, targets, the activity bonus) – read
+    /// once and again when the diary changes, not on every keystroke.
+    @State private var dayProgress: DayProgress?
 
     init(record: FoodRecord, mode: FoodPickMode, day: DayKey, meal: Binding<String>, onAdded: @escaping (Int) -> Void) {
         self.record = record
@@ -36,85 +41,88 @@ struct PortionView: View {
     }
     private var isSavedMeal: Bool { recipe?.recipeKind == .meal }
     private var isFavorite: Bool { record.isFavorite || app.library.record(record.ref)?.isFavorite == true }
+    /// What this adds: the amount, or a saved meal as a whole.
+    private var added: NutrientValues { isSavedMeal ? record.nutrients : values }
 
     var body: some View {
         Form {
-            Section {
-                HStack(spacing: 14) {
-                    CategoryBadge(category: record.category, emoji: record.emoji, size: 54)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(record.displayName(app.language))
-                            .font(.title3.weight(.semibold))
-                        if let other = record.secondaryName(app.language) {
-                            Text(other).font(.subheadline).foregroundStyle(.secondary)
-                        }
-                        if !record.brand.isEmpty {
-                            Text(record.brand).font(.caption).foregroundStyle(.secondary)
-                        }
-                        HighlightBadges(highlights: record.highlights)
-                    }
-                    Spacer()
-                    favoriteButton
-                }
-            }
-
+            heroSection
             if let recipe, isSavedMeal {
                 savedMealSection(recipe)
             } else {
                 Section {
-                    AmountPicker(record: record, language: app.language, amount: $amount)
+                    AmountEntry(record: record, language: app.language, amount: $amount)
+                        .padding(.vertical, NinaSpace.xs)
                 } header: {
                     Text("Amount")
                         .info(LogInfo.amount.title, LogInfo.amount.text)
                 }
             }
-
+            impactSection
             Section {
-                NutritionPreview(values: isSavedMeal ? record.nutrients : values, targets: app.settings.targets(for: day))
                 DisclosureGroup("Nutrition facts", isExpanded: $showsLabel) {
                     NutritionLabel(record: record, amount: isSavedMeal ? nil : amount)
                 }
             }
-
             if mode.isLogging {
-                Section {
-                    Picker("Meal", selection: $meal) {
-                        ForEach(app.settings.meals) { slot in
-                            Text("\(slot.emoji) \(slot.name)").tag(slot.id)
-                        }
-                    }
-                    Toggle("Plan for later", isOn: $planLater)
-                    if planLater {
-                        DatePicker("At", selection: timeBinding, displayedComponents: .hourAndMinute)
-                    }
-                } footer: {
-                    Text(planLater ? plannedFooter : "Logged to \(Fmt.dayTitle(day, today: app.today).lowercased()).")
-                }
+                mealSection
             }
         }
         .formStyle(.grouped)
         .navigationTitle(isSavedMeal ? "Saved Meal" : "Amount")
         .inlineNavigationTitle()
-        .safeAreaInset(edge: .bottom) {
-            Button(action: add) {
-                Label(addTitle, systemImage: "plus")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
+        #if !os(macOS)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                favoriteButton
             }
-            .primaryActionStyle()
-            .controlSize(.large)
-            .padding(.horizontal)
-            .padding(.bottom, 8)
-            .keyboardShortcut(.defaultAction)
         }
+        #endif
+        .sheetActionBar(primary: SheetAction(addTitle, symbol: "plus", isDefault: true, action: add))
         .onAppear {
             amount = record.initialAmount(language: app.language)
             if !timeEdited { moveTimeToMeal() }
+            loadDayProgress()
         }
         .onChange(of: meal) { _, _ in
             if !timeEdited { moveTimeToMeal() }
         }
+        .onChange(of: app.dataVersion) { _, _ in loadDayProgress() }
+    }
+
+    // MARK: Food
+
+    /// Badge, name, the other language's name and brand, highlights – in the content, not a card.
+    /// The Mac has the star here (iPhone: in the toolbar).
+    private var heroSection: some View {
+        Section {
+            VStack(spacing: NinaSpace.s) {
+                SheetHero(record.displayName(app.language), subtitle: heroSubtitle) {
+                    FoodBadge(record: record, size: 54, symbol: recipe?.symbol)
+                }
+                if !record.highlights.isEmpty {
+                    HighlightBadges(highlights: record.highlights)
+                }
+                #if os(macOS)
+                Button {
+                    app.toggleFavorite(record)
+                } label: {
+                    Label(isFavorite ? "Remove from Favorites" : "Add to Favorites", systemImage: isFavorite ? "star.slash" : "star")
+                }
+                .ninaLink()
+                #endif
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .listRowBackground(Color.clear)
+        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+    }
+
+    private var heroSubtitle: String? {
+        var parts: [String] = []
+        if let other = record.secondaryName(app.language) { parts.append(other) }
+        if !record.brand.isEmpty { parts.append(record.brand) }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     /// The star: VoiceOver hears whether the food is a favorite ("Favorite, selected").
@@ -124,10 +132,8 @@ struct PortionView: View {
             app.toggleFavorite(record)
         } label: {
             Image(systemName: isOn ? "star.fill" : "star")
-                .font(.title3)
                 .foregroundStyle(.yellow)
         }
-        .buttonStyle(.borderless)
         .accessibilityLabel("Favorite")
         .accessibilityAddTraits(isOn ? .isSelected : [])
         .accessibilityHint(isOn ? "Removes it from your favorites" : "Adds it to your favorites")
@@ -137,12 +143,11 @@ struct PortionView: View {
     private func savedMealSection(_ recipe: Recipe) -> some View {
         Section {
             ForEach(recipe.sortedItems) { item in
-                HStack {
-                    Text(item.name)
-                    Spacer()
-                    Text(Fmt.amount(item.amount)).foregroundStyle(.secondary)
-                    Text(Fmt.energy(item.values.energy)).monospacedDigit()
+                NinaFoodRow(item.name, detail: Fmt.amount(item.amount), value: Fmt.energy(item.values.energy, showUnit: false)) {
+                    CategoryBadge(category: item.foodCategory, emoji: FoodEmoji.emoji(for: [item.name], category: item.foodCategory), size: 32)
+                        .accessibilityHidden(true)
                 }
+                .accessibilityElement(children: .combine)
             }
             if mode.isLogging {
                 Button("Adjust & Log…", systemImage: "slider.horizontal.3") {
@@ -152,6 +157,81 @@ struct PortionView: View {
         } header: {
             Text("In this meal")
         }
+    }
+
+    // MARK: What it does to your day
+
+    @ViewBuilder
+    private var impactSection: some View {
+        if mode.isLogging, let progress = dayProgress {
+            Section {
+                PortionImpact(added: added, progress: progress)
+            } header: {
+                Text("What it does to your day")
+            }
+        } else {
+            Section {
+                NutritionPreview(values: added, targets: app.settings.targets(for: day))
+            }
+        }
+    }
+
+    /// Eaten so far on the entry's day (Today's own sum: eaten entries, the day's targets and, on
+    /// today, the Apple Health activity bonus – read live, never stored).
+    private func loadDayProgress() {
+        guard mode.isLogging else { return }
+        let settings = app.settings
+        let totals = DayTotals(day: day, entries: app.store.entries(on: day).map(\.facts))
+        let bonus: Double = day == app.today ? app.health.activeEnergyToday * settings.activityBonusShare : 0
+        dayProgress = DayProgress(totals: totals, targets: settings.targets(for: day), activityBonus: bonus)
+    }
+
+    // MARK: Meal and time
+
+    /// "To 🍝 Dinner · now ⌄": a menu with the meals and Plan for Later; a planned food gets its time
+    /// under it.
+    private var mealSection: some View {
+        Section {
+            Menu {
+                Picker("Meal", selection: $meal) {
+                    ForEach(app.settings.meals) { slot in
+                        Text("\(slot.emoji) \(slot.name)").tag(slot.id)
+                    }
+                }
+                Divider()
+                Toggle("Plan for Later", isOn: $planLater)
+            } label: {
+                HStack(spacing: NinaSpace.s) {
+                    Text(mealLine)
+                        .foregroundStyle(Color.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: NinaSpace.s)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                }
+                .contentShape(.rect)
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .accessibilityLabel(mealLine)
+            .accessibilityHint("Choose the meal, or plan it for later")
+            if planLater {
+                DatePicker("At", selection: timeBinding, displayedComponents: .hourAndMinute)
+            }
+        } footer: {
+            Text(planLater ? plannedFooter : "Logged to \(Fmt.dayTitle(day, today: app.today).lowercased()).")
+        }
+    }
+
+    /// "To 🍝 Dinner · now", "To 🍝 Dinner · Yesterday", "To 🍝 Dinner · planned".
+    private var mealLine: String {
+        let slot = app.settings.meal(meal)
+        let target = "To \(slot.emoji) \(slot.name)"
+        if planLater { return "\(target) · planned" }
+        return day == app.today ? "\(target) · now" : "\(target) · \(Fmt.dayTitle(day, today: app.today))"
     }
 
     private var timeBinding: Binding<Date> {
@@ -181,8 +261,10 @@ struct PortionView: View {
         minutes < app.settings.dayStartHour * 60 ? minutes + 1440 : minutes
     }
 
+    // MARK: Add
+
     private var addTitle: String {
-        let energy = Fmt.energy(isSavedMeal ? record.nutrients.energy : values.energy)
+        let energy = Fmt.energy(added.energy)
         switch mode {
         case .log: return planLater ? "Plan · \(energy)" : "Add · \(energy)"
         case .pick: return "Add to Meal · \(energy)"
@@ -210,75 +292,235 @@ struct PortionView: View {
     }
 }
 
-/// EU-style nutrition table per 100 g/ml and per portion.
+/// "What it does to your day" (MacroFactor's impact idea): the food's kcal and its share of the
+/// day, the macros after it with the part it adds drawn brighter, and what is left after it.
+private struct PortionImpact: View {
+    let added: NutrientValues
+    let progress: DayProgress
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var budget: Double { progress.energyBudget }
+    private var leftAfter: Double { progress.energyRemaining - added.energy }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: NinaSpace.m) {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: NinaSpace.s) {
+                    energy
+                    Spacer(minLength: NinaSpace.s)
+                    share
+                }
+                VStack(alignment: .leading, spacing: NinaSpace.xs) {
+                    energy
+                    share
+                }
+            }
+            MacroMeters(meters)
+            afterLine
+        }
+        .padding(.vertical, NinaSpace.xs)
+        .animation(NinaMotion.pick(NinaMotion.fill, reduceMotion: reduceMotion), value: added.energy)
+    }
+
+    private var energy: some View {
+        MetricText(value: Fmt.energy(added.energy, showUnit: false), unit: "kcal", font: NinaFont.metricL, numericValue: added.energy)
+    }
+
+    @ViewBuilder
+    private var share: some View {
+        if budget > 0 {
+            Text("\(Fmt.percent(added.energy / budget)) of your day")
+                .font(NinaFont.note)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    /// Protein, carbs, fat and fiber after this food; the food's part brighter on each bar.
+    private var meters: [MacroMeter] {
+        let nutrients: [Nutrient] = [.protein, .carbs, .fat, .fiber]
+        return nutrients.map { (nutrient: Nutrient) -> MacroMeter in
+            let before = progress.totals.eaten.value(nutrient)
+            let part = added.value(nutrient)
+            return NutritionPreview.meter(nutrient, value: before + part, target: progress.targets.target(for: nutrient) ?? 0, added: part)
+        }
+    }
+
+    /// "After this: 892 kcal left" / "After this: 120 kcal over" (warm, never red).
+    @ViewBuilder
+    private var afterLine: some View {
+        if budget > 0 {
+            let over = leftAfter < 0
+            let amount = Fmt.energy(abs(leftAfter))
+            HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs + 2) {
+                Image(systemName: over ? NinaTone.outside.symbol : "arrow.turn.down.right")
+                    .foregroundStyle(over ? NinaColor.outsideInk : Color.secondary)
+                    .accessibilityHidden(true)
+                Text("After this: \(amount) \(over ? "over" : "left")")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(over ? NinaColor.outsideInk : Color.primary)
+                    .contentTransition(.numericText(value: leftAfter))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
+/// EU-style nutrition table per 100 g/ml and per portion. When the three columns don't fit (large
+/// text), each nutrient becomes one row with both amounts under its name – nothing is cut.
 struct NutritionLabel: View {
     let record: FoodRecord
     var amount: AmountText?
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// One line of the label.
+    private struct Line: Identifiable {
+        let title: String
+        let per100: String
+        let portion: String?
+        let indent: Bool
+        var id: String { title }
+    }
+
     var body: some View {
+        Group {
+            if typeSize.isAccessibilitySize {
+                stacked
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    table
+                    stacked
+                }
+            }
+        }
+        .padding(.vertical, NinaSpace.xs)
+    }
+
+    private var per100Title: String {
+        record.unit == .serving ? "per serving" : "per 100 \(record.unit.symbol)"
+    }
+
+    private var portionTitle: String? { amount.map { Fmt.amount($0) } }
+
+    /// Energy, fat, carbohydrate, fiber, protein and salt (the EU order).
+    private var mainLines: [Line] {
         let per100 = record.nutrients
         let portion = amount.map { record.nutrients(forAmount: $0.total) }
-        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 6) {
+        var lines: [Line] = [
+            line("Energy", .energy, per100, portion, indent: false),
+            line("Fat", .fat, per100, portion, indent: false),
+            line("of which saturates", .saturatedFat, per100, portion, indent: true),
+            line("Carbohydrate", .carbs, per100, portion, indent: false),
+            line("of which sugars", .sugar, per100, portion, indent: true),
+            line("Fiber", .fiber, per100, portion, indent: false),
+            line("Protein", .protein, per100, portion, indent: false),
+        ]
+        lines.append(Line(title: "Salt", per100: Fmt.salt(fromSodium: per100[.sodium]),
+                          portion: portion.map { Fmt.salt(fromSodium: $0[.sodium]) }, indent: false))
+        return lines
+    }
+
+    /// Minerals, vitamins, cholesterol, caffeine and alcohol the food has values for.
+    private var extraLines: [Line] {
+        let per100 = record.nutrients
+        let portion = amount.map { record.nutrients(forAmount: $0.total) }
+        let extras = (Nutrient.minerals + Nutrient.vitamins + [.cholesterol, .caffeine, .alcohol]).filter { $0 != .sodium && per100[$0] != nil }
+        return extras.map { line($0.title, $0, per100, portion, indent: false) }
+    }
+
+    private func line(_ title: String, _ nutrient: Nutrient, _ per100: NutrientValues, _ portion: NutrientValues?, indent: Bool) -> Line {
+        Line(title: title, per100: text(per100[nutrient], nutrient), portion: portion.map { text($0[nutrient], nutrient) }, indent: indent)
+    }
+
+    private func text(_ value: Double?, _ nutrient: Nutrient) -> String {
+        guard nutrient == .energy else { return Fmt.nutrient(value, nutrient) }
+        guard let value else { return "–" }
+        return "\(Fmt.number(value.rounded())) kcal"
+    }
+
+    // MARK: Three columns
+
+    private var table: some View {
+        Grid(alignment: .leading, horizontalSpacing: NinaSpace.m, verticalSpacing: NinaSpace.xs + 2) {
             GridRow {
                 Text("")
-                Text(record.unit == .serving ? "per serving" : "per 100 \(record.unit.symbol)")
-                    .font(.caption.weight(.semibold))
+                Text(per100Title)
+                    .font(NinaFont.label)
                     .gridColumnAlignment(.trailing)
-                if let amount {
-                    Text(Fmt.amount(amount))
-                        .font(.caption.weight(.semibold))
-                        .lineLimit(1)
+                if let portionTitle {
+                    Text(portionTitle)
+                        .font(NinaFont.label)
                         .gridColumnAlignment(.trailing)
                 }
             }
             Divider().gridCellUnsizedAxes(.horizontal)
-            row("Energy", per100[.energy], portion?[.energy], .energy, indent: false)
-            row("Fat", per100[.fat], portion?[.fat], .fat, indent: false)
-            row("of which saturates", per100[.saturatedFat], portion?[.saturatedFat], .saturatedFat, indent: true)
-            row("Carbohydrate", per100[.carbs], portion?[.carbs], .carbs, indent: false)
-            row("of which sugars", per100[.sugar], portion?[.sugar], .sugar, indent: true)
-            row("Fiber", per100[.fiber], portion?[.fiber], .fiber, indent: false)
-            row("Protein", per100[.protein], portion?[.protein], .protein, indent: false)
-            GridRow {
-                Text("Salt")
-                Text(Fmt.salt(fromSodium: per100[.sodium])).monospacedDigit()
-                if amount != nil {
-                    Text(Fmt.salt(fromSodium: portion?[.sodium])).monospacedDigit()
-                }
+            ForEach(mainLines) { (item: Line) in
+                tableRow(item)
             }
-            let extras = (Nutrient.minerals + Nutrient.vitamins + [.cholesterol, .caffeine, .alcohol]).filter { $0 != .sodium && per100[$0] != nil }
+            let extras = extraLines
             if !extras.isEmpty {
                 Divider().gridCellUnsizedAxes(.horizontal)
-                ForEach(extras, id: \.self) { nutrient in
-                    row(nutrient.title, per100[nutrient], portion?[nutrient], nutrient, indent: false)
+                ForEach(extras) { (item: Line) in
+                    tableRow(item)
                 }
             }
         }
         .font(.subheadline)
-        .padding(.vertical, 4)
-        // A table of three columns: beyond this size its numbers no longer fit side by side.
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .lineLimit(1)
     }
 
-    private func row(_ title: String, _ value: Double?, _ portion: Double?, _ nutrient: Nutrient, indent: Bool) -> some View {
+    private func tableRow(_ item: Line) -> some View {
         GridRow {
-            Text(title)
-                .foregroundStyle(indent ? .secondary : .primary)
-                .padding(.leading, indent ? 12 : 0)
-            Text(nutrient == .energy ? energyText(value) : Fmt.nutrient(value, nutrient)).monospacedDigit()
-            if amount != nil {
-                Text(nutrient == .energy ? energyText(portion) : Fmt.nutrient(portion, nutrient)).monospacedDigit()
+            Text(item.title)
+                .foregroundStyle(item.indent ? .secondary : .primary)
+                .padding(.leading, item.indent ? NinaSpace.m : 0)
+            Text(item.per100).monospacedDigit()
+            if let portion = item.portion {
+                Text(portion).monospacedDigit()
             }
         }
     }
 
-    private func energyText(_ kcal: Double?) -> String {
-        guard let kcal else { return "–" }
-        return "\(Fmt.number(kcal.rounded())) kcal"
+    // MARK: One row per nutrient
+
+    private var stacked: some View {
+        VStack(alignment: .leading, spacing: NinaSpace.m) {
+            ForEach(mainLines) { (item: Line) in
+                stackedRow(item)
+            }
+            let extras = extraLines
+            if !extras.isEmpty {
+                Divider()
+                ForEach(extras) { (item: Line) in
+                    stackedRow(item)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func stackedRow(_ item: Line) -> some View {
+        VStack(alignment: .leading, spacing: NinaSpace.xxs) {
+            Text(item.title)
+                .font(.subheadline.weight(item.indent ? .regular : .semibold))
+                .foregroundStyle(item.indent ? .secondary : .primary)
+            Text("\(item.per100) \(per100Title)")
+                .font(.subheadline.monospacedDigit())
+            if let portion = item.portion, let portionTitle {
+                Text("\(portion) in \(portionTitle)")
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.leading, item.indent ? NinaSpace.m : 0)
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
     }
 }
 
-/// Just a number (and optionally macros) when there's no time to find the food.
+/// Just a number (and optionally macros) when there's no time to find the food: the kcal as the
+/// one big number, then a name, the macros and the meal; "Add · 350 kcal" in the action bar.
 struct QuickCaloriesView: View {
     let day: DayKey
     let meal: String?
@@ -291,7 +533,6 @@ struct QuickCaloriesView: View {
     @State private var carbs = ""
     @State private var fat = ""
     @State private var chosenMeal = ""
-    @FocusState private var energyFocused: Bool
 
     /// Only a positive energy can be added (a minus would lower the day's total).
     private var kilocalories: Double? {
@@ -300,58 +541,54 @@ struct QuickCaloriesView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    TextField("What was it? (optional)", text: $name)
-                    HStack {
-                        TextField("Energy", text: $energy)
-                            .font(.title2.weight(.semibold).monospacedDigit())
-                            .focused($energyFocused)
-                            #if os(iOS)
-                            .keyboardType(.decimalPad)
-                            #endif
-                        Text("kcal").foregroundStyle(.secondary)
-                    }
+        SheetScaffold(title: "Quick Calories", primary: addAction, minWidth: 420, minHeight: 460) {
+            form
+        }
+    }
+
+    private var form: some View {
+        Form {
+            Section {
+                BigNumberEntry(text: $energy, unit: "kcal", label: "Energy in kilocalories", step: 50, stepText: "50") { delta in
+                    energy = NumberEntryText.stepped(energy, by: delta, fallback: 0, range: 0...20_000, decimals: 0)
                 }
-                Section("Macros (optional)") {
-                    field("Protein", $protein)
-                    field("Carbs", $carbs)
-                    field("Fat", $fat)
-                }
-                Section {
-                    Picker("Meal", selection: $chosenMeal) {
-                        ForEach(app.settings.meals) { slot in Text("\(slot.emoji) \(slot.name)").tag(slot.id) }
-                    }
-                }
+                .padding(.vertical, NinaSpace.xs)
+                TextField("What was it? (optional)", text: $name)
             }
-            .formStyle(.grouped)
-            #if os(iOS)
-            .scrollDismissesKeyboard(.interactively)
-            #endif
-            .navigationTitle("Quick Calories")
-            .inlineNavigationTitle()
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Add") {
-                        guard let kcal = kilocalories else { return }
-                        var values = NutrientValues([.energy: kcal])
-                        values[.protein] = max(0, NumberText.parse(protein) ?? 0)
-                        values[.carbs] = max(0, NumberText.parse(carbs) ?? 0)
-                        values[.fat] = max(0, NumberText.parse(fat) ?? 0)
-                        app.logQuick(name: name, nutrients: values, day: day, meal: chosenMeal)
-                        dismiss()
-                    }
-                    .disabled(kilocalories == nil)
-                }
+            Section("Macros (optional)") {
+                field("Protein", $protein)
+                field("Carbs", $carbs)
+                field("Fat", $fat)
             }
-            .onAppear {
-                chosenMeal = meal ?? app.suggestedMeal().id
-                energyFocused = true
+            Section {
+                Picker("Meal", selection: $chosenMeal) {
+                    ForEach(app.settings.meals) { slot in Text("\(slot.emoji) \(slot.name)").tag(slot.id) }
+                }
             }
         }
-        .sheetFrame(minWidth: 420, minHeight: 460)
+        .formStyle(.grouped)
+        #if os(iOS)
+        .scrollDismissesKeyboard(.interactively)
+        #endif
+        .onAppear {
+            chosenMeal = meal ?? app.suggestedMeal().id
+        }
+    }
+
+    /// "Add · 350 kcal" once there is a number.
+    private var addAction: SheetAction {
+        let title = kilocalories.map { "Add · \(Fmt.energy($0))" } ?? "Add"
+        return SheetAction(title, symbol: "plus", isDisabled: kilocalories == nil, isDefault: true, action: add)
+    }
+
+    private func add() {
+        guard let kcal = kilocalories else { return }
+        var values = NutrientValues([.energy: kcal])
+        values[.protein] = max(0, NumberText.parse(protein) ?? 0)
+        values[.carbs] = max(0, NumberText.parse(carbs) ?? 0)
+        values[.fat] = max(0, NumberText.parse(fat) ?? 0)
+        app.logQuick(name: name, nutrients: values, day: day, meal: chosenMeal)
+        dismiss()
     }
 
     private func field(_ title: String, _ text: Binding<String>) -> some View {

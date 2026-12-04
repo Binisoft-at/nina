@@ -96,26 +96,32 @@ final class TodayCoachSyncImports {
     }
 }
 
-/// The card's place in Today's list: a section when there is something to show, else nothing.
+/// The card's place in Today: a section of the list (one column) or the card itself (the day
+/// column on a wide window) when there is something to show, else nothing.
 struct TodayCoachSyncSection: View {
     /// Today's missing change (`TodayCoachState.missingChange`); nil shows nothing.
     let change: CheckInEngine.MissingChange?
+    /// In Today's list (a section) or in the day column (just the card).
+    let inList: Bool
 
     @AppStorage(TodayCoachSync.dismissedKey) private var dismissed = ""
 
-    init(change: CheckInEngine.MissingChange?) {
+    init(change: CheckInEngine.MissingChange?, inList: Bool = true) {
         self.change = change
+        self.inList = inList
     }
 
     var body: some View {
         if let change, !TodayCoachSync.isDismissed(change, in: dismissed) {
-            Section {
+            if inList {
+                Section {
+                    TodayCoachSyncCard(change: change, dismissed: $dismissed)
+                        .ninaListCard()
+                }
+                .listSectionSeparator(.hidden)
+            } else {
                 TodayCoachSyncCard(change: change, dismissed: $dismissed)
-                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
             }
-            .listSectionSeparator(.hidden)
         }
     }
 }
@@ -134,51 +140,42 @@ struct TodayCoachSyncCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            titleRow
-            Text(TodayCoachSync.message(change))
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            buttons
-                .padding(.top, 2)
+        NinaCard(TodayCoachSync.title(change), symbol: "arrow.triangle.2.circlepath", tint: NinaColor.accent,
+                 info: NinaInfo(TodayCoachSync.infoTitle, TodayCoachSync.infoText)) {
+            VStack(alignment: .leading, spacing: NinaSpace.m) {
+                Text(TodayCoachSync.message(change))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                buttons
+                    .padding(.top, NinaSpace.xxs)
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card(padding: 16, cornerRadius: 22)
         .accessibilityElement(children: .contain)
-    }
-
-    private var titleRow: some View {
-        Label {
-            Text(TodayCoachSync.title(change))
-                .font(.headline)
-        } icon: {
-            Image(systemName: "arrow.triangle.2.circlepath")
-                .foregroundStyle(Brand.accent)
-        }
-        .info(TodayCoachSync.infoTitle, TodayCoachSync.infoText)
     }
 
     /// The buttons in one row, or stacked when they don't fit (large text, narrow windows).
     private var buttons: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 10) {
+            HStack(spacing: NinaSpace.s + 2) {
                 applyButton
                 Spacer(minLength: 0)
                 dismissButton
             }
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: NinaSpace.s) {
                 applyButton
                 dismissButton
             }
         }
     }
 
+    /// Filled (content on a card, so not glass), white on the action fill.
     private var applyButton: some View {
         Button("Apply Again") {
             applyAgain()
         }
-        .primaryActionStyle()
+        .buttonStyle(.borderedProminent)
+        .tint(NinaColor.actionFill)
         .lineLimit(1)
         .accessibilityHint("Adds the change to your plan from tomorrow")
     }

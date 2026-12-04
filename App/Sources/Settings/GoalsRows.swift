@@ -2,11 +2,14 @@ import SwiftUI
 import BinisoftKit
 import NinaCore
 
-/// A number to type, with − and + (`NumberStep`): Goals & Plan's body data, targets and target
-/// weight. The value follows every keystroke, so a Save, Done or swipe before Return never loses
-/// what was typed; a number outside the range isn't taken (the value stays what it was until the
-/// field holds a valid one again). Where a value may be unset (`canBeEmpty`), an empty field
-/// means "not set". At large text sizes the field goes under the title.
+/// A number to type in a form row (round 6 `InlineNumberField` look, built on round 5's typed
+/// rows, `NumberStep`): the value trailing in rounded digits (accent) with its unit; while the
+/// field is being typed in, a − / + pair joins it (no system stepper – no ▲▼ on the Mac). The
+/// value follows every keystroke, so a Save, Done or swipe before Return never loses what was
+/// typed; a number outside the range isn't taken (the value stays what it was until the field
+/// holds a valid one again). Where a value may be unset (`canBeEmpty`), an empty field means "not
+/// set". VoiceOver steps it with swipes up and down. At large text sizes the field goes under the
+/// title.
 struct GoalsNumberRow: View {
     let title: String
     @Binding var value: Double?
@@ -45,12 +48,12 @@ struct GoalsNumberRow: View {
             }
     }
 
-    /// The title beside the field (it wraps; the field, unit and stepper keep their size), or
-    /// above it once the text is large.
+    /// The title beside the field (it wraps; the field and unit keep their size), or above it
+    /// once the text is large.
     @ViewBuilder
     private var row: some View {
         if typeSize >= .xxLarge {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: NinaSpace.xs) {
                 titleText
                 HStack {
                     Spacer(minLength: 0)
@@ -58,7 +61,7 @@ struct GoalsNumberRow: View {
                 }
             }
         } else {
-            HStack(spacing: 10) {
+            HStack(spacing: NinaSpace.s) {
                 titleText
                 Spacer(minLength: 0)
                 controls
@@ -68,18 +71,26 @@ struct GoalsNumberRow: View {
 
     private var titleText: some View {
         Text(title)
+            .font(NinaFont.row)
             .fixedSize(horizontal: false, vertical: true)
     }
 
     private var controls: some View {
-        HStack(spacing: 8) {
-            field
-            if !unit.isEmpty {
-                Text(unit)
-                    .foregroundStyle(.secondary)
+        HStack(spacing: NinaSpace.xxs) {
+            if isFocused {
+                NinaStepButton(.decrease, label: "Minus \(stepText) \(unit)") { stepBy(up: false) }
             }
-            Stepper(title, onIncrement: { stepBy(up: true) }, onDecrement: { stepBy(up: false) })
-                .labelsHidden()
+            HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs) {
+                field
+                if !unit.isEmpty {
+                    Text(unit)
+                        .font(NinaFont.unit)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            if isFocused {
+                NinaStepButton(.increase, label: "Plus \(stepText) \(unit)") { stepBy(up: true) }
+            }
         }
         .fixedSize()
     }
@@ -88,14 +99,25 @@ struct GoalsNumberRow: View {
         TextField(title, text: $text, prompt: placeholder.isEmpty ? nil : Text(placeholder))
             .labelsHidden()
             .multilineTextAlignment(.trailing)
-            .monospacedDigit()
+            .font(NinaFont.metricS)
+            .foregroundStyle(isFocused ? Color.primary : NinaColor.accent)
             .focused($isFocused)
             .frame(width: fieldWidth)
             .accessibilityLabel(title)
+            .accessibilityAdjustableAction { (direction: AccessibilityAdjustmentDirection) in
+                switch direction {
+                case .increment: stepBy(up: true)
+                case .decrement: stepBy(up: false)
+                default: break
+                }
+            }
             #if os(iOS)
             .keyboardType(decimals > 0 ? .decimalPad : .numberPad)
             #endif
     }
+
+    /// "0.5", "50" – the step as said on − and +.
+    private var stepText: String { Fmt.number(step, decimals: 2) }
 
     /// The value as the keyboard types it ("72,5" with a decimal comma, "1990" without grouping).
     private func showValue() {
@@ -132,25 +154,44 @@ struct GoalsNumberRow: View {
     }
 }
 
-/// Birth year, height (with Apple Health's height as a hint) and the calculator's weight.
+/// "Born": the birth year as a menu of years (§5.9), "Not set" first.
+struct GoalsYearPicker: View {
+    @Binding var year: Int?
+    var range: ClosedRange<Int> = 1920...2015
+
+    var body: some View {
+        Picker("Born", selection: $year) {
+            Text("Not set").tag(Int?.none)
+            ForEach(years, id: \.self) { (option: Int) in
+                Text(String(option)).tag(Int?.some(option))
+            }
+        }
+        .pickerStyle(.menu)
+    }
+
+    /// The newest first; a stored year outside the range stays choosable.
+    private var years: [Int] {
+        var list = Array(range.reversed())
+        if let year, !range.contains(year) {
+            list.append(year)
+            list.sort(by: >)
+        }
+        return list
+    }
+}
+
+/// Birth year (a menu), height (with Apple Health's height as a hint) and the calculator's weight.
 struct GoalsBodyRows: View {
     @Binding var form: GoalsForm
     @Binding var weight: Double
 
     var body: some View {
-        GoalsNumberRow(title: "Birth year", value: birthYear, step: 1, range: 1920...2015, start: 1990,
-                       placeholder: "Not set", canBeEmpty: true)
+        GoalsYearPicker(year: $form.birthYear)
         GoalsNumberRow(title: "Height", value: $form.heightCm, unit: "cm", step: 1, range: 120...230, decimals: 1,
                        start: 172, placeholder: "Not set", canBeEmpty: true)
         HealthHeightHint(heightCm: form.heightCm ?? 0)
         GoalsNumberRow(title: "Weight", value: weightValue, unit: "kg", step: 0.5, range: 30...250, decimals: 1,
                        start: NinaSettings.fallbackWeightKg)
-    }
-
-    private var birthYear: Binding<Double?> {
-        Binding<Double?>(get: { form.birthYear.map(Double.init) }, set: { (year: Double?) in
-            form.birthYear = year.map { Int($0.rounded()) }
-        })
     }
 
     private var weightValue: Binding<Double?> {
@@ -160,6 +201,100 @@ struct GoalsBodyRows: View {
     }
 }
 
+/// The page's answer first (§6 Goals): "Your goal · 2,400 kcal" with protein, carbs, fat and
+/// fiber as chips in their nutrient colours; the numbers roll when they change.
+struct GoalsResultCard: View {
+    let title: String
+    let detail: String?
+    let targets: DailyTargets
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: NinaSpace.s) {
+            Text(title)
+                .font(NinaFont.label)
+                .foregroundStyle(.secondary)
+            MetricText(value: Fmt.energy(targets.energy, showUnit: false), unit: "kcal", font: NinaFont.metricL,
+                       numericValue: targets.energy)
+            NinaFlow(spacing: NinaSpace.s) {
+                chip(.protein, targets.protein)
+                chip(.carbs, targets.carbs)
+                chip(.fat, targets.fat)
+                if targets.fiber > 0 {
+                    chip(.fiber, targets.fiber)
+                }
+            }
+            if let detail {
+                Text(detail)
+                    .font(NinaFont.note)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.vertical, NinaSpace.xs)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken)
+    }
+
+    /// "● P 125 g"
+    private func chip(_ nutrient: Nutrient, _ grams: Double) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs) {
+            Circle()
+                .fill(NutrientStyle.color(nutrient))
+                .frame(width: 6, height: 6)
+                .alignmentGuide(.firstTextBaseline) { (dimensions: ViewDimensions) -> CGFloat in dimensions[.bottom] + 1 }
+            Text(nutrient.shortTitle)
+                .font(NinaFont.label)
+            Text(Fmt.grams(grams))
+                .font(NinaFont.metricXS)
+                .contentTransition(.numericText(value: grams))
+        }
+        .foregroundStyle(NutrientStyle.ink(nutrient))
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .ninaTinted(NutrientStyle.color(nutrient), in: Capsule())
+    }
+
+    private var spoken: String {
+        var text = "\(title): \(Fmt.energy(targets.energy)), protein \(Fmt.grams(targets.protein)), carbs \(Fmt.grams(targets.carbs)), fat \(Fmt.grams(targets.fat))"
+        if targets.fiber > 0 { text += ", fiber \(Fmt.grams(targets.fiber))" }
+        if let detail { text += ". " + detail }
+        return text
+    }
+}
+
+/// One step of "How it's calculated": its number in a small circle, the title and the result,
+/// and the formula with your numbers in monospaced digits.
+struct GoalsStepRow: View {
+    let number: Int
+    let step: GoalStep
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: NinaSpace.m) {
+            Text("\(number)")
+                .font(NinaFont.metricXS)
+                .foregroundStyle(NinaColor.accentInk)
+                .frame(width: 24, height: 24)
+                .ninaTinted(NinaColor.accent, in: Circle())
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: NinaSpace.xxs) {
+                HStack(alignment: .firstTextBaseline, spacing: NinaSpace.s) {
+                    Text(step.title)
+                        .font(.subheadline.weight(.semibold))
+                    Spacer(minLength: NinaSpace.s)
+                    MetricText(value: Fmt.number(step.value), unit: step.unit, font: NinaFont.metricS,
+                               numericValue: step.value)
+                }
+                Text(step.formula)
+                    .font(NinaFont.note)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Step \(number): \(step.title), \(Fmt.number(step.value)) \(step.unit). \(step.formula)")
+    }
+}
 /// The daily targets: calories, macros, fiber, the limits and water – each typed or stepped.
 struct GoalsTargetRows: View {
     @Binding var targets: DailyTargets
@@ -216,7 +351,7 @@ struct GoalsFocusRows: View {
                     .font(.caption.weight(.bold))
                     .foregroundStyle(.white)
                     .frame(width: 22, height: 22)
-                    .background(Brand.accent, in: .circle)
+                    .background(NinaColor.actionFill, in: .circle)
             }
         }
         .contentShape(.rect)

@@ -5,7 +5,10 @@ import BinisoftKit
 import NinaCore
 
 /// The interactive tour: the real diary on a throwaway practice day, with the coach card on top.
-/// Each step watches the page and ticks itself off once you've done what it describes.
+/// Each step watches the page and ticks itself off once you've done what it describes. The whole
+/// tour runs in chapters (NinaCore `NinaTour.run`): Basics first, with the other chapters on its
+/// welcome step; a chapter picked in Settings (`AppModel.tourChapter`) straight away; "What's new"
+/// as it comes (TourChapters.swift).
 struct TourView: View {
     let steps: [TourStep<NinaTourSnapshot>]
     /// The real app's model: its menu commands are pointed at the practice page meanwhile.
@@ -13,11 +16,12 @@ struct TourView: View {
     let onFinish: () -> Void
 
     @State private var sandbox: AppModel?
+    @State private var run: NinaTourRun?
 
     var body: some View {
         Group {
-            if let sandbox {
-                PracticePage(steps: steps, startAt: host.launch.tourStep, onFinish: onFinish)
+            if let sandbox, let run {
+                PracticePage(run: run, onFinish: onFinish)
                     .environment(sandbox)
                     .modelContainer(sandbox.container)
                     .modifier(AppChrome(app: sandbox))
@@ -27,6 +31,11 @@ struct TourView: View {
         }
         .onAppear {
             guard sandbox == nil else { return }
+            // The chapter Settings asked for counts once.
+            let picked: NinaTourRun = NinaTour.run(requested: steps, chapter: host.tourChapter, startAt: host.launch.tourStep)
+            host.tourChapter = nil
+            run = picked
+            AppLog.info("Tour opened: \(picked.chapterID ?? "what's new"), \(picked.steps.count) steps", category: "tour")
             let model = AppModel(container: Persistence.practiceStore(), mode: .demo, isSandbox: true)
             sandbox = model
             host.tourModel = model
@@ -36,8 +45,7 @@ struct TourView: View {
 }
 
 private struct PracticePage: View {
-    let steps: [TourStep<NinaTourSnapshot>]
-    let startAt: String?
+    let run: NinaTourRun
     let onFinish: () -> Void
 
     @Environment(AppModel.self) private var app
@@ -52,7 +60,7 @@ private struct PracticePage: View {
         NavigationStack {
             // Inside the stack, so the coach sits below the navigation bar and the + stays reachable.
             DayView(day: app.today)
-                .tourCoach(steps: steps, snapshot: snapshot, startAt: startAt, onClose: onFinish)
+                .modifier(NinaTourCoach(start: run, snapshot: snapshot, onClose: onFinish))
         }
     }
 

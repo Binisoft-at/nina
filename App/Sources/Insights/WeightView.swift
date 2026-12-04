@@ -401,7 +401,7 @@ private extension View {
         self
             .swipeActions(edge: .leading) {
                 Button("Restore", systemImage: "arrow.uturn.backward", action: restore)
-                    .tint(Brand.accent)
+                    .tint(NinaColor.accent)
             }
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 Button("Delete Now", systemImage: "trash", role: .destructive, action: deleteNow)

@@ -18,8 +18,8 @@ itself stays in your training app.
 
 - **Coach & Body** – a plan with dated phases (gain, maintain, lose) and a pace range, up to four
   day types with their own targets (calorie cycling), daily checks such as a supplement, protein
-  per meal and a long-term goal. Today shows the day-type chip, one strip with what's due (weigh
-  in, waist, creatine …) and at most one coach card. The weekly check-in looks at your 7-day
+  per meal and a long-term goal. Today shows the day-type chip, what's due (weigh in, waist,
+  creatine …) at the foot of the summary card and at most one coach card. The weekly check-in looks at your 7-day
   average weight, its pace and how well you followed the plan, and offers "Apply from tomorrow"
   with Undo. Phase starts and the review weight ask before anything switches. How to measure and
   how the check-in decides: [docs/BODY.md](docs/BODY.md).
@@ -31,9 +31,10 @@ itself stays in your training app.
 - **Progress photos** – front, side and back, with your last photo shown faintly over the camera so
   you stand the same way, and Compare: two days side by side, faded or with a slider, next to your
   weight and waist. Kept only in Nina's private iCloud, with an optional Face ID lock.
-- **Coach on Apple Watch** – today's day type under the ring (tap to switch), weigh-in and waist
-  with the Digital Crown, daily checks in one tap and how your weight is going, each with Undo –
-  with your iPhone's numbers, Apple Health weigh-ins included.
+- **Coach on Apple Watch** – three pages you scroll with the Digital Crown: Today (the ring, your
+  day type, your priorities), Coach (your checks as big tiles, weigh-in and waist with the Crown,
+  your pace) and Log; each write with Undo – with your iPhone's numbers, Apple Health weigh-ins
+  included.
 - **Body data from Apple Health** – body fat, lean mass and waist from your scale as series of their
   own, your height as a hint, and "Make it a tennis day?" after a matching workout. Read live, never
   stored: [docs/HEALTH.md](docs/HEALTH.md).
@@ -51,7 +52,7 @@ itself stays in your training app.
 - **Explained where it matters** – a small ⓘ next to numbers, cards and settings says in one or two
   sentences what it means and what to do (Today, Body, the check-in, My Plan, import and backup).
 - **Today** – a calorie ring with what's left (swipe it for other days), your priority nutrients,
-  meals with their totals, water in one tap. Planned food shows dimmed; tap ✓ when you've eaten it.
+  meals with their totals, water in one tap. Planned food starts with a dashed circle; tap it when you've eaten it.
 - **Log in seconds** – search ~1,000 foods (USDA data, names in English and German, "Paradeiser",
   "Topfen", "Erdäpfel" welcome) or type `2 eggs, 1 toast and 200 ml milk`, `10 dag Extrawurst`,
   `ein Achtel Rotwein`, `1/4 Wein`, `ein Krügerl` – Nina understands amounts and units and logs
@@ -69,7 +70,9 @@ itself stays in your training app.
   Built-in Values takes it back).
 - **Plan** – routines ("usual breakfast, Mon–Fri 07:30") plan themselves; "plan tomorrow like today";
   the notification asks "Lunch planned – eaten?" with ✓ right in the banner.
-- **Meals & recipes** – meals log their foods in one tap; recipes compute per serving and per 100 g
+- **Your usual meal, one tap** – an empty meal on Today offers what you usually have there; its +
+  logs it, holding it gives Adjust & Log and Not Today.
+- **Meals & recipes** – each saved meal is a card with a Log button; meals log their foods in one tap; recipes compute per serving and per 100 g
   from the cooked weight. **Adjust & Log…** (hold a meal under "Your meals", its row in Meals &
   Recipes, or a meal's + menu on Today) shows the meal's foods with their usual amounts: − and + in
   steps that fit the unit, tap the number to type one, untick a food for today, add one, live totals,
@@ -181,3 +184,13 @@ Requires Xcode 26+. Accounts, secrets, CloudKit and TestFlight: [docs/SETUP.md](
   [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - **Feedback**: bug reports and ideas as GitHub issues are welcome; pull requests aren't accepted at
   the moment. Security problems: [SECURITY.md](SECURITY.md).
+
+## Design (1.5.0 "Calm precision")
+
+One summary card on Today (day type, phase, ring, macros, checks), the log sheet always showing the
+meal and day you log to, a Portion page that shows what a food does to your day, Progress with a
+phase timeline and a pace gauge, the weekly check-in with its verdict first and Skip to Next Week,
+Settings with icon tiles, Import & Export as a hub, the tour in chapters (Basics in nine steps), the
+watch in three pages, restyled widgets and a ring in the Mac menu bar. Tokens and components live in
+`Shared/UI/NinaTheme.swift`, `Shared/UI/NinaGauges.swift` and `App/Sources/Components/`; the
+`-DemoScreen gallery` page shows all of them (design/README.md).

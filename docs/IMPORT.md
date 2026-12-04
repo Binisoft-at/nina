@@ -1,14 +1,14 @@
 # Nina – import and export
 
-**Set up everything at once:** ⋯ → Create… → Import My Data → **Copy the Setup Prompt** (on the
-Mac: Create in the toolbar → Import My Data). Paste it into ChatGPT, Claude or any AI, add a few
+**Set up everything at once:** ⋯ → Create… → Import My Data → **Set Up Nina with Your AI** → **Copy
+Prompt** (on the Mac: Create in the toolbar → Import My Data). Paste it into ChatGPT, Claude or any AI, add a few
 lines about you (age, height, weight, goal, training, meal times) and the foods and meals you eat
 (product names, label photos, your own dishes), and paste its whole answer back. It writes up to
 four CSV blocks – goals & settings, foods, meals & recipes and (if you give one) your weight and
 body history – and Nina imports them together, settings first, with a preview of every change.
 
-Each format also works on its own, with its own **Copy the … Prompt** button (Copy the Foods Prompt, Copy the Diary Prompt …) in
-Settings → Import & Export (or ⋯ → Create… → Import My Data): paste the prompt into any AI
+Each format also works on its own: in Settings → Import & Export (or ⋯ → Create… → Import My Data),
+under **Formats & Prompts**, tap the format (Foods, Diary …), then **Copy Prompt**: paste the prompt into any AI
 together with your data – photos of nutrition labels, product names, notes, screenshots, another
 app's export (Yazio, MyFitnessPal …) – and paste the CSV it writes back into Nina. Nina shows a
 preview first; nothing changes until you tap Import. Everything is read on the device.
@@ -217,7 +217,8 @@ values is in the prompt below (`SettingsCSV.keys` in NinaCore).
   kept in the coach plan and shown there.
 - **`not_supported`** rows: only real wishes – something you want Nina to do that no row covers.
   The preview lists them under "Not supported".
-- Settings → Import & Export → **Export Goals & Settings (CSV)** writes the same format, including
+- Settings → Import & Export → Formats & Prompts → **Goals** → **Export Goals & Settings
+  (CSV)** writes the same format, including
   the whole coach plan. So do **Export Goals & Plan** and **Copy Export** at the bottom of Settings →
   Goals & Plan → My Plan. Their `weight_kg` is your latest weigh-in typed in Nina; a weight from
   Apple Health goes in only when "Include Apple Health weights" (My Plan, iPhone and iPad) is
@@ -456,7 +457,8 @@ date,time,weight_kg,body_fat_pct,body_fat_method,device,lean_kg,fat_kg,bone_kg,n
   Deleted.
 - **Apple Health**: imported weigh-ins are never written to Apple Health (they may be there already
   from the scale they came from) and show as "Imported" in the weigh-in list.
-- **Export**: Import & Export → **Export Weight & Body (CSV)**, or Progress → Body → All
+- **Export**: Import & Export → Formats & Prompts → **Body** → **Export Weight & Body
+  (CSV)**, or Progress → Body → All
   measurements → **Import & Export** (save as a file, share or copy). It holds only what you typed
   or imported in Nina, never values from Apple Health, and importing it again adds nothing.
 

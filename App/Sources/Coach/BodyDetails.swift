@@ -81,6 +81,7 @@ struct BodyDetailsSiteView: View {
         Button("Measure \(site.title)", systemImage: "ruler") {
             app.sheet = .measure(.site(site), nil)
         }
+        .tint(NinaColor.accent)
     }
 
     private func readingsSection(_ detail: BodyDetailsSiteData) -> some View {
@@ -195,7 +196,8 @@ struct BodyDetailsSiteData {
     }
 }
 
-/// The site's chart: the trend line with its ±TEM band, hollow dots for the other readings.
+/// The site's chart: the trend line (body tint) with its ±TEM band, hollow dots for the other
+/// readings; the chart grammar of `NinaChart`.
 struct BodyDetailsSiteChart: View {
     let detail: BodyDetailsSiteData
     let tem: Double
@@ -207,6 +209,7 @@ struct BodyDetailsSiteChart: View {
             otherMarks
         }
         .chartYScale(domain: .automatic(includesZero: false))
+        .ninaChartAxes(yValues: 4, xValues: 4)
     }
 
     @ChartContentBuilder
@@ -214,7 +217,8 @@ struct BodyDetailsSiteChart: View {
         ForEach(detail.trend) { point in
             AreaMark(x: .value("Day", point.date, unit: .day),
                      yStart: .value("Band from", point.value - tem), yEnd: .value("Band to", point.value + tem))
-                .foregroundStyle(Brand.accent.opacity(0.12))
+                .interpolationMethod(.monotone)
+                .foregroundStyle(NinaColor.body.opacity(0.12))
         }
     }
 
@@ -222,9 +226,11 @@ struct BodyDetailsSiteChart: View {
     private var lineMarks: some ChartContent {
         ForEach(detail.trend) { point in
             LineMark(x: .value("Day", point.date, unit: .day), y: .value("cm", point.value))
-                .foregroundStyle(Brand.accent)
+                .interpolationMethod(.monotone)
+                .lineStyle(NinaChart.line)
+                .foregroundStyle(NinaColor.body)
             PointMark(x: .value("Day", point.date, unit: .day), y: .value("cm", point.value))
-                .foregroundStyle(Brand.accent)
+                .foregroundStyle(NinaColor.body)
                 .symbolSize(28)
         }
     }
@@ -249,15 +255,16 @@ struct BodyDetailsReadingRow: View {
 
     var body: some View {
         HStack {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: NinaSpace.xxs) {
                 Text(Fmt.dayTitle(row.day, today: today))
+                    .font(NinaFont.row)
                 Text(BodyDetailsText.conditions(row.conditions, time: row.time))
-                    .font(.caption)
+                    .font(NinaFont.rowDetail)
                     .foregroundStyle(.secondary)
             }
-            Spacer()
+            Spacer(minLength: NinaSpace.s)
             Text(BodyPageText.centimeters(row.value))
-                .monospacedDigit()
+                .font(NinaFont.metricS)
                 .foregroundStyle(row.isStandard ? Color.primary : Color.secondary)
         }
         .contentShape(.rect)
@@ -301,7 +308,7 @@ struct BodyDetailsMeasurementsView: View {
                     Text("Tape measurements and body-fat values show up here. Measure in the morning, before eating, at the same spots each time.")
                 } actions: {
                     Button("Measure Now") { app.measureNow() }
-                        .buttonStyle(.borderedProminent)
+                        .ninaPrimaryAction()
                 }
             }
         }
@@ -327,16 +334,17 @@ struct BodyDetailsMeasurementRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: NinaSpace.xxs) {
                 Text(BodyDetailsText.title(measurement))
+                    .font(NinaFont.row)
                 Text(BodyDetailsText.values(measurement))
-                    .font(.caption)
+                    .font(NinaFont.rowDetail)
                     .foregroundStyle(.secondary)
-                    .lineLimit(2)
+                    .lineLimit(3)
             }
-            Spacer(minLength: 8)
+            Spacer(minLength: NinaSpace.s)
             Text(Fmt.dayTitle(measurement.dayKey, today: today))
-                .font(.subheadline)
+                .font(NinaFont.rowDetail)
                 .foregroundStyle(.secondary)
         }
         .contentShape(.rect)

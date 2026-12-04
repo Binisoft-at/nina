@@ -8,7 +8,9 @@ import BinisoftKitCore
 /// per meal, day types in the Plan tab, the iPhone's Health numbers on the watch, Thalia (one switch
 /// for all devices, now with the morning weight – version 5's step, shown again), backing up
 /// everything and moving entries to another day, the weekly backup, Siri and controls, the Coach
-/// widget, and the Mac's names and menu bar. Version 5 (Thalia alone) is on TestFlight.
+/// widget, and the Mac's names and menu bar. Version 5 (Thalia alone) is on TestFlight. Version 9
+/// (round 6): the suggested usual meal, Undo in the bar, the checks in the summary card and the
+/// menu bar's ring; the chapters are in NinaTourChapterTests.swift.
 @Suite("Coach tour")
 struct CoachTourTests {
     static let coachSteps = ["daytype", "plan-ahead", "checks", "protein", "weigh-in", "measure", "progress", "checkin"]
@@ -17,8 +19,9 @@ struct CoachTourTests {
     static let versionFiveSteps: [String] = []
     static let versionSevenSteps = ["dragdrop", "backgroundWeighIns", "backupList"]
     static let versionEightSteps = ["aiPackage", "quickAddSmarter", "adjustMeal"]
+    static let versionNineSteps = ["usualMeal", "undoBar", "allChecked", "menubarChecks", "checkinFast", "chartScrub", "watchPages"]
     /// The steps after version 6, in tour order.
-    static var laterSteps: [String] { versionSevenSteps + versionEightSteps }
+    static var laterSteps: [String] { versionSevenSteps + versionEightSteps + versionNineSteps }
     static let versionSixSteps = ["recentsPerMeal", "planDayTypes", "watchHealth", "thalia", "backup", "autobackup",
                                   "siri", "coachWidget", "menubar"]
 
@@ -177,12 +180,12 @@ struct CoachTourTests {
         #expect(ids == ["whats-new"] + Self.laterSteps + ["finish"])
     }
 
-    /// Build 28 (version 7) is on TestFlight: those testers get the AI Package and Adjust & Log.
+    /// Build 28 (version 7) is on TestFlight: those testers get the AI Package and Adjust & Log, and
+    /// the version 9 steps after them.
     @Test func peopleWhoTookVersionSevenSeeTheVersionEightSteps() throws {
-        #expect(NinaTour.version == 8)
+        #expect(NinaTour.version >= 8)
         let ids = NinaTour.catalog.steps(newerThan: 7).map(\.id)
-        #expect(ids == ["whats-new"] + Self.versionEightSteps + ["finish"])
-        #expect(NinaTour.catalog.steps(newerThan: 8).isEmpty)
+        #expect(ids == ["whats-new"] + Self.versionEightSteps + Self.versionNineSteps + ["finish"])
         let byID = Dictionary(uniqueKeysWithValues: NinaTour.catalog.allSteps.map { ($0.id, $0) })
         for id in Self.versionEightSteps {
             let step = try #require(byID[id])
@@ -193,6 +196,38 @@ struct CoachTourTests {
         #expect(byID["aiPackage"]?.macBody.contains("File → AI Package…") == true)
         #expect(byID["adjustMeal"]?.body.contains("Adjust & Log") == true)
         #expect(byID["adjustMeal"]?.body.contains("Remember these amounts") == true)
+    }
+
+    /// Version 9 (round 6, 1.5.0): people who finished version 8 (1.4.0) see just the redesign's four
+    /// steps – each read-only, with its own Mac text, naming where the thing now is.
+    @Test func peopleWhoTookVersionEightSeeTheRedesign() throws {
+        #expect(NinaTour.version == 9)
+        let ids = NinaTour.catalog.steps(newerThan: 8).map(\.id)
+        #expect(ids == ["whats-new"] + Self.versionNineSteps + ["finish"])
+        #expect(NinaTour.catalog.steps(newerThan: 9).isEmpty)
+        #expect(NinaTour.catalog.steps.filter { $0.since == 9 }.map(\.id) == Self.versionNineSteps)
+        let byID = Dictionary(uniqueKeysWithValues: NinaTour.catalog.allSteps.map { ($0.id, $0) })
+        for id in Self.versionNineSteps {
+            let step = try #require(byID[id])
+            #expect(step.goal.isManual, "\(id) is read-only: the practice page has no suggestions, bottom bar or menu bar")
+            #expect(step.macBody != step.body, "\(id) needs its own Mac text")
+        }
+        #expect(byID["usualMeal"]?.body.contains("Usual breakfast") == true)
+        #expect(byID["usualMeal"]?.macBody.contains("right-click") == true)
+        #expect(byID["undoBar"]?.body.contains("in the bar at the bottom") == true)
+        #expect(byID["undoBar"]?.macBody.contains("⌘Z") == true)
+        #expect(byID["allChecked"]?.body.contains("All done today") == true)
+        #expect(byID["menubarChecks"]?.macBody.contains("Today's Checks") == true)
+        // The checks moved from the strip under the summary into the card.
+        for id in ["checks", "weigh-in", "measure"] {
+            let step = try #require(byID[id])
+            #expect(!step.body.contains("strip"), "\(id) still points to the old checks strip")
+            #expect(!step.macBody.contains("in the strip"), "\(id) still points Mac people to the old checks strip")
+            #expect(step.body.contains("summary card"), "\(id) names where the checks are now")
+        }
+        // Planned entries are no longer dimmed: a dashed circle leads them.
+        #expect(byID["plan"]?.body.contains("dashed circle") == true)
+        #expect(byID["plan"]?.body.contains("Dimmed") == false)
     }
 
     @Test func firstRunHasEverythingInOrder() {

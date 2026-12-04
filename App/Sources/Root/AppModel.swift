@@ -59,6 +59,23 @@ final class AppModel {
     /// Grows with every data change (views that compute from fetches refresh on it).
     private(set) var dataVersion = 0
 
+    // MARK: Round 6
+
+    /// Today's hero card is on screen (TodayView reports it, e.g. with `onScrollVisibilityChange`
+    /// on the hero row). While it shows, the iPhone's bottom bar offers the meal of the hour
+    /// instead of repeating the numbers; false = the bar shows the numbers (as before).
+    var todayHeroVisible = false
+    /// Today is in selection mode: its bottom toolbar ("3 Selected") takes the place of the bar,
+    /// so the window shows the toasts then.
+    var todaySelecting = false
+    /// The tour chapter to open (NinaCore `NinaTour` chapter id, e.g. "basics", "coach",
+    /// "everywhere"); nil = the first run's Basics or the chapter chooser. Set by Settings → Help /
+    /// the ••• menu before `startTour()`.
+    var tourChapter: String? = nil
+    /// `-DemoScreen portion`: the food the log sheet opens its Portion page for, once (FoodSearchView
+    /// reads it on appear and sets it back to nil).
+    var demoPortion: FoodRecord? = nil
+
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
     /// A change from another device waits in the debounced refresh (a local save in between
@@ -1227,6 +1244,9 @@ final class AppModel {
             sheet = .create
         case "add":
             sheet = .addFood(day: today, meal: "dinner")
+        case "add-quick":
+            // The log sheet with a typed meal (FoodSearchView fills it in), so the quick-add card shows.
+            sheet = .addFood(day: today, meal: "lunch")
         case "quick":
             sheet = .addFood(day: today, meal: "snack")
         case "food":
@@ -1243,8 +1263,22 @@ final class AppModel {
             sheet = .settings
         case "nutrition":
             sheet = .dayNutrition(today)
+        // Round 6: the gallery, the widget faces and the screens the groups restyle.
+        case "portion":
+            if let banana = library.record(FoodRef("usda:09040")) ?? library.records.first {
+                demoPortion = banana
+                sheet = .addFood(day: today, meal: "dinner")
+            }
+        case "weighin":
+            sheet = .weight(nil)
+        case "checkin-next":
+            // Straight to the last step ("Next week"), as a draft the sheet picks up on open.
+            let week = currentCheckInWeek
+            CheckInSheetDraft.byWeek[week] = CheckInSheetDraft(ratings: CheckInRatings(), note: "", page: 3, redo: false)
+            sheet = .checkIn(week)
         default:
-            break
+            // "gallery", "gallery:<section>", "widgets" (ComponentGallery.swift).
+            if let screen = launch.screen, let page = DemoPage.demo(screen) { sheet = .demo(page) }
         }
         if launch.startTour { startTour() }
     }

@@ -17,7 +17,7 @@ struct TodayCoachState: Equatable, Sendable {
     /// The calories a day before and after "Start" on a phase card (one row per day type, or
     /// one for the whole day without day types); empty for other cards.
     var cardTargets: [CoachBoard.TargetChange] = []
-    /// Today's running phase as one line above the summary card; nil on other days.
+    /// Today's running phase for the status pill in the hero's header; nil on other days.
     var phaseLine: TodayCoachPhaseLine?
     /// The day can be marked "incomplete log" (a set-up plan, today or earlier).
     var offersIncompleteLog = false
@@ -26,14 +26,17 @@ struct TodayCoachState: Equatable, Sendable {
     /// Today's "didn't stick" card: the latest check-in's change another device's plan save
     /// replaced (`TodayCoachSync.change`); nil on other days and almost always.
     var missingChange: CheckInEngine.MissingChange?
+    /// Today's checks are all ticked off (at least one done, none open): the checks row in the
+    /// hero collapses into "All done today ✓". False on other days.
+    var allChecksDone = false
     /// False until the first load finished (the strip then appears without an animation).
     var isLoaded = false
 
     static let empty = TodayCoachState()
 
-    /// What the checks strip needs.
+    /// What the checks row needs.
     var stripInput: TodayCoachStripInput {
-        TodayCoachStripInput(items: board.strip, weighIn: weighIn, isLoaded: isLoaded)
+        TodayCoachStripInput(items: board.strip, weighIn: weighIn, isLoaded: isLoaded, allDone: allChecksDone)
     }
 
     /// The coach parts of `day` with the app's settings, the live Apple Health weigh-ins and this
@@ -57,6 +60,9 @@ struct TodayCoachState: Equatable, Sendable {
         }
         if day < today {
             state.dayChecks = TodayCoachState.pastChecks(context)
+        } else if day == today, context.board.strip.isEmpty {
+            let checks: [TodayCoachDayCheck] = TodayCoachState.pastChecks(context)
+            state.allChecksDone = !checks.isEmpty && checks.allSatisfy { $0.state != nil } && checks.contains { $0.state == .done }
         }
         if let card = context.board.card, case .startPhase(let id) = card.primary.action {
             state.cardTargets = TodayCoachState.targetRows(context, startingPhase: id)
@@ -86,8 +92,9 @@ struct TodayCoachState: Equatable, Sendable {
                                         fallback: context.settings.targets)
     }
 
-    /// The checks of a past day: those due that day (by its day type) and any with a mark, in the
-    /// plan's order. None before the plan was set up or while coaching was paused.
+    /// The checks of a day: those due that day (by its day type) and any with a mark, in the
+    /// plan's order (a past day's menu, today's "all done"). None before the plan was set up or
+    /// while coaching was paused.
     @MainActor
     private static func pastChecks(_ context: CoachContext) -> [TodayCoachDayCheck] {
         let plan = context.plan
@@ -105,18 +112,12 @@ struct TodayCoachState: Equatable, Sendable {
         }
     }
 
-    /// "Week avg 2,380 of 2,400 kcal" once two days of this week are logged (eaten against those
-    /// days' targets); nil before that. The plan's planned average belongs to the plan editor.
+    /// "Week avg 2,380 of 2,400" (kcal, as everything around it) once two days of this week are
+    /// logged (eaten against those days' targets); nil before that. The plan's planned average
+    /// belongs to the plan editor.
     var weekAverageText: String? {
         guard let average = board.weekAverage, let eaten = average.eaten, let target = average.target else { return nil }
-        return "Week avg \(Fmt.energy(eaten, showUnit: false)) of \(Fmt.energy(target))"
-    }
-
-    /// "Protein meals 3 of 4" (eaten meals that reached the minimum, at most the day's count);
-    /// nil without a protein rule.
-    static func proteinMealsText(_ day: ProteinMeals.Day?) -> String? {
-        guard let day, day.target > 0 else { return nil }
-        return "Protein meals \(day.text)"
+        return "Week avg \(Fmt.energy(eaten, showUnit: false)) of \(Fmt.energy(target, showUnit: false))"
     }
 
     /// Protein pills and the search hint show with a set-up plan (minimum from the plan, else
@@ -192,6 +193,33 @@ struct TodayCoachPhaseLine: Equatable, Sendable {
     var accessibilityText: String {
         "\(title.replacingOccurrences(of: " · ", with: ", ")), \(status)"
     }
+
+    /// "Lean gain · wk 3/16": the title with the week shortened, for the hero's status pill.
+    var shortTitle: String {
+        let parts: [String] = title.components(separatedBy: " · ").map { (part: String) -> String in
+            let words: [String] = part.split(separator: " ").map { String($0) }
+            if words.count == 4, words[0] == "week", words[2] == "of" { return "wk \(words[1])/\(words[3])" }
+            if words.count == 2, words[0] == "week" { return "wk \(words[1])" }
+            return part
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    /// The pace state as a tone: in range = on track; slower, faster or off track = outside the
+    /// plan (warm, never red); gathering data, no rate and paused = neutral.
+    var ninaTone: NinaTone {
+        guard !isPaused, hasPace else { return .neutral }
+        switch tone {
+        case .good: return .onTrack
+        case .watch, .alert: return .outside
+        case .neutral: return .neutral
+        }
+    }
+
+    /// The status pill's symbol: the tone's, or a pause symbol while paused.
+    var symbol: String {
+        isPaused ? "pause.circle.fill" : ninaTone.symbol
+    }
 }
 
 /// Keys of `DayMark(kind: event)` marks Today writes.
@@ -227,6 +255,8 @@ struct TodayCoachStripInput: Equatable, Sendable {
     var items: [CoachBoard.StripItem] = []
     var weighIn: TodayCoachWeighIn?
     var isLoaded = false
+    /// Every check of today is ticked off (`TodayCoachState.allChecksDone`).
+    var allDone = false
 }
 
 // MARK: - Settings helpers
