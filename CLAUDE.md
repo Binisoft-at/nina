@@ -62,7 +62,7 @@ click below and the occasional account step you ask for.
   `RecentFoods.keptOrder` with `Shared/Store/NinaStore+Diary.swift` and `App/Sources/Root/AppModel+Diary.swift`;
   coach – `WeighInZone` (a typed weigh-in's note carries `#utc±hh:mm`, hidden everywhere),
   `PlanEdits.pinnedPastDays`, `WeightSignal.memoized`.
-- Round 6 (design "Calm precision", `scratchpad`-free summary in README → Design): tokens in
+- Round 6 (design "Calm precision"; summary in README → Design): tokens in
   `Shared/UI/NinaTheme.swift` (NinaColor, NinaFont, NinaSpace, NinaRadius, NinaMotion, NinaHaptic –
   no hex or .orange/.green in views), gauges in `Shared/UI/NinaGauges.swift`, widget faces in
   `Shared/UI/WidgetFaces*.swift`, components in `App/Sources/Components/` (NinaCard, NinaPills,
