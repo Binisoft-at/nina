@@ -43,6 +43,12 @@ struct LogFoodIntent: AppIntent {
                 names.append(entry.displayName)
                 energy += entry.energy
             } else if let food = match.food, let amount = match.amountText {
+                // A saved meal: its foods, as one tap logs them (NinaStore+MealAdjust).
+                if let foods = store.logSavedMeal(food, servings: amount.total, day: day, meal: meal, source: "shortcut", saveNow: false) {
+                    names.append(food.displayName(settings.language))
+                    energy += foods.map(\.energy).reduce(0, +)
+                    continue
+                }
                 let entry = store.log(food, amount: amount, day: day, meal: meal, source: "shortcut", language: settings.language, saveNow: false)
                 names.append(entry.displayName)
                 energy += entry.energy

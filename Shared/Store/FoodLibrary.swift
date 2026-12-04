@@ -196,12 +196,18 @@ final class FoodLibrary {
             sortBy: [SortDescriptor(\.time)]
         )
         var counts: [FoodRef: FoodUsage] = [:]
+        var meals: [SavedMealUse.Logged] = []
         for entry in (try? context.fetch(descriptor)) ?? [] where entry.isEaten {
             var use = counts[entry.ref] ?? FoodUsage()
             use.record(meal: entry.meal, at: entry.time, amount: entry.totalAmount)
             counts[entry.ref] = use
+            // A saved meal's own use (`SavedMealUse`): once per eaten meal, from the group id its
+            // foods share. Planned meals (a routine's) don't count until they are eaten.
+            if entry.groupID.hasPrefix("recipe:") {
+                meals.append(SavedMealUse.Logged(groupID: entry.groupID, meal: entry.meal, time: entry.time))
+            }
         }
-        return counts
+        return SavedMealUse.adding(meals, to: counts)
     }
 
     func record(_ ref: FoodRef) -> FoodRecord? { byRef[ref] }

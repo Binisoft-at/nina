@@ -432,10 +432,12 @@ struct MealSection: View {
                             Button("\(recipe.symbol) \(recipe.displayName)") { app.logRecipe(recipe, day: day, meal: slot.id) }
                         }
                     }
+                    MealAdjustLogMenu(meals: meals, day: day, meal: slot.id) // "Adjust & Log" (MealAdjust+Menus.swift)
                 }
                 Button("Copy from Yesterday", systemImage: "arrow.uturn.down") { copyFromYesterday() }
                 if !entries.isEmpty {
                     Divider()
+                    MealAdjustGroupMenu(entries: entries) // "Edit Meal…" on foods logged together (MealAdjust+Menus.swift)
                     Button("Save as Meal…", systemImage: "square.and.arrow.down.on.square") { app.sheet = .saveAsMeal(entries) }
                     Button("Copy to Today", systemImage: "doc.on.doc") { app.copy(entries.filter(\.isEaten), to: app.today) }
                         .disabled(day == app.today || !entries.contains(where: \.isEaten))

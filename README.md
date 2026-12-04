@@ -67,7 +67,12 @@ itself stays in your training app.
 - **Plan** – routines ("usual breakfast, Mon–Fri 07:30") plan themselves; "plan tomorrow like today";
   the notification asks "Lunch planned – eaten?" with ✓ right in the banner.
 - **Meals & recipes** – meals log their foods in one tap; recipes compute per serving and per 100 g
-  from the cooked weight.
+  from the cooked weight. **Adjust & Log…** (hold a meal under "Your meals", its row in Meals &
+  Recipes, or a meal's + menu on Today) shows the meal's foods with their usual amounts: − and + in
+  steps that fit the unit, tap the number to type one, untick a food for today, add one, live totals,
+  then Log – optionally remembering the new amounts in the meal, with one Undo for both. **Edit
+  Meal…** in the + menu changes a meal already logged the same way. A meal a routine already planned
+  is eaten as planned instead of logged twice, and the meals you log most lead "Your meals".
 - **Goals & Plan** – the standard calculator (Mifflin–St Jeor) with every step explained with your
   numbers, a pace from 0.05 to 1 kg a week, which nutrients matter most to you, and **My Plan**:
   phases, day types, daily checks, measuring, adjustments, protein per meal, long-term goal, notes,

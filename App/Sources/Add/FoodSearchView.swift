@@ -352,12 +352,12 @@ struct FoodSearchView: View {
         }
     }
 
-    /// Saved meals and recipes that are favourites or were logged lately; the ones mostly logged at
-    /// this meal first.
+    /// Saved meals and recipes that are favourites or were logged lately (a saved meal counts its own
+    /// use, `SavedMealUse`); the ones mostly logged at this meal first, then the most recent.
     private var savedMeals: [FoodRecord] {
         let saved = library.records.filter { $0.ref.kind == .recipe && ($0.isFavorite || library.usage(of: $0.ref) != nil) }
-        guard !meal.isEmpty, saved.count > 1 else { return saved }
-        let order = RecentFoods.sortedForMeal(saved.map(\.ref), usage: library.usage, meal: meal)
+        guard saved.count > 1 else { return saved }
+        let order = SavedMealUse.rowOrder(saved.map(\.ref), usage: library.usage, meal: meal)
         return order.compactMap { library.record($0) }
     }
 
@@ -369,24 +369,33 @@ struct FoodSearchView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(meals.prefix(12)) { record in
-                            Button {
-                                quickAdd(record)
-                            } label: {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(record.displayName(app.language)).font(.subheadline.weight(.medium)).lineLimit(1)
-                                    Text(Fmt.energy(record.nutrients(forAmount: record.initialAmount(language: app.language).total).energy))
-                                        .font(.caption).foregroundStyle(.secondary)
-                                }
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 8)
-                                .background(Color.teal.opacity(0.14), in: .rect(cornerRadius: 12, style: .continuous))
-                            }
-                            .buttonStyle(.plain)
+                            savedMealChip(record)
                         }
                     }
                 }
                 .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
             }
+        }
+    }
+
+    /// A tap logs the meal; hold (or right-click) for "Adjust & Log…".
+    private func savedMealChip(_ record: FoodRecord) -> some View {
+        Button {
+            quickAdd(record)
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(record.displayName(app.language)).font(.subheadline.weight(.medium)).lineLimit(1)
+                Text(Fmt.energy(record.nutrients(forAmount: record.initialAmount(language: app.language).total).energy))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(Color.teal.opacity(0.14), in: .rect(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button("Adjust & Log…", systemImage: "slider.horizontal.3") { adjust(record) }
+            Button("Log", systemImage: "plus") { quickAdd(record) }
         }
     }
 
@@ -549,6 +558,13 @@ struct FoodSearchView: View {
             onPick(RecipeLine(record: record, amount: amount, language: app.language))
             dismiss()
         }
+    }
+
+    /// "Adjust & Log…" on a "Your meals" chip: a saved meal opens with its usual amounts to change
+    /// (MealAdjustSheet); a recipe opens its amount page.
+    private func adjust(_ record: FoodRecord) {
+        guard !app.adjustAndLog(record, day: day, meal: meal) else { return }
+        path.append(.portion(record, created: false))
     }
 
     private func logMatches() {

@@ -131,6 +131,8 @@ enum AppSheet: Identifiable {
     case editFood(Food)
     case recipe(Recipe?, kind: RecipeKind)
     case saveAsMeal([LogEntry])
+    /// "Adjust & Log…" of a saved meal, or "Edit Meal…" of a logged one (`MealAdjustSheet`).
+    case mealAdjust(MealAdjustSession)
     case planRule(PlanRule?, recipe: Recipe?)
     /// The weigh-in sheet (`WeighInSheet`): nil logs a new weigh-in.
     case weight(WeightEntry?)
@@ -170,6 +172,7 @@ enum AppSheet: Identifiable {
         case .editFood(let food): "edit-food-" + food.uuid.uuidString
         case .recipe(let recipe, let kind): "recipe-\(recipe?.uuid.uuidString ?? "new")-\(kind.rawValue)"
         case .saveAsMeal: "save-as-meal"
+        case .mealAdjust(let session): "meal-adjust-" + session.id.uuidString
         case .planRule(let rule, _): "plan-" + (rule?.uuid.uuidString ?? "new")
         case .weight(let entry): "weight-" + (entry?.uuid.uuidString ?? "new")
         case .measure(let mode, let record): "measure-\(mode.rawValue)-" + (record?.uuid.uuidString ?? "new")

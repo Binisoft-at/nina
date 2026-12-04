@@ -421,6 +421,8 @@ final class AppModel {
     /// A saved meal (all its foods) or a recipe portion; `time` nil: the meal's usual time (now on today).
     func logRecipe(_ recipe: Recipe, amount: AmountText? = nil, day: DayKey, meal: String, time: Date? = nil,
                    status: EntryStatus = .eaten) {
+        // Planned there already (a routine): eaten as planned, not logged twice (AppModel+MealAdjust).
+        if status == .eaten, confirmPlannedMeal(recipe, day: day, meal: meal) { return }
         let entries = store.logRecipe(recipe, amount: amount, day: day, meal: meal, time: time, status: status,
                                       source: "recipe", language: language)
         let energy = entries.map(\.energy).reduce(0, +)
@@ -432,7 +434,7 @@ final class AppModel {
 
     /// Where something was logged, for its toast: "to Breakfast", "to yesterday's Lunch",
     /// "for tomorrow's Dinner", "to Lunch on Mon, 17 Nov".
-    private func destination(_ day: DayKey, _ meal: String, _ status: EntryStatus = .eaten) -> String {
+    func destination(_ day: DayKey, _ meal: String, _ status: EntryStatus = .eaten) -> String {
         let name = settings.meal(meal).name
         let word = status == .planned ? "for" : "to"
         switch today.days(to: day) {
@@ -457,6 +459,12 @@ final class AppModel {
                 let name = match.item.query.isEmpty ? "Quick entry" : match.item.query
                 created.append(store.logQuick(name: name, nutrients: match.nutrients, day: day, meal: meal))
             } else if let food = match.food, let amount = match.amountText {
+                // A saved meal: its foods, as one tap logs them (NinaStore+MealAdjust).
+                if let foods = store.logSavedMeal(food, servings: amount.total, day: day, meal: meal, status: status,
+                                                    source: "quick", saveNow: false) {
+                    created += foods
+                    continue
+                }
                 created.append(store.log(food, amount: amount, day: day, meal: meal, status: status, source: "quick",
                                          language: language, groupID: group, saveNow: false))
             }
@@ -538,13 +546,16 @@ final class AppModel {
         toasts.show("Planned \(what) like last week", symbol: "calendar.badge.plus", undo: undoAdding(created))
     }
 
-    func confirm(_ entries: [LogEntry]) {
+    /// Planned entries eaten, with Undo. `name`: a saved meal eaten as planned ("Usual breakfast
+    /// eaten as planned · 512 kcal").
+    func confirm(_ entries: [LogEntry], name: String? = nil) {
         let planned = entries.filter { !$0.isEaten }
         guard !planned.isEmpty else { return }
         let times = planned.map { ($0, $0.time, $0.status) }
         store.confirm(planned)
         let energy = planned.map(\.energy).reduce(0, +)
-        toasts.show("Eaten · \(Fmt.energy(energy))", symbol: "checkmark.circle.fill") { [weak self] in
+        let message = name.map { "\($0) eaten as planned · \(Fmt.energy(energy))" } ?? "Eaten · \(Fmt.energy(energy))"
+        toasts.show(message, symbol: "checkmark.circle.fill") { [weak self] in
             guard let self else { return }
             for (entry, time, status) in times {
                 entry.time = time
@@ -560,7 +571,7 @@ final class AppModel {
 
     /// The Undo of entries just added: they go for good, and what the Apple Health pass wrote of
     /// them meanwhile leaves Health at once (the ids are taken now, while the entries exist).
-    private func undoAdding(_ entries: [LogEntry]) -> () -> Void {
+    func undoAdding(_ entries: [LogEntry]) -> () -> Void {
         let ids = entries.map(\.uuid.uuidString)
         let health = self.health
         return { [weak self] in
@@ -1152,6 +1163,8 @@ final class AppModel {
             sidebar = .recipes
             tab = .foods
             foodsPage = .recipes
+        case "mealadjust":
+            sheet = demoMealAdjustSheet // AppModel+MealAdjust.swift
         case "body":
             showProgress(.body)
         case "measure":

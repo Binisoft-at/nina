@@ -385,6 +385,8 @@ private struct SheetContent: View {
             RecipeEditor(recipe: recipe, kind: kind)
         case .saveAsMeal(let entries):
             SaveAsMealView(entries: entries)
+        case .mealAdjust(let session):
+            MealAdjustSheet(session: session)
         case .planRule(let rule, let recipe):
             PlanRuleEditor(rule: rule, recipe: recipe)
         case .weight(let entry):
