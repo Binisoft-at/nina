@@ -247,18 +247,21 @@ struct BodyPageCapsule: View {
     }
 }
 
-/// A row that pushes or opens something: icon, title, detail, chevron.
+/// A row that pushes or opens something: icon, title, detail, chevron. The icon's circle grows
+/// with the text size, so a large symbol never spills out of it.
 struct BodyPageLinkRow: View {
     let title: String
     var detail: String?
     let symbol: String
+
+    @ScaledMetric(relativeTo: .body) private var iconSize: CGFloat = 30
 
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: symbol)
                 .font(.body.weight(.semibold))
                 .foregroundStyle(Brand.accent)
-                .frame(width: 30, height: 30)
+                .frame(width: iconSize, height: iconSize)
                 .background(Brand.accent.opacity(0.13), in: .circle)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
