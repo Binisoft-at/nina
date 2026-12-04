@@ -45,11 +45,15 @@ struct AIPackageStepMarker: View {
                 Circle().strokeBorder(NinaColor.accent, lineWidth: 2.5)
                 Text("\(number)")
                     .font(NinaFont.metricXS)
+                    .minimumScaleFactor(0.5)
+                    .lineLimit(1)
                     .foregroundStyle(NinaColor.accent)
             case .upcoming:
                 Circle().strokeBorder(Color.secondary.opacity(0.35), lineWidth: 1.5)
                 Text("\(number)")
                     .font(NinaFont.metricXS)
+                    .minimumScaleFactor(0.5)
+                    .lineLimit(1)
                     .foregroundStyle(.secondary)
             }
         }
