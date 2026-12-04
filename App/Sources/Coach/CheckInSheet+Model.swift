@@ -55,6 +55,12 @@ struct CheckInSheetFacts {
     var result: CheckInResult { evaluation.result }
     /// "How it went": the 7 days before the check-in day.
     var week: AdherenceSummary { evaluation.weekSummary }
+    /// The days the logging and intake gate judged (the pace's whole window), when it held a
+    /// change back: shown next to the week, which may look fine on its own.
+    var gateWindow: AdherenceSummary? {
+        guard result.rule == .logging || result.rule == .intake else { return nil }
+        return evaluation.windowSummary
+    }
     var saved: CheckInSnapshot? { evaluation.saved }
     var phase: CoachPlan.Phase? { evaluation.phase }
 

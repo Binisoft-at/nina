@@ -401,15 +401,18 @@ public enum CheckInEngine {
         if let pendingReason { return result(.locked, pendingReason) }
         if let phaseChangeReason { return result(.phaseChange, phaseChangeReason) }
 
-        // 2. Adherence gate.
+        // 2. Adherence gate, over the days the pace looks back on (not just this week): the sentence
+        // says so, the sheet shows those days next to the week.
         let needed = Int((minimumLoggedShare * Double(input.countedDays) - 1e-9).rounded(.up))
         if input.countedDays <= 0 || input.loggedDays < needed {
-            return result(.logging, "You logged \(input.loggedDays) of \(input.countedDays) days – log your meals this week first.")
+            return result(.logging, "You logged \(input.loggedDays) of the last \(input.countedDays) days – Nina needs "
+                          + "\(max(1, needed)) to judge your pace, so keep logging.")
         }
         let balance = input.averageIntake - input.averageTarget
         if abs(balance) > adjust.intakeTolerance + 1e-9 {
             let side = balance < 0 ? "under" : "over"
-            return result(.intake, "You ate \(CheckInFormat.kcal(abs(balance))) kcal \(side) your targets – hit them this week first.")
+            return result(.intake, "Over the last \(input.countedDays) days you ate \(CheckInFormat.kcal(abs(balance))) kcal \(side) "
+                          + "your targets – hit them so Nina can judge your pace.")
         }
 
         // 3. Inside the range.
@@ -556,15 +559,37 @@ public enum CheckInEngine {
         plan.lastCalorieChange(on: day, inForce: inForce)?.from
     }
 
-    /// The first tick of a check that affects weight: `ticks` are (day, check id) of the done marks.
-    public static func weightCheck(in plan: CoachPlan, ticks: [(day: DayKey, checkID: String)]) -> WeightCheck? {
-        var first: WeightCheck?
-        for tick in ticks {
-            guard let check = plan.check(id: tick.checkID), check.affectsWeight else { continue }
-            if let current = first, current.firstTick <= tick.day { continue }
-            first = WeightCheck(name: check.name.isEmpty ? check.id : check.name, firstTick: tick.day)
+    /// The latest start of a check that affects weight, on or before `day` (nil = any day): its
+    /// first tick, or the first after a break of more than 28 days (`starts`) – starting creatine
+    /// again after two months brings the same water. `ticks` are (day, check id) of the done marks.
+    public static func weightCheck(in plan: CoachPlan, ticks: [(day: DayKey, checkID: String)], on day: DayKey? = nil,
+                                   calendar: Calendar = .current) -> WeightCheck? {
+        var days: [String: [DayKey]] = [:]
+        for tick in ticks { days[tick.checkID, default: []].append(tick.day) }
+        var latest: WeightCheck?
+        for check in plan.checks where check.affectsWeight {
+            let started = starts(of: days[check.id] ?? [], calendar: calendar).filter { start in day.map { start <= $0 } ?? true }
+            guard let start = started.last else { continue }
+            if let current = latest, current.firstTick >= start { continue }
+            latest = WeightCheck(name: check.name.isEmpty ? check.id : check.name, firstTick: start)
         }
-        return first
+        return latest
+    }
+
+    /// The days a check (re)started, oldest first: its first tick, and every tick more than
+    /// `weightCheckHoldDays` (28) days after the one before it.
+    public static func starts(of ticks: [DayKey], calendar: Calendar = .current) -> [DayKey] {
+        var result: [DayKey] = []
+        var previous: DayKey?
+        for day in Set(ticks).sorted() {
+            if let previous, previous.days(to: day, calendar: calendar) <= weightCheckHoldDays {
+                // Still the same run.
+            } else {
+                result.append(day)
+            }
+            previous = day
+        }
+        return result
     }
 
     /// The first check-in day after `day` that can judge the rate: the rate is valid once the

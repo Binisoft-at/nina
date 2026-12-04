@@ -270,7 +270,7 @@ struct CheckInEvaluation {
         let history = checkIns.filter { $0.key(calendar: calendar) != key }
 
         var input = CheckInInput(day: day, plan: plan, fallback: settings.targets, history: history,
-                                 weightCheck: CheckInEngine.weightCheck(in: plan, ticks: store.checkTicks()),
+                                 weightCheck: CheckInEngine.weightCheck(in: plan, ticks: store.checkTicks(), on: day, calendar: calendar),
                                  bmr: GoalCalculator.bmr(settings.body), sex: settings.body.sex)
         input.use(signal: signal, reviews: reviews)
         // A change applies from tomorrow: none when another phase starts then.

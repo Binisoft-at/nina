@@ -69,9 +69,10 @@ public enum ProgressChecks {
     }
 }
 
-/// The first tick of a check that moves the scale (creatine): an event on the weight chart and,
-/// for the 28 days "faster than planned" is held (`CheckInEngine.weightCheckHoldDays`), the note
-/// "Creatine started 9 days ago – up to ~1 kg may be water".
+/// The start of a check that moves the scale (creatine) – its first tick, or the first after a break
+/// of more than 28 days: an event on the weight chart and, for the 28 days "faster than planned"
+/// is held (`CheckInEngine.weightCheckHoldDays`), the note "Creatine started 9 days ago – up to
+/// ~1 kg may be water".
 public struct ProgressWeightEvent: Equatable, Sendable, Identifiable {
     public var checkID: String
     public var name: String
@@ -84,7 +85,8 @@ public struct ProgressWeightEvent: Equatable, Sendable, Identifiable {
         self.day = day
     }
 
-    public var id: String { checkID }
+    /// The check and its start day (a check started again has one event per start).
+    public var id: String { "\(checkID)-\(day.rawValue)" }
 
     /// "Creatine started" (the chart label).
     public var title: String { "\(name) started" }
@@ -113,18 +115,17 @@ public struct ProgressWeightEvent: Equatable, Sendable, Identifiable {
         return "\(name) started \(when) – up to ~1 kg may be water"
     }
 
-    /// One event per check in the plan that affects weight and was ticked done: its first done
-    /// tick, oldest first. `ticks`: (day, check id) of every done tick (`NinaStore.checkTicks()`).
-    public static func events(in plan: CoachPlan, ticks: [(day: DayKey, checkID: String)]) -> [ProgressWeightEvent] {
-        var first: [String: DayKey] = [:]
-        for tick in ticks {
-            guard let check = plan.check(id: tick.checkID), check.affectsWeight else { continue }
-            if let current = first[check.id], current <= tick.day { continue }
-            first[check.id] = tick.day
-        }
-        return plan.checks.compactMap { check -> ProgressWeightEvent? in
-            guard let day = first[check.id] else { return nil }
-            return ProgressWeightEvent(checkID: check.id, name: check.name.isEmpty ? check.id : check.name, day: day)
+    /// One event per start of each check in the plan that affects weight (`CheckInEngine.starts`:
+    /// the first done tick, and the first after a break of more than 28 days), oldest first.
+    /// `ticks`: (day, check id) of every done tick (`NinaStore.checkTicks()`).
+    public static func events(in plan: CoachPlan, ticks: [(day: DayKey, checkID: String)],
+                              calendar: Calendar = .current) -> [ProgressWeightEvent] {
+        var days: [String: [DayKey]] = [:]
+        for tick in ticks { days[tick.checkID, default: []].append(tick.day) }
+        return plan.checks.filter(\.affectsWeight).flatMap { check -> [ProgressWeightEvent] in
+            CheckInEngine.starts(of: days[check.id] ?? [], calendar: calendar).map {
+                ProgressWeightEvent(checkID: check.id, name: check.name.isEmpty ? check.id : check.name, day: $0)
+            }
         }
         .sorted { ($0.day, $0.checkID) < ($1.day, $1.checkID) }
     }

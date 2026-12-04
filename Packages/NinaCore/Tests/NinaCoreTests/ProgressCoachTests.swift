@@ -137,8 +137,10 @@ struct ProgressCoachTests {
         #expect(!creatine.isHolding(on: progressDay("2030-04-07"), calendar: cal))
         #expect(creatine.note(on: progressDay("2030-04-07"), calendar: cal) == nil)
         #expect(creatine.note(on: progressDay("2030-03-09"), calendar: cal) == nil)
-        // The same first tick as the check-in engine's hold.
-        #expect(CheckInEngine.weightCheck(in: plan, ticks: ticks)?.firstTick == creatine.day)
+        // The same start as the check-in engine's hold on that day; later the newest start of any
+        // check that moves the scale holds (round 5: it was the earliest first tick of all).
+        #expect(CheckInEngine.weightCheck(in: plan, ticks: ticks, on: progressDay("2030-03-15"))?.firstTick == creatine.day)
+        #expect(CheckInEngine.weightCheck(in: plan, ticks: ticks)?.firstTick == progressDay("2030-03-20"))
         #expect(ProgressWeightEvent.events(in: plan, ticks: [(progressDay("2030-03-01"), "fish")]).isEmpty)
     }
 

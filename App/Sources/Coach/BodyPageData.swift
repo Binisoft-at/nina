@@ -394,7 +394,7 @@ struct BodyPageData {
         measurementCount = context.measurements.count
         due = BodyPageData.dueItems(context)
         header = BodyPageData.header(context)
-        let events: [ProgressWeightEvent] = plan.isSetUp ? ProgressWeightEvent.events(in: plan, ticks: store.checkTicks()) : []
+        let events: [ProgressWeightEvent] = plan.isSetUp ? ProgressWeightEvent.events(in: plan, ticks: store.checkTicks(), calendar: context.calendar) : []
         weight = BodyPageData.weight(context, events: events)
         let routine = plan.isSetUp ? plan.routine : CoachPlan.Routine.defaults(for: sex)
         let sites = BodyPageData.tileSites(routine: routine)

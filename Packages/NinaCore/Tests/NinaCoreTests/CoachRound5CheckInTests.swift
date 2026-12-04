@@ -159,6 +159,46 @@ struct CoachRound5ReminderCutoffTests {
     }
 }
 
+@Suite("Round 5: creatine started again gets its hold again")
+struct CoachRound5CreatineTests {
+    private func plan() -> CoachPlan {
+        var plan = r5cPlan()
+        plan.checks = [CoachPlan.Check(id: "creatine", name: "Creatine", affectsWeight: true),
+                       CoachPlan.Check(id: "fish", name: "Fish oil")]
+        return plan
+    }
+
+    /// Daily ticks from `start` for `days` days.
+    private func ticks(_ id: String, from start: String, days: Int) -> [(day: DayKey, checkID: String)] {
+        (0..<days).map { (day: r5cDay(start).adding(days: $0, calendar: r5cUTC), checkID: id) }
+    }
+
+    @Test("A break of more than 28 days makes the next tick a new start")
+    func restartAfterABreak() {
+        // Creatine through January, nothing in February and March, again from 1 April.
+        let all = ticks("creatine", from: "2030-01-01", days: 31) + ticks("creatine", from: "2030-04-01", days: 20)
+            + ticks("fish", from: "2030-01-01", days: 100)
+        #expect(CheckInEngine.starts(of: all.filter { $0.checkID == "creatine" }.map(\.day), calendar: r5cUTC)
+            == [r5cDay("2030-01-01"), r5cDay("2030-04-01")])
+        // A short break (28 days or less) is the same run.
+        #expect(CheckInEngine.starts(of: [r5cDay("2030-01-01"), r5cDay("2030-01-29")], calendar: r5cUTC) == [r5cDay("2030-01-01")])
+        #expect(CheckInEngine.starts(of: [r5cDay("2030-01-01"), r5cDay("2030-01-30")], calendar: r5cUTC).count == 2)
+
+        let check = CheckInEngine.weightCheck(in: plan(), ticks: all, on: r5cDay("2030-04-10"), calendar: r5cUTC)
+        #expect(check == .init(name: "Creatine", firstTick: r5cDay("2030-04-01")))
+        #expect(CheckInEngine.weightCheck(in: plan(), ticks: all, on: r5cDay("2030-03-01"), calendar: r5cUTC)?.firstTick
+            == r5cDay("2030-01-01"))
+        #expect(CheckInEngine.weightCheck(in: plan(), ticks: all, on: r5cDay("2029-12-01"), calendar: r5cUTC) == nil)
+
+        // The check-in 9 days after the restart holds "faster than planned" again.
+        let events = ProgressWeightEvent.events(in: plan(), ticks: all, calendar: r5cUTC)
+        #expect(events.map(\.day) == [r5cDay("2030-01-01"), r5cDay("2030-04-01")])
+        #expect(Set(events.map(\.id)).count == 2)
+        #expect(events.last?.note(on: r5cDay("2030-04-10"), calendar: r5cUTC) == "Creatine started 9 days ago – up to ~1 kg may be water")
+        #expect(events.first?.note(on: r5cDay("2030-04-10"), calendar: r5cUTC) == nil)
+    }
+}
+
 @Suite("Round 5: a new phase never takes a deleted phase's id")
 struct CoachRound5PhaseIDTests {
     @Test("Ids are never reused, also of phases only the records remember")
