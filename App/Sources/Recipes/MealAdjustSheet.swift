@@ -344,7 +344,7 @@ private struct MealAdjustAmountControl: View {
     @State private var text = ""
 
     var body: some View {
-        AmountControl(text: typedText, unit: unitText, label: part.name, step: 1) { delta in
+        AmountControl(text: typedText, unit: unitText, label: part.name, step: 1, canDecrease: part.canDecrease) { delta in
             part.step(up: delta > 0)
             text = Fmt.amountField(part.amount.quantity)
         }

@@ -101,7 +101,7 @@ struct GalleryEntry: View {
                 Text("Oats")
                     .font(NinaFont.row)
                 Spacer(minLength: NinaSpace.s)
-                AmountControl(text: $amount, unit: "g", label: "Amount of oats", step: 10) { (delta: Double) in
+                AmountControl(text: $amount, unit: "g", label: "oats", step: 10) { (delta: Double) in
                     amount = NumberEntryText.stepped(amount, by: delta, fallback: 150, range: 0...2000, decimals: 0)
                 }
             }
