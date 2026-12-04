@@ -65,9 +65,6 @@ final class AppModel {
     /// on the hero row). While it shows, the iPhone's bottom bar offers the meal of the hour
     /// instead of repeating the numbers; false = the bar shows the numbers (as before).
     var todayHeroVisible = false
-    /// The iPhone's bottom bar (`TodayAccessory`) is on screen. The window's toasts stay silent
-    /// only while it is, so an Undo is never shown in a bar nobody can see.
-    var accessoryOnScreen = false
     /// Today is in selection mode: its bottom toolbar ("3 Selected") takes the place of the bar,
     /// so the window shows the toasts then.
     var todaySelecting = false

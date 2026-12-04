@@ -57,7 +57,8 @@ enum NinaChart {
 typealias NinaChartStyle = NinaChart
 
 /// Horizontal gridlines only, the y axis trailing with `yValues` values, x labels without grid.
-/// At the accessibility sizes at most three x labels, so the large dates don't run into each other.
+/// At the accessibility sizes at most three x labels, and labels that would touch are left out, so
+/// the large dates never run into each other.
 struct NinaChartAxes: ViewModifier {
     let yValues: Int
     let xValues: Int
@@ -78,7 +79,8 @@ struct NinaChartAxes: ViewModifier {
             }
             .chartXAxis {
                 AxisMarks(values: .automatic(desiredCount: xCount)) { _ in
-                    AxisValueLabel()
+                    // The count is only a hint for dates: labels that would touch are left out.
+                    AxisValueLabel(collisionResolution: .greedy)
                         .font(NinaFont.micro)
                 }
             }

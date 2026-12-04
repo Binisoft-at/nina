@@ -36,8 +36,10 @@ All colours, type, spacing, radii, materials, motion and haptics are tokens in
 `Shared/UI/NinaTheme.swift` (app, Mac, watch and widgets); the shared gauges are in
 `Shared/UI/NinaGauges.swift` and the ring in `Shared/UI/Rings.swift`; the components (cards, pills,
 buttons, rows, number entry, sheets, phase timeline, celebrations, chart style) are in
-`App/Sources/Components/`. The three `AccentColor` colour sets (app, watch, widgets) carry the same
-light, dark and Increase Contrast values as `NinaPalette.accent`. Every token and component is on
+`App/Sources/Components/`. The `AccentColor` colour sets of the app and the widgets carry the same
+light, dark and Increase Contrast values as `NinaPalette.accent`. The watch's is lime `#C8F25A` in
+every variant: the watch always sits on forest, where the accent green disappears, and watchOS
+draws page titles and back chevrons in it. Every token and component is on
 the gallery screen – open the app with `-Demo -DemoScreen gallery` (or `gallery:<section>`, e.g.
 `gallery:pills`); CI screenshots it in light, dark and large text, and prints each colour's hex and
 contrast there.

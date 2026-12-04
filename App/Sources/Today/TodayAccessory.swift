@@ -18,17 +18,8 @@ struct TodayAccessory: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        Group {
-            TodayAccessoryContent(day: app.today)
-                .id(app.today)
-        }
-        .onAppear { setOnScreen(true) }
-        .onDisappear { setOnScreen(false) }
-    }
-
-    /// Lets the window know whether this bar can show the toasts (`AppChrome.accessoryShowsToasts`).
-    private func setOnScreen(_ value: Bool) {
-        if app.accessoryOnScreen != value { app.accessoryOnScreen = value }
+        TodayAccessoryContent(day: app.today)
+            .id(app.today)
     }
 }
 

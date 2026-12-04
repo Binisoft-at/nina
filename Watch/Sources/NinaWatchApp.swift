@@ -26,9 +26,9 @@ struct NinaWatchApp: App {
             NavigationStack {
                 WatchHomeView()
             }
-            // The page titles ("Coach", "Log") and back chevrons in the brand colour on forest:
-            // lime (5.13 : 1), not the accent green, which disappears on the forest background.
-            .tint(ForestStyle.brand)
+            // The page titles ("Coach", "Log") and back chevrons follow the watch's AccentColor
+            // asset, which is lime (5.13 : 1 on forest). A `.tint` here would fill the toolbar's
+            // glass buttons with lime instead (and hide the + on Today).
             .environment(model)
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { model.becameActive() }
