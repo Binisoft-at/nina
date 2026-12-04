@@ -4,10 +4,12 @@ import UniformTypeIdentifiers
 import BinisoftKit
 import NinaCore
 
-/// Import & Export: a backup of everything with a restore; one setup prompt for another AI that
-/// writes goals & settings, foods, meals & recipes and the weight & body history at once, plus each
-/// format on its own (goals & settings, foods, meals & recipes, diary, weight & body) with its
-/// prompt, paste, a file picker or a drop, a preview before anything changes, and an export.
+/// Import & Export, a hub of cards (round 6): the AI Package; one setup prompt for another AI that
+/// writes goals & settings, foods, meals & recipes and the weight & body history at once; a drop
+/// zone for the AI's answer or a file (paste, a file picker or a drop – the format is found from
+/// each block's first line) with a preview before anything changes; a backup of everything with a
+/// restore and the weekly backup; then each format on its own (goals & settings, foods, meals &
+/// recipes, diary, weight & body) with its prompt and an export.
 /// Importing the same file again updates instead of duplicating, and only what the file changed.
 /// With `answer` (the AI package's answer, AIPackageView) it shows only that file's preview and
 /// Import – the same reading, preview, import and one Undo – then calls `onImported`.
@@ -65,17 +67,9 @@ struct ImportView: View {
     @State private var tookAnswer = false
 
     var body: some View {
-        NavigationStack {
+        container {
             form
                 .formStyle(.grouped)
-                .navigationTitle(answer == nil ? "Import & Export" : "Import the Answer")
-                .inlineNavigationTitle()
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Close") { dismiss() }
-                            .disabled(restoring.isRunning)
-                    }
-                }
                 .interactiveDismissDisabled(restoring.isRunning)
                 .fileImporter(isPresented: $showFilePicker, allowedContentTypes: picker.types) { result in
                     picked(result)
@@ -115,47 +109,97 @@ struct ImportView: View {
                     }
                 }
         }
-        .sheetFrame(minWidth: 600, minHeight: 540)
     }
 
+    private var title: String { answer == nil ? "Import & Export" : "Import the Answer" }
+
+    /// iPhone and iPad: a navigation bar with Close, and Import in the bottom bar once there is a
+    /// preview. The Mac: the sheet's footer with Close (Esc); Import stays under the preview, so
+    /// Return in the paste field never imports.
+    @ViewBuilder
+    private func container<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        #if os(macOS)
+        SheetScaffold(title: title, closeTitle: "Close", onClose: close, minWidth: 600, minHeight: 540) {
+            content()
+        }
+        #else
+        NavigationStack {
+            content()
+                .navigationTitle(title)
+                .inlineNavigationTitle()
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Close", action: close)
+                            .disabled(restoring.isRunning)
+                    }
+                }
+                .safeAreaBar(edge: .bottom) { importBar }
+        }
+        .sheetFrame(minWidth: 600, minHeight: 540)
+        #endif
+    }
+
+    /// Not while a restore is adding records.
+    private func close() {
+        guard !restoring.isRunning else { return }
+        dismiss()
+    }
+
+    /// The hub (round 6): four cards – the AI Package, the setup prompt, a file or an answer to
+    /// bring in (its preview follows), back up & restore – then the formats with their prompts and
+    /// exports. Opened for one format (Foods → Import Foods…, Body → Import History…) the formats
+    /// come before the backup, with that format picked.
     private var form: some View {
         Form {
             if answer != nil {
                 answerSections
             } else {
-                aiPackageSection
-                if backupFirst { backupSections }
-                setupSection
-                formatSection
-                importSection
-                previewSections
-                problemSection
-                exportSection
-                if !backupFirst { backupSections }
+                hub
             }
         }
     }
 
     @ViewBuilder
+    private var hub: some View {
+        aiPackageSection
+        setupSection
+        bringInSection
+        previewSections
+        problemSection
+        if formatsFirst { formatsSection }
+        backupSections
+        if !formatsFirst { formatsSection }
+    }
+
+    @ViewBuilder
     private var problemSection: some View {
         if let problem {
-            Section { Text(problem).foregroundStyle(.red) }
+            Section {
+                Label(problem, systemImage: NinaTone.alert.symbol)
+                    .foregroundStyle(NinaColor.alertInk)
+            }
         }
     }
 
-    /// Opened from Settings or the Mac menu (no format asked for): the backup comes first.
-    private var backupFirst: Bool { initialKind == nil }
+    /// Opened for one format: its prompt matters more than the backup.
+    private var formatsFirst: Bool { initialKind != nil }
 
     // MARK: Sections
 
-    /// The AI package: photos and notes for another AI, and its answer back.
+    /// 1. The AI Package, recommended: a forest strip, one line and Open AI Package.
     private var aiPackageSection: some View {
         Section {
-            Button("Open the AI Package", systemImage: "shippingbox", action: openAIPackage)
-        } header: {
-            Text("AI Package").info(ImportInfo.aiPackageTitle, ImportInfo.aiPackage)
-        } footer: {
-            Text("Photos of labels, foods and meals and your notes go to ChatGPT or any AI in one zip; its answer comes back here as one file – foods, saved meals and recipes.")
+            ImportAIPackageStrip()
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(NinaColor.forestGradient)
+            Text("Photos of labels and meals → your AI → import its answer.")
+                .font(NinaFont.row)
+                .fixedSize(horizontal: false, vertical: true)
+                .info(ImportInfo.aiPackageTitle, ImportInfo.aiPackage)
+            Button(action: openAIPackage) {
+                NinaButtonLabel("Open AI Package", symbol: "shippingbox")
+            }
+            .ninaCardAction()
         }
     }
 
@@ -203,52 +247,52 @@ struct ImportView: View {
         max(lastBackup, ImportAutoBackup.shared.state.lastSuccess?.timeIntervalSince1970 ?? 0)
     }
 
+    /// 2. One sentence, Copy Prompt and a share button; what to tell the AI is in the ⓘ.
     private var setupSection: some View {
         Section {
-            Button(setupCopied ? "Setup Prompt Copied – Paste It into Any AI" : "Copy the Setup Prompt",
-                   systemImage: setupCopied ? "checkmark" : "sparkles") {
+            Text("One prompt sets up your goal, targets, meal times, foods and meals in any AI.")
+                .font(NinaFont.row)
+                .fixedSize(horizontal: false, vertical: true)
+            ImportPromptButtons(copied: setupCopied, shareItem: setupPrompt, shareLabel: "Share the Setup Prompt") {
                 Clipboard.copy(setupPrompt.isEmpty ? ImportPrompts.setup(app: app) : setupPrompt)
                 setupCopied = true
             }
-            ShareLink(item: setupPrompt) {
-                Label("Share the Setup Prompt", systemImage: "square.and.arrow.up")
-            }
         } header: {
             Text("Set Up Nina with Your AI").info(ImportInfo.setupTitle, ImportInfo.setup)
-        } footer: {
-            Text("Paste the prompt into ChatGPT, Claude or any AI and add a few lines about you: age, height, weight, goal, training, meal times, the foods and meals you eat (label photos work too) and, if you like, past weigh-ins or a DEXA or body-scan report. Paste its whole answer below – everything is imported in one go, with a preview first.")
         }
     }
 
-    private var formatSection: some View {
+    /// 3. The drop zone: paste the AI's answer, choose its file or drop one; the format is found
+    /// from each block's first line.
+    private var bringInSection: some View {
         Section {
-            Picker("Format", selection: $kind) {
-                ForEach(ImportKind.allCases) { kind in Text(kind.shortTitle).tag(kind) }
-            }
-            .pickerStyle(.segmented)
-            Text(kind.subtitle)
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .info(kind.title, ImportInfo.format(kind))
-        }
-    }
-
-    private var importSection: some View {
-        Section {
-            Button(promptCopied ? "\(kind.shortTitle) Prompt Copied – Paste It into Any AI" : "Copy the \(kind.shortTitle) Prompt",
-                   systemImage: promptCopied ? "checkmark" : "doc.on.doc") {
-                Clipboard.copy(formatPrompt.isEmpty ? ImportPrompts.format(kind, app: app) : formatPrompt)
-                promptCopied = true
-            }
-            ShareLink(item: formatPrompt) {
-                Label("Share the \(kind.shortTitle) Prompt", systemImage: "square.and.arrow.up")
-            }
             pasteArea
             importButtons
         } header: {
-            Text("Import").info(ImportInfo.importTitle, ImportInfo.importText)
+            Text("Bring In a File or an Answer").info(ImportInfo.importTitle, ImportInfo.importText)
         } footer: {
             Text(importFooter)
+        }
+    }
+
+    /// 5. Formats & prompts: the format chips, what the format holds, its prompt and its export.
+    private var formatsSection: some View {
+        Section {
+            ImportFormatChips(kind: $kind)
+            Text(kind.subtitle)
+                .font(NinaFont.rowDetail)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .info(kind.title, ImportInfo.format(kind))
+            ImportPromptButtons(copied: promptCopied, shareItem: formatPrompt, shareLabel: "Share the \(kind.shortTitle) Prompt") {
+                Clipboard.copy(formatPrompt.isEmpty ? ImportPrompts.format(kind, app: app) : formatPrompt)
+                promptCopied = true
+            }
+            ImportExportMenu(kind: kind, onSave: { export(kind) }, onCopy: { copyExport(kind) })
+        } header: {
+            Text("Formats & Prompts").info(ImportInfo.exportTitle, ImportInfo.export)
+        } footer: {
+            Text("Each format has its own prompt and a CSV export in the same columns: edit it in Numbers (in Excel: Data → From Text/CSV, with the barcode column as Text) and import it again – rows keep their id, so only what you changed changes.")
         }
     }
 
@@ -261,31 +305,46 @@ struct ImportView: View {
                 Spacer()
                 Button("Clear", systemImage: "xmark.circle.fill") { clear() }
                     .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
                     .foregroundStyle(.secondary)
             }
         } else {
-            TextField("Paste what the AI wrote (one or more CSV blocks)", text: $text, axis: .vertical)
-                .lineLimit(4...12)
-                .font(.callout.monospaced())
+            TextField(pastePrompt, text: $text, axis: .vertical)
+                .lineLimit(3...12)
+                .font(NinaFont.row)
+                .padding(NinaSpace.m)
+                .background {
+                    RoundedRectangle(cornerRadius: NinaRadius.inner, style: .continuous)
+                        .strokeBorder(Color.secondary.opacity(0.45), style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
+                }
+                .accessibilityLabel("The AI's answer")
         }
     }
 
+    /// iPhone: paste; iPad and Mac: paste or drop.
+    private var pastePrompt: String {
+        PlatformInfo.isPhone ? "Paste the AI's answer here" : "Paste the AI's answer here, or drop a file"
+    }
+
     private var importButtons: some View {
-        HStack {
+        HStack(spacing: NinaSpace.m) {
             PasteButton(payloadType: String.self) { strings in
                 Task { @MainActor in pasted(strings) }
             }
             .labelStyle(.titleAndIcon)
-            if loadedFile == nil, hasText {
-                Button("Preview", systemImage: "eye") { makePreview(text) }
-            }
-            Spacer()
-            Button("Choose a File…", systemImage: "doc") {
+            .buttonBorderShape(.capsule)
+            .tint(NinaColor.actionFill)
+            Button("Choose File…", systemImage: "doc") {
                 picker = .csv
                 showFilePicker = true
             }
+            .ninaCardAction()
+            Spacer(minLength: 0)
+            if loadedFile == nil, hasText {
+                Button("Preview", systemImage: "eye") { makePreview(text) }
+                    .ninaLink()
+            }
         }
-        .buttonStyle(.borderless)
     }
 
     private var hasText: Bool {
@@ -294,9 +353,9 @@ struct ImportView: View {
 
     private var importFooter: String {
         #if os(macOS)
-        return "1. Copy the prompt. 2. Paste it into ChatGPT, Claude or any AI together with your notes, label photos, screenshots or an export. 3. Paste its answer here, or drop the CSV file it made on this window, check the preview, import. Everything is read on this Mac."
+        return "Paste the answer or drop the file the AI made on this window. You see a preview first; everything is read on this Mac."
         #else
-        return "1. Copy the prompt. 2. Paste it into ChatGPT, Claude or any AI together with your notes, label photos, screenshots or an export. 3. Tap Paste (or choose the CSV file it made), check the preview, import. Everything is read on this device."
+        return "Tap Paste, or choose the file the AI made. You see a preview first; everything is read on this device."
         #endif
     }
 
@@ -313,7 +372,7 @@ struct ImportView: View {
         if !unrecognised.isEmpty {
             Section {
                 ForEach(unrecognised, id: \.self) { note in
-                    Text(note).font(.caption).foregroundStyle(.orange)
+                    Text(note).font(NinaFont.note).foregroundStyle(NinaColor.outsideInk)
                 }
             } header: {
                 Text("Not Recognised").info(ImportInfo.unrecognisedTitle, ImportInfo.unrecognised)
@@ -328,22 +387,52 @@ struct ImportView: View {
             }
         }
         if !previews.isEmpty {
-            Section {
-                importButtonRow
-            } footer: {
-                Text(importButtonFooter)
-            }
+            importSection
         }
+    }
+
+    /// Under the preview. The Mac: Import (All) with the ⓘ about Undo beside it; iPhone and iPad
+    /// have Import in the bottom bar, and the ⓘ on the note.
+    @ViewBuilder
+    private var importSection: some View {
+        #if os(macOS)
+        Section {
+            importButtonRow
+        } footer: {
+            Text(importButtonFooter)
+        }
+        #else
+        Section {
+        } footer: {
+            Text(importButtonFooter)
+                .info(ImportInfo.undoTitle, ImportInfo.undo)
+        }
+        #endif
     }
 
     /// Import (All), with the ⓘ about Undo right beside it (not inside the button).
     private var importButtonRow: some View {
         HStack {
-            Button(previews.count > 1 ? "Import All" : "Import") { apply() }
-                .primaryActionStyle()
-                .disabled(!previews.contains { $0.hasChanges(excluding: untickedBody) })
+            Button(importTitle) { apply() }
+                .buttonStyle(.borderedProminent)
+                .tint(NinaColor.actionFill)
+                .disabled(!canImport)
             InfoButton(ImportInfo.undoTitle, ImportInfo.undo)
         }
+    }
+
+    /// iPhone and iPad: Import in the sheet's bottom bar while there is a preview.
+    @ViewBuilder
+    private var importBar: some View {
+        if !previews.isEmpty {
+            SheetActionBar(primary: SheetAction(importTitle, symbol: "square.and.arrow.down", isDisabled: !canImport) { apply() })
+        }
+    }
+
+    private var importTitle: String { previews.count > 1 ? "Import All" : "Import" }
+
+    private var canImport: Bool {
+        previews.contains { $0.hasChanges(excluding: untickedBody) }
     }
 
     private var importButtonFooter: String {
@@ -359,18 +448,6 @@ struct ImportView: View {
     /// never go to Apple Health – no other device writes them later either (docs/HEALTH.md).
     private func offerHealth(_ preview: ImportPreview) -> Bool {
         preview.kind == .diary && preview.recentRows > 0 && app.health.isAvailable && app.health.options.contains(.writeDiary)
-    }
-
-    private var exportSection: some View {
-        Section {
-            ForEach(ImportKind.allCases) { kind in
-                ImportExportMenu(kind: kind, onSave: { export(kind) }, onCopy: { copyExport(kind) })
-            }
-        } header: {
-            Text("Export").info(ImportInfo.exportTitle, ImportInfo.export)
-        } footer: {
-            Text("Same formats as the import, with every value Nina stores. Edit a file in Numbers (in Excel: Data → From Text/CSV, with the barcode column as Text) and import it again: rows keep their id, so they are updated – and only what you changed changes.")
-        }
     }
 
     // MARK: Prompts
@@ -794,14 +871,14 @@ private struct ImportRowsPreview: View {
                 Text("… and \(preview.lines.count - preview.visibleLines) more").foregroundStyle(.secondary)
             }
             ForEach(preview.skipped.prefix(8), id: \.self) { reason in
-                Text(reason).font(.caption).foregroundStyle(.orange)
+                Text(reason).font(NinaFont.note).foregroundStyle(NinaColor.outsideInk)
             }
             if offerHealth {
                 Toggle(isOn: $writeToHealth) {
                     VStack(alignment: .leading, spacing: 1) {
                         Text("Also Write These to Apple Health").info(ImportInfo.healthTitle, ImportInfo.health)
                         Text("\(preview.recentRows == 1 ? "1 row is" : "\(preview.recentRows) rows are") from the last 14 days. Leave it off when they come from another app that already wrote them to Health.")
-                            .font(.caption)
+                            .font(NinaFont.note)
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -820,14 +897,14 @@ private struct ImportPreviewLine: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(line.title).lineLimit(1)
                 if !line.detail.isEmpty {
-                    Text(line.detail).font(.caption).foregroundStyle(line.warning ? Color.orange : Color.secondary).lineLimit(1)
+                    Text(line.detail).font(NinaFont.rowDetail).foregroundStyle(line.warning ? NinaColor.outsideInk : Color.secondary).lineLimit(1)
                 }
                 if !line.lookups.isEmpty {
-                    Text(line.lookups).font(.caption).foregroundStyle(line.warning ? Color.orange : Color.secondary).lineLimit(3)
+                    Text(line.lookups).font(NinaFont.note).foregroundStyle(line.warning ? NinaColor.outsideInk : Color.secondary).lineLimit(3)
                 }
             }
             Spacer()
-            Text(line.action).font(.caption).foregroundStyle(line.action == "new" ? Brand.accent : .secondary)
+            Text(line.action).font(NinaFont.label).foregroundStyle(line.action == "new" ? NinaColor.accent : Color.secondary)
         }
     }
 }
@@ -846,7 +923,7 @@ private struct ImportSettingsPreview: View {
         Section {
             Text(summary).font(.headline)
             ForEach(Array(notes.enumerated()), id: \.offset) { _, note in
-                Text(note).font(.caption).foregroundStyle(.orange)
+                Text(note).font(NinaFont.note).foregroundStyle(NinaColor.outsideInk)
             }
         } header: {
             Text("Preview · \(ImportKind.settings.title)").info(ImportInfo.previewTitle, ImportInfo.settingsPreview)
@@ -921,8 +998,8 @@ private struct ImportSettingsLine: View {
             Text(change.title).lineLimit(2)
             if !detail.isEmpty {
                 Text(detail)
-                    .font(.caption)
-                    .foregroundStyle(change.isRemoval ? Color.orange : Color.secondary)
+                    .font(NinaFont.rowDetail)
+                    .foregroundStyle(change.isRemoval ? NinaColor.outsideInk : Color.secondary)
                     .lineLimit(3)
             }
         }

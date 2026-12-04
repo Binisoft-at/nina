@@ -7,9 +7,11 @@ enum ImportInfo {
     // MARK: Prompts and formats
 
     static let setupTitle = "Setup prompt"
-    static let setup = "One prompt for any AI: it writes your goals & plan, foods, meals & recipes and, if you give them, "
-        + "past weigh-ins and measurements in one answer. It carries your current settings and the names of your foods "
-        + "and recipes, so the AI changes only what you tell it."
+    /// Holds what the hub's old footnote said: what to tell the AI, and what one answer sets.
+    static let setup = "Paste the prompt into ChatGPT, Claude or any AI with a few lines about you – age, height, weight, goal, "
+        + "training, meal times, the foods and meals you eat (label photos work), past weigh-ins or a body-scan report if "
+        + "you have them. Its one answer sets your goals & plan, foods, meals & recipes and history with a preview first, "
+        + "and as the prompt carries your current settings and food names, the AI changes only what you tell it."
 
     /// What to give the AI for each format, and what importing it does.
     static func format(_ kind: ImportKind) -> String {
@@ -32,9 +34,9 @@ enum ImportInfo {
         }
     }
 
-    static let importTitle = "Prompt and answer"
-    static let importText = "The prompt tells any AI exactly how to write the file so Nina can read it. Give it your data, "
-        + "then paste its whole answer here (several blocks at once are fine) or choose the file it made."
+    static let importTitle = "The AI's answer"
+    static let importText = "Paste the AI's whole answer here – several blocks at once are fine – or choose the file it made. "
+        + "Nina finds each block's format from its first line, and nothing changes until you import."
 
     static let unrecognisedTitle = "Not recognised"
     static let unrecognised = "Nina tells the formats apart by each block's first line, the header the prompt asks for. "

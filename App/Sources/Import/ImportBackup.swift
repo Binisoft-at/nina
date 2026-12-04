@@ -141,7 +141,8 @@ struct ImportBackupSection: View {
                 }
             }
             if let problem {
-                Text(problem).foregroundStyle(.red)
+                Label(problem, systemImage: NinaTone.alert.symbol)
+                    .foregroundStyle(NinaColor.alertInk)
             }
         } header: {
             Text("Back Up & Restore").info(ImportInfo.backupTitle, ImportInfo.backup)
@@ -150,11 +151,11 @@ struct ImportBackupSection: View {
         }
     }
 
+    /// Short: what is in it is the ⓘ's (`ImportInfo.backup`) and Where Your Data Lives'.
     private var footer: String {
-        "One folder with everything Nina keeps in iCloud – diary, foods, meals & recipes, water, weigh-ins, measurements, "
-            + "day types, checks and check-ins, routines, goals & plan, progress photos and Recently Deleted – to keep in Files, "
-            + "iCloud Drive or on a Mac. iCloud sync isn't a backup: a deletion reaches every device. Apple Health data isn't "
-            + "in it. Restoring adds only what is missing. " + ImportBackupFiles.lastBackupText(lastBackup)
+        "One folder with everything Nina keeps in iCloud – photos too if you like, nothing from Apple Health – to keep in "
+            + "Files, iCloud Drive or on a Mac. iCloud sync isn't a backup: a deletion reaches every device. "
+            + ImportBackupFiles.lastBackupText(lastBackup)
     }
 }
 
@@ -173,7 +174,7 @@ struct ImportRestoreSection: View {
     var body: some View {
         Section {
             Text(restore.plan.summary).font(.headline)
-            Text(madeText).font(.caption).foregroundStyle(.secondary)
+            Text(madeText).font(NinaFont.rowDetail).foregroundStyle(.secondary)
             ForEach(restore.plan.lines) { line in
                 ImportRestoreLine(line: line)
             }
@@ -181,7 +182,7 @@ struct ImportRestoreSection: View {
                 profileToggle
             }
             ForEach(notes, id: \.self) { note in
-                Text(note).font(.caption).foregroundStyle(.orange)
+                Text(note).font(NinaFont.note).foregroundStyle(NinaColor.outsideInk)
             }
             if progress.isRunning {
                 ImportRestoreProgressRow(progress: progress)
@@ -200,7 +201,7 @@ struct ImportRestoreSection: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text("Use the Backup's Goals & Plan")
                 Text("Yours differ from the backup's. Off: yours stay as they are.")
-                    .font(.caption)
+                    .font(NinaFont.note)
                     .foregroundStyle(.secondary)
             }
         }
@@ -212,7 +213,8 @@ struct ImportRestoreSection: View {
             ImportRestoreWaitRow(message: message, isWaiting: readiness == .waiting)
         }
         Button("Restore", action: onRestore)
-            .primaryActionStyle()
+            .buttonStyle(.borderedProminent)
+            .tint(NinaColor.actionFill)
             .disabled(!canRestore || !readiness.isReady)
         if !readiness.isReady {
             Button("Restore Anyway", action: onRestore)
@@ -260,7 +262,7 @@ private struct ImportRestoreWaitRow: View {
             if isWaiting {
                 ProgressView()
             } else {
-                Image(systemName: "icloud.slash").foregroundStyle(.orange)
+                Image(systemName: "icloud.slash").foregroundStyle(NinaColor.outside)
             }
             Text(message)
                 .font(.callout)
@@ -291,7 +293,7 @@ private struct ImportRestoreLine: View {
         VStack(alignment: .leading, spacing: 1) {
             Text(line.type.title)
             Text(line.detail)
-                .font(.caption)
+                .font(NinaFont.rowDetail)
                 .foregroundStyle(.secondary)
         }
     }

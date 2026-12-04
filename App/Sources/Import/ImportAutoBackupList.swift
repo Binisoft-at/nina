@@ -215,14 +215,12 @@ private struct ImportAutoBackupRow: View {
             HStack(spacing: 6) {
                 Text(date)
                 if item.isNewest {
-                    Text("Latest")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    StatusPill(tone: .neutral, text: "Latest", symbol: "clock")
                 }
             }
             Text(detail)
-                .font(.caption)
-                .foregroundStyle(item.presence == .missing ? Color.orange : Color.secondary)
+                .font(NinaFont.rowDetail)
+                .foregroundStyle(item.presence == .missing ? NinaColor.outsideInk : Color.secondary)
         }
         .accessibilityElement(children: .combine)
     }
