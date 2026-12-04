@@ -100,7 +100,7 @@ struct FoodLibraryView: View {
             switch scope {
             case .all: break
             case .favorites: guard record.isFavorite else { return false }
-            case .mine: guard record.recordID != nil else { return false }
+            case .mine: guard library.isOwn(record) else { return false }
             case .catalog: guard record.ref.kind == .catalog else { return false }
             }
             if !categories.isEmpty, !categories.contains(record.category) { return false }
@@ -176,13 +176,18 @@ struct FoodLibraryView: View {
 
     private var activeFilterCount: Int { categories.count + highlights.count + tags.count }
 
+    /// The foods the list can show (meals and recipes live on their own page).
+    private var foodCount: Int {
+        library.records.reduce(0) { count, record in record.ref.kind == .recipe ? count : count + 1 }
+    }
+
     var body: some View {
         let groups = self.groups
         list(groups)
             .overlay {
                 if groups.allSatisfy(\.records.isEmpty) { emptyOverlay }
             }
-            .searchable(text: $query, prompt: "Search \(library.records.count) foods")
+            .searchable(text: $query, prompt: "Search \(foodCount) foods")
             .navigationTitle("Foods")
             .navigationDestination(for: FoodRecord.self) { record in
                 FoodDetailView(record: record, mode: .log(day: app.selectedDay, meal: nil))
@@ -252,7 +257,7 @@ struct FoodLibraryView: View {
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             Button("Log", systemImage: "plus") {
                 app.log(record, amount: record.initialAmount(language: app.language), day: app.selectedDay,
-                        meal: app.settings.suggestedMeal().id)
+                        meal: app.suggestedMeal().id)
             }
             .tint(Brand.accent)
         }
@@ -368,23 +373,37 @@ struct FoodActions: View {
         }
     }
 
+    /// "Edit…" on an own food (or own version); "Customize…" on a built-in one opens the editor
+    /// with its values – the own version is made on Save, so Cancel leaves nothing behind.
+    @MainActor
+    static func edit(_ record: FoodRecord, app: AppModel) {
+        if let id = record.recordID, let food = app.store.food(id) {
+            app.present(.editFood(food))
+        } else {
+            app.present(.customizeFood(record))
+        }
+    }
+
     var body: some View {
         Button("Log \(Fmt.amount(record.initialAmount(language: app.language)))", systemImage: "plus") {
-            app.log(record, amount: record.initialAmount(language: app.language), day: app.selectedDay, meal: app.settings.suggestedMeal().id)
+            app.log(record, amount: record.initialAmount(language: app.language), day: app.selectedDay, meal: app.suggestedMeal().id)
         }
         Button(record.isFavorite ? "Remove from Favorites" : "Add to Favorites", systemImage: record.isFavorite ? "star.slash" : "star") {
             app.toggleFavorite(record)
         }
         if record.ref.kind != .recipe {
             Button(record.recordID == nil ? "Customize…" : "Edit…", systemImage: "pencil") {
-                let food = app.store.personalize(record)
-                app.store.save()
-                app.sheet = .editFood(food)
+                Self.edit(record, app: app)
             }
         }
         if record.ref.kind == .catalog {
             Button("Hide from Search", systemImage: "eye.slash") {
                 Self.hide(record, app: app)
+            }
+            if app.library.isOwn(record), let id = record.recordID {
+                Button("Reset to Built-in Values", systemImage: "arrow.uturn.backward") {
+                    if let food = app.store.food(id) { app.resetToBuiltIn(food) }
+                }
             }
         }
         if record.ref.kind == .food, let id = record.recordID {
