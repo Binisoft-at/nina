@@ -36,7 +36,7 @@ private struct BodyPhotoDropTarget: ViewModifier {
         content
             .overlay {
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(Brand.accent, lineWidth: 3)
+                    .strokeBorder(NinaColor.accent, lineWidth: 3)
                     .opacity(isTargeted ? 1 : 0)
                     .allowsHitTesting(false)
             }

@@ -8,8 +8,9 @@ import NinaCore
 // The glue they share (no SwiftUI) is in BodySheets+Logic.swift.
 
 /// The weigh-in sheet (`AppSheet.weight`): nil logs a new weigh-in, an entry edits it. The last
-/// weight is prefilled as one big number with ±0.1 steps; body fat, note, reason tags and the
-/// time sit behind "More". A weight outside 25–300 kg or more than 3 kg from the 7-day average
+/// weight is prefilled as one big number (`BigNumberEntry`: rounded digits, − / + in 0.1 steps
+/// that repeat when held, Return saves; cleared, it shows the last weight and "Same as Last
+/// Time"); body fat, note, reason tags and the time sit behind "More". A weight outside 25–300 kg or more than 3 kg from the 7-day average
 /// asks "Did you mean …?" before it is saved. Takes `app.pendingWeighIn` (from nina://weigh) as
 /// the number and clears it.
 struct WeighInSheet: View {
@@ -26,7 +27,11 @@ struct WeighInSheet: View {
     @State private var showsMore: Bool
     @State private var context: BodySheetWeighInContext?
     @State private var check: BodySheetWeightCheck?
-    @FocusState private var focused: Bool
+    /// Counts the "Did you mean …?" warnings (a warning haptic each).
+    @State private var warnings = 0
+    @State private var isSaved = false
+    @State private var lastSaveTap = Date.distantPast
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(entry: WeightEntry?) {
         self.entry = entry
@@ -71,6 +76,7 @@ struct WeighInSheet: View {
             .inlineNavigationTitle()
             .toolbar { toolbar }
             .onAppear(perform: load)
+            .sensoryFeedback(NinaHaptic.warning, trigger: warnings)
         }
         .presentationDetents([.medium, .large])
         .sheetFrame(minWidth: 420, minHeight: 440)
@@ -91,57 +97,38 @@ struct WeighInSheet: View {
 
     private var numberSection: some View {
         Section {
-            HStack(spacing: 12) {
-                stepButton(-0.1, symbol: "minus", label: "Minus 0.1 kg")
-                numberField
-                    .frame(maxWidth: .infinity)
-                stepButton(0.1, symbol: "plus", label: "Plus 0.1 kg")
-            }
-            .padding(.vertical, 6)
+            numberEntry
+                .padding(.vertical, NinaSpace.xs)
         } footer: {
             Text(numberFooter)
         }
     }
 
-    private var numberField: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-            TextField("Weight", text: $text, prompt: Text(BodySheetNumber.text(0)))
-                .labelsHidden()
-                .textFieldStyle(.plain)
-                .font(.system(size: 52, weight: .semibold, design: .rounded).monospacedDigit())
-                .multilineTextAlignment(.center)
-                .fixedSize()
-                .focused($focused)
-                #if os(iOS)
-                .keyboardType(.decimalPad)
-                #endif
-                .accessibilityLabel("Weight in kilograms")
-                .accessibilityAdjustableAction { direction in
-                    switch direction {
-                    case .increment: step(0.1)
-                    case .decrement: step(-0.1)
-                    default: break
-                    }
-                }
-            Text("kg")
-                .font(.title2)
-                .foregroundStyle(.secondary)
+    /// The big number. It appears once the last weigh-ins are read, so the keypad comes up only
+    /// when there is no last weight to start from.
+    @ViewBuilder
+    private var numberEntry: some View {
+        if let context {
+            entry(latest: context.latest, focus: text.isEmpty)
+        } else {
+            entry(latest: nil, focus: false)
         }
     }
 
-    private func stepButton(_ amount: Double, symbol: String, label: String) -> some View {
-        Button {
-            step(amount)
-        } label: {
-            Image(systemName: symbol)
-                .font(.title3.weight(.semibold))
-                .frame(width: 44, height: 44)
-                .background(Color.secondary.opacity(0.14), in: .circle)
-                .contentShape(.circle)
+    private func entry(latest: Double?, focus: Bool) -> some View {
+        BigNumberEntry(text: $text, unit: "kg", label: "Weight in kilograms", step: 0.1, stepText: "0.1",
+                       placeholder: latest.map { BodySheetNumber.text($0) } ?? BodySheetNumber.text(0),
+                       isInvalid: shownCheck?.isOutOfRange == true, focusOnAppear: focus,
+                       onSameAsLast: sameAsLast(latest)) { (delta: Double) in
+            step(delta)
         }
-        .buttonStyle(.borderless)
-        .buttonRepeatBehavior(.enabled)
-        .accessibilityLabel(label)
+        .onSubmit(save)
+    }
+
+    /// "Same as Last Time" while the field is empty and there is a last weight.
+    private func sameAsLast(_ latest: Double?) -> (() -> Void)? {
+        guard let latest, text.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        return { text = BodySheetNumber.text(latest) }
     }
 
     private func step(_ amount: Double) {
@@ -187,7 +174,7 @@ struct WeighInSheet: View {
     private func checkSection(_ check: BodySheetWeightCheck) -> some View {
         Section {
             Label(checkTitle(check), systemImage: "exclamationmark.triangle.fill")
-                .foregroundStyle(.orange)
+                .foregroundStyle(NinaColor.outsideInk)
             if let suggestion = check.suggestion {
                 Button("Use \(Fmt.kilograms(suggestion))") {
                     text = BodySheetNumber.text(suggestion)
@@ -223,8 +210,8 @@ struct WeighInSheet: View {
                 BodySheetNumberRow(title: "Body fat", unit: "%", text: $bodyFat)
                 if bodyFatIsInvalid {
                     Text(verbatim: "Body fat from 2 to 70 % only – a typo?")
-                        .font(.caption)
-                        .foregroundStyle(.red)
+                        .font(NinaFont.note)
+                        .foregroundStyle(NinaColor.alertInk)
                 }
                 tagsRow
                 TextField("Note", text: $note, prompt: Text("Note"), axis: .vertical)
@@ -236,21 +223,22 @@ struct WeighInSheet: View {
     private var tags: [WeightSignal.Tag] { WeightSignal.Tag.parse(note) }
 
     private var tagsRow: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: NinaSpace.s) {
             Text("Anything special?")
-                .font(.subheadline)
+                .font(NinaFont.rowDetail)
                 .foregroundStyle(.secondary)
                 .info(BodyPageInfo.unusualReading)
-            BodySheetFlow(spacing: 8) {
+            BodySheetFlow(spacing: NinaSpace.s) {
                 ForEach(WeightSignal.Tag.options(for: context?.sex ?? app.settings.body.sex)) { tag in
                     BodySheetToggleChip(title: tag.title, isOn: tags.contains(tag)) { toggle(tag) }
                 }
             }
             Text("A reason goes into the note as a #tag. Tagged weigh-ins stay on the chart but don't count for your rate.")
-                .font(.caption)
+                .font(NinaFont.note)
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, NinaSpace.xs)
     }
 
     private func toggle(_ tag: WeightSignal.Tag) {
@@ -286,15 +274,19 @@ struct WeighInSheet: View {
             check = BodySheetWeightCheck(value, sanity: loaded.sanity(value, at: time), reference: loaded.reference(at: time))
         } else if text.isEmpty, let latest = loaded.latest {
             text = BodySheetNumber.text(latest)
-        } else if text.isEmpty {
-            focused = true
         }
+        // Without a last weight the big number takes the focus itself (`numberEntry`).
     }
 
     /// Save: a weight that fails the sanity check shows "Did you mean …?" first; a second Save
     /// (or "Save … Anyway") keeps a far-off weight, an out-of-range one is never saved.
     private func save() {
         guard let kilograms, !bodyFatIsInvalid else { return }
+        // Return in the field and the Save button can both arrive for one key press (a hardware
+        // keyboard): the second within a moment is the same tap, so "Did you mean …?" stays up.
+        let now = Date()
+        guard now.timeIntervalSince(lastSaveTap) > 0.5 else { return }
+        lastSaveTap = now
         if let shownCheck {
             if !shownCheck.isOutOfRange { commit(kilograms) }
             return
@@ -306,13 +298,17 @@ struct WeighInSheet: View {
         let loaded = context ?? BodySheetWeighInContext.load(app: app, editing: entry)
         if let found = BodySheetWeightCheck(kilograms, sanity: loaded.sanity(kilograms, at: time),
                                             reference: loaded.reference(at: time)) {
-            withAnimation { check = found }
+            NinaMotion.animate(NinaMotion.snappy, reduceMotion: reduceMotion) { check = found }
+            warnings += 1
             return
         }
         commit(kilograms)
     }
 
     private func commit(_ kilograms: Double) {
+        // Once only ("Save … Anyway" and Save can't both log it).
+        guard !isSaved else { return }
+        isSaved = true
         // An edit that keeps the time keeps the day it was typed for (read on this device's clock,
         // a weigh-in typed in another time zone could land on another day).
         let keepsDay = entry.map { abs($0.time.timeIntervalSince(time)) < 1 } ?? false
@@ -355,24 +351,15 @@ struct BodySheetNumberRow: View {
     }
 }
 
-/// A chip that switches something on and off (reason tags, conditions).
+/// A chip that switches something on and off (reason tags, conditions): a `FilterChip` (a
+/// selection, not an action, so not green).
 struct BodySheetToggleChip: View {
     let title: String
     let isOn: Bool
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(.subheadline.weight(.medium))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 7)
-                .foregroundStyle(isOn ? Color.white : Color.primary)
-                .background(isOn ? AnyShapeStyle(Brand.accent) : AnyShapeStyle(Color.secondary.opacity(0.12)), in: .capsule)
-                .contentShape(.capsule)
-        }
-        .buttonStyle(.borderless)
-        .accessibilityAddTraits(isOn ? .isSelected : [])
+        FilterChip(title, isOn: isOn, action: action)
     }
 }
 
@@ -386,7 +373,7 @@ struct BodySheetConditionsSection: View {
 
     var body: some View {
         Section {
-            BodySheetFlow(spacing: 8) {
+            BodySheetFlow(spacing: NinaSpace.s) {
                 ForEach(BodySheetConditions.offered(for: sex)) { condition in
                     BodySheetToggleChip(title: condition.title, isOn: conditions.contains(condition)) {
                         conditions = BodySheetConditions.toggling(condition, in: conditions)

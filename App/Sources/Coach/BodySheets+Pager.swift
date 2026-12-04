@@ -28,7 +28,7 @@ struct BodySheetSitePage: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 18) {
+            VStack(spacing: NinaSpace.l) {
                 header
                 heading
                 BodySheetFigure(site: state.site)
@@ -50,23 +50,28 @@ struct BodySheetSitePage: View {
 
     // MARK: Header
 
+    /// "2 of 6" and the conditions, then one segment per site (filled once measured).
     private var header: some View {
-        HStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: NinaSpace.s) {
+            HStack(spacing: NinaSpace.s) {
+                if sites.count > 1 {
+                    Text(positionText)
+                        .font(NinaFont.label)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: NinaSpace.s)
+                Button(action: showStart) {
+                    Label(conditions, systemImage: "checklist")
+                        .font(NinaFont.note)
+                        .lineLimit(1)
+                }
+                .ninaLink()
+                .accessibilityLabel("Conditions: \(conditions)")
+                .accessibilityHint("Shows the measuring guide, conditions, time and note.")
+            }
             if sites.count > 1 {
-                Text(positionText)
-                    .font(.subheadline.monospacedDigit())
-                    .foregroundStyle(.secondary)
                 BodySheetPagerDots(sites: sites, current: state.site, measured: measured)
             }
-            Spacer(minLength: 8)
-            Button(action: showStart) {
-                Label(conditions, systemImage: "checklist")
-                    .font(.caption)
-                    .lineLimit(1)
-            }
-            .buttonStyle(.borderless)
-            .accessibilityLabel("Conditions: \(conditions)")
-            .accessibilityHint("Shows the measuring guide, conditions, time and note.")
         }
     }
 
@@ -77,11 +82,12 @@ struct BodySheetSitePage: View {
     }
 
     private var heading: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: NinaSpace.xs) {
             Text(title)
                 .font(.title2.weight(.bold))
+                .accessibilityAddTraits(.isHeader)
             Text(hint)
-                .font(.subheadline)
+                .font(NinaFont.rowDetail)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -91,7 +97,7 @@ struct BodySheetSitePage: View {
     // MARK: Readings
 
     private var readingCard: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: NinaSpace.m) {
             BodySheetBigReading(text: field(0), site: state.site, title: title, previous: state.previous?.value,
                                 focus: focus)
             changeRow
@@ -99,35 +105,58 @@ struct BodySheetSitePage: View {
                 extraReadings
             }
             if let message = state.message {
-                Text(message)
-                    .font(.footnote)
-                    .foregroundStyle(state.isInvalid ? Color.red : Color.secondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+                Label {
+                    Text(message)
+                } icon: {
+                    if state.isInvalid {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                    }
+                }
+                .font(NinaFont.note)
+                .foregroundStyle(state.isInvalid ? NinaColor.alertInk : Color.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity)
-        .card()
+        .ninaCard()
     }
 
     /// "Last 84.2 cm · 7 Jan" (with "Same as Last Time" while empty), then "−0.3 cm since 7 Jan".
     private var changeRow: some View {
-        HStack(spacing: 12) {
-            Text(state.previousText ?? "No earlier value yet.")
-                .font(.subheadline.monospacedDigit())
-                .foregroundStyle(.secondary)
-            if let previous = state.previous, BodySheetReadings.isEmpty(texts, at: 0) {
-                Button("Same as Last Time") {
-                    setText(BodySheetNumber.cm(previous.value), at: 0)
-                }
-                .font(.subheadline)
-                .buttonStyle(.borderless)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: NinaSpace.m) {
+                previousLine
+                sameAsLast
+            }
+            VStack(spacing: NinaSpace.xs) {
+                previousLine
+                sameAsLast
             }
         }
     }
 
+    private var previousLine: some View {
+        Text(state.previousText ?? "No earlier value yet.")
+            .font(NinaFont.rowDetail)
+            .monospacedDigit()
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+    }
+
+    @ViewBuilder
+    private var sameAsLast: some View {
+        if let previous = state.previous, BodySheetReadings.isEmpty(texts, at: 0) {
+            Button("Same as Last Time") {
+                setText(BodySheetNumber.cm(previous.value), at: 0)
+            }
+            .font(.subheadline.weight(.semibold))
+            .ninaLink()
+        }
+    }
+
     private var extraReadings: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: NinaSpace.m) {
             ForEach(1..<state.fieldCount, id: \.self) { index in
                 BodySheetExtraReading(text: field(index), index: index, site: state.site, title: title,
                                       fallback: state.values.first ?? state.previous?.value, focus: focus,
@@ -156,9 +185,10 @@ struct BodySheetSitePage: View {
     }
 }
 
-/// The first reading of a site as one big number with −/+ 0.1 cm buttons (they repeat when
-/// held, and VoiceOver adjusts it in 0.1 cm steps). Empty, it shows last time's value in grey;
-/// the buttons then step from it.
+/// The first reading of a site as one big number – the look of `BigNumberEntry` (rounded digits
+/// in `NinaFont.entry`, − / + 0.1 cm that repeat when held and play a tick, VoiceOver adjusts in
+/// 0.1 cm steps), with the pager's own focus so Next moves the keypad along. Empty, it shows last
+/// time's value in grey; the buttons then step from it.
 struct BodySheetBigReading: View {
     @Binding var text: String
     let site: BodySite
@@ -166,26 +196,29 @@ struct BodySheetBigReading: View {
     let previous: Double?
     var focus: FocusState<BodySheetMeasureFocus?>.Binding
 
+    @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = NinaFont.entrySize
+
     var body: some View {
-        HStack(spacing: 12) {
-            stepButton(-0.1, symbol: "minus", label: "Minus 0.1 centimeters")
+        HStack(spacing: NinaSpace.m) {
+            NinaStepButton(.decrease, label: "Minus 0.1 centimeters") { step(-0.1) }
             number
                 .frame(maxWidth: .infinity)
-            stepButton(0.1, symbol: "plus", label: "Plus 0.1 centimeters")
+            NinaStepButton(.increase, label: "Plus 0.1 centimeters") { step(0.1) }
         }
     }
 
     private var number: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-            TextField(title, text: $text, prompt: Text(placeholder))
+        HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs) {
+            TextField(title, text: $text, prompt: Text(placeholder).foregroundStyle(.tertiary))
                 .focused(focus, equals: BodySheetMeasureFocus(site: site, index: 0))
                 #if os(iOS)
                 .keyboardType(.decimalPad)
                 #endif
                 .labelsHidden()
                 .textFieldStyle(.plain)
-                .font(.system(size: 54, weight: .semibold, design: .rounded).monospacedDigit())
+                .font(NinaFont.entry(size))
                 .multilineTextAlignment(.center)
+                .minimumScaleFactor(0.6)
                 .fixedSize()
                 .accessibilityLabel("\(title) in centimeters")
                 .accessibilityAdjustableAction { direction in
@@ -205,21 +238,6 @@ struct BodySheetBigReading: View {
     private var placeholder: String {
         guard let previous else { return BodySheetNumber.text(0) }
         return BodySheetNumber.cm(previous)
-    }
-
-    private func stepButton(_ amount: Double, symbol: String, label: String) -> some View {
-        Button {
-            step(amount)
-        } label: {
-            Image(systemName: symbol)
-                .font(.title3.weight(.semibold))
-                .frame(width: 44, height: 44)
-                .background(Color.secondary.opacity(0.14), in: .circle)
-                .contentShape(.circle)
-        }
-        .buttonStyle(.borderless)
-        .buttonRepeatBehavior(.enabled)
-        .accessibilityLabel(label)
     }
 
     private func step(_ amount: Double) {
@@ -249,7 +267,7 @@ struct BodySheetExtraReading: View {
     @ViewBuilder
     private var caption: some View {
         let heading = Text(BodySheetReadings.readingTitle(index))
-            .font(.caption)
+            .font(NinaFont.label)
             .foregroundStyle(.secondary)
         if let about {
             heading.info(about)
@@ -267,7 +285,7 @@ struct BodySheetExtraReading: View {
             .labelsHidden()
             .textFieldStyle(.plain)
             .multilineTextAlignment(.center)
-            .font(.title2.monospacedDigit())
+            .font(NinaFont.metricL)
             .accessibilityLabel("\(title), reading \(index + 1)")
             .accessibilityAdjustableAction { direction in
                 switch direction {
@@ -276,9 +294,9 @@ struct BodySheetExtraReading: View {
                 default: break
                 }
             }
-            .padding(.vertical, 8)
+            .padding(.vertical, NinaSpace.s)
             .frame(maxWidth: .infinity)
-            .background(Color.secondary.opacity(0.1), in: .rect(cornerRadius: 10, style: .continuous))
+            .background(NinaColor.inner, in: .rect(cornerRadius: NinaRadius.inner, style: .continuous))
     }
 
     private func step(_ amount: Double) {
@@ -286,30 +304,29 @@ struct BodySheetExtraReading: View {
     }
 }
 
-/// One dot per site: filled once it has a value, the current one a little larger.
+/// One segment per site (the check-in's step header): the body tint once it has a value, the
+/// current one darker, the rest faint.
 struct BodySheetPagerDots: View {
     let sites: [BodySite]
     let current: BodySite
     let measured: Set<BodySite>
 
     var body: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: NinaSpace.xs) {
             ForEach(sites) { site in
-                Circle()
+                Capsule()
                     .fill(color(for: site))
-                    .frame(width: size(for: site), height: size(for: site))
+                    .frame(height: site == current ? 6 : 4)
             }
         }
+        .frame(height: 6)
+        .animation(NinaMotion.snappy, value: current)
         .accessibilityHidden(true)
     }
 
-    private func size(for site: BodySite) -> CGFloat {
-        site == current ? 8 : 6
-    }
-
     private func color(for site: BodySite) -> Color {
-        if measured.contains(site) { return Brand.accent }
-        return site == current ? Color.primary.opacity(0.45) : Color.secondary.opacity(0.3)
+        if measured.contains(site) { return NinaColor.body }
+        return site == current ? Color.primary.opacity(0.45) : Color.secondary.opacity(0.2)
     }
 }
 
@@ -319,27 +336,26 @@ struct BodySheetEstimateCard: View {
     @Binding var formula: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: NinaSpace.s) {
             Text("Tape estimate")
-                .font(.subheadline.weight(.semibold))
+                .font(NinaFont.label)
                 .foregroundStyle(.secondary)
                 .info(BodyPageInfo.tapeEstimate)
             content
             Text(line.footer)
-                .font(.caption)
+                .font(NinaFont.note)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
+        .ninaCard()
     }
 
     @ViewBuilder
     private var content: some View {
         switch line {
         case .value(let bodyFat):
-            Text(verbatim: "\(Fmt.number(bodyFat, decimals: 1)) % body fat")
-                .font(.title3.weight(.semibold).monospacedDigit())
+            MetricText(value: Fmt.number(bodyFat, decimals: 1), unit: "% body fat", font: NinaFont.metricM, numericValue: bodyFat)
         case .needsHeight:
             Text("Add your height in Goals & Plan to see a body-fat estimate from your tape values.")
         case .needsFormula:
@@ -370,9 +386,9 @@ struct BodySheetFigure: View {
                 .stroke(Color.secondary.opacity(0.6),
                         style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
             BodySheetSpot(site: site)
-                .stroke(Brand.accent.opacity(0.25), style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                .stroke(NinaColor.body.opacity(0.25), style: StrokeStyle(lineWidth: 10, lineCap: .round))
             BodySheetSpot(site: site)
-                .stroke(Brand.accent, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
+                .stroke(NinaColor.body, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
         }
         .aspectRatio(0.5, contentMode: .fit)
         .accessibilityHidden(true)

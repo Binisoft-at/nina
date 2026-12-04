@@ -15,6 +15,7 @@ struct BodyPhotoViewer: View {
     @State private var currentID: UUID
     @State private var editingNote = false
     @State private var noteText = ""
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(startID: UUID) {
         self.startID = startID
@@ -96,7 +97,7 @@ struct BodyPhotoViewer: View {
         VStack(spacing: 4) {
             Text(dateLine(photo))
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(Color.white)
             if !photo.note.isEmpty, !lock.isLocked {
                 Text(photo.note)
                     .font(.footnote)
@@ -190,7 +191,7 @@ struct BodyPhotoViewer: View {
     private func show(offset: Int) {
         guard let index, canShow(offset) else { return }
         let target = timeline[index + offset].uuid
-        withAnimation(.easeInOut(duration: 0.2)) { currentID = target }
+        NinaMotion.animate(NinaMotion.calm, reduceMotion: reduceMotion) { currentID = target }
     }
 
     private func poseBinding(_ photo: ProgressPhoto) -> Binding<PhotoPose> {
@@ -234,6 +235,8 @@ struct BodyPhotosGallery: View {
     @Query(filter: BodyPhotoQuery.trashed, sort: [SortDescriptor(\ProgressPhoto.time, order: .reverse)])
     private var trashed: [ProgressPhoto]
     @State private var viewing: BodyPhotoViewerItem?
+    /// The thumbnails the viewer zooms out of (iPhone, iPad).
+    @Namespace private var zoom
 
     private var lock: BodyPhotoLock { BodyPhotoLock.shared }
 
@@ -242,11 +245,11 @@ struct BodyPhotosGallery: View {
         Array(Set(photos.map(\.dayKey))).sorted(by: >)
     }
 
-    private let columns = [GridItem(.adaptive(minimum: 96, maximum: 180), spacing: 10)]
+    private let columns = [GridItem(.adaptive(minimum: 96, maximum: 180), spacing: NinaSpace.s)]
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 16) {
+            VStack(spacing: NinaSpace.m) {
                 if photos.isEmpty {
                     empty
                 }
@@ -258,13 +261,14 @@ struct BodyPhotosGallery: View {
                 }
                 privacySection
             }
-            .padding()
+            .padding(.horizontal, NinaSpace.l)
+            .padding(.vertical, NinaSpace.m)
             .readableWidth(920)
         }
         .background(Color.groupedBackground)
         .navigationTitle("Progress Photos")
         .toolbar { toolbar }
-        .bodyPhotoViewer(item: $viewing)
+        .bodyPhotoViewer(item: $viewing, zoom: zoom)
     }
 
     @ToolbarContentBuilder
@@ -289,13 +293,14 @@ struct BodyPhotosGallery: View {
 
     private func daySection(_ day: DayKey) -> some View {
         let list = photos.filter { $0.dayKey == day }.sorted { $0.photoPose.order < $1.photoPose.order }
-        return CardSection(title: Fmt.dayTitle(day, today: app.today), trailing: list.count == 1 ? "1 photo" : "\(list.count) photos") {
-            LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {
+        return NinaCard(Fmt.dayTitle(day, today: app.today), symbol: "calendar", tint: NinaColor.body,
+                        value: list.count == 1 ? "1 photo" : "\(list.count) photos") {
+            LazyVGrid(columns: columns, alignment: .leading, spacing: NinaSpace.s) {
                 ForEach(list) { photo in
                     Button {
                         open(photo)
                     } label: {
-                        BodyPhotoGridCell(photo: photo, isLocked: lock.isLocked)
+                        BodyPhotoGridCell(photo: photo, isLocked: lock.isLocked, zoom: zoom)
                     }
                     .buttonStyle(.plain)
                 }
@@ -304,7 +309,7 @@ struct BodyPhotosGallery: View {
     }
 
     private var trashSection: some View {
-        CardSection(title: "Recently Deleted", symbol: "trash") {
+        NinaCard("Recently Deleted", symbol: "trash", tint: Color.secondary) {
             ForEach(trashed) { photo in
                 BodyPhotoTrashRow(photo: photo, today: app.today, isLocked: lock.isLocked) {
                     app.store.restore([photo])
@@ -316,11 +321,13 @@ struct BodyPhotosGallery: View {
     }
 
     private var privacySection: some View {
-        BodyPageInfoSection(title: "Privacy", symbol: "lock", about: BodyPageInfo.photoLock(isMac: PlatformInfo.isMac)) {
+        BodyPageInfoSection(title: "Privacy", symbol: "lock", about: BodyPageInfo.photoLock(isMac: PlatformInfo.isMac),
+                            tint: NinaColor.body) {
             BodyPhotoLockToggle()
             Text(privacyText)
-                .font(.footnote)
+                .font(NinaFont.note)
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -340,22 +347,24 @@ struct BodyPhotosGallery: View {
     }
 }
 
-/// A photo in the grid: the thumbnail (3:4) and its pose.
+/// A photo in the grid: the thumbnail (3:4) and its pose; the viewer zooms out of it.
 private struct BodyPhotoGridCell: View {
     let photo: ProgressPhoto
     let isLocked: Bool
+    let zoom: Namespace.ID
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: NinaSpace.xs) {
             Color.clear
                 .aspectRatio(3.0 / 4.0, contentMode: .fit)
                 .overlay {
                     BodyPhotoImageView(photo: photo)
                         .bodyPhotoLocked(isLocked)
                 }
-                .clipShape(.rect(cornerRadius: 12, style: .continuous))
+                .clipShape(.rect(cornerRadius: NinaRadius.inner, style: .continuous))
+                .bodyPhotoZoomSource(id: photo.uuid, in: zoom)
             Text(photo.photoPose.title)
-                .font(.caption.weight(.semibold))
+                .font(NinaFont.label)
                 .foregroundStyle(.primary)
         }
         .contentShape(.rect)
@@ -376,16 +385,16 @@ private struct BodyPhotoTrashRow: View {
                 .bodyPhotoLocked(isLocked)
                 .frame(width: 42, height: 56)
                 .clipShape(.rect(cornerRadius: 8, style: .continuous))
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: NinaSpace.xxs) {
                 Text(BodyPhotoText.title(photo, today: today))
-                    .font(.subheadline)
+                    .font(NinaFont.row)
                 Text(daysLeftText)
-                    .font(.caption)
+                    .font(NinaFont.note)
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
             Button("Restore", action: restore)
-                .buttonStyle(.bordered)
+                .ninaCardAction()
                 .controlSize(.small)
             Menu {
                 Button("Delete Now", systemImage: "trash", role: .destructive, action: purge)

@@ -226,6 +226,7 @@ struct BodyPhotoCameraView: View {
     let onCancel: () -> Void
 
     @Environment(\.openURL) private var openURL
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var capture = BodyPhotoCapture()
     @State private var rotation = BodyPhotoRotation()
     @State private var state: BodyPhotoCameraState = .starting
@@ -399,7 +400,7 @@ struct BodyPhotoCameraView: View {
                     .strokeBorder(Color.white, lineWidth: 4)
                     .frame(width: 76, height: 76)
                 Circle()
-                    .fill(countdown == nil ? Color.white : Color.red)
+                    .fill(countdown == nil ? Color.white : NinaColor.alert)
                     .frame(width: 62, height: 62)
             }
         }
@@ -472,7 +473,7 @@ struct BodyPhotoCameraView: View {
         let seconds = timerSeconds
         countdownTask = Task {
             for remaining in stride(from: seconds, to: 0, by: -1) {
-                withAnimation { countdown = remaining }
+                NinaMotion.animate(NinaMotion.snappy, reduceMotion: reduceMotion) { countdown = remaining }
                 try? await Task.sleep(for: .seconds(1))
                 if Task.isCancelled { return }
             }
