@@ -480,7 +480,6 @@ struct NutritionLabel: View {
                 Text(portion).monospacedDigit()
             }
         }
-        .accessibilityElement(children: .combine)
     }
 
     // MARK: One row per nutrient

@@ -234,41 +234,55 @@ struct MealAdjustSheet: View {
     }
 }
 
-/// One food: a tick, its name on its own line, then its numbers and the amount (− amount +) beside
-/// them – or under them when they don't fit side by side (large text).
+/// One food: a tick and its name on their own line; under it the food's numbers and the amount
+/// (− amount +) side by side – starting under the name where there is room, under the tick on a
+/// narrow phone, and one under the other at large text. Nothing is cut.
 private struct MealAdjustRow: View {
     @Binding var part: MealAdjust.Part
     let isLogging: Bool
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    /// The tick's column: the second line starts under the name.
+    private let indent: CGFloat = NinaSpace.hitTarget + NinaSpace.s
+
     var body: some View {
-        HStack(alignment: .top, spacing: NinaSpace.s) {
-            tick
-            VStack(alignment: .leading, spacing: NinaSpace.xs + 2) {
+        VStack(alignment: .leading, spacing: NinaSpace.xxs) {
+            HStack(alignment: .center, spacing: NinaSpace.s) {
+                tick
                 Text(part.name)
                     .font(NinaFont.row)
                     .foregroundStyle(part.isIncluded ? Color.primary : Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, NinaSpace.s + 2)
-                if typeSize.isAccessibilitySize {
-                    detailText
-                    amount
-                } else {
-                    ViewThatFits(in: .horizontal) {
-                        HStack(alignment: .center, spacing: NinaSpace.s) {
-                            detailText
-                            Spacer(minLength: NinaSpace.s)
-                            amount
-                        }
-                        VStack(alignment: .leading, spacing: NinaSpace.xs + 2) {
-                            detailText
-                            amount
-                        }
-                    }
+            }
+            if typeSize.isAccessibilitySize {
+                stacked
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    sideBySide
+                        .padding(.leading, indent)
+                    sideBySide
+                    stacked
                 }
             }
         }
+        .padding(.bottom, NinaSpace.xs)
+    }
+
+    private var sideBySide: some View {
+        HStack(alignment: .center, spacing: NinaSpace.s) {
+            detailText
+            Spacer(minLength: NinaSpace.s)
+            amount
+        }
+    }
+
+    private var stacked: some View {
+        VStack(alignment: .leading, spacing: NinaSpace.xs + 2) {
+            detailText
+            amount
+        }
+        .padding(.leading, indent)
     }
 
     @ViewBuilder

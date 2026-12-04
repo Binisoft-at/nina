@@ -509,7 +509,7 @@ struct FoodFilterSheet: View {
                         Toggle(isOn: binding(highlight, in: $highlights)) {
                             VStack(alignment: .leading) {
                                 Text(highlight.title)
-                                Text(highlight.explanation).font(.caption).foregroundStyle(.secondary)
+                                Text(highlight.explanation).font(NinaFont.note).foregroundStyle(.secondary)
                             }
                         }
                     }

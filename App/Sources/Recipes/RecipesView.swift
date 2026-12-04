@@ -186,6 +186,8 @@ private struct SavedMealCard: View {
     let onLog: () -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// Bumped by Log: a success tap (the toast has the Undo).
+    @State private var logged = 0
 
     private var isMeal: Bool { recipe.recipeKind == .meal }
 
@@ -230,10 +232,14 @@ private struct SavedMealCard: View {
     }
 
     private var logButton: some View {
-        Button(action: onLog) {
+        Button {
+            onLog()
+            logged += 1
+        } label: {
             Label("Log", systemImage: "plus")
         }
         .ninaCardAction()
+        .sensoryFeedback(NinaHaptic.success, trigger: logged)
         .accessibilityLabel("Log \(recipe.displayName)")
     }
 
@@ -390,7 +396,7 @@ struct RecipeEditor: View {
                                 CategoryBadge(category: line.category, emoji: FoodEmoji.emoji(for: [line.name], category: line.category), size: 30)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(line.name).foregroundStyle(.primary)
-                                    Text(Fmt.amount(line.amount)).font(.caption).foregroundStyle(.secondary)
+                                    Text(Fmt.amount(line.amount)).font(NinaFont.rowDetail).foregroundStyle(.secondary)
                                 }
                                 Spacer()
                                 Text(Fmt.energy(line.nutrients.energy))
@@ -440,7 +446,7 @@ struct RecipeEditor: View {
                     HStack {
                         ForEach(Nutrient.macros, id: \.self) { nutrient in
                             VStack(alignment: .leading) {
-                                Text(nutrient.shortTitle).font(.caption).foregroundStyle(.secondary)
+                                Text(nutrient.shortTitle).font(NinaFont.label).foregroundStyle(.secondary)
                                 Text(Fmt.nutrient(kind == .recipe ? totals.value(nutrient) / max(servings, 1) : totals.value(nutrient), nutrient))
                                     .font(.subheadline.monospacedDigit())
                             }
