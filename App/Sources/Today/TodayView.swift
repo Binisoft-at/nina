@@ -308,6 +308,13 @@ struct DayView: View {
                       isIncompleteLog: incompleteLog)
     }
 
+    /// Selection mode's toolbar takes the bottom bar's place on iPhone, so the window shows the
+    /// toasts meanwhile (`AppChrome.accessoryShowsToasts`).
+    private func reportSelecting(_ editing: Bool) {
+        guard !app.isSandbox, app.todaySelecting != editing else { return }
+        app.todaySelecting = editing
+    }
+
     #if os(macOS)
     /// The activity bonus comes from Apple Health, which only the iPhone reads: the Mac's budget
     /// leaves it out.
@@ -339,13 +346,6 @@ struct DayView: View {
         guard !chosen.isEmpty else { return }
         app.trash(chosen)
         selection = []
-    }
-
-    /// Selection mode's toolbar takes the bottom bar's place on iPhone, so the window shows the
-    /// toasts meanwhile (`AppChrome.accessoryShowsToasts`).
-    private func reportSelecting(_ editing: Bool) {
-        guard !app.isSandbox, app.todaySelecting != editing else { return }
-        app.todaySelecting = editing
     }
 
     /// ⌘C: the selected entries as readable lines; ⌘V on any day copies them there.
