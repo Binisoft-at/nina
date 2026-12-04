@@ -58,9 +58,9 @@ enum CheckInSheetInfo {
     }
 
     /// The adherence gate (rules `.logging` and `.intake`).
-    static func adherence(tolerance: Double) -> Item {
+    static func adherence(tolerance: Double, maxDays: Int) -> Item {
         (title: "Why no change",
-         text: "A change only makes sense when the targets were really eaten: at least \(Fmt.number(CheckInEngine.minimumLoggedShare * 100)) % of the days logged and your average within \(Fmt.number(tolerance)) kcal of your targets. Hit them this week, and the next check-in can judge your rate.")
+         text: "A change only makes sense when the targets were really eaten: at least \(Fmt.number(CheckInEngine.minimumLoggedShare * 100)) % of the days logged and your average within \(Fmt.number(tolerance)) kcal of your targets – over the same days your pace looks back on (up to \(maxDays) days), not just this week. Keep logging and hitting them: older days drop out week by week.")
     }
 
     /// The ⓘ next to the reason on "Next week", for the rules that hold a change back; nil for
@@ -74,7 +74,7 @@ enum CheckInSheetInfo {
         case .confirming:
             return confirming(checks: max(1, adjust.confirmChecks))
         case .logging, .intake:
-            return adherence(tolerance: adjust.intakeTolerance)
+            return adherence(tolerance: adjust.intakeTolerance, maxDays: adjust.effectiveMaxDays)
         default:
             return nil
         }

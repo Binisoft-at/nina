@@ -1122,11 +1122,22 @@ extension SettingsCSV {
         if let side = measure.side { plan.routine.side = side }
         if let mark = measure.thighMark { plan.routine.thighMark = mark }
         if let flag = measure.twoReadings { plan.routine.twoReadings = flag }
+        // A reminder at or after the morning cutoff: the weigh-ins it asks for would never count.
+        if measure.weighInMinutes != nil || measure.morningCutoffMinutes != nil, let warning = plan.routine.weighInWarning {
+            notes.append("measure.weigh_in: \(warning)")
+        }
         let checkIn = rows.checkIn
         if let weekday = checkIn.weekday { plan.routine.checkInWeekday = weekday }
         if let window = checkIn.windowDays {
             plan.adjust.windowMinDays = window.lowerBound
             plan.adjust.windowMaxDays = window.upperBound
+            // A window too short for 10 morning weigh-ins never gives a pace: widened, and said.
+            let widened = plan.adjust.normalizingWindow
+            if widened != plan.adjust {
+                plan.adjust = widened
+                notes.append("checkin.adjust_after_weeks: the pace needs room for \(WeightSignal.rateMinimumWeighIns) morning "
+                             + "weigh-ins – now \(PlanImportText.weeks(widened.windowMinDays))–\(PlanImportText.weeks(widened.windowMaxDays)) weeks")
+            }
         }
         if let step = checkIn.step {
             plan.adjust.stepMin = step.lowerBound
@@ -1984,5 +1995,13 @@ extension SettingsCSV {
         lines.append(contentsOf: planExample)
         lines.append("```")
         return lines
+    }
+}
+
+/// Small number texts for the plan import's notes.
+enum PlanImportText {
+    /// Days as weeks: "2", "1.5".
+    static func weeks(_ days: Int) -> String {
+        days % 7 == 0 ? String(days / 7) : NumberText.plain((Double(days) / 7 * 10).rounded() / 10)
     }
 }

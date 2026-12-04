@@ -14,7 +14,17 @@ public struct DayKey: Hashable, Comparable, Sendable, Codable, CustomStringConve
     }
 
     public init(year: Int, month: Int, day: Int) {
-        rawValue = String(format: "%04d-%02d-%02d", year, month, day)
+        rawValue = DayKey.text(year: year, month: month, day: day)
+    }
+
+    /// "2030-01-07" without `String(format:)` (day arithmetic makes many of these).
+    static func text(year: Int, month: Int, day: Int) -> String {
+        func padded(_ value: Int, _ width: Int) -> String {
+            let digits = String(abs(value))
+            let zeros = String(repeating: "0", count: max(0, width - digits.count))
+            return (value < 0 ? "-" : "") + zeros + digits
+        }
+        return padded(year, 4) + "-" + padded(month, 2) + "-" + padded(day, 2)
     }
 
     /// The day `date` counts for. With `dayStartHour` 3, 02:30 still counts for the day before.
@@ -84,6 +94,7 @@ public struct DayKey: Hashable, Comparable, Sendable, Codable, CustomStringConve
     static func clampedStartHour(_ hour: Int) -> Int { max(0, min(hour, 12)) }
 
     public func adding(days: Int, calendar: Calendar = .current) -> DayKey {
+        if DayKey.countsPlainDays(calendar) { return DayKey(dayNumber: dayNumber + days) }
         // Noon avoids daylight-saving edges.
         let noon = calendar.date(byAdding: .hour, value: 12, to: date(calendar: calendar)) ?? date(calendar: calendar)
         let moved = calendar.date(byAdding: .day, value: days, to: noon) ?? noon
@@ -92,12 +103,17 @@ public struct DayKey: Hashable, Comparable, Sendable, Codable, CustomStringConve
 
     /// ISO weekday: 1 = Monday … 7 = Sunday.
     public func weekday(calendar: Calendar = .current) -> Int {
+        if DayKey.countsPlainDays(calendar) {
+            // Day 0 (1970-01-01) was a Thursday.
+            return ((dayNumber + 3) % 7 + 7) % 7 + 1
+        }
         let gregorian = calendar.component(.weekday, from: date(calendar: calendar)) // 1 = Sunday
         return gregorian == 1 ? 7 : gregorian - 1
     }
 
     /// Whole days from this day to `other` (negative when `other` is earlier).
     public func days(to other: DayKey, calendar: Calendar = .current) -> Int {
+        if DayKey.countsPlainDays(calendar) { return other.dayNumber - dayNumber }
         let start = calendar.date(byAdding: .hour, value: 12, to: date(calendar: calendar)) ?? date(calendar: calendar)
         let end = calendar.date(byAdding: .hour, value: 12, to: other.date(calendar: calendar)) ?? other.date(calendar: calendar)
         return calendar.dateComponents([.day], from: start, to: end).day ?? 0
@@ -106,6 +122,11 @@ public struct DayKey: Hashable, Comparable, Sendable, Codable, CustomStringConve
     /// Every day from `start` through `end` (inclusive).
     public static func range(_ start: DayKey, through end: DayKey, calendar: Calendar = .current) -> [DayKey] {
         guard start <= end else { return [] }
+        if countsPlainDays(calendar) {
+            let first = start.dayNumber
+            let count = min(3700, end.dayNumber - first + 1)
+            return count > 0 ? (0..<count).map { DayKey(dayNumber: first + $0) } : []
+        }
         var days: [DayKey] = []
         var current = start
         while current <= end, days.count < 3700 {
@@ -113,6 +134,40 @@ public struct DayKey: Hashable, Comparable, Sendable, Codable, CustomStringConve
             current = current.adding(days: 1, calendar: calendar)
         }
         return days
+    }
+
+    // MARK: Day numbers
+
+    /// Day arithmetic on Gregorian dates is plain counting (the same in every time zone), so it
+    /// needs no calendar math: days since 1970-01-01. Other calendars take the calendar's way.
+    static func countsPlainDays(_ calendar: Calendar) -> Bool {
+        calendar.identifier == .gregorian || calendar.identifier == .iso8601
+    }
+
+    /// Days since 1970-01-01 (negative before), proleptic Gregorian. A day past the month's end
+    /// ("2030-02-31") counts on into the next month, as `Calendar` reads it.
+    var dayNumber: Int {
+        let shifted = month <= 2 ? year - 1 : year
+        let era = (shifted >= 0 ? shifted : shifted - 399) / 400
+        let yearOfEra = shifted - era * 400
+        let monthFromMarch = (month + 9) % 12
+        let dayOfYear = (153 * monthFromMarch + 2) / 5 + day - 1
+        let dayOfEra = yearOfEra * 365 + yearOfEra / 4 - yearOfEra / 100 + dayOfYear
+        return era * 146_097 + dayOfEra - 719_468
+    }
+
+    /// The day `number` days after 1970-01-01.
+    init(dayNumber number: Int) {
+        let shifted = number + 719_468
+        let era = (shifted >= 0 ? shifted : shifted - 146_096) / 146_097
+        let dayOfEra = shifted - era * 146_097
+        let yearOfEra = (dayOfEra - dayOfEra / 1460 + dayOfEra / 36_524 - dayOfEra / 146_096) / 365
+        let dayOfYear = dayOfEra - (365 * yearOfEra + yearOfEra / 4 - yearOfEra / 100)
+        let monthFromMarch = (5 * dayOfYear + 2) / 153
+        let day = dayOfYear - (153 * monthFromMarch + 2) / 5 + 1
+        let month = monthFromMarch < 10 ? monthFromMarch + 3 : monthFromMarch - 9
+        let year = yearOfEra + era * 400 + (month <= 2 ? 1 : 0)
+        self.init(year: year, month: month, day: day)
     }
 
     /// Monday of this day's week.

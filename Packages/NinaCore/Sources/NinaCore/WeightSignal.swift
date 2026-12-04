@@ -56,20 +56,30 @@ public struct WeightSignal: Equatable, Sendable {
         /// `WeightEntry.note`; reasons are `#tag` tokens in it ("#salty").
         public var note: String
         public var source: Source
+        /// Seconds from UTC of the clock it was weighed by (the time zone it was typed in, from the
+        /// note's marker – `WeighInZone`); nil = the calendar's time zone.
+        public var utcOffset: Int?
 
+        /// A typed reading; the time zone it was typed in comes from the note's marker.
         public init(day: DayKey, time: Date, kilograms: Double, note: String = "", source: Source = .nina) {
             self.day = day
             self.time = time
             self.kilograms = kilograms
             self.note = note
             self.source = source
+            utcOffset = WeighInZone.offset(in: note)
         }
 
-        /// A reading whose diary day comes from its time (Health samples).
+        /// A reading whose diary day comes from its time (Health samples). `timeZone`: the zone it
+        /// was taken in when the sample says (Apple Health's time-zone metadata): its day and clock
+        /// follow that zone instead of `calendar`'s.
         public init(time: Date, kilograms: Double, note: String = "", source: Source = .health, dayStartHour: Int = 0,
-                    calendar: Calendar = .current) {
-            self.init(day: DayKey(date: time, calendar: calendar, dayStartHour: dayStartHour), time: time, kilograms: kilograms,
+                    calendar: Calendar = .current, timeZone: TimeZone? = nil) {
+            var zoned = calendar
+            if let timeZone { zoned.timeZone = timeZone }
+            self.init(day: DayKey(date: time, calendar: zoned, dayStartHour: dayStartHour), time: time, kilograms: kilograms,
                       note: note, source: source)
+            if let timeZone { utcOffset = timeZone.secondsFromGMT(for: time) }
         }
 
         /// The reasons in the note.
@@ -78,12 +88,19 @@ public struct WeightSignal: Equatable, Sendable {
         /// Tagged readings stay on the chart but are left out of the decision rate.
         public var isTagged: Bool { !tags.isEmpty }
 
-        /// Minutes after midnight on its diary day: a 01:30 weigh-in that still counts for the day
-        /// before (`dayStartHour` 3) reads 1530. A reading filed under another day than its time
-        /// (typed in later) uses its clock time.
+        /// Minutes after midnight on its diary day, on the clock it was weighed by (`utcOffset`,
+        /// else `calendar`'s): a 01:30 weigh-in that still counts for the day before
+        /// (`dayStartHour` 3) reads 1530. A reading filed under another day than its time (typed
+        /// in later) uses its clock time.
         public func minutes(dayStartHour: Int = 0, calendar: Calendar = .current) -> Int {
-            let clock = ClockTime.minutes(of: time, calendar: calendar)
-            let calendarDay = DayKey(date: time, calendar: calendar)
+            let clock: Int
+            let calendarDay: DayKey
+            if let utcOffset {
+                (calendarDay, clock) = WeighInZone.local(time, offsetSeconds: utcOffset)
+            } else {
+                clock = ClockTime.minutes(of: time, calendar: calendar)
+                calendarDay = DayKey(date: time, calendar: calendar)
+            }
             if calendarDay == day.adding(days: 1, calendar: calendar), clock < max(0, min(dayStartHour, 12)) * 60 {
                 return clock + 1440
             }
@@ -159,11 +176,13 @@ public struct WeightSignal: Equatable, Sendable {
         }
 
         /// The note with exactly these tags: known tag tokens are removed, other text and hashtags
-        /// stay, and the tokens are appended ("Hotel scale #travel #salty").
+        /// stay, and the tokens are appended ("Hotel scale #travel #salty"). Nina's time-zone
+        /// marker (`WeighInZone`) is left out: the note is what people see and type.
         public static func note(_ note: String, setting tags: [Tag]) -> String {
             var words: [String] = []
             for word in note.split(whereSeparator: \.isWhitespace) {
                 let text = String(word)
+                if WeighInZone.isMarker(text) { continue }
                 let wordTokens = tokens(in: text)
                 if text.hasPrefix("#"), !wordTokens.isEmpty, wordTokens.allSatisfy({ Tag(token: $0) != nil }) { continue }
                 words.append(text)
@@ -241,7 +260,8 @@ public struct WeightSignal: Equatable, Sendable {
         self.calendar = calendar
         self.cutoffMinutes = cutoffMinutes
         self.dayStartHour = dayStartHour
-        let valid = readings.filter { $0.kilograms.isFinite && WeightSignal.plausibleRange.contains($0.kilograms) }
+        let plausible = readings.filter { $0.kilograms.isFinite && WeightSignal.plausibleRange.contains($0.kilograms) }
+        let valid = WeightSignal.placed(plausible, dayStartHour: dayStartHour, calendar: calendar)
         let typedByDay = Dictionary(grouping: valid.filter { $0.source == .nina }, by: \.day)
         let kept = valid.filter { reading in
             guard reading.source == .health else { return true }
@@ -276,6 +296,39 @@ public struct WeightSignal: Equatable, Sendable {
         let averaged = WeightSignal.slidingAverages(days: days, mornings: mornings, calendar: calendar)
         averageDays = averaged.days
         averageByDay = averaged.byDay
+    }
+
+    /// How far (seconds) the calendar's time zone has to be from the usual one before readings
+    /// without a known clock are read on the usual clock (`placed`).
+    static let usualZoneDistance = 2 * 3600
+
+    /// The readings with a clock to be weighed by. Typed weigh-ins know the zone they were typed
+    /// in (`WeighInZone`). Readings that don't – typed before Nina kept it, Health samples without
+    /// a zone – follow the calendar, except while it is 2 hours or more from the person's usual
+    /// time zone (the offset most typed weigh-ins carry; the latest wins a tie): abroad they are
+    /// read on the usual clock, so the weigh-ins from home stay morning weights, and a Health
+    /// sample's diary day follows that clock too. Without typed weigh-ins that know their zone,
+    /// or close to the usual zone, nothing changes (a summer-time hour never moves anything).
+    static func placed(_ readings: [Reading], dayStartHour: Int, calendar: Calendar) -> [Reading] {
+        var counts: [Int: (count: Int, latest: Date)] = [:]
+        for reading in readings where reading.source == .nina {
+            guard let offset = reading.utcOffset else { continue }
+            let known = counts[offset]
+            counts[offset] = ((known?.count ?? 0) + 1, max(known?.latest ?? reading.time, reading.time))
+        }
+        guard let usual = counts.max(by: { ($0.value.count, $0.value.latest) < ($1.value.count, $1.value.latest) })?.key,
+              readings.contains(where: { $0.utcOffset == nil }) else { return readings }
+        let startSeconds = Double(DayKey.clampedStartHour(dayStartHour)) * 3600
+        return readings.map { reading in
+            guard reading.utcOffset == nil,
+                  abs(calendar.timeZone.secondsFromGMT(for: reading.time) - usual) >= usualZoneDistance else { return reading }
+            var moved = reading
+            moved.utcOffset = usual
+            if reading.source == .health {
+                moved.day = WeighInZone.local(reading.time.addingTimeInterval(-startSeconds), offsetSeconds: usual).day
+            }
+            return moved
+        }
     }
 
     /// The 7-day average of every day from the first morning weight through the last one + 6
@@ -487,7 +540,7 @@ public struct WeightSignal: Equatable, Sendable {
         limits.append(plan.pauses.compactMap { pause in
             pause.end.flatMap { $0 < day ? $0.adding(days: 1, calendar: calendar) : nil }
         }.max())
-        return rateWindow(on: day, maxDays: plan.adjust.windowMaxDays, notBefore: limits, calendar: calendar)
+        return rateWindow(on: day, maxDays: plan.adjust.effectiveMaxDays, notBefore: limits, calendar: calendar)
     }
 
     /// The first day a rate from a window starting on `start` can be valid (two weeks of daily
@@ -538,6 +591,33 @@ public struct WeightSignal: Equatable, Sendable {
 
         /// Spans at least 14 days with at least 10 untagged morning weigh-ins.
         public var isValid: Bool { kilogramsPerWeek != nil && spanDays >= minimumDays && weighIns >= minimumWeighIns }
+
+        /// Why there is no rate yet (nil when valid). The weigh-ins span the days but are too few:
+        /// "The pace needs 10 morning weigh-ins in the last 3 weeks (9 so far) – weigh in on at least
+        /// 4 mornings a week." (`windowDays`: how far the pace looks back, `Adjust.effectiveMaxDays`).
+        /// Else "The rate needs 10 morning weigh-ins over 2 weeks (6 so far)."
+        public func missingText(windowDays: Int) -> String? {
+            guard !isValid else { return nil }
+            if spanDays >= minimumDays, weighIns < minimumWeighIns {
+                let advice = Rate.weighInAdvice(weighIns: weighIns, windowDays: windowDays, minimum: minimumWeighIns)
+                return advice.prefix(1).uppercased() + advice.dropFirst()
+            }
+            return "The rate needs \(minimumWeighIns) morning weigh-ins over \(Rate.span(days: minimumDays)) (\(weighIns) so far)."
+        }
+
+        /// "the pace needs 10 morning weigh-ins in the last 3 weeks (9 so far) – weigh in on at least 4 mornings a week."
+        static func weighInAdvice(weighIns: Int, windowDays: Int, minimum: Int = WeightSignal.rateMinimumWeighIns) -> String {
+            let perWeek = CheckInEngine.weighInsPerWeek(windowDays: windowDays)
+            return "the pace needs \(minimum) morning weigh-ins in the last \(span(days: windowDays)) (\(weighIns) so far) – "
+                + "weigh in on at least \(perWeek) mornings a week."
+        }
+
+        /// "3 weeks", "20 days".
+        static func span(days: Int) -> String {
+            if days % 7 == 0, days >= 14 { return "\(days / 7) weeks" }
+            if days == 7 { return "1 week" }
+            return "\(days) days"
+        }
         /// The rate when valid.
         public var value: Double? { isValid ? kilogramsPerWeek : nil }
     }
@@ -557,7 +637,7 @@ public struct WeightSignal: Equatable, Sendable {
     /// The decision rate on a day with the plan's window rules; paused days are left out.
     public func rate(on day: DayKey, plan: CoachPlan) -> Rate {
         let window = WeightSignal.rateWindow(on: day, plan: plan, calendar: calendar)
-        return rate(in: window, minimumDays: plan.adjust.windowMinDays, excluding: { plan.isPaused(on: $0) })
+        return rate(in: window, minimumDays: plan.adjust.effectiveMinDays, excluding: { plan.isPaused(on: $0) })
     }
 
     /// Least-squares slope (y per x); nil with fewer than two different x.
@@ -1060,7 +1140,8 @@ extension WeightSignal {
         // The saved check-ins that judged the targets in force, newest first, on the live side.
         let counted = checkIns
             .filter { snapshot in
-                snapshot.phaseID == phase.id && snapshot.day <= day && (change.map { $0.covers(checkInOn: snapshot.day) } ?? true)
+                snapshot.phaseID == phase.id && snapshot.day <= day && (phase.start.map { snapshot.day >= $0 } ?? true)
+                    && (change.map { $0.covers(checkInOn: snapshot.day) } ?? true)
             }
             .sorted { $0.day > $1.day }
         var inARow = 0
@@ -1070,5 +1151,66 @@ extension WeightSignal {
         }
         let confirm = max(1, plan.adjust.confirmChecks)
         return StatusLine(state: inARow >= confirm ? .offTrack : .status(status), day: day)
+    }
+}
+
+// MARK: - Built once
+
+extension WeightSignal {
+    /// The signal of `readings` with these rules, built once: the last signal built here is kept,
+    /// and asking again with equal readings, cutoff, day start and calendar returns it. One refresh
+    /// asks for the same signal several times (the app's settings and reminders, the widget, the
+    /// watch, Today, the sidebar badge), and building it from years of weigh-ins takes tens of
+    /// milliseconds. Different readings (a new weigh-in, a new read of Apple Health) build a new one.
+    public static func memoized(_ readings: [Reading], cutoffMinutes: Int = 660, dayStartHour: Int = 0,
+                                calendar: Calendar = .current) -> WeightSignal {
+        memoized(readings, cutoffMinutes: cutoffMinutes, dayStartHour: dayStartHour, calendar: calendar, in: .shared)
+    }
+
+    static func memoized(_ readings: [Reading], cutoffMinutes: Int, dayStartHour: Int, calendar: Calendar,
+                         in memo: WeightSignalMemo) -> WeightSignal {
+        let key = WeightSignalMemo.Key(readings: readings, cutoffMinutes: cutoffMinutes, dayStartHour: dayStartHour,
+                                       calendar: calendar)
+        if let known = memo.signal(for: key) { return known }
+        let signal = WeightSignal(readings, cutoffMinutes: cutoffMinutes, dayStartHour: dayStartHour, calendar: calendar)
+        memo.keep(signal, for: key)
+        return signal
+    }
+}
+
+/// The last signal `WeightSignal.memoized` built, with what it was built from.
+final class WeightSignalMemo: @unchecked Sendable {
+    struct Key: Equatable {
+        var readings: [WeightSignal.Reading]
+        var cutoffMinutes: Int
+        var dayStartHour: Int
+        var calendar: Calendar
+    }
+
+    static let shared = WeightSignalMemo()
+
+    private let lock = NSLock()
+    private var last: (key: Key, signal: WeightSignal)?
+    private var builds = 0
+
+    func signal(for key: Key) -> WeightSignal? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let last, last.key == key else { return nil }
+        return last.signal
+    }
+
+    func keep(_ signal: WeightSignal, for key: Key) {
+        lock.lock()
+        defer { lock.unlock() }
+        last = (key, signal)
+        builds += 1
+    }
+
+    /// Signals built so far (for tests).
+    var buildCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return builds
     }
 }

@@ -16,6 +16,8 @@ public struct CoachBoard: Equatable, Sendable {
     public static let pauseCheckDays = 14
     /// … and "Later" on it asks again after this many days.
     public static let pauseCheckSnoozeDays = 7
+    /// Days "Later" puts off the baseline measurement card (it would come back every morning).
+    public static let baselineSnoozeDays = 7
 
     // MARK: Input
 
@@ -468,13 +470,18 @@ extension CoachBoard {
         return [reviewCard(input), checkInCard(input)].compactMap { $0 }.filter { !isDismissed($0, input) }
     }
 
-    /// "Later" hides a card until tomorrow, the review and "Still on a break?" for 7 days,
-    /// "Welcome back" for good.
+    /// "Later" hides a card until tomorrow, the review, the baseline measurement and "Still on a
+    /// break?" for 7 days, "Welcome back" for good.
     static func isDismissed(_ card: Card, _ input: Input) -> Bool {
         guard let day = input.dismissed[card.key] else { return false }
         switch card.kind {
-        case .review, .pauseCheck:
-            let snooze = card.kind == .review ? reviewSnoozeDays : pauseCheckSnoozeDays
+        case .review, .pauseCheck, .baseline:
+            let snooze: Int
+            switch card.kind {
+            case .review: snooze = reviewSnoozeDays
+            case .baseline: snooze = baselineSnoozeDays
+            default: snooze = pauseCheckSnoozeDays
+            }
             let days = day.days(to: input.today, calendar: input.calendar)
             return days >= 0 && days < snooze
         case .welcomeBack:

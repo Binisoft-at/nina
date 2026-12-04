@@ -101,6 +101,22 @@ public enum WatchCoach {
         return "\(name) · \(energy(target))"
     }
 
+    /// What VoiceOver says for the day-type chip: "Day type: Tennis, 2,400 kilocalories, 1 of 2 this
+    /// week, from your schedule" (the quota for flexible types, as the phone's chip says it).
+    /// `energy` speaks the kcal ("2,400 kilocalories").
+    public static func chipAccessibility(_ chip: CoachBoard.Chip,
+                                         energy: (Double) -> String = { WatchCoach.fixed($0.rounded(), 0) + " kilocalories" }) -> String {
+        let target = chip.energy.isFinite ? max(0, chip.energy) : 0
+        var parts = ["Day type: " + (chip.name.isEmpty ? chip.title : chip.name), energy(target)]
+        if let quota = chip.quotaText {
+            // "Tennis · 1 of 2 this week": the count only.
+            let count = quota.components(separatedBy: " · ").last ?? quota
+            parts.append(count)
+        }
+        parts.append(chip.isManual ? "picked by hand" : "from your schedule")
+        return parts.joined(separator: ", ")
+    }
+
     /// "🛋️ Rest · 2,150": the day type and its target, for callers that format the number without
     /// its unit. `remaining` isn't shown any more (the ring shows it).
     public static func chipText(_ chip: CoachBoard.Chip, remaining: Double,

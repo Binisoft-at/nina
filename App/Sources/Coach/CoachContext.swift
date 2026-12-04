@@ -82,6 +82,11 @@ struct CoachContext {
     /// The next full set ("Next full measurement 11 Jan"); on or before today = due.
     var nextFull: BodySchedule.Due? { schedule.nextFull(today: today, calendar: calendar) }
     var nextAssessment: BodySchedule.Due? { schedule.nextAssessment(today: today, calendar: calendar) }
+    /// Every phase id the plan or a saved record used (check-ins, phase decisions): a new phase
+    /// never takes one again (`PlanEdits.newPhaseID`).
+    var usedPhaseIDs: [String] {
+        plan.phases.map(\.id) + checkIns.map(\.phaseID) + store.phaseMarks().map(\.key)
+    }
     /// The Monday of the latest check-in week: this week from the check-in weekday on, else last week.
     var currentCheckInWeek: DayKey {
         BodySchedule.onOrBefore(weekday: plan.routine.checkInWeekday, today, calendar: calendar).startOfWeek(calendar: calendar)
@@ -98,8 +103,9 @@ struct CoachContext {
         var settings = base
         let today = settings.today(now: now, calendar: calendar)
         let weights = store.weights()
-        let signal = WeightSignal(weights.map(\.reading) + health, cutoffMinutes: settings.plan.routine.morningCutoffMinutes,
-                                  dayStartHour: settings.dayStartHour, calendar: calendar)
+        // The same signal the app's refresh built (`WeightSignal.memoized`), unless a weigh-in came since.
+        let signal = WeightSignal.memoized(weights.map(\.reading) + health, cutoffMinutes: settings.plan.routine.morningCutoffMinutes,
+                                           dayStartHour: settings.dayStartHour, calendar: calendar)
         settings.bodyWeightKg = signal.bodyWeight(on: today)?.kilograms
         let plan = settings.plan
         let phase = plan.activePhase(on: day)
@@ -143,11 +149,13 @@ struct CoachContext {
     }
 
     /// Measured maintenance over the 28 days ending on `day` (default today), at most yesterday
-    /// (today is still being eaten), without the days marked "Log Is Incomplete" and the paused
-    /// days (`CoachMaintenance`); nil without enough logged days and weigh-ins.
+    /// (today is still being eaten), without the days marked "Log Is Incomplete" and never across
+    /// a pause (`CoachMaintenance`); nil without enough logged days and weigh-ins.
     func maintenance(on day: DayKey? = nil) -> Insights.Maintenance? {
         let end = CoachMaintenance.windowEnd(day ?? today, today: today, calendar: calendar)
-        let start = end.adding(days: -27, calendar: calendar)
+        // The days the window can reach (it ends before a pause that is still on).
+        let start = CoachMaintenance.window(through: end, today: today, plan: plan, calendar: calendar).end
+            .adding(days: -27, calendar: calendar)
         let totals = CoachContext.totals(store: store, from: start, through: end)
         return CoachMaintenance.measured(totals: Array(totals.values), weights: signal.morningWeights, through: end, today: today,
                                          incomplete: store.incompleteDays(from: start, through: end), plan: plan,
@@ -243,9 +251,11 @@ struct CheckInEvaluation {
     /// The first day a change applies: tomorrow ("Apply from tomorrow").
     var applyFrom: DayKey { today.adding(days: 1) }
 
-    /// Every day type before and after a change of `delta` kcal a day from tomorrow.
+    /// Every day type before and after a change of `delta` kcal a day from tomorrow (none when
+    /// another phase runs from tomorrow).
     func preview(_ delta: Double) -> [CheckInEngine.TypeChange] {
-        CheckInEngine.preview(delta, plan: input.plan, from: applyFrom, weightKg: input.weightKg, fallback: input.fallback)
+        CheckInEngine.preview(delta, plan: input.plan, from: applyFrom, weightKg: input.weightKg, fallback: input.fallback,
+                              phaseID: phase?.id)
     }
 
     static func evaluate(store: NinaStore, settings: NinaSettings, signal: WeightSignal, week: DayKey, today: DayKey,
@@ -260,15 +270,20 @@ struct CheckInEvaluation {
         let history = checkIns.filter { $0.key(calendar: calendar) != key }
 
         var input = CheckInInput(day: day, plan: plan, fallback: settings.targets, history: history,
-                                 weightCheck: CheckInEngine.weightCheck(in: plan, ticks: store.checkTicks()),
+                                 weightCheck: CheckInEngine.weightCheck(in: plan, ticks: store.checkTicks(), on: day, calendar: calendar),
                                  bmr: GoalCalculator.bmr(settings.body), sex: settings.body.sex)
         input.use(signal: signal, reviews: reviews)
+        // A change applies from tomorrow: none when another phase starts then.
+        input.applyFrom = today.adding(days: 1, calendar: calendar)
 
         // Diary totals for the decision window, the week and the 28-day maintenance window (the
         // days before the check-in day: it is still being logged, like the adherence window).
         let windowKeys = input.adherenceDays(calendar: calendar)
         let weekKeys = input.weekDays(calendar: calendar)
-        let start = min(windowKeys.first ?? day, weekKeys.first ?? day, day.adding(days: -28, calendar: calendar))
+        let maintenanceEnd = CoachMaintenance.window(through: day.adding(days: -1, calendar: calendar), today: today, plan: plan,
+                                                     calendar: calendar).end
+        let start = min(windowKeys.first ?? day, weekKeys.first ?? day, day.adding(days: -28, calendar: calendar),
+                        maintenanceEnd.adding(days: -27, calendar: calendar))
         let totals = CoachContext.totals(store: store, from: start, through: day)
         let done = store.doneChecks(from: start, through: day)
         let incomplete = store.incompleteDays(from: start, through: day)
@@ -318,5 +333,22 @@ extension CoachContext {
     static func load(app: AppModel, day: DayKey? = nil, checkIn: Bool = false, now: Date = Date()) -> CoachContext {
         load(store: app.store, settings: app.settings, health: app.healthWeightReadings, dismissed: app.coachDismissals,
              day: day ?? app.selectedDay, checkIn: checkIn, now: now)
+    }
+
+    /// How many body items are due today – the Body badge in the Mac and iPad sidebar – without
+    /// building a whole context: the measuring schedule and this morning's weigh-in only (the
+    /// `dueItems` of a context loaded for today). 0 without a plan.
+    static func dueCount(app: AppModel, now: Date = Date()) -> Int {
+        let settings = app.settings
+        let plan = settings.plan
+        guard plan.isSetUp else { return 0 }
+        let store = app.store
+        let calendar = store.calendar
+        let today = settings.today(now: now, calendar: calendar)
+        let signal = store.weightSignal(adding: app.healthWeightReadings, settings: settings)
+        let schedule = store.bodySchedule(plan: plan, checkpoint: signal.checkpointCrossing(in: plan, through: today))
+        let items = CoachBoard.bodyItems(schedule, on: today, today: today, now: now,
+                                         hasMorningWeighIn: signal.morning(on: today) != nil, calendar: calendar)
+        return items.count
     }
 }

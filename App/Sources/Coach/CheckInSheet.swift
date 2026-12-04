@@ -428,6 +428,9 @@ private struct CheckInHowItWent: View {
 
     @ViewBuilder
     private var energyRows: some View {
+        if let window = facts.gateWindow {
+            LabeledContent("Last \(window.days) days", value: gateText(window))
+        }
         if let grade = week.grade {
             LabeledContent("This week") {
                 Chip(text: grade.title, tint: CheckInSheetStyle.tint(grade), isSelected: true)
@@ -470,8 +473,18 @@ private struct CheckInHowItWent: View {
         }
     }
 
+    /// "15 of 20 logged · 2,410 of 2,450 kcal": what the logging and intake gate judged.
+    private func gateText(_ window: AdherenceSummary) -> String {
+        var text = CheckInSheetText.count(window.loggedDays, of: window.days) + " logged"
+        if window.loggedDays > 0 { text += " · " + ofText(window.averageIntake, window.averageTarget) }
+        return text
+    }
+
     private var footer: String {
         var text = "The 7 days before your check-in. On plan = logged, calories in range (±10 %, at least ±150 kcal) and protein reached."
+        if let window = facts.gateWindow {
+            text += " Last \(window.days) days: the days your pace looks back on, which the check-in needs logged and on target."
+        }
         if week.pausedDays > 0 { text += " \(week.pausedDays) paused \(week.pausedDays == 1 ? "day is" : "days are") left out." }
         return text
     }

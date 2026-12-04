@@ -30,11 +30,18 @@ device).
   has passed; the morning reminder comes at your weigh-in time (07:00 unless you change it).
 - **Morning weight**: the first weigh-in of the day before the morning cutoff (11:00 unless you
   change it). Later weigh-ins show as faint dots on the chart and are left out of every number.
+  If your weigh-in reminder is set at or after the cutoff, My Plan → Measuring says so in orange
+  and moves the cutoff for you with one tap.
+- **Travelling**: a weigh-in counts by the clock where you typed it. A 07:00 weigh-in at home stays
+  a morning weight when you open Nina in Tokyo, and the trip's 07:00 weigh-ins stay morning weights
+  back home. (Weigh-ins typed before this update follow your usual time zone while you are far from
+  it.)
 - **7-day average**: the mean of the morning weights of the last 7 days. It needs at least 4
   mornings; until then Nina says how many more it needs. Day-to-day swings of half a kilo or more
   are normal (water, salt, carbs); the average evens them out.
 - **Pace (kg a week)**: a straight line through the morning weights of the last 2–3 weeks. It counts
-  once it spans at least 14 days with at least 10 mornings, and it never reaches back before the
+  once it spans at least 14 days with at least 10 mornings – so weigh in on at least 4 mornings a
+  week; with 3 a week Nina says so instead of naming a date. It never reaches back before the
   phase start, the last calorie change or the end of a pause. A calorie change is any change of
   your daily calories: **Apply** in a check-in, an edit in My Plan, **Calculate** in the phase sheet
   or an import – when it moves your planned week by 50 kcal a day or more. Protein-only edits and
@@ -161,7 +168,9 @@ Today's strip shows what is due, so you never have to remember it:
 - **Waist** (the weekly sites): on the check-in weekday.
 - **Full measurement** (every site) **plus body fat**: every 8 weeks on the check-in weekday, and
   also when the plan is set up (your starting point), when a phase starts or ends and when the
-  review weight is reached. A full set counts as that week's waist too.
+  review weight is reached. A full set counts as that week's waist too. With the body-fat method on
+  Smart scale or Automatic, the body fat you type with your weigh-in counts as the body-fat
+  measurement. **Later** on the baseline card asks again in a week.
 - An item 3 days late says "overdue 3 days" once, then waits quietly for the check-in. Missing a
   week never moves the weekday.
 
@@ -173,6 +182,9 @@ Today's strip shows what is due, so you never have to remember it:
   strip to plan ahead. In the Plan tab each of the next 7 days shows its type's emoji on the
   right: tap it to change that day's type (filled = picked by hand). Back to Schedule undoes a pick,
   and every change shows Undo.
+- **Changing a day type's weekdays** (Gym from Mon/Wed/Fri to Tue/Thu/Sat) works from today: the
+  past days keep the type they had (they show as picked by hand), so last week's targets,
+  adherence and check-ins stay as they were. Undo takes both back.
 - **Back to Schedule**, opening a check again and **Log Is Complete** count as your newest
   decision, also against an older mark from a device that was offline. Nina keeps that decision
   while it is in the trash and hands it on when the trash is emptied, so the day stays as you left
@@ -204,21 +216,32 @@ Today's strip shows what is due, so you never have to remember it:
   anywhere.
 - **The rules**, in order:
   1. **Enough data**: at least 14 days and 10 morning weigh-ins since the phase start (or the last
-     calorie change). Before that: "Gathering data – first adjustment check on …". On a Mac, whose
+     calorie change). Before that: "Gathering data – first adjustment check on …", or, when the
+     weigh-ins are too few for the whole look-back: "the pace needs 10 morning weigh-ins in the
+     last 3 weeks (9 so far) – weigh in on at least 4 mornings a week". In My Plan → Adjustments
+     the look-back is always at least a week longer than the days it needs (and at least 14), so
+     10 weigh-ins fit; an import with a shorter window is widened and says so. On a Mac, whose
      check-in can't see weigh-ins from Apple Health, a week that misses them says **Do this
      check-in on your iPhone** instead of saving.
   2. **You followed the plan**: at least 80 % of the days logged, and the average intake within
-     150 kcal of the average target. Otherwise: hit the targets this week first – no change.
+     150 kcal of the average target – over the same days the pace looks back on (up to 3 weeks),
+     not just this week. Otherwise no change: "You logged 15 of the last 20 days – Nina needs 16 to
+     judge your pace", and How it went shows those days next to the week.
   3. **In range**: keep it.
   4. **Outside the range**: a proposal only when the check-in before was outside on the same side
      too – one odd week never changes anything.
   5. **The step**: 100–150 kcal a day, the same for every day type, so their differences stay. While
      gaining it goes into carbs; while losing into carbs and some fat. Protein is never lowered.
   6. **Guard rails**: no new proposal within 14 days of a calorie change; "faster than planned" is held for
-     28 days after starting creatine (it binds water); a gain never goes more than 500 kcal above
-     your measured maintenance; a cut never goes below a safe floor.
+     28 days after starting creatine (it binds water) – also when you start again after a break of
+     more than 28 days; a gain never goes more than 500 kcal above your measured maintenance; a cut
+     never goes below a safe floor. When the next phase starts tomorrow (you decided it in the
+     review), there is no proposal: it starts with its own targets.
 - **Your choice**: **Apply from Tomorrow** (one message with Undo), **Not Now**, or **Edit Step**.
   Past days keep the targets they had, so your history stays right.
+- **Measured maintenance** (what you really burn: your logged intake against your weight trend over
+  4 weeks) never spans a pause: what you ate on holiday isn't logged, so the weight it put on
+  doesn't count either. Right after a pause it waits until 2 weeks have been logged again.
 - **When a change didn't stick**: your plan is saved as one piece. If two devices change it within
   a few minutes – say the Mac edits your plan right after waking up, before your iPhone's Apply has
   arrived – the later save wins, and the step you applied can get lost while the check-in still
@@ -232,6 +255,7 @@ Today's strip shows what is due, so you never have to remember it:
 
 - A **phase** has a goal (gain, maintain, lose), dates (an end can be "about"), a pace range, an
   optional review weight, target weight and body fat. A diet break is just a short maintain phase.
+  Past its (soft) end date it says how far: "week 18 · 2 weeks past the end".
 - **Pace range**: one slider with two handles in the phase sheet (0.05 to 1 kg a week, in steps of
   0.05) – drag the slow end and the fast end.
 - **Body-fat ceiling** (optional, gain phases only): a body-fat percentage at which the phase should
