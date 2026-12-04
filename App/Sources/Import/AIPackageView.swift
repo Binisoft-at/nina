@@ -186,7 +186,8 @@ struct AIPackageView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 2)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(AIPackage.downloadTitle(photos: store.photoCount, notes: store.noteCount, photoBytes: store.photoBytes))
     }
 
     private var shareFile: AIPackageShareFile {
