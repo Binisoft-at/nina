@@ -98,11 +98,11 @@ private struct StorageBannerRow: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background { background }
+        .background { bannerFill }
     }
 
     @ViewBuilder
-    private var background: some View {
+    private var bannerFill: some View {
         if isCritical {
             Color.red
         } else {

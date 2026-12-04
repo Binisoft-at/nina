@@ -16,7 +16,7 @@ struct FoodRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            badge
+            leadingIcon
             if typeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 4) {
                     nameColumn
@@ -48,7 +48,7 @@ struct FoodRow: View {
     }
 
     @ViewBuilder
-    private var badge: some View {
+    private var leadingIcon: some View {
         if record.ref.kind == .recipe {
             Text(record.source == .recipe && record.unit == .serving && record.servings.isEmpty ? "🍱" : "🍲")
                 .font(.system(size: 20))
