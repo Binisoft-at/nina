@@ -428,6 +428,8 @@ private struct SheetContent: View {
         case .trash:
             NavigationStack { TrashView() }
                 .sheetFrame(minWidth: 520, minHeight: 520)
+        case .demo(let page):
+            DemoPageSheet(page: page)
         }
     }
 }

@@ -607,6 +607,12 @@ struct FoodSearchView: View {
 
     private func start() {
         if meal.isEmpty { meal = suggestedMeal() }
+        // `-DemoScreen portion` (screenshots): straight to a food's Portion page.
+        if let demo = app.demoPortion {
+            app.demoPortion = nil
+            path = [.portion(demo, created: false)]
+            return
+        }
         searchFocused = true
     }
 
