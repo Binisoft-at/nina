@@ -53,7 +53,7 @@ private struct WatchCoachChip: View {
             face
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Day type: \(chip.name), \(chip.isManual ? "picked by hand" : "from your schedule")")
+        .accessibilityLabel(WatchCoach.chipAccessibility(chip) { Fmt.number($0) + " kilocalories" })
         .accessibilityHint("Choose the day type")
     }
 

@@ -136,6 +136,35 @@ struct CoachRound5ScaleBodyFatTests {
     }
 }
 
+@Suite("Round 5: texts – the week past a soft end, the watch chip for VoiceOver")
+struct CoachRound5TextTests {
+    @Test("Past its end a phase says how far past, not 'week 18 of 16'")
+    func weekPastTheEnd() {
+        let phase = CoachPlan.Phase(id: "1", goal: .gain, start: r5pDay("2030-01-07"), end: r5pDay("2030-04-28"), endApprox: true,
+                                    startedAt: Date(timeIntervalSince1970: 1_893_974_400), status: .active)
+        #expect(phase.weekText(on: r5pDay("2030-01-06"), calendar: r5pUTC) == nil)
+        #expect(phase.weekText(on: r5pDay("2030-01-07"), calendar: r5pUTC) == "week 1 of 16")
+        #expect(phase.weekText(on: r5pDay("2030-04-28"), calendar: r5pUTC) == "week 16 of 16")
+        #expect(phase.weekText(on: r5pDay("2030-04-29"), calendar: r5pUTC) == "week 17 · 1 day past the end")
+        #expect(phase.weekText(on: r5pDay("2030-05-01"), calendar: r5pUTC) == "week 17 · 3 days past the end")
+        #expect(phase.weekText(on: r5pDay("2030-05-12"), calendar: r5pUTC) == "week 18 · 2 weeks past the end")
+        var open = phase
+        open.end = nil
+        #expect(open.weekText(on: r5pDay("2030-05-12"), calendar: r5pUTC) == "week 18")
+    }
+
+    @Test("The watch chip says the day's calories and the weekly count")
+    func watchChip() {
+        let chip = CoachBoard.Chip(id: "tennis", name: "Tennis", emoji: "🎾", title: "Tennis day", isManual: false,
+                                   quotaText: "Tennis · 1 of 2 this week", energy: 2400, options: [])
+        #expect(WatchCoach.chipAccessibility(chip) == "Day type: Tennis, 2400 kilocalories, 1 of 2 this week, from your schedule")
+        var picked = chip
+        picked.isManual = true
+        picked.quotaText = nil
+        #expect(WatchCoach.chipAccessibility(picked) { "\(Int($0)) kcal" } == "Day type: Tennis, 2400 kcal, picked by hand")
+    }
+}
+
 @Suite("Round 5: measured maintenance around a pause")
 struct CoachRound5MaintenanceTests {
     /// 2,500 kcal a day at 80 kg from `start` for `days` days; a holiday pause on `pause` (not

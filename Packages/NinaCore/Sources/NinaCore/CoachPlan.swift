@@ -406,6 +406,18 @@ extension CoachPlan {
             return start.days(to: day, calendar: calendar) / 7 + 1
         }
 
+        /// "week 3 of 16"; "week 3" without an end; after the end (end dates are soft, the phase runs
+        /// on) "week 18 · 2 weeks past the end", in its first week after it "week 17 · 3 days past
+        /// the end". nil before the start or without one.
+        public func weekText(on day: DayKey, calendar: Calendar = .current) -> String? {
+            guard let week = week(on: day, calendar: calendar) else { return nil }
+            guard let end, let weeks = weeks(calendar: calendar) else { return "week \(week)" }
+            guard day > end else { return "week \(week) of \(weeks)" }
+            let past = end.days(to: day, calendar: calendar)
+            let amount = past < 7 ? "\(past) \(past == 1 ? "day" : "days")" : "\(past / 7) \(past / 7 == 1 ? "week" : "weeks")"
+            return "week \(week) · \(amount) past the end"
+        }
+
         /// Whole weeks from start through end (rounded up); nil without both.
         public func weeks(calendar: Calendar = .current) -> Int? {
             guard let start, let end, end >= start else { return nil }

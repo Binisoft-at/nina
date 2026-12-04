@@ -263,8 +263,8 @@ public enum CoachCopy {
         var status: String
         if isActive {
             status = "running"
-            if let week = phase.week(on: today, calendar: context.calendar) {
-                status += ", week \(week)" + (phase.weeks(calendar: context.calendar).map { " of \($0)" } ?? "")
+            if let week = phase.weekText(on: today, calendar: context.calendar) {
+                status += ", " + week.replacingOccurrences(of: " · ", with: ", ")
             }
         } else if phase.status == .done {
             status = "done"

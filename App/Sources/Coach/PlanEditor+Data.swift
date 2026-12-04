@@ -242,8 +242,8 @@ enum PlanEditorData {
     /// "Running · week 2 of 21", "Ready to start", "Planned", "Done".
     static func phaseStatus(_ phase: CoachPlan.Phase, plan: CoachPlan, today: DayKey) -> String {
         if plan.activePhase(on: today)?.id == phase.id {
-            guard let week = phase.week(on: today) else { return "Running" }
-            return "Running · week \(week)" + (phase.weeks().map { " of \($0)" } ?? "")
+            guard let week = phase.weekText(on: today) else { return "Running" }
+            return "Running · " + week
         }
         if phase.status == .done { return "Done" }
         if phase.isStarted { return "Ended" }
