@@ -380,7 +380,8 @@ struct CheckInEngineTests {
         #expect(logging.rule == .logging)
         #expect(logging.delta == 0)
         #expect(logging.verdict == .offTarget)
-        #expect(logging.reason == "You logged 16 of 21 days – log your meals this week first.")
+        // Round 5: the gate looks back over the pace's days, not just this week – the sentence says so.
+        #expect(logging.reason == "You logged 16 of the last 21 days – Nina needs 17 to judge your pace, so keep logging.")
         input.loggedDays = 17
         #expect(CheckInEngine.evaluate(input, calendar: checkInUTC).rule == .proposal)
         // The average intake more than 150 kcal from the average target.
@@ -388,9 +389,10 @@ struct CheckInEngineTests {
         let intake = CheckInEngine.evaluate(input, calendar: checkInUTC)
         #expect(intake.rule == .intake)
         #expect(intake.delta == 0)
-        #expect(intake.reason == "You ate 240 kcal under your targets – hit them this week first.")
+        #expect(intake.reason == "Over the last 21 days you ate 240 kcal under your targets – hit them so Nina can judge your pace.")
         input.averageIntake = 2780
-        #expect(CheckInEngine.evaluate(input, calendar: checkInUTC).reason == "You ate 180 kcal over your targets – hit them this week first.")
+        #expect(CheckInEngine.evaluate(input, calendar: checkInUTC).reason
+            == "Over the last 21 days you ate 180 kcal over your targets – hit them so Nina can judge your pace.")
         input.averageIntake = 2750 // exactly +150 passes
         #expect(CheckInEngine.evaluate(input, calendar: checkInUTC).rule == .proposal)
         // The gate comes before "in range": the status shows "watch".
@@ -406,7 +408,8 @@ struct CheckInEngineTests {
                         week: AdherenceSummary(days: 7, onPlanDays: 6))
         #expect(fromSummary.countedDays == 14)
         #expect(fromSummary.weekGrade == .good)
-        #expect(CheckInEngine.evaluate(fromSummary, calendar: checkInUTC).reason == "You logged 11 of 14 days – log your meals this week first.")
+        #expect(CheckInEngine.evaluate(fromSummary, calendar: checkInUTC).reason
+            == "You logged 11 of the last 14 days – Nina needs 12 to judge your pace, so keep logging.")
     }
 
     @Test func inRangeKeepsIt() {
@@ -725,13 +728,15 @@ struct CheckInEngineTests {
         #expect(result.delta == 0)
         #expect(result.firstAdjustmentCheck == checkInDay("2030-01-28"))
         #expect(result.reason == "Gathering data – first adjustment check on Mon 28 Jan.")
-        // Long enough but too few weigh-ins: the next check-in after the window.
+        // Long enough but too few weigh-ins for the whole look-back: how often to weigh in, and no
+        // date (round 5: the date moved on every week for someone weighing in three times a week).
         var sparse = f.input(rate: 0.3)
         sparse.weighIns = 9
         sparse.windowStart = checkInDay("2030-01-15")
         let next = CheckInEngine.evaluate(sparse, calendar: checkInUTC)
         #expect(next.rule == .gathering)
-        #expect(next.firstAdjustmentCheck == checkInDay("2030-02-11"))
+        #expect(next.firstAdjustmentCheck == nil)
+        #expect(next.reason.hasPrefix("Gathering data – the pace needs 10 morning weigh-ins in the last 3 weeks (9 so far)"))
         // No rate at all.
         #expect(CheckInEngine.evaluate(f.input(rate: nil), calendar: checkInUTC).verdict == .gathering)
         // A check-in weekday other than Monday.

@@ -190,9 +190,10 @@ struct InsightData {
             let byDay = Dictionary(grouping: more, by: \.day)
             longTotals = DayKey.range(longStart, through: yesterday).map { DayTotals(day: $0, entries: byDay[$0] ?? []) }
         }
-        let paused = Set(longTotals.map(\.day).filter { plan.isPaused(on: $0) })
-        let excluded = store.incompleteDays(from: longStart, through: yesterday).union(paused)
-        return Insights.maintenance(totals: longTotals, weights: signal.morningWeights, today: yesterday, excluding: excluded)
+        // The coach's rule: paused and incomplete days left out, and the window never spans a pause.
+        return CoachMaintenance.measured(totals: longTotals, weights: signal.morningWeights, through: yesterday,
+                                         today: app.today, incomplete: store.incompleteDays(from: longStart, through: yesterday),
+                                         plan: plan)
     }
 }
 

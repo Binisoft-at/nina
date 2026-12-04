@@ -258,7 +258,8 @@ struct PhaseSheet: View {
             original = stored
             phase = stored
         } else {
-            phase = PhaseSheetPlan.newPhase(in: context.plan, today: context.today, calendar: context.calendar)
+            phase = PhaseSheetPlan.newPhase(in: context.plan, today: context.today, used: context.usedPhaseIDs,
+                                            calendar: context.calendar)
         }
         let texts = [phase.reviewMin, phase.reviewMax, phase.targetWeight, phase.targetBodyFat, phase.bodyFatCeiling]
             .map { PhaseSheetFormat.text($0) }
@@ -1276,12 +1277,11 @@ private struct PhaseReviewStanding: View {
         }
     }
 
-    /// "Week 9 of 19" of the running phase.
+    /// "9 of 19" of the running phase; past its end "21 · 2 weeks past the end".
     private var weekText: String? {
         let phase = facts.mode == .start ? facts.active : facts.phase
-        guard let phase, phase.isStarted, let week = phase.week(on: facts.today) else { return nil }
-        guard let weeks = phase.weeks() else { return "\(week)" }
-        return "\(week) of \(weeks)"
+        guard let phase, phase.isStarted, let text = phase.weekText(on: facts.today) else { return nil }
+        return text.hasPrefix("week ") ? String(text.dropFirst(5)) : text
     }
 
     private var averageText: String {

@@ -406,6 +406,18 @@ extension CoachPlan {
             return start.days(to: day, calendar: calendar) / 7 + 1
         }
 
+        /// "week 3 of 16"; "week 3" without an end; after the end (end dates are soft, the phase runs
+        /// on) "week 18 · 2 weeks past the end", in its first week after it "week 17 · 3 days past
+        /// the end". nil before the start or without one.
+        public func weekText(on day: DayKey, calendar: Calendar = .current) -> String? {
+            guard let week = week(on: day, calendar: calendar) else { return nil }
+            guard let end, let weeks = weeks(calendar: calendar) else { return "week \(week)" }
+            guard day > end else { return "week \(week) of \(weeks)" }
+            let past = end.days(to: day, calendar: calendar)
+            let amount = past < 7 ? "\(past) \(past == 1 ? "day" : "days")" : "\(past / 7) \(past / 7 == 1 ? "week" : "weeks")"
+            return "week \(week) · \(amount) past the end"
+        }
+
         /// Whole weeks from start through end (rounded up); nil without both.
         public func weeks(calendar: Calendar = .current) -> Int? {
             guard let start, let end, end >= start else { return nil }
@@ -794,6 +806,22 @@ extension CoachPlan {
             self.checkInWeekday = checkInWeekday
         }
 
+        /// The weigh-in reminder comes at or after the morning cutoff, so the weigh-ins it asks for
+        /// never count as morning weights: "Weigh-ins at 11:30 come after your morning cutoff
+        /// (11:00) and don't count as morning weights." nil when it comes before.
+        public var weighInWarning: String? {
+            guard weighInMinutes >= morningCutoffMinutes else { return nil }
+            return "Weigh-ins at \(ClockTime.text(weighInMinutes)) come after your morning cutoff "
+                + "(\(ClockTime.text(morningCutoffMinutes))) and don't count as morning weights."
+        }
+
+        /// A cutoff that lets the reminded weigh-ins count: an hour after the reminder, on the half
+        /// hour, at most 23:30 (11:30 → 12:30); nil when the reminder already comes before the cutoff.
+        public var suggestedCutoff: Int? {
+            guard weighInMinutes >= morningCutoffMinutes else { return nil }
+            return min(23 * 60 + 30, (weighInMinutes + 60 + 29) / 30 * 30)
+        }
+
         /// The defaults, with the narrow waist instead of the navel waist for women (US Navy sites).
         public static func defaults(for sex: Sex) -> Routine {
             guard sex == .female else { return Routine() }
@@ -870,6 +898,22 @@ extension CoachPlan {
             self.confirmChecks = confirmChecks
             self.tolerance = tolerance
             self.gainCapOverMaintenance = gainCapOverMaintenance
+        }
+
+        /// The days the pace's weigh-ins must span, as the pace uses it: 7–35.
+        public var effectiveMinDays: Int { min(max(windowMinDays, 7), 35) }
+        /// How far the pace looks back, as it uses it: at least a week more than the span it needs
+        /// (else it only counts when the first and the last day were both weighed, and flickers),
+        /// and at least 14 days, so 10 morning weigh-ins fit. A plan saved as "7 to 7 days" or
+        /// "28 to 21" never gets a pace otherwise.
+        public var effectiveMaxDays: Int { max(windowMaxDays, effectiveMinDays + 7, 14) }
+
+        /// The rules with the window as the pace uses it (`effectiveMinDays`, `effectiveMaxDays`).
+        public var normalizingWindow: Adjust {
+            var copy = self
+            copy.windowMinDays = effectiveMinDays
+            copy.windowMaxDays = effectiveMaxDays
+            return copy
         }
 
         enum CodingKeys: String, CodingKey, CaseIterable {
@@ -1196,10 +1240,13 @@ extension CoachPlan {
     /// The plan with every day type of the active phase moved by the same `kcal` from `day` on, so
     /// the differences between day types stay (+100: Gym 2600 → 2700, Rest 2400 → 2500). Adds a
     /// revision; without a revision so far the change starts from `fallback` (the profile's
-    /// targets). No active phase on `day`: unchanged.
+    /// targets). No active phase on `day`, or another one than `phaseID` (the phase a check-in
+    /// judged, when a phase switch from tomorrow was decided since): unchanged – a change for the
+    /// old phase never lands on the next one's starting targets.
     public func applyingDelta(_ kcal: Double, macros rule: MacroRule? = nil, from day: DayKey, weightKg: Double = 0,
-                              fallback: DailyTargets = .standard, reason: String? = nil) -> CoachPlan {
+                              fallback: DailyTargets = .standard, reason: String? = nil, phaseID: String? = nil) -> CoachPlan {
         guard let phase = activePhase(on: day) else { return self }
+        if let phaseID, phase.id != phaseID { return self }
         let rule = rule ?? MacroRule(goal: phase.goal)
         let current = phase.revision(on: day)
         let baseline = CoachPlan.shifted(current?.baseline ?? fallback, by: kcal, macros: rule, weightKg: weightKg)

@@ -59,6 +59,15 @@ public struct PhaseReviews: Equatable, Sendable, ExpressibleByDictionaryLiteral 
         self.answered = answered
     }
 
+    /// The same from the decisions as stored, leaving out a decision made before its phase
+    /// started (an older phase that had the same id: a review it answered isn't this one's).
+    public init(decisions: [(phaseID: String, event: PhaseEvent, day: DayKey, ceilings: [BodyCeiling]?)], plan: CoachPlan) {
+        self.init(decisions: decisions.filter { item in
+            guard let start = plan.phase(id: item.phaseID)?.start else { return true }
+            return item.day >= start
+        })
+    }
+
     /// The day of the phase's newest review decision; nil = never reviewed.
     public func lastReview(of phaseID: String) -> DayKey? {
         days[phaseID]

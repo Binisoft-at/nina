@@ -32,7 +32,8 @@ struct WeighInSheet: View {
         self.entry = entry
         isImported = entry.map { HealthWeightSync.isImported(note: $0.note) } ?? false
         let fat = entry?.bodyFat ?? 0
-        let note = HealthWeightSync.editableNote(entry?.note ?? "")
+        // Without Nina's markers (the import tag, the time zone it was typed in).
+        let note = WeighInZone.visible(HealthWeightSync.editableNote(entry?.note ?? ""))
         _text = State(initialValue: entry.map { BodySheetNumber.text($0.kilograms) } ?? "")
         _bodyFat = State(initialValue: fat > 0 ? BodySheetNumber.text(fat) : "")
         _note = State(initialValue: note)
@@ -312,7 +313,11 @@ struct WeighInSheet: View {
     }
 
     private func commit(_ kilograms: Double) {
-        let day = (context ?? BodySheetWeighInContext.load(app: app, editing: entry)).day(for: time)
+        // An edit that keeps the time keeps the day it was typed for (read on this device's clock,
+        // a weigh-in typed in another time zone could land on another day).
+        let keepsDay = entry.map { abs($0.time.timeIntervalSince(time)) < 1 } ?? false
+        let day = keepsDay ? (entry?.dayKey ?? app.today)
+            : (context ?? BodySheetWeighInContext.load(app: app, editing: entry)).day(for: time)
         let fat = bodyFatValue ?? 0
         // An imported weigh-in stays history (never written to Apple Health), whatever the field says.
         let cleanNote = HealthWeightSync.savedNote(note.trimmingCharacters(in: .whitespacesAndNewlines), imported: isImported)
