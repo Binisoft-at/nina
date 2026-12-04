@@ -15,12 +15,17 @@ extension Notification.Name {
 /// system wakes it in the background for the face's transfers (`finishPendingTransfers`). Nothing
 /// goes through iCloud. With the snapshot comes what only the iPhone knows from Apple Health (the
 /// coach part: this morning's Health weigh-in, its status line, today's active energy): it is
-/// kept in this watch's UserDefaults only – never in its SwiftData store, which syncs.
+/// kept in a device-only file on this watch (`DeviceOnlyFile`, out of backups too) – never in its
+/// SwiftData store, which syncs, nor in UserDefaults, which the iPhone's backup includes.
 @MainActor
 enum WatchPhoneLink {
     private static let delegate = WatchPhoneSessionDelegate()
     private static let markKey = "nina.watchlink.phone"
-    private static let coachKey = "nina.watchlink.phoneCoach"
+    /// Where earlier builds kept the coach part (UserDefaults): removed.
+    private static let legacyCoachKey = "nina.watchlink.phoneCoach"
+    private static let coachFile = DeviceOnlyFile<WatchSnapshotRelay.PhoneCoach>(name: "phone-coach.json")
+    /// The coach part as read from or written to its file in this launch (nil inside: none).
+    private static var cachedCoach: WatchSnapshotRelay.PhoneCoach??
     private static var isActivated = false
 
     /// Called at launch.
@@ -44,10 +49,20 @@ enum WatchPhoneLink {
         }
     }
 
-    /// The last coach part from the iPhone (device-only: it holds values read from Apple Health).
+    /// The last coach part from the iPhone (device-only and out of backups: it holds values read
+    /// from Apple Health).
     static var phoneCoach: WatchSnapshotRelay.PhoneCoach? {
-        get { UserDefaults.standard.data(forKey: coachKey).flatMap(WatchSnapshotRelay.PhoneCoach.init(encoded:)) }
-        set { UserDefaults.standard.set(newValue?.encoded(), forKey: coachKey) }
+        get {
+            if let cachedCoach { return cachedCoach }
+            let stored = coachFile.read(movingLegacy: legacyCoachKey, decode: WatchSnapshotRelay.PhoneCoach.init(encoded:))
+            cachedCoach = .some(stored)
+            return stored
+        }
+        set {
+            DeviceOnlyFile<WatchSnapshotRelay.PhoneCoach>.forgetLegacy(key: legacyCoachKey)
+            cachedCoach = .some(newValue)
+            coachFile.write(newValue)
+        }
     }
 
     /// The active energy from the iPhone's Apple Health (kcal, before "Add to my budget") that

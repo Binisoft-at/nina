@@ -17,15 +17,19 @@ enum WidgetBridge {
     nonisolated(unsafe) private static var lastPublished: TodaySnapshot?
     /// Today's active energy from Apple Health (kcal) with the calendar day it was read for.
     nonisolated(unsafe) private static var storedBonus: ActivityBonus?
+    nonisolated(unsafe) private static var bonusRead = false
     /// Called after a new snapshot was written (the iPhone app hands it on to the Apple Watch).
     /// nil in the widgets, on the Mac and on the watch.
     nonisolated(unsafe) static var didWrite: ((TodaySnapshot) -> Void)?
 
-    /// Device-only (never synced): the bonus outlives a relaunch, so a background refresh (a
-    /// CloudKit import, a notification button, Siri) doesn't drop it from the widget's budget.
-    private static let bonusKey = "nina.widget.activityBonus"
+    /// Device-only (never synced, kept out of device backups – it is read from Apple Health): the
+    /// bonus outlives a relaunch, so a background refresh (a CloudKit import, a notification
+    /// button, Siri) doesn't drop it from the widget's budget.
+    private static let bonusFile = DeviceOnlyFile<ActivityBonus>(name: "activity-bonus.json")
+    /// Where earlier builds kept it (UserDefaults, which device backups include): removed.
+    private static let legacyBonusKey = "nina.widget.activityBonus"
 
-    private struct ActivityBonus: Codable {
+    private struct ActivityBonus: Codable, Equatable {
         var day: String
         var kilocalories: Double
     }
@@ -40,22 +44,22 @@ enum WidgetBridge {
 
     /// The bonus read for `day`, else 0.
     static func activityBonus(on day: DayKey) -> Double {
-        if storedBonus == nil,
-           let data = UserDefaults.standard.data(forKey: bonusKey),
-           let stored = try? JSONDecoder().decode(ActivityBonus.self, from: data) {
-            storedBonus = stored
+        if !bonusRead {
+            bonusRead = true
+            storedBonus = bonusFile.read(movingLegacy: legacyBonusKey) { try? JSONDecoder().decode(ActivityBonus.self, from: $0) }
         }
-        guard let stored = storedBonus, stored.day == day.rawValue else { return 0 }
-        return stored.kilocalories
+        guard let stored = storedBonus, stored.day == day.rawValue, stored.kilocalories.isFinite else { return 0 }
+        return max(0, stored.kilocalories)
     }
 
     /// Remembers the active energy read for `day` (the calendar day of the reading).
     static func setActivityBonus(_ kilocalories: Double, day: DayKey) {
-        let bonus = ActivityBonus(day: day.rawValue, kilocalories: max(0, kilocalories))
+        let bonus = ActivityBonus(day: day.rawValue, kilocalories: kilocalories.isFinite ? max(0, kilocalories) : 0)
+        DeviceOnlyFile<ActivityBonus>.forgetLegacy(key: legacyBonusKey)
+        guard !bonusRead || bonus != storedBonus else { return }
+        bonusRead = true
         storedBonus = bonus
-        if let data = try? JSONEncoder().encode(bonus) {
-            UserDefaults.standard.set(data, forKey: bonusKey)
-        }
+        bonusFile.write(bonus)
     }
 
     static var folder: URL? {
@@ -64,11 +68,14 @@ enum WidgetBridge {
         return root.appendingPathComponent(AppInfo.name, isDirectory: true)
     }
 
-    /// Writes the snapshot and reloads the widgets when something changed.
+    /// Writes the snapshot and reloads the widgets when something changed. Kept out of device
+    /// backups, like the coach's: its budget can hold today's active energy from Apple Health.
     static func publish(_ snapshot: TodaySnapshot) {
         guard !snapshot.hasSameContent(as: lastPublished), let folder else { return }
         do {
-            try SnapshotFile<TodaySnapshot>(folder: folder, name: TodaySnapshot.fileName).write(snapshot)
+            let file = SnapshotFile<TodaySnapshot>(folder: folder, name: TodaySnapshot.fileName)
+            try file.write(snapshot)
+            DeviceOnlyFile<TodaySnapshot>.excludeFromBackup(file.url)
             lastPublished = snapshot
             #if os(iOS) || os(watchOS)
             WidgetCenter.shared.reloadAllTimelines()
@@ -99,10 +106,7 @@ enum WidgetBridge {
         do {
             try file.write(snapshot)
             lastCoach = snapshot
-            var url = file.url
-            var values = URLResourceValues()
-            values.isExcludedFromBackup = true
-            try? url.setResourceValues(values)
+            DeviceOnlyFile<CoachSnapshot>.excludeFromBackup(file.url)
             #if os(iOS) || os(watchOS)
             WidgetCenter.shared.reloadTimelines(ofKind: coachKind)
             #endif
@@ -115,6 +119,84 @@ enum WidgetBridge {
         guard let folder else { return nil }
         return SnapshotFile<CoachSnapshot>(folder: folder, name: CoachSnapshot.fileName).read()
     }
+}
+
+/// A small JSON file in this app's Application Support (`Nina/Device only/`) that stays on this
+/// device: never synced, and kept out of iCloud and computer backups (`isExcludedFromBackup`).
+/// For what holds a value read from Apple Health – App Store guideline 5.1.3(ii) keeps Health data
+/// out of iCloud, device backups included. Plain JSON (dates as seconds, so they compare exactly
+/// after the trip). A missing or unreadable file reads as nil.
+struct DeviceOnlyFile<Value: Codable> {
+    let url: URL?
+
+    init(name: String) {
+        url = Self.folder?.appendingPathComponent(name)
+    }
+
+    static var folder: URL? {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent(AppInfo.name, isDirectory: true)
+            .appendingPathComponent("Device only", isDirectory: true)
+    }
+
+    func read() -> Value? {
+        guard let url, let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(Value.self, from: data)
+    }
+
+    /// Writes the value (nil removes the file); the folder and the file are excluded from backups.
+    func write(_ value: Value?) {
+        guard let url else { return }
+        guard let value else {
+            try? FileManager.default.removeItem(at: url)
+            return
+        }
+        do {
+            let folder = url.deletingLastPathComponent()
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            Self.excludeFromBackup(folder)
+            try JSONEncoder().encode(value).write(to: url, options: .atomic)
+            // An atomic write replaces the file, so the mark is set again after every write.
+            Self.excludeFromBackup(url)
+        } catch {
+            AppLog.warning("Device-only file not written: \(error.localizedDescription)", category: "store")
+        }
+    }
+
+    /// Keeps the file or folder at `url` out of iCloud and computer backups.
+    static func excludeFromBackup(_ url: URL) {
+        var target = url
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? target.setResourceValues(values)
+    }
+
+    /// The value, else – once – the one an earlier build kept in UserDefaults under `key` (which
+    /// backups include): moved into this file and removed there.
+    func read(movingLegacy key: String, decode: (Data) -> Value?) -> Value? {
+        if let value = read() {
+            Self.forgetLegacy(key: key)
+            return value
+        }
+        guard !DeviceOnlyLegacy.forgotten.contains(key) else { return nil }
+        let legacy = UserDefaults.standard.data(forKey: key).flatMap(decode)
+        Self.forgetLegacy(key: key)
+        if let legacy { write(legacy) }
+        return legacy
+    }
+
+    /// Removes a value an older build kept in UserDefaults (which backups include), once per
+    /// launch and key.
+    static func forgetLegacy(key: String) {
+        guard !DeviceOnlyLegacy.forgotten.contains(key) else { return }
+        DeviceOnlyLegacy.forgotten.insert(key)
+        UserDefaults.standard.removeObject(forKey: key)
+    }
+}
+
+/// The legacy UserDefaults keys already removed in this launch.
+private enum DeviceOnlyLegacy {
+    nonisolated(unsafe) static var forgotten: Set<String> = []
 }
 
 #if os(iOS)
