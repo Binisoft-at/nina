@@ -303,7 +303,7 @@ struct NinaStore {
             return [log(record, amount: portion, day: day, meal: meal, time: time, status: status, source: source,
                         language: language, planKey: planKey, saveNow: saveNow)]
         }
-        let group = UUID().uuidString
+        let group = SavedMealUse.groupID(meal: recipe.uuid) // names the meal: its own use (FoodLibrary)
         let when = time ?? defaultTime(on: day, meal: meal)
         var created: [LogEntry] = []
         for (index, item) in recipe.sortedItems.enumerated() {

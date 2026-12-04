@@ -352,12 +352,12 @@ struct FoodSearchView: View {
         }
     }
 
-    /// Saved meals and recipes that are favourites or were logged lately; the ones mostly logged at
-    /// this meal first.
+    /// Saved meals and recipes that are favourites or were logged lately (a saved meal counts its own
+    /// use, `SavedMealUse`); the ones mostly logged at this meal first, then the most recent.
     private var savedMeals: [FoodRecord] {
         let saved = library.records.filter { $0.ref.kind == .recipe && ($0.isFavorite || library.usage(of: $0.ref) != nil) }
-        guard !meal.isEmpty, saved.count > 1 else { return saved }
-        let order = RecentFoods.sortedForMeal(saved.map(\.ref), usage: library.usage, meal: meal)
+        guard saved.count > 1 else { return saved }
+        let order = SavedMealUse.rowOrder(saved.map(\.ref), usage: library.usage, meal: meal)
         return order.compactMap { library.record($0) }
     }
 
