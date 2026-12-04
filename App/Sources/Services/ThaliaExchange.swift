@@ -375,7 +375,8 @@ final class ThaliaDelivery {
         let weights = ((try? container.mainContext.fetch(descriptor)) ?? []).map { entry in
             ThaliaFeed.WeightRecord(id: entry.uuid.uuidString, day: entry.dayKey.rawValue, time: entry.time,
                                     kilograms: entry.kilograms, isDeleted: entry.deletedAt != nil,
-                                    isImported: HealthWeightSync.isImported(note: entry.note))
+                                    isImported: HealthWeightSync.isImported(note: entry.note),
+                                    utcOffset: WeighInZone.offset(in: entry.note))
         }
         let settings = NinaSettings(store.profile())
         let rule = ThaliaFeed.WeighInRule(cutoffMinutes: settings.plan.routine.morningCutoffMinutes,

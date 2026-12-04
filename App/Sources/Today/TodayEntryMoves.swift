@@ -55,7 +55,12 @@ extension AppModel {
                 store.update(old.entry, name: old.entry.name, meal: old.meal, day: old.day, time: old.time,
                              note: old.entry.note, status: old.entry.entryStatus)
             }
-            for old in restored { old.entry.modifiedAt = old.modifiedAt }
+            // A planned entry gets its change date back; an eaten one keeps the new one (Apple Health).
+            let now = Date()
+            for old in restored {
+                old.entry.modifiedAt = HealthMapping.changeDateAfterUndo(previous: old.modifiedAt, isEaten: old.entry.isEaten,
+                                                                         isTrashed: old.entry.deletedAt != nil, now: now)
+            }
             store.save()
         }
     }

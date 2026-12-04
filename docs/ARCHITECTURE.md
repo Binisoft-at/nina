@@ -110,7 +110,8 @@ Shared/                compiled into the app, the Mac app and the watch app
   Store/NinaStore+Diary  the meal to log to now; quick add for the log sheet, Siri and the watch
                        (a saved meal planned there is eaten as planned; one Undo); Eaten, Mark as
                        Planned and Delete with an exact Undo (status, time, trash, change date, so a
-                       routine's planned entry stays untouched); the usual amount's Undo
+                       routine's planned entry stays untouched; an entry eaten after the Undo gets a
+                       new change date, so Apple Health's version only grows); the usual amount's Undo
   Store/NinaStore+History  the weight & body history: Nina's own weigh-ins and measurements as
                        BodyHistoryRecord, the import plan and the import (imported weigh-ins get
                        the #import tag), the export – never Apple Health values
