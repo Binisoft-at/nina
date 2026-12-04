@@ -114,7 +114,7 @@ enum TodayInfo {
         case .baseline:
             return Note(title: "Baseline measurement",
                         text: "Your starting numbers, so later measurements have something to compare with. Measure in the "
-                            + "morning before eating – the same way every time.")
+                            + "morning before eating – the same way every time. Later asks again in a week.")
         case .welcomeBack:
             return Note(title: "Welcome back",
                         text: "Paused days stay out of your pace, check-ins and adherence. Weigh in on the next mornings "

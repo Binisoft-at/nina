@@ -376,7 +376,8 @@ private struct TodayCoachPill: View {
 
 /// The one coach card above the meals (phase start or end, review, weekly check-in, baseline,
 /// welcome back): title, one sentence, the calories before and after a phase start, its buttons,
-/// more choices, "Pause Coaching" and "Later" (hides it on this device until tomorrow).
+/// more choices, "Pause Coaching" and "Later" (hides it on this device until tomorrow; the review,
+/// the baseline measurement and "Still on a break?" for a week: `CoachBoard.isDismissed`).
 struct TodayCoachCard: View {
     let card: CoachBoard.Card
     let day: DayKey
