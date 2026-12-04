@@ -14,7 +14,7 @@
 #      Atwater-check deviation.
 ndb	en	de	aliases(|-separated)	cat	unit	portions(override, optional)	notes
 # ------------------------------------------------------------------ fruit: fruit (fresh, dried, canned)
-09003	Apple	Apfel	Äpfel|apples	fruit	g		
+09003	Apple	Apfel	Äpfel|apples|fruit|Obst	fruit	g		
 09004	Apple, peeled	Apfel, geschält	geschälter Apfel	fruit	g		
 09011	Apple rings, dried	Apfelringe, getrocknet	Trockenäpfel|Apfelchips|dried apple	fruit	g	ring/Ring=6|handful/Handvoll=30	
 09019	Apple sauce, unsweetened	Apfelmus, ungesüßt	Apfelkompott|Apfelmark|applesauce	fruit	g	tbsp/EL=15|bowl (125 g)/Schälchen (125 g)=125	
@@ -88,7 +88,7 @@ ndb	en	de	aliases(|-separated)	cat	unit	portions(override, optional)	notes
 11015	Asparagus, jarred	Spargel, aus dem Glas	Spargel Glas|Dosenspargel|Stangenspargel	vegetables	g	spear/Stange=18	canned, drained
 11028	Bamboo shoots, canned	Bambussprossen, aus der Dose	Bambus|Bambussprossen	vegetables	g	serving (100 g)/Portion (100 g)=100	drained
 11043	Bean sprouts	Sojasprossen	Mungbohnensprossen|Mungosprossen|Keimlinge|mung bean sprouts	vegetables	g	handful/Handvoll=50	mung bean sprouts
-11052	Green beans, raw	Grüne Bohnen, roh	Fisolen|Brechbohnen|Prinzessbohnen|Bohnen grün	vegetables	g	handful/Handvoll=60	
+11052	Green beans, raw	Grüne Bohnen, roh	Fisolen|Brechbohnen|Prinzessbohnen|Bohnen grün|beans	vegetables	g	handful/Handvoll=60	
 11053	Green beans, cooked	Grüne Bohnen, gekocht	Fisolen gekocht|Brechbohnen|Prinzessbohnen	vegetables	g	serving (150 g)/Portion (150 g)=150	
 11056	Green beans, canned	Grüne Bohnen, aus der Dose	Fisolen aus der Dose|Bohnen Dose	vegetables	g	serving (150 g)/Portion (150 g)=150	drained
 11080	Beetroot, raw	Rote Bete, roh	Rote Rüben|Rote Rübe|Rahnen|beet	vegetables	g	piece/Stück=82	
@@ -117,7 +117,7 @@ ndb	en	de	aliases(|-separated)	cat	unit	portions(override, optional)	notes
 11143	Celery	Staudensellerie	Stangensellerie|Bleichsellerie|Selleriestangen	vegetables	g	stalk/Stange=40|tbsp/EL=7.5	
 11147	Swiss chard	Mangold	Krautstiel|Schnittmangold|chard	vegetables	g	leaf/Blatt=48	
 11151	Belgian endive	Chicorée	Chicoree|Brüsseler Endivie|chicory	vegetables	g	head/Kopf=53	
-11168	Sweet corn, cooked	Mais, gekocht	Maiskolben|Kukuruz|Zuckermais|corn on the cob	vegetables	g		kernels; one ear = edible part
+11168	Sweet corn, cooked	Mais, gekocht	Maiskolben|Kukuruz|Zuckermais|corn on the cob|corn	vegetables	g		kernels; one ear = edible part
 11172	Sweet corn, canned	Mais, aus der Dose	Dosenmais|Kukuruz|Maiskörner	vegetables	g	tbsp/EL=15|can (140 g drained)/Dose (140 g)=140	drained
 11190	Lamb's lettuce	Feldsalat	Vogerlsalat|Rapunzel|Nüsslisalat|corn salad	vegetables	g	serving (50 g)/Portion (50 g)=50	
 11203	Cress	Kresse	Gartenkresse|garden cress	vegetables	g	tbsp/EL=3	
@@ -136,7 +136,7 @@ ndb	en	de	aliases(|-separated)	cat	unit	portions(override, optional)	notes
 11242	Kohlrabi, cooked	Kohlrabi, gekocht	Kohlrabigemüse	vegetables	g	serving (150 g)/Portion (150 g)=150	
 11246	Leek, raw	Lauch, roh	Porree|Porreestange|Lauchstange|leeks	vegetables	g	stalk/Stange=200	
 11247	Leek, cooked	Lauch, gekocht	Porree gekocht|Lauchgemüse	vegetables	g	serving (150 g)/Portion (150 g)=150	
-11250	Butterhead lettuce	Kopfsalat	Häuptelsalat|Häuptlsalat|grüner Salat|Buttersalat	vegetables	g	head/Kopf=250|leaf/Blatt=8	
+11250	Butterhead lettuce	Kopfsalat	Häuptelsalat|Häuptlsalat|grüner Salat|Buttersalat|salad|Salat	vegetables	g	head/Kopf=250|leaf/Blatt=8	
 11251	Romaine lettuce	Römersalat	Bindesalat|Romana|Romanasalat|cos lettuce	vegetables	g	leaf/Blatt=28|head/Kopf=500	
 11252	Iceberg lettuce	Eisbergsalat	Eissalat|Krachsalat|iceberg	vegetables	g	leaf/Blatt=8|head/Kopf=550	
 11257	Red leaf lettuce	Lollo Rosso	Eichblattsalat|Pflücksalat|red lettuce	vegetables	g	leaf/Blatt=8	
@@ -154,7 +154,7 @@ ndb	en	de	aliases(|-separated)	cat	unit	portions(override, optional)	notes
 11299	Parsnip, cooked	Pastinake, gekocht	Pastinaken gekocht	vegetables	g	serving (150 g)/Portion (150 g)=150	
 11300	Snow peas	Zuckerschoten	Kaiserschoten|Zuckererbsen|sugar snap peas|Zuckererbsenschoten	vegetables	g	pod/Schote=3.4|handful/Handvoll=50	
 11312	Green peas, frozen	Erbsen, tiefgekühlt	TK-Erbsen|Tiefkühlerbsen|grüne Erbsen	vegetables	g	tbsp/EL=15	unprepared
-11313	Green peas, cooked	Erbsen, gekocht	grüne Erbsen gekocht|Erbsen	vegetables	g	tbsp/EL=15|serving (100 g)/Portion (100 g)=100	frozen, boiled
+11313	Green peas, cooked	Erbsen, gekocht	grüne Erbsen gekocht|Erbsen|peas	vegetables	g	tbsp/EL=15|serving (100 g)/Portion (100 g)=100	frozen, boiled
 11308	Green peas, canned	Erbsen, aus der Dose	Dosenerbsen|Erbsen Dose	vegetables	g	tbsp/EL=15	drained
 11323	Peas and carrots, cooked	Erbsen und Karotten, gekocht	Erbsen-Karotten|Erbsen-Möhren|peas and carrots	vegetables	g	serving (150 g)/Portion (150 g)=150	frozen, boiled
 11333	Bell pepper, green	Paprika, grün	grüne Paprika|Paprikaschote grün|Pfefferoni grün mild	vegetables	g		
@@ -193,7 +193,7 @@ ndb	en	de	aliases(|-separated)	cat	unit	portions(override, optional)	notes
 11959	Arugula	Rucola	Rauke|rocket|Rukola	vegetables	g	handful/Handvoll=20	
 11952	Radicchio	Radicchio	Radicchio rosso|Zichoriensalat	vegetables	g	leaf/Blatt=8	
 11937	Pickled gherkins	Essiggurken	Gurkerl|Essiggurkerl|Cornichons|saure Gurken|Gewürzgurken	vegetables	g	piece/Stück=35|slice/Scheibe=7	dill pickles
-11584	Mixed vegetables, cooked	Mischgemüse, gekocht	Gemüsemischung|TK-Gemüse|Buttergemüse ohne Butter	vegetables	g	serving (150 g)/Portion (150 g)=150	frozen, boiled
+11584	Mixed vegetables, cooked	Mischgemüse, gekocht	Gemüsemischung|TK-Gemüse|Buttergemüse ohne Butter|vegetables|Gemüse	vegetables	g	serving (150 g)/Portion (150 g)=150	frozen, boiled
 09193	Black olives	Schwarze Oliven	Oliven schwarz|Oliven|black olive	vegetables	g	piece/Stück=4|tbsp/EL=8.4	
 09195	Green olives	Grüne Oliven	Oliven grün|green olive	vegetables	g	piece/Stück=2.7|tbsp/EL=8.4	pickled
 11001	Alfalfa sprouts	Alfalfasprossen	Luzernesprossen|Sprossen	vegetables	g	handful/Handvoll=20	
@@ -248,7 +248,7 @@ ndb	en	de	aliases(|-separated)	cat	unit	portions(override, optional)	notes
 20137	Quinoa, cooked	Quinoa, gekocht	Quinoa	grains	g	serving (150 g)/Portion (150 g)=150	
 20036	Brown rice, uncooked	Naturreis, ungekocht	Vollkornreis|brauner Reis|Naturreis trocken	grains	g	serving (70 g)/Portion (70 g)=70	long-grain
 20037	Brown rice, cooked	Naturreis, gekocht	Vollkornreis gekocht|brauner Reis gekocht	grains	g	serving (180 g)/Portion (180 g)=180	long-grain
-20444	White rice, uncooked	Weißer Reis, ungekocht	Reis|Langkornreis|Basmati|Jasminreis	grains	g	serving (70 g)/Portion (70 g)=70	long-grain, unenriched
+20444	White rice, uncooked	Weißer Reis, ungekocht	Reis|Langkornreis|Basmati|Jasminreis|rice	grains	g	serving (70 g)/Portion (70 g)=70	long-grain, unenriched
 20445	White rice, cooked	Weißer Reis, gekocht	Reis gekocht|Langkornreis gekocht|Basmati gekocht|Jasminreis gekocht	grains	g	serving (180 g)/Portion (180 g)=180	long-grain, unenriched
 20446	Parboiled rice, uncooked	Parboiled Reis, ungekocht	Spitzenreis|Kochbeutelreis|Uncle Ben's	grains	g	serving (70 g)/Portion (70 g)=70	unenriched
 20447	Parboiled rice, cooked	Parboiled Reis, gekocht	Kochbeutelreis gekocht|Spitzenreis gekocht	grains	g	serving (180 g)/Portion (180 g)=180	unenriched
@@ -268,7 +268,7 @@ ndb	en	de	aliases(|-separated)	cat	unit	portions(override, optional)	notes
 20124	Whole wheat pasta, uncooked	Vollkornnudeln, ungekocht	Vollkornspaghetti|Vollkornpasta|Vollkornteigwaren	grains	g	serving (100 g)/Portion (100 g)=100	
 20125	Whole wheat pasta, cooked	Vollkornnudeln, gekocht	Vollkornspaghetti gekocht|Vollkornpasta gekocht	grains	g	serving (220 g)/Portion (220 g)=220	
 20409	Egg noodles, uncooked	Eiernudeln, ungekocht	Bandnudeln|Eierteigwaren|Fleckerl|Tagliatelle|Suppennudeln	grains	g	serving (100 g)/Portion (100 g)=100	unenriched
-20410	Egg noodles, cooked	Eiernudeln, gekocht	Bandnudeln gekocht|Fleckerl gekocht|Tagliatelle gekocht|Suppennudeln gekocht	grains	g	serving (220 g)/Portion (220 g)=220	unenriched, without salt
+20410	Egg noodles, cooked	Eiernudeln, gekocht	Bandnudeln gekocht|Fleckerl gekocht|Tagliatelle gekocht|Suppennudeln gekocht|noodles	grains	g	serving (220 g)/Portion (220 g)=220	unenriched, without salt
 20093	Fresh pasta, uncooked	Frische Nudeln, ungekocht	Frischnudeln|frische Pasta|Frischeipasta	grains	g	serving (125 g)/Portion (125 g)=125	refrigerated, as purchased
 20097	Spätzle, cooked	Spätzle, gekocht	Nockerl|Knöpfle|Spatzen|homemade egg pasta	grains	g	serving (200 g)/Portion (200 g)=200	homemade pasta with egg, cooked
 22901	Tortellini, cheese, uncooked	Tortellini mit Käsefüllung	Tortellini|Käsetortellini|Ravioli frisch	grains	g	serving (125 g)/Portion (125 g)=125	fresh-refrigerated, as purchased
@@ -288,7 +288,7 @@ ndb	en	de	aliases(|-separated)	cat	unit	portions(override, optional)	notes
 18029	Baguette	Baguette	Weißbrot|Pariser|Stangenbrot|französisches Brot|French bread	bread	g	slice/Scheibe=25|baguette/ganzes Baguette=250	
 18033	Ciabatta	Ciabatta	italienisches Weißbrot|Italian bread	bread	g	slice/Scheibe=30|piece/Stück=80	USDA: Italian bread
 18075	Whole wheat bread	Weizenvollkornbrot	Vollkorntoast|Vollkornbrot Weizen|whole-wheat bread	bread	g	slice/Scheibe=30	
-18060	Rye bread	Roggenmischbrot	Mischbrot|Hausbrot|Bauernbrot|Graubrot|Brot	bread	g	slice/Scheibe=45	US rye bread (rye and wheat flour)
+18060	Rye bread	Roggenmischbrot	Mischbrot|Hausbrot|Bauernbrot|Graubrot|Brot|bread	bread	g	slice/Scheibe=45	US rye bread (rye and wheat flour)
 28397	Multigrain bread	Mehrkornbrot	Körnerbrot|Vollkornbrot mit Körnern|Mehrkorn	bread	g	slice/Scheibe=40	
 18413	Pita bread	Pitabrot	Pita|Fladenbrot|Pide	bread	g		white, unenriched
 18353	Kaiser roll	Kaisersemmel	Semmel|Brötchen|Weckerl|Schrippe|Rundstück	bread	g	piece/Stück=57	hard roll
@@ -321,7 +321,7 @@ ndb	en	de	aliases(|-separated)	cat	unit	portions(override, optional)	notes
 18334	Shortcrust pastry	Mürbteig	Mürbeteig|Tarteteig|Kuchenteig	bread	g	sheet (230 g)/Rolle (230 g)=230	pie crust, frozen, ready-to-bake
 18368	Wonton wrappers	Wan-Tan-Blätter	Frühlingsrollenteig|Wantan-Teigblätter|Teigblätter	bread	g	wrapper/Blatt=8|egg roll wrapper/Frühlingsrollenblatt=32	
 # ------------------------------------------------------------------ cereals: breakfast cereals, oats, bran
-20038	Rolled oats	Haferflocken	Hafer|Haferflocken zart|Haferflocken kernig|oatmeal	cereals	g	tbsp/EL=10|serving (50 g)/Portion (50 g)=50	
+20038	Rolled oats	Haferflocken	Hafer|Haferflocken zart|Haferflocken kernig|oatmeal|oats	cereals	g	tbsp/EL=10|serving (50 g)/Portion (50 g)=50	
 08121	Porridge, made with water	Haferbrei, mit Wasser	Porridge|Haferschleim|Oatmeal|Haferbrei	cereals	g	bowl (250 g)/Schüssel (250 g)=250	oats cooked with water, without salt
 20033	Oat bran	Haferkleie	Haferkleie Flocken|oat bran flakes	cereals	g	tbsp/EL=6	raw; atwater: high fibre, USDA energy uses specific Atwater factors
 20077	Wheat bran	Weizenkleie	Kleie|Weizenkleie grob	cereals	g	tbsp/EL=4	crude; atwater: high fibre, USDA energy uses specific Atwater factors
@@ -343,7 +343,7 @@ ndb	en	de	aliases(|-separated)	cat	unit	portions(override, optional)	notes
 08037	Granola, homemade	Granola, selbst gemacht	Knuspermüsli selbst gemacht|Granola hausgemacht	cereals	g	serving (50 g)/Portion (50 g)=50	
 43483	Puffed millet	Hirse, gepufft	Hirsepops|gepuffte Hirse	cereals	g	serving (30 g)/Portion (30 g)=30	
 # ------------------------------------------------------------------ dairy: milk, cream, yogurt
-01211	Whole milk 3.5%	Vollmilch 3,5 %	Milch|Vollmilch|Frischmilch|Heumilch|whole milk	dairy	ml	@milk	USDA whole milk 3.25% fat, without added vitamins A and D
+01211	Whole milk 3.5%	Vollmilch 3,5 %	Milch|Vollmilch|Frischmilch|Heumilch|whole milk|milk	dairy	ml	@milk	USDA whole milk 3.25% fat, without added vitamins A and D
 01151	Skim milk	Magermilch	entrahmte Milch|Milch 0,1 %|Milch mager|skimmed milk	dairy	ml	@milk	without added vitamins A and D
 01088	Buttermilk	Buttermilch	Buttermilch natur	dairy	ml	glass (250 ml)/Glas (250 ml)=250|cup (500 ml)/Becher (500 ml)=500	cultured, low-fat
 01106	Goat milk	Ziegenmilch	Geißmilch	dairy	ml	@milk	
@@ -353,11 +353,11 @@ ndb	en	de	aliases(|-separated)	cat	unit	portions(override, optional)	notes
 01091	Skim milk powder	Magermilchpulver	Milchpulver|Trockenmilch	dairy	g	tbsp/EL=7	
 01049	Coffee cream 10%	Kaffeesahne 10 %	Kaffeeobers|Kaffeerahm|half and half	dairy	ml	portion cup (10 ml)/Portionsbecher (10 ml)=10|tbsp/EL=15|dash (20 ml)/Schuss (20 ml)=20	USDA half and half (10.4% fat)
 01052	Whipping cream 30%	Schlagsahne 30 %	Sahne|Schlagobers|Obers|Schlagrahm	dairy	ml	tbsp/EL=15|carton (200 ml)/Becher (200 ml)=200	light whipping cream (30.9% fat)
-01053	Heavy cream 36%	Schlagobers 36 %	Schlagsahne 36 %|Obers|Sahne|heavy whipping cream	dairy	ml	tbsp/EL=15|carton (250 ml)/Becher (250 ml)=250	heavy whipping cream (36% fat)
+01053	Heavy cream 36%	Schlagobers 36 %	Schlagsahne 36 %|Obers|Sahne|heavy whipping cream|cream	dairy	ml	tbsp/EL=15|carton (250 ml)/Becher (250 ml)=250	heavy whipping cream (36% fat)
 01054	Whipped cream, canned	Sprühsahne	Sprühobers|Schlagobers aus der Dose|Schlagsahne Spray	dairy	g	dollop/Tupfer=10	pressurized
 01056	Sour cream, full-fat	Schmand	saure Sahne 20 %|Sauerrahm vollfett|sour cream	dairy	g	tbsp/EL=15	cultured, about 19% fat
 01055	Sour cream, light	Saure Sahne	Sauerrahm leicht|saurer Rahm|Sauerrahm 10 %	dairy	g	tbsp/EL=15	cultured, reduced fat (12%)
-01116	Natural yogurt	Naturjoghurt	Joghurt natur|Jogurt|Naturjogurt|Joghurt 3,5 %|yoghurt	dairy	g	cup (180 g)/Becher (180 g)=180|tbsp/EL=15	plain, whole milk
+01116	Natural yogurt	Naturjoghurt	Joghurt natur|Jogurt|Joghurt 3,5 %|yoghurt|yogurt|Joghurt	dairy	g	cup (180 g)/Becher (180 g)=180|tbsp/EL=15	plain, whole milk
 01117	Natural yogurt, low-fat	Naturjoghurt, fettarm	Joghurt 1,5 %|Jogurt leicht|fettarmer Joghurt	dairy	g	cup (180 g)/Becher (180 g)=180|tbsp/EL=15	plain, low fat
 01118	Natural yogurt, fat-free	Naturjoghurt, Magerstufe	Magerjoghurt|Joghurt 0,1 %|Jogurt mager	dairy	g	cup (180 g)/Becher (180 g)=180|tbsp/EL=15	plain, skim milk
 01293	Greek yogurt 5%	Griechischer Joghurt 5 %	griechisches Joghurt|Joghurt griechische Art|Greek yoghurt	dairy	g	cup (170 g)/Becher (170 g)=170|tbsp/EL=15	plain, whole milk
@@ -376,7 +376,7 @@ ndb	en	de	aliases(|-separated)	cat	unit	portions(override, optional)	notes
 01006	Brie	Brie	Briekäse	cheese	g	serving (30 g)/Portion (30 g)=30	
 01007	Camembert	Camembert	Camembertkäse	cheese	g	serving (30 g)/Portion (30 g)=30|whole (125 g)/ganzer Laib (125 g)=125	
 01009	Cheddar	Cheddar	Cheddarkäse|Chester	cheese	g	slice/Scheibe=20	
-01018	Edam	Edamer	Edamer Käse|Edam cheese	cheese	g	slice/Scheibe=20	
+01018	Edam	Edamer	Edamer Käse|Edam cheese|cheese|Käse	cheese	g	slice/Scheibe=20	
 01019	Feta	Feta	Schafskäse|Hirtenkäse|Fetakäse	cheese	g	serving (50 g)/Portion (50 g)=50	
 01022	Gouda	Gouda	Goudakäse|Gouda jung|Gouda mittelalt	cheese	g	slice/Scheibe=20	
 01023	Gruyère	Bergkäse	Greyerzer|Alpkäse|Comté|Gruyere	cheese	g	slice/Scheibe=20	
@@ -421,7 +421,7 @@ ndb	en	de	aliases(|-separated)	cat	unit	portions(override, optional)	notes
 23241	Beef rump cap, cooked	Tafelspitz, gegart	Tafelspitz gekocht|Picanha gegrillt|Hüftdeckel gegart	meat	g	serving (150 g)/Portion (150 g)=150	top sirloin cap, lean only, grilled
 23324	Beef top round, raw	Rinderoberschale, roh	Schale|Rouladenfleisch|Rindsschnitzel|Rinderschnitzel	meat	g	serving (150 g)/Portion (150 g)=150	lean and fat
 13428	Beef top round, braised	Rinderoberschale, geschmort	Schale geschmort|Rindsbraten|Rinderbraten|Rouladenfleisch geschmort	meat	g	serving (120 g)/Portion (120 g)=120	lean and fat
-23093	Beef stew meat, raw	Rindergulaschfleisch, roh	Gulaschfleisch|Rindsschulter|Schulterscherzel|Rindfleisch Würfel	meat	g	serving (150 g)/Portion (150 g)=150	chuck for stew
+23093	Beef stew meat, raw	Rindergulaschfleisch, roh	Gulaschfleisch|Rindsschulter|Schulterscherzel|Rindfleisch Würfel|beef|Rindfleisch	meat	g	serving (150 g)/Portion (150 g)=150	chuck for stew
 23090	Beef stew meat, braised	Rindergulaschfleisch, geschmort	Gulaschfleisch gekocht|Rindfleisch geschmort|Schmorfleisch	meat	g	serving (120 g)/Portion (120 g)=120	chuck for stew
 13904	Beef brisket, raw	Rinderbrust, roh	Brustkern|Siedfleisch|Suppenfleisch|Rindsbrust	meat	g	serving (150 g)/Portion (150 g)=150	flat half, lean and fat
 13369	Beef brisket, braised	Rinderbrust, gekocht	Siedfleisch gekocht|Suppenfleisch gekocht|Brustkern gekocht	meat	g	serving (120 g)/Portion (120 g)=120	flat half, lean and fat
@@ -444,7 +444,7 @@ ndb	en	de	aliases(|-separated)	cat	unit	portions(override, optional)	notes
 10011	Pork leg, roasted	Schweinskeule, gebraten	Naturschnitzel Schwein|Schweineschale gebraten|Schinkenbraten	meat	g	serving (120 g)/Portion (120 g)=120	leg (ham), lean only
 10070	Pork shoulder, raw	Schweineschulter, roh	Schweinsschulter|Schulter Schwein|Bratenfleisch	meat	g	serving (200 g)/Portion (200 g)=200	lean and fat
 10071	Roast pork	Schweinsbraten	Schweinebraten|Krustenbraten|Schulterbraten	meat	g	slice/Scheibe=60|serving (150 g)/Portion (150 g)=150	shoulder, lean and fat, roasted
-10080	Pork neck, raw	Schweinenacken, roh	Schopf|Schweinskamm|Schopfbraten roh|Nackensteak	meat	g	steak (180 g)/Steak (180 g)=180	Boston butt, lean and fat
+10080	Pork neck, raw	Schweinenacken, roh	Schopf|Schweinskamm|Schopfbraten roh|Nackensteak|pork	meat	g	steak (180 g)/Steak (180 g)=180	Boston butt, lean and fat
 10083	Pork neck, roasted	Schweinenacken, gebraten	Schopfbraten|Nackensteak gegrillt|Schweinskamm gebraten	meat	g	serving (150 g)/Portion (150 g)=150	Boston butt, lean and fat
 10005	Pork belly, raw	Schweinebauch, roh	Schweinsbauch|Bauchfleisch|Wammerl|Schweinebauch frisch	meat	g	slice/Scheibe=80	
 10089	Spare ribs, braised	Spareribs, gegart	Ripperl|Schweinsripperl|Schälrippchen|Rippchen	meat	g	serving (200 g)/Portion (200 g)=200	lean and fat, edible part
@@ -480,7 +480,7 @@ ndb	en	de	aliases(|-separated)	cat	unit	portions(override, optional)	notes
 17427	Veal chop, grilled	Kalbskotelett, gegrillt	Kalbskotelett|Kalbskarree gegrillt	meat	g	chop/Kotelett=153	loin, lean only
 17169	Goat meat, roasted	Ziegenfleisch, gebraten	Kitzbraten|Zickleinbraten|Kitz gebraten	meat	g	serving (120 g)/Portion (120 g)=120	
 # ------------------------------------------------------------------ poultry: poultry
-05062	Chicken breast, raw	Hähnchenbrust, roh	Hühnerbrust|Hendlbrust|Hühnerfilet|Hähnchenbrustfilet|Pouletbrust	poultry	g	fillet/Filet=170	skinless, boneless
+05062	Chicken breast, raw	Hähnchenbrust, roh	Hühnerbrust|Hendlbrust|Hühnerfilet|Hähnchenbrustfilet|Pouletbrust|chicken	poultry	g	fillet/Filet=170	skinless, boneless
 05064	Chicken breast, roasted	Hähnchenbrust, gebraten	Hühnerbrust gebraten|Hendlbrust gebraten|Hühnerfilet gebraten	poultry	g	fillet/Filet=130	meat only
 05065	Chicken breast, boiled	Hähnchenbrust, gekocht	Hühnerbrust gekocht|gedünstetes Hühnerfilet	poultry	g	fillet/Filet=135	meat only, stewed
 05075	Chicken leg, raw	Hähnchenschenkel, roh	Hühnerkeule|Hendlhaxerl|Hühnerhaxerl|Hähnchenkeule	poultry	g	leg/Keule=180	meat and skin, edible part
@@ -527,7 +527,7 @@ ndb	en	de	aliases(|-separated)	cat	unit	portions(override, optional)	notes
 07013	Bratwurst, cooked	Bratwurst, gebraten	Bratwürstel|Rostbratwurst|Nürnberger|Grillwurst	sausages	g	piece/Stück=85	pork
 07910	Veal bratwurst	Kalbsbratwurst	Kalbsbratwürstel	sausages	g	piece/Stück=85	cooked
 07016	Cheese sausage	Käsekrainer	Käsewurst|Eitrige|Käsekrainer Würstel	sausages	g	piece/Stück=110	USDA: cheesefurter (pork, beef, cheese)
-07059	Polish sausage	Krainer Wurst	Krainer|Kielbasa|Burenwurst|Polnische	sausages	g	piece/Stück=100	pork, smoked
+07059	Polish sausage	Krainer Wurst	Krainer|Kielbasa|Burenwurst|Polnische|sausage	sausages	g	piece/Stück=100	pork, smoked
 07038	Knackwurst	Knackwurst	Knacker|Klobasse|Knackwürstchen	sausages	g	piece/Stück=100	pork and beef
 07078	Cervelat	Cervelatwurst	Zervelat|Schlackwurst|summer sausage	sausages	g	slice/Scheibe=10	beef and pork
 07019	Chorizo	Chorizo	Chorizo-Wurst|spanische Paprikawurst	sausages	g	slice/Scheibe=10	pork and beef
@@ -644,7 +644,7 @@ ndb	en	de	aliases(|-separated)	cat	unit	portions(override, optional)	notes
 12142	Pecans	Pekannüsse	Pekannuss|Pecannüsse	nuts	g	handful/Handvoll=25	
 12078	Brazil nuts	Paranüsse	Paranuss|Amazonasnüsse	nuts	g	piece/Stück=5|handful/Handvoll=25	
 12147	Pine nuts	Pinienkerne	Pinienkern|Pignoli	nuts	g	tbsp/EL=9	
-12635	Mixed nuts, salted	Nussmischung, gesalzen	Nüsse gemischt|Erdnussmischung|Party-Mix Nüsse	nuts	g	handful/Handvoll=25	dry roasted, with peanuts
+12635	Mixed nuts, salted	Nussmischung, gesalzen	Nüsse gemischt|Erdnussmischung|Party-Mix Nüsse|nuts	nuts	g	handful/Handvoll=25	dry roasted, with peanuts
 19059	Trail mix	Studentenfutter	Nuss-Rosinen-Mischung	nuts	g	handful/Handvoll=30	nuts, seeds and raisins
 16087	Peanuts	Erdnüsse	Erdnusskerne|Erdnuss|Aschantinüsse	nuts	g	handful/Handvoll=25	raw
 16090	Peanuts, roasted, salted	Erdnüsse, geröstet, gesalzen	gesalzene Erdnüsse|Erdnüsse geröstet|Salzerdnüsse	nuts	g	handful/Handvoll=25	dry roasted
@@ -699,7 +699,7 @@ ndb	en	de	aliases(|-separated)	cat	unit	portions(override, optional)	notes
 19030	Fruit syrup	Sirup	Himbeersirup|Holundersirup|Fruchtsirup|Dicksaft	sweets	ml	tbsp/EL=15|shot (20 ml)/Schuss (20 ml)=20	density=1.32; fruit-flavored syrup, undiluted
 19364	Caramel sauce	Karamellsauce	Karamelltopping|Karamellsirup|caramel topping	sweets	g	tbsp/EL=20	butterscotch or caramel topping
 19348	Chocolate sauce	Schokoladensauce	Schokosauce|Schokotopping|chocolate fudge sauce	sweets	g	tbsp/EL=20	fudge-type syrup
-19120	Milk chocolate	Milchschokolade	Schokolade|Vollmilchschokolade|Schoki|Tafelschokolade	sweets	g	row/Riegel=12.5|bar (100 g)/Tafel (100 g)=100	
+19120	Milk chocolate	Milchschokolade	Schokolade|Vollmilchschokolade|Schoki|Tafelschokolade|chocolate	sweets	g	row/Riegel=12.5|bar (100 g)/Tafel (100 g)=100	
 19902	Dark chocolate 45–59%	Zartbitterschokolade 45–59 %	Zartbitter|Halbbitter|Halbbitterschokolade	sweets	g	row/Riegel=12.5|bar (100 g)/Tafel (100 g)=100	
 19903	Dark chocolate 60–69%	Bitterschokolade 60–69 %	Bitterschokolade|Edelbitter 60 %	sweets	g	row/Riegel=12.5|bar (100 g)/Tafel (100 g)=100	
 19904	Dark chocolate 70–85%	Bitterschokolade 70–85 %	Edelbitter|Edelbitterschokolade|dunkle Schokolade 70 %	sweets	g	row/Riegel=12.5|bar (100 g)/Tafel (100 g)=100	
@@ -727,7 +727,7 @@ ndb	en	de	aliases(|-separated)	cat	unit	portions(override, optional)	notes
 19163	Chewing gum	Kaugummi	Bubble Gum|Kaugummis	sweets	g	piece/Stück=3	
 43060	Chewing gum, sugar-free	Kaugummi, zuckerfrei	zuckerfreier Kaugummi|Kaudragees	sweets	g	piece/Stück=1.5	atwater: polyols (sugar alcohols) provide about 2.4 kcal/g
 19165	Cocoa powder	Kakaopulver	Backkakao|Kakao ungesüßt|Kakaopulver stark entölt	sweets	g	tsp/TL=2.5|tbsp/EL=5	unsweetened; atwater: high fibre, USDA energy uses specific Atwater factors
-19095	Vanilla ice cream	Vanilleeis	Eis|Speiseeis|Vanilleeiscreme|Milchspeiseeis	sweets	g	scoop/Kugel=50	
+19095	Vanilla ice cream	Vanilleeis	Eis|Speiseeis|Vanilleeiscreme|Milchspeiseeis|ice cream	sweets	g	scoop/Kugel=50	
 19270	Chocolate ice cream	Schokoladeneis	Schokoeis|Schokoladeeis	sweets	g	scoop/Kugel=50	
 19271	Strawberry ice cream	Erdbeereis	Erdbeer-Eiscreme	sweets	g	scoop/Kugel=50	
 19090	Soft-serve ice cream	Softeis	Soft-Eis|Softice	sweets	g	cone (100 g)/Tüte (100 g)=100	French vanilla
@@ -765,7 +765,7 @@ ndb	en	de	aliases(|-separated)	cat	unit	portions(override, optional)	notes
 18301	Apple pie	Apfelkuchen	gedeckter Apfelkuchen|Apfeltorte	sweets	g	slice/Stück=120	commercially prepared
 18354	Apple strudel	Apfelstrudel	Strudel|Apfelstrudl|Altwiener Apfelstrudel	sweets	g	piece/Stück=150	
 18155	Butter cookies	Butterplätzchen	Butterkekse dänisch|Spritzgebäck|Butterkeks	sweets	g	piece/Stück=5	commercially prepared
-28351	Tea biscuits	Mariekekse	Butterkeks|Teekekse|Petit Beurre|Leibniz	sweets	g	piece/Stück=6	USDA: Marie biscuit
+28351	Tea biscuits	Mariekekse	Butterkeks|Teekekse|Petit Beurre|Leibniz|Keks	sweets	g	piece/Stück=6	USDA: Marie biscuit
 18159	Chocolate chip cookies	Schokocookies	Cookies|Schokoladenkekse	sweets	g	piece/Stück=12	commercially prepared
 18166	Chocolate sandwich cookies	Doppelkekse mit Creme	Oreo|Schoko-Doppelkekse|Cremekekse	sweets	g	piece/Stück=12	
 18423	Ladyfingers	Biskotten	Löffelbiskuits|Savoiardi|Biskotte	sweets	g	piece/Stück=11	
@@ -811,9 +811,9 @@ ndb	en	de	aliases(|-separated)	cat	unit	portions(override, optional)	notes
 25066	Wasabi peas	Wasabi-Erbsen	Wasabinüsse|Wasabi Erbsen	snacks	g	handful/Handvoll=25	roasted
 19048	Chocolate-coated pretzels	Schoko-Brezeln	Schokobrezeln|Schoko-Salzbrezeln	snacks	g	piece/Stück=11	confectioner's coating
 # ------------------------------------------------------------------ beverages: drinks (non-alcoholic)
-09016	Apple juice	Apfelsaft	Apfelsaft naturtrüb|Apfelsaft klar|apple juice cloudy	beverages	ml	@juice	
+09016	Apple juice	Apfelsaft	Apfelsaft naturtrüb|Apfelsaft klar|apple juice cloudy|Saft	beverages	ml	@juice	
 09206	Orange juice, freshly squeezed	Orangensaft, frisch gepresst	frisch gepresster O-Saft|Orangensaft frisch	beverages	ml	@juice	
-09209	Orange juice	Orangensaft	O-Saft|Orangensaft aus Konzentrat|OJ	beverages	ml	@juice	
+09209	Orange juice	Orangensaft	O-Saft|Orangensaft aus Konzentrat|OJ|juice	beverages	ml	@juice	
 09135	Grape juice	Traubensaft	roter Traubensaft|weißer Traubensaft	beverages	ml	@juice	
 09123	Grapefruit juice	Grapefruitsaft	Pampelmusensaft	beverages	ml	@juice	
 09273	Pineapple juice	Ananassaft		beverages	ml	@juice	
@@ -834,7 +834,7 @@ ndb	en	de	aliases(|-separated)	cat	unit	portions(override, optional)	notes
 14201	Decaf coffee	Entkoffeinierter Kaffee	koffeinfreier Kaffee|Kaffee entkoffeiniert	beverages	ml	@coffee	brewed
 14214	Instant coffee powder	Löskaffee, Pulver	Instantkaffee|Nescafé|löslicher Kaffee	beverages	g	tsp/TL=1.8	
 14237	Grain coffee	Getreidekaffee	Malzkaffee|Caro|Kaffeeersatz|Feigenkaffee	beverages	ml	@coffee	prepared with water
-14355	Black tea	Schwarztee	Tee|Earl Grey|Assam|Schwarzer Tee	beverages	ml	@tea	brewed
+14355	Black tea	Schwarztee	Tee|Earl Grey|Assam|Schwarzer Tee|tea	beverages	ml	@tea	brewed
 14278	Green tea	Grüner Tee	Grüntee|Sencha|Matcha Tee	beverages	ml	@tea	brewed
 14381	Herbal tea	Kräutertee	Früchtetee|Pfefferminztee|Hagebuttentee|Tee	beverages	ml	@tea	brewed
 14545	Chamomile tea	Kamillentee	Kamille	beverages	ml	@tea	brewed
@@ -867,9 +867,10 @@ ndb	en	de	aliases(|-separated)	cat	unit	portions(override, optional)	notes
 14003	Beer	Bier	Märzen|Lager|Pils|Krügerl|Seidl	alcohol	ml	@beer	regular
 14006	Light beer	Leichtbier	Light-Bier|Bier leicht	alcohol	ml	@beer	
 14251	Strong beer	Starkbier	Bockbier|Doppelbock|Bock	alcohol	ml	@beer	higher alcohol
-14106	White wine	Weißwein	Grüner Veltliner|Riesling|Wein weiß	alcohol	ml	@wine	table wine
+14106	White wine	Weißwein	Grüner Veltliner|Riesling|Wein weiß|wine|Wein	alcohol	ml	@wine	table wine
 14096	Red wine	Rotwein	Zweigelt|Blaufränkisch|Wein rot	alcohol	ml	@wine	table wine
 14253	Rosé wine	Roséwein	Rosé|Rose|Schilcher	alcohol	ml	@wine	
+14250	Cider	Apfelmost	Most|Apfelwein|Cidre|hard cider	alcohol	ml	glass (250 ml)/Viertel (250 ml)=250|large glass (500 ml)/Krügerl (0,5 l)=500|bottle (330 ml)/Flasche (0,33 l)=330	USDA: amber hard cider (sweeter than most Austrian Most)
 14057	Dessert wine	Dessertwein	Süßwein|Portwein|Eiswein|Sherry süß	alcohol	ml	glass (50 ml)/Glas (5 cl)=50|glass (100 ml)/Glas (0,1 l)=100	sweet
 14037	Schnapps, 40%	Schnaps, 40 %	Obstler|Obstbrand|Marillenschnaps|Williams|Schnapserl	alcohol	ml	@spirits	distilled spirits, 80 proof
 14051	Vodka	Wodka	Wodka 40 %	alcohol	ml	@spirits	80 proof
@@ -1024,7 +1025,7 @@ ndb	en	de	aliases(|-separated)	cat	unit	portions(override, optional)	notes
 21469	Fried chicken, breast	Frittiertes Hähnchen, Brust	Fried Chicken|Backhendl Brust|KFC Brust	fastFood	g	piece/Stück=180	meat, skin and breading
 21472	Fried chicken wings	Frittierte Hähnchenflügel	Chicken Wings paniert|Hot Wings	fastFood	g	piece/Stück=35	meat, skin and breading
 21118	Hot dog	Hot Dog	Hotdog|Würstel im Brot	fastFood	g	piece/Stück=100	plain, with bun
-21299	Pizza Margherita	Pizza Margherita	Käsepizza|Pizza Käse|Pizza Margarita	fastFood	g	slice/Stück=105|pizza (30 cm)/ganze Pizza (30 cm)=600	pizza chain, cheese, regular crust
+21299	Pizza Margherita	Pizza Margherita	Käsepizza|Pizza Käse|Pizza Margarita|pizza	fastFood	g	slice/Stück=105|pizza (30 cm)/ganze Pizza (30 cm)=600	pizza chain, cheese, regular crust
 21302	Pizza salami	Pizza Salami	Salamipizza|Pepperoni-Pizza|Pizza Diavolo	fastFood	g	slice/Stück=110|pizza (30 cm)/ganze Pizza (30 cm)=630	pizza chain, pepperoni, regular crust
 21304	Pizza with meat and vegetables	Pizza mit Fleisch und Gemüse	Pizza Speciale|Pizza Capricciosa|Pizza Supreme	fastFood	g	slice/Stück=120|pizza (30 cm)/ganze Pizza (30 cm)=700	pizza chain, regular crust
 21224	Frozen pizza, cheese	Tiefkühlpizza, Käse	TK-Pizza Käse|Tiefkühlpizza Margherita	fastFood	g	pizza/ganze Pizza=330	regular crust, cooked

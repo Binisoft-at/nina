@@ -54,7 +54,8 @@ itself stays in your training app.
   meals with their totals, water in one tap. Planned food shows dimmed; tap ✓ when you've eaten it.
 - **Log in seconds** – search ~1,000 foods (USDA data, names in English and German, "Paradeiser",
   "Topfen", "Erdäpfel" welcome) or type `2 eggs, 1 toast and 200 ml milk`, `10 dag Extrawurst`,
-  `ein Achtel Rotwein` – Nina understands amounts and units and logs everything at once. Recents
+  `ein Achtel Rotwein`, `1/4 Wein`, `ein Krügerl` – Nina understands amounts and units and logs
+  everything at once. Recents
   sorted for the meal you're logging ("Mostly at breakfast" first), favourites, saved meals, quick
   calories, barcode scan (Open Food Facts).
 - **Gestures everywhere** – swipe right to log again or confirm, left to delete (with Undo), drag
@@ -76,7 +77,12 @@ itself stays in your training app.
 - **Goals & Plan** – the standard calculator (Mifflin–St Jeor) with every step explained with your
   numbers, a pace from 0.05 to 1 kg a week, which nutrients matter most to you, and **My Plan**:
   phases, day types, daily checks, measuring, adjustments, protein per meal, long-term goal, notes,
-  pause. On the Mac it is a tab of the Settings window.
+  pause. Every number can be typed (or nudged with − and +); Save, Done or simply leaving the page
+  writes only what you changed, with Undo. On the Mac it is a tab of the Settings window.
+- **AI Package** – no typing: photos of labels, foods, recipes and your usual meals plus a few notes
+  (Create → AI Package; on the Mac File → AI Package… or drag photos in) → one zip for ChatGPT or any
+  AI, with what Nina already knows and exact instructions → its one CSV answer imports foods, saved
+  meals and recipes at once (preview, one Undo). The photos stay on the device.
 - **Import from anywhere** – one setup prompt for your AI that writes your goals, the whole coach
   plan, your foods, your meals and your weight history in one go, plus five CSV formats (goals &
   settings, foods, diary, meals & recipes, weight & body history) with their own prompts. Paste,
@@ -96,9 +102,9 @@ itself stays in your training app.
   full backups in Files → On My iPhone → Nina, or in a folder you choose such as iCloud Drive.
 - **Apple ecosystem** – iCloud sync between all devices, Apple Health (meals, water and weight
   written; weight and activity read live, never stored), Apple Watch app with Digital Crown amounts
-  and dictation, complications and widgets with the day type, coach reminders (weigh in right in
-  the notification), Siri and Shortcuts ("Log food in Nina", see above), Mac menus and shortcuts,
-  Liquid Glass, light and dark mode. Energy is always in kcal.
+  and dictation, complications and widgets with the day type and your priorities, coach reminders
+  (weigh in right in the notification), Siri and Shortcuts ("Log food in Nina", see above), Mac
+  menus and shortcuts, Liquid Glass, light and dark mode. Energy is always in kcal.
 - **On the Mac** – the same pages as on iPhone in the sidebar (Today, Foods, Meals & Recipes, Plan,
   Nutrition, Body), every action in the menus with a shortcut, and Nina in the menu bar: calories
   left, protein and water today, a glass of water, Log Food… and Weigh In… without switching apps.

@@ -36,6 +36,9 @@ final class AppModel {
     /// iPhone/iPad: the Progress tab's page (Body first once a plan is set up).
     var progressPage: ProgressPage = .body
     var sidebar: SidebarItem? = .today
+    /// Bumped by Search Everything (⇧⌘F): the search field takes the keyboard focus again, also
+    /// when Search is already showing.
+    var searchFocusRequest = 0
     var selectedDay: DayKey
     var sheet: AppSheet?
     var tour: TourRequest?
@@ -73,8 +76,11 @@ final class AppModel {
     @ObservationIgnored private var nextDayStart: Date?
     /// This launch planned the routines' meals (after its first iCloud import, or a while without).
     @ObservationIgnored private var launchPlansDone = false
-    /// This launch may sweep the trash (after its first successful iCloud import, or a while without).
+    /// This launch may sweep the trash: after its first successful iCloud import, at once where
+    /// nothing syncs (`TrashSweepTiming`) – never only because a while passed.
     @ObservationIgnored private var launchPurgeDone = false
+    /// This launch's first iCloud import is in (or a while passed without one): the weekly backup may run.
+    @ObservationIgnored private var launchSettled = false
     @ObservationIgnored private var coachQuestionPending = false
 
     init(container: ModelContainer, mode: StorageMode, launch: LaunchOptions = .current, isSandbox: Bool = false) {
@@ -226,7 +232,7 @@ final class AppModel {
         let newDay = rollDay()
         if !newDay, launchPlansDone { store.materializePlans(today: today) }
         thalia.becameActive()
-        if launchPurgeDone { ImportAutoBackup.shared.runIfDue(app: self) } // weekly backup, in the background
+        if launchSettled { ImportAutoBackup.shared.runIfDue(app: self) } // weekly backup, in the background
         let health = self.health
         Task { @MainActor [weak self] in
             let weights = health.weightSamples
@@ -346,9 +352,11 @@ final class AppModel {
     // MARK: After the launch's first sync
 
     /// Planning the routines' meals and sweeping the trash wait for this launch's first iCloud
-    /// import (or a while without one): a device that was off for a while would otherwise plan
-    /// meals again that another device planned or deleted, or delete for good a record another
-    /// device restored.
+    /// import: a device that was off for a while would otherwise plan meals again that another
+    /// device planned or deleted, or delete for good a record another device restored. Plans (and
+    /// the weekly backup) go ahead after a while without an import; the trash sweep only after a
+    /// successful one – or at once where nothing syncs: a store on this device only, or no iCloud
+    /// account (`TrashSweepTiming`).
     private func startLaunchWork() {
         guard mode.isSynced else {
             runLaunchPlans()
@@ -371,6 +379,14 @@ final class AppModel {
         }
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(60))
+            self?.settleLaunch()
+        }
+        // Signed out of iCloud (or restricted): nothing syncs, so nothing can come back from
+        // another device – the trash may be emptied as on a device without iCloud.
+        let sync = self.sync
+        Task { @MainActor [weak self] in
+            await sync.refreshAccount()
+            guard TrashSweepTiming.mayPurge(synced: true, account: sync.state.account, importSucceeded: false) else { return }
             self?.runLaunchPurge()
         }
     }
@@ -388,7 +404,14 @@ final class AppModel {
         guard !launchPurgeDone else { return }
         launchPurgeDone = true
         sweepTrashIfDue()
-        ImportAutoBackup.shared.runIfDue(app: self) // after the launch's first sync: the weekly backup, if due
+        settleLaunch()
+    }
+
+    /// After the launch's first sync (or a while without one): the weekly backup, if due.
+    private func settleLaunch() {
+        guard !launchSettled else { return }
+        launchSettled = true
+        ImportAutoBackup.shared.runIfDue(app: self)
     }
 
     /// Empties the trash of what is past its time, at most once a day.
@@ -586,6 +609,11 @@ final class AppModel {
     // MARK: Water and weight
 
     func addWater(_ milliliters: Double, day: DayKey? = nil) {
+        // 1–5,000 ml (`WaterAmount`): a typo or a broken link never subtracts water or adds nonsense.
+        guard WaterAmount.isValid(milliliters) else {
+            toasts.show("Add \(WaterAmount.rangeText) of water at a time", symbol: "questionmark.circle")
+            return
+        }
         let log = store.addWater(milliliters, day: day ?? selectedDay, time: (day ?? selectedDay) == today ? Date() : (day ?? selectedDay).date(minutes: 12 * 60))
         let waterID = log.uuid.uuidString
         let health = self.health
@@ -1062,8 +1090,16 @@ final class AppModel {
             case "today":
                 show(day: query("day").flatMap { DayKey($0) } ?? today)
             case "water":
-                let amount = parts?.queryItems?.first { $0.name == "ml" }?.value.flatMap(Double.init) ?? settings.waterGlass
                 show(day: today)
+                // No ml: the glass size. One that isn't an amount of water adds nothing and says so.
+                guard let text = query("ml") else {
+                    addWater(settings.waterGlass, day: today)
+                    return
+                }
+                guard let amount = WaterAmount.parse(text) else {
+                    toasts.show("\u{201C}\(text)\u{201D} isn't an amount of water – \(WaterAmount.rangeText) works", symbol: "questionmark.circle")
+                    return
+                }
                 addWater(amount, day: today)
             case "quick":
                 present(.quickCalories(day: today, meal: nil))
@@ -1120,6 +1156,8 @@ final class AppModel {
         // Import & Export is open already: the file goes into that sheet (ImportView picks it up),
         // instead of the sheet closing and opening again and losing its state.
         if case .importData? = sheet { return }
+        // The AI package is open: its answer goes there (AIPackageView picks it up).
+        if case .aiPackage? = sheet { return }
         present(.importData(nil))
     }
 
@@ -1196,6 +1234,8 @@ final class AppModel {
             sheet = .importData(.foods)
         case "importbody":
             sheet = .importData(.measurements)
+        case "aipackage":
+            sheet = .aiPackage
         case "settings":
             sheet = .settings
         case "nutrition":

@@ -5,12 +5,17 @@ import BinisoftKit
 import NinaCore
 #if os(iOS)
 import HealthKit
+import UIKit
 #endif
 
 /// Apple Health, iPhone only. Writes what was eaten (one food correlation per entry, with a sync
 /// identifier so edits replace instead of duplicating) and water; reads weight and active energy
 /// live. Health values are never stored in Nina's iCloud data (App Store guideline 5.1.3).
-/// What was written is remembered in a device-only file, so each entry is written once per change.
+/// What was written is remembered in a device-only file, so each entry is written once per change,
+/// and so is what still has to leave Health: a delete that fails (the iPhone is locked when a
+/// change from another device wakes Nina, or Health has a problem) is tried again at the next sync
+/// (`HealthCleanup`). Nothing is read or written while the iPhone is locked (Health can't be
+/// reached then): the sync waits until it is unlocked.
 @MainActor
 @Observable
 final class HealthService {
@@ -42,8 +47,11 @@ final class HealthService {
     /// made-up activity; nothing is read from or written to Health.
     let isDemo: Bool
     private(set) var options: Set<Option> = []
-    /// Active energy of the diary day so far (from its start, Settings → Day starts at).
+    /// Active energy of the diary day so far (from its start, Settings → Day starts at). 0 on a new
+    /// day until Health was read on it (`ActiveEnergyReading`).
     private(set) var activeEnergyToday: Double = 0
+    /// The reading with its diary day: a failed read never carries yesterday's into today.
+    @ObservationIgnored private var activeEnergy = ActiveEnergyReading()
     /// The diary's day start hour (AppModel keeps it current): today's active energy counts from
     /// it, so the hours after midnight still add to the day they belong to.
     @ObservationIgnored var dayStartHour = 0
@@ -118,6 +126,14 @@ final class HealthService {
     /// The pass that is running; a call meanwhile waits for it (and has it run once more).
     @ObservationIgnored private var runningSync: Task<Void, Never>?
     @ObservationIgnored private var syncAgain = false
+    /// The store the passes read (the last `syncNow`); nil: a pass only works off the clean-up.
+    @ObservationIgnored private var passContainer: ModelContainer?
+    /// What an Undo or a failed weigh-in delete handed to the next pass, which adds it to the
+    /// ledger's clean-up (a pass running meanwhile saves the ledger it read before).
+    @ObservationIgnored private var handOff = HealthCleanup()
+    /// A pass was skipped because the iPhone was locked: it runs once it is unlocked.
+    @ObservationIgnored private var passWhenUnlocked = false
+    @ObservationIgnored private var unlockObserver: NSObjectProtocol?
 
     private var shareTypes: Set<HKSampleType> {
         var types = Set<HKSampleType>()
@@ -155,19 +171,36 @@ final class HealthService {
         guard isAvailable else { return }
         let now = Date()
         let today = DayKey.today(now: now, dayStartHour: dayStartHour)
+        guard healthIsReachable else {
+            // Locked: Health can't be read (a read would come back empty). Yesterday's active energy
+            // doesn't count on a new day; the weigh-ins stay as last read.
+            activeEnergy = activeEnergy.updated(read: nil, on: today)
+            setActiveEnergyToday(activeEnergy.value(on: today))
+            return
+        }
         if options.contains(.activity) {
             let start = today.start(dayStartHour: dayStartHour)
             let predicate = HKQuery.predicateForSamples(withStart: start, end: now)
             let descriptor = HKStatisticsQueryDescriptor(predicate: .quantitySample(type: HKQuantityType(.activeEnergyBurned), predicate: predicate),
                                                          options: .cumulativeSum)
-            if let statistics = try? await descriptor.result(for: store) {
-                activeEnergyToday = statistics.sumQuantity()?.doubleValue(for: .kilocalorie()) ?? 0
+            var read: Double?
+            do {
+                let statistics = try await descriptor.result(for: store)
+                read = statistics?.sumQuantity()?.doubleValue(for: .kilocalorie()) ?? 0
+            } catch {
+                // Nothing recorded yet today is 0; anything else is a failed read.
+                if (error as? HKError)?.code == .errorNoData { read = 0 }
             }
+            // A failed read keeps today's earlier value, never one of another day.
+            activeEnergy = activeEnergy.updated(read: read, on: today)
+            // With its day, so yesterday's never raises today's widget budget (kept on this device
+            // only, out of backups). Only a value read for today is handed on.
+            if read != nil { WidgetBridge.setActivityBonus(activeEnergy.value(on: today), day: today) }
         } else {
-            activeEnergyToday = 0
+            activeEnergy = ActiveEnergyReading(day: today, kilocalories: 0)
+            WidgetBridge.setActivityBonus(0, day: today)
         }
-        // With its day, so yesterday's never raises today's widget budget (kept on this device only).
-        WidgetBridge.setActivityBonus(activeEnergyToday, day: today)
+        setActiveEnergyToday(activeEnergy.value(on: today))
 
         if options.contains(.weight) {
             let start = Calendar.current.date(byAdding: .day, value: -400, to: Date()) ?? Date()
@@ -196,23 +229,24 @@ final class HealthService {
         await bodyData.refresh()
     }
 
+    /// Sets the observed value only when it changed (Today and the menu bar follow it).
+    private func setActiveEnergyToday(_ value: Double) {
+        if value != activeEnergyToday { activeEnergyToday = value }
+    }
+
+    /// Health can be read and written now: not while the iPhone is locked (protected data).
+    private var healthIsReachable: Bool { UIApplication.shared.isProtectedDataAvailable }
+
     /// The Undo of something just logged deleted it for good: what a sync pass wrote of it
     /// meanwhile leaves Health now. (The next pass would find it gone too, but not when it was the
-    /// only entry or water in the store – an emptied store is never trusted.) Waits for a pass
-    /// that is writing, so nothing it writes stays behind; ids Nina never wrote cost nothing.
+    /// only entry or water in the store – an emptied store is never trusted.) Handed to the next
+    /// pass, which runs right away (after one that is writing, so nothing it writes stays behind)
+    /// and keeps the ids in the clean-up until Health confirms the delete; ids Nina never wrote
+    /// cost nothing.
     func removeUndone(entryIDs: [String], waterIDs: [String]) async {
         guard isAvailable, storeIsSaved, !entryIDs.isEmpty || !waterIDs.isEmpty else { return }
-        if let runningSync { await runningSync.value }
-        var ledger = HealthLedger.load()
-        let entries = entryIDs.filter { ledger.versions[$0] != nil }
-        let water = waterIDs.filter { ledger.versions["w:" + $0] != nil }
-        guard !entries.isEmpty || !water.isEmpty else { return }
-        for id in entries { ledger.versions[id] = nil }
-        for id in water { ledger.versions["w:" + id] = nil }
-        ledger.save()
-        if !entries.isEmpty { await delete(metadataValues: entries, key: "NinaEntry") }
-        if !water.isEmpty { await delete(metadataValues: water, key: "NinaWater", types: [HKQuantityType(.dietaryWater)]) }
-        AppLog.info("Health: removed \(entries.count + water.count) undone", category: "health")
+        handOff.add(entries: entryIDs, water: waterIDs)
+        await runPasses()
     }
 
     /// Debounced: many saves in a row cause one Health sync.
@@ -230,6 +264,12 @@ final class HealthService {
     /// One pass at a time: a call while one runs waits for it and has it run once more, so two
     /// passes never write the same entry or weigh-in twice and every change is covered.
     func syncNow(container: ModelContainer) async {
+        passContainer = container
+        await runPasses()
+    }
+
+    /// Runs a pass, or – while one runs – waits for it and has it run once more.
+    private func runPasses() async {
         if let runningSync {
             syncAgain = true
             await runningSync.value
@@ -239,7 +279,7 @@ final class HealthService {
             guard let self else { return }
             repeat {
                 self.syncAgain = false
-                await self.syncPass(container: container)
+                await self.syncPass()
             } while self.syncAgain
             self.runningSync = nil
         }
@@ -247,14 +287,58 @@ final class HealthService {
         await task.value
     }
 
-    private func syncPass(container: ModelContainer) async {
-        guard isAvailable, options.contains(.writeDiary) || options.contains(.writeWater) || options.contains(.weight) else { return }
+    /// A pass skipped while the iPhone was locked runs once it is unlocked.
+    private func runWhenUnlocked() {
+        passWhenUnlocked = true
+        guard unlockObserver == nil else { return }
+        unlockObserver = NotificationCenter.default.addObserver(forName: UIApplication.protectedDataDidBecomeAvailableNotification,
+                                                                object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.unlocked() }
+        }
+    }
+
+    private func unlocked() {
+        guard passWhenUnlocked else { return }
+        passWhenUnlocked = false
+        Task { @MainActor [weak self] in await self?.runPasses() }
+    }
+
+    private func syncPass() async {
         // Nothing goes to Health from a store that is lost on quit (the in-memory fallback).
-        guard storeIsSaved else { return }
-        let context = container.mainContext
+        guard isAvailable, storeIsSaved else { return }
+        guard healthIsReachable else {
+            // Locked (a CloudKit change woke Nina in the background): every delete would fail.
+            runWhenUnlocked()
+            return
+        }
+        var ledger = HealthLedger.load()
+        var cleanup = ledger.cleanup ?? HealthCleanup()
+        // An Undo's ids Nina wrote (the ledger is current: no pass runs now): forgotten in the
+        // ledger, deleted below and kept in the clean-up until Health confirms. Ids never written
+        // cost nothing.
+        let handed = handOff
+        handOff = HealthCleanup()
+        let entries = handed.entries.filter { ledger.versions[$0] != nil }
+        let water = handed.water.filter { ledger.versions["w:" + $0] != nil }
+        for id in entries { ledger.versions[id] = nil }
+        for id in water { ledger.versions["w:" + id] = nil }
+        cleanup.add(entries: entries, water: water, weights: handed.weights)
+        let writes = options.contains(.writeDiary) || options.contains(.writeWater) || options.contains(.weight)
+        if let container = passContainer, writes {
+            await syncWindow(context: container.mainContext, ledger: &ledger, cleanup: &cleanup)
+        } else {
+            // No store to compare with (or every switch off): only what has to leave Health.
+            await syncDiary([], gone: ([], []), ledger: &ledger, cleanup: &cleanup)
+        }
+        ledger.cleanup = cleanup.isEmpty ? nil : cleanup
+        ledger.save()
+    }
+
+    /// The sync window (the last 14 days): entries, water and weigh-ins.
+    private func syncWindow(context: ModelContext, ledger: inout HealthLedger, cleanup: inout HealthCleanup) async {
         let firstDay = DayKey.today().adding(days: -14)
         let first = firstDay.rawValue
-        // A store that can't be read must not look as if everything was deleted: skip this pass.
+        // A store that can't be read must not look as if everything was deleted: only the clean-up.
         let entries: [LogEntry]
         let waters: [WaterLog]
         do {
@@ -263,79 +347,97 @@ final class HealthService {
         } catch {
             lastError = error.localizedDescription
             AppLog.warning("Health sync skipped, the diary couldn't be read: \(error.localizedDescription)", category: "health")
+            await syncDiary([], gone: ([], []), ledger: &ledger, cleanup: &cleanup)
             return
         }
-        var ledger = HealthLedger.load()
-        var removeIDs: [String] = []
-        var write: [(id: String, version: Int, entry: LogEntry)] = []
-
-        for entry in entries {
-            let id = entry.uuid.uuidString
-            let version = HealthMapping.syncVersion(modifiedAt: entry.modifiedAt)
-            let wanted = options.contains(.writeDiary) && entry.deletedAt == nil && entry.isEaten && entry.energy > 0
-                && entry.source != Self.skipHealthSource
-            if wanted {
-                if ledger.versions[id] != version {
-                    if ledger.versions[id] != nil { removeIDs.append(id) }
-                    write.append((id, version, entry))
-                }
-            } else if ledger.versions[id] != nil {
-                removeIDs.append(id)
-                ledger.versions[id] = nil
-            }
-        }
-
-        var waterWrite: [WaterLog] = []
-        var waterRemove: [String] = []
-        for log in waters {
-            let id = "w:" + log.uuid.uuidString
-            let wanted = options.contains(.writeWater) && log.deletedAt == nil && log.amount > 0
-            if wanted, ledger.versions[id] == nil {
-                waterWrite.append(log)
-            } else if !wanted, ledger.versions[id] != nil {
-                waterRemove.append(log.uuid.uuidString)
-                ledger.versions[id] = nil
-            }
-        }
-
         // Written before and deleted for good since (an Undo right after logging, ⌘Z, a purge on
         // another device): their samples leave Health too, instead of being forgotten there.
         let gone = deletedForGood(ledger: ledger, entries: entries, waters: waters, context: context)
-        removeIDs += gone.entries
-        waterRemove += gone.water
-
-        if !removeIDs.isEmpty { await delete(metadataValues: removeIDs, key: "NinaEntry") }
-        if !waterRemove.isEmpty { await delete(metadataValues: waterRemove, key: "NinaWater", types: [HKQuantityType(.dietaryWater)]) }
-
-        var written = 0
-        for item in write {
-            if await save(item.entry, version: item.version) {
-                ledger.versions[item.id] = item.version
-                written += 1
-            }
-        }
-        for log in waterWrite {
-            let sample = HKQuantitySample(type: HKQuantityType(.dietaryWater), quantity: HKQuantity(unit: .literUnit(with: .milli), doubleValue: log.amount),
-                                          start: log.time, end: log.time,
-                                          metadata: ["NinaWater": log.uuid.uuidString, HKMetadataKeySyncIdentifier: HealthMapping.syncIdentifier(water: log.uuid),
-                                                     HKMetadataKeySyncVersion: NSNumber(value: 1)])
-            do {
-                try await store.save(sample)
-                ledger.versions["w:" + log.uuid.uuidString] = 1
-                written += 1
-            } catch {
-                lastError = error.localizedDescription
-            }
-        }
+        var result = await syncDiary(entries, waters: waters, gone: (gone.entries, gone.water), ledger: &ledger, cleanup: &cleanup)
         var keep = Set(entries.map(\.uuid.uuidString))
         keep.formUnion(waters.map { (log: WaterLog) -> String in "w:" + log.uuid.uuidString })
         keep.formUnion(gone.unchecked)
         ledger.prune(keeping: keep)
-        written += await syncWeights(context: context, from: firstDay, ledger: &ledger)
-        ledger.save()
+        result.written += await syncWeights(context: context, from: firstDay, ledger: &ledger, cleanup: &cleanup)
         lastSync = Date()
-        if written > 0 || !removeIDs.isEmpty || !waterRemove.isEmpty {
-            AppLog.info("Health: wrote \(written), removed \(removeIDs.count + waterRemove.count)", category: "health")
+        if result.written > 0 || result.removed > 0 {
+            AppLog.info("Health: wrote \(result.written), removed \(result.removed)", category: "health")
+        }
+    }
+
+    /// The entries and water of the window (`HealthDiarySync`): deletes first – what Health
+    /// refuses waits in `cleanup` – then the writes. `gone`: ids deleted for good (entries, water).
+    @discardableResult
+    private func syncDiary(_ entries: [LogEntry], waters: [WaterLog] = [], gone: (entries: [String], water: [String]),
+                           ledger: inout HealthLedger, cleanup: inout HealthCleanup) async -> (written: Int, removed: Int) {
+        var written = 0
+        var removed = 0
+        // Entries.
+        let entryRecords = entries.map { entry -> HealthDiarySync.Record in
+            let wanted = options.contains(.writeDiary) && entry.deletedAt == nil && entry.isEaten && entry.energy > 0
+                && entry.source != Self.skipHealthSource
+            return HealthDiarySync.Record(id: entry.uuid.uuidString, version: HealthMapping.syncVersion(modifiedAt: entry.modifiedAt),
+                                          wanted: wanted)
+        }
+        let entryVersions = ledger.versions.filter { !$0.key.hasPrefix("w:") }
+        let entryPlan = HealthDiarySync.plan(entryRecords, versions: entryVersions, gone: gone.entries, queued: cleanup.entries)
+        var entriesDeleted = true
+        if !entryPlan.delete.isEmpty {
+            entriesDeleted = await delete(metadataValues: entryPlan.delete, key: "NinaEntry")
+        }
+        if entriesDeleted { removed += entryPlan.delete.count }
+        for id in entryPlan.forget { ledger.versions[id] = nil }
+        cleanup.entries = entryPlan.queue(deleteSucceeded: entriesDeleted)
+        let byID = Dictionary(entries.map { ($0.uuid.uuidString, $0) }, uniquingKeysWith: { first, _ in first })
+        for record in entryPlan.write {
+            guard let entry = byID[record.id] else { continue }
+            if await save(entry, version: record.version) {
+                ledger.versions[record.id] = record.version
+                written += 1
+            }
+        }
+
+        // Water (version 1: a glass is added or deleted, never edited).
+        let waterRecords = waters.map { log -> HealthDiarySync.Record in
+            let wanted = options.contains(.writeWater) && log.deletedAt == nil && WaterAmount.isValid(log.amount)
+            return HealthDiarySync.Record(id: log.uuid.uuidString, version: 1, wanted: wanted)
+        }
+        var waterVersions: [String: Int] = [:]
+        for (key, version) in ledger.versions where key.hasPrefix("w:") { waterVersions[String(key.dropFirst(2))] = version }
+        let waterPlan = HealthDiarySync.plan(waterRecords, versions: waterVersions, gone: gone.water, queued: cleanup.water)
+        var waterDeleted = true
+        if !waterPlan.delete.isEmpty {
+            waterDeleted = await delete(metadataValues: waterPlan.delete, key: "NinaWater", types: [HKQuantityType(.dietaryWater)])
+        }
+        if waterDeleted { removed += waterPlan.delete.count }
+        for id in waterPlan.forget { ledger.versions["w:" + id] = nil }
+        cleanup.water = waterPlan.queue(deleteSucceeded: waterDeleted)
+        let logs = Dictionary(waters.map { ($0.uuid.uuidString, $0) }, uniquingKeysWith: { first, _ in first })
+        for record in waterPlan.write {
+            guard let log = logs[record.id] else { continue }
+            if await saveWater(log) {
+                ledger.versions["w:" + record.id] = 1
+                written += 1
+            }
+        }
+        if !entriesDeleted || !waterDeleted {
+            AppLog.notice("Health: \(cleanup.entries.count + cleanup.water.count) deletes wait for the next sync", category: "health")
+        }
+        return (written, removed)
+    }
+
+    /// Writes a glass of water (with its sync identifier, so no device writes it twice).
+    private func saveWater(_ log: WaterLog) async -> Bool {
+        let sample = HKQuantitySample(type: HKQuantityType(.dietaryWater), quantity: HKQuantity(unit: .literUnit(with: .milli), doubleValue: log.amount),
+                                      start: log.time, end: log.time,
+                                      metadata: ["NinaWater": log.uuid.uuidString, HKMetadataKeySyncIdentifier: HealthMapping.syncIdentifier(water: log.uuid),
+                                                 HKMetadataKeySyncVersion: NSNumber(value: 1)])
+        do {
+            try await store.save(sample)
+            return true
+        } catch {
+            lastError = error.localizedDescription
+            return false
         }
     }
 
@@ -387,7 +489,8 @@ final class HealthService {
     /// on this device were written right away; they are found in Health and only remembered. One
     /// that is gone from the window since the last pass takes its sample along. Imported history
     /// stays out.
-    private func syncWeights(context: ModelContext, from firstDay: DayKey, ledger: inout HealthLedger) async -> Int {
+    private func syncWeights(context: ModelContext, from firstDay: DayKey, ledger: inout HealthLedger,
+                             cleanup: inout HealthCleanup) async -> Int {
         guard canWriteWeight else { return 0 }
         let first = firstDay.rawValue
         // A store that can't be read must not look like every weigh-in was deleted.
@@ -395,6 +498,12 @@ final class HealthService {
             return 0
         }
         let items: [HealthWeightSync.Item] = weights.map(\.healthWeight)
+        // Samples an earlier delete couldn't take out go first – not one a weigh-in has again.
+        var failed: [HealthCleanup.Weight] = []
+        for sample in HealthCleanup.weightsToDelete(cleanup.weights, wanted: items) {
+            let result = await deleteWeightSamples(kilograms: sample.kilograms, date: sample.time)
+            if !result.succeeded { failed.append(sample) }
+        }
         // From the second day of the window: a weigh-in early on its first day can count for the day
         // before (the day-start hour), so it isn't mistaken for one that is gone.
         let windowStart = firstDay.adding(days: 1).date(minutes: 0)
@@ -409,7 +518,9 @@ final class HealthService {
         for step in HealthWeightSync.plan(items, marks: marks, windowStart: trusted ? windowStart : nil) {
             switch step {
             case .remove(let kilograms, let time):
-                await deleteWeightSamples(kilograms: kilograms, date: time)
+                // Forgotten in the marks either way; a refused delete waits in the clean-up.
+                let result = await deleteWeightSamples(kilograms: kilograms, date: time)
+                if !result.succeeded { failed.append(HealthCleanup.Weight(kilograms: kilograms, time: time)) }
             case .forget(let id):
                 marks[id] = nil
             case .ensure(let id, let mark):
@@ -422,6 +533,11 @@ final class HealthService {
             }
         }
         ledger.weights = HealthWeightSync.pruned(marks, keeping: Set(items.map(\.id)))
+        cleanup.weights = []
+        cleanup.add(weights: failed)
+        if !failed.isEmpty {
+            AppLog.notice("Health: \(failed.count) weigh-in deletes wait for the next sync", category: "health")
+        }
         return written
     }
 
@@ -452,16 +568,39 @@ final class HealthService {
         }
     }
 
-    private func delete(metadataValues: [String], key: String, types: [HKObjectType]? = nil) async {
+    /// Deletes the samples Nina wrote with these metadata values (all nutrient types and the food
+    /// correlations, or `types`). True when Health confirmed it for every type Nina may write –
+    /// one it may no longer write can't be cleaned up anyway; the food correlations only hold
+    /// those samples (best effort).
+    private func delete(metadataValues: [String], key: String, types: [HKQuantityType]? = nil) async -> Bool {
         let predicate = HKQuery.predicateForObjects(withMetadataKey: key, allowedValues: metadataValues)
-        var targets: [HKObjectType] = types ?? HealthMapping.items.compactMap {
+        let targets: [HKQuantityType] = types ?? HealthMapping.items.compactMap {
             HKQuantityType.quantityType(forIdentifier: HKQuantityTypeIdentifier(rawValue: $0.identifier))
         }
-        if types == nil { targets.append(HKCorrelationType(.food)) }
-        for type in targets {
-            if let sample = type as? HKQuantityType, store.authorizationStatus(for: sample) != .sharingAuthorized { continue }
-            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-                store.deleteObjects(of: type, predicate: predicate) { _, _, _ in continuation.resume() }
+        var succeeded = true
+        for type in targets where store.authorizationStatus(for: type) == .sharingAuthorized {
+            let result = await deleteObjects(of: type, predicate: predicate)
+            guard !result.succeeded else { continue }
+            succeeded = false
+            lastError = result.problem
+            AppLog.warning("Health delete failed: \(result.problem ?? "unknown error")", category: "health")
+            // Locked meanwhile: the other types would fail too.
+            if result.locked { break }
+        }
+        if types == nil {
+            let result = await deleteObjects(of: HKCorrelationType(.food), predicate: predicate)
+            if !result.succeeded {
+                AppLog.notice("Health: food correlations not deleted: \(result.problem ?? "unknown error")", category: "health")
+            }
+        }
+        return succeeded
+    }
+
+    /// One delete by predicate, as Health answered it.
+    private func deleteObjects(of type: HKObjectType, predicate: NSPredicate) async -> HealthDeletion {
+        await withCheckedContinuation { (continuation: CheckedContinuation<HealthDeletion, Never>) in
+            store.deleteObjects(of: type, predicate: predicate) { success, count, error in
+                continuation.resume(returning: HealthDeletion(success: success, count: count, error: error))
             }
         }
     }
@@ -480,7 +619,11 @@ final class HealthService {
     /// imported history (never written, so nothing to replace either).
     func replaceWeight(old: (kilograms: Double, date: Date), with weight: HealthWeightSync.Item) async {
         guard canWriteWeight, HealthWeightSync.writes(weight) else { return }
-        await deleteWeightSamples(kilograms: old.kilograms, date: old.date)
+        let removed = await deleteWeightSamples(kilograms: old.kilograms, date: old.date)
+        if !removed.succeeded {
+            // The next sync deletes it, unless the weigh-in has that weight and time again.
+            handOff.add(weights: [HealthCleanup.Weight(kilograms: old.kilograms, time: old.date)])
+        }
         await saveWeightSample(weight.kilograms, date: weight.time, id: weight.id, version: weight.version)
         await refreshReadings()
     }
@@ -492,10 +635,14 @@ final class HealthService {
     @discardableResult
     func deleteWeight(_ weight: HealthWeightSync.Item) async -> Bool {
         guard canWriteWeight, !weight.isImported else { return false }
-        var removed = await deleteWeightSamples(kilograms: weight.kilograms, date: weight.time)
-        removed += await deleteWeightSamples(syncIdentifier: HealthMapping.syncIdentifier(weightID: weight.id))
+        let byTime = await deleteWeightSamples(kilograms: weight.kilograms, date: weight.time)
+        let byIdentifier = await deleteWeightSamples(syncIdentifier: HealthMapping.syncIdentifier(weightID: weight.id))
+        if !byTime.succeeded || !byIdentifier.succeeded {
+            // Refused (locked, a Health problem): the next sync deletes it, unless it is back by then.
+            handOff.add(weights: [HealthCleanup.Weight(kilograms: weight.kilograms, time: weight.time)])
+        }
         await refreshReadings()
-        return removed > 0
+        return byTime.count + byIdentifier.count > 0
     }
 
     /// Weigh-ins go to Health (and leave it) only from a store that keeps them.
@@ -549,28 +696,19 @@ final class HealthService {
     }
 
     /// Deletes the body-mass samples Nina wrote at `date` (within a second) with that weight
-    /// (within 0.05 kg); returns how many. Health only lets an app delete its own samples:
-    /// weigh-ins from scales and other apps always stay.
-    @discardableResult
-    private func deleteWeightSamples(kilograms: Double, date: Date) async -> Int {
-        let predicate = weightPredicate(kilograms: kilograms, date: date)
-        let type = HKQuantityType(.bodyMass)
-        return await withCheckedContinuation { (continuation: CheckedContinuation<Int, Never>) in
-            store.deleteObjects(of: type, predicate: predicate) { _, count, _ in continuation.resume(returning: count) }
-        }
+    /// (within 0.05 kg); says how many and whether Health confirmed it. Health only lets an app
+    /// delete its own samples: weigh-ins from scales and other apps always stay.
+    private func deleteWeightSamples(kilograms: Double, date: Date) async -> HealthDeletion {
+        await deleteObjects(of: HKQuantityType(.bodyMass), predicate: weightPredicate(kilograms: kilograms, date: date))
     }
 
     /// Deletes the body-mass sample Nina wrote with this sync identifier (wherever its time is now).
-    @discardableResult
-    private func deleteWeightSamples(syncIdentifier: String) async -> Int {
+    private func deleteWeightSamples(syncIdentifier: String) async -> HealthDeletion {
         let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
             HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeySyncIdentifier, allowedValues: [syncIdentifier]),
             HKQuery.predicateForObjects(withMetadataKey: "NinaWeight"),
         ])
-        let type = HKQuantityType(.bodyMass)
-        return await withCheckedContinuation { (continuation: CheckedContinuation<Int, Never>) in
-            store.deleteObjects(of: type, predicate: predicate) { _, count, _ in continuation.resume(returning: count) }
-        }
+        return await deleteObjects(of: HKQuantityType(.bodyMass), predicate: predicate)
     }
 
     private static func unit(_ text: String) -> HKUnit {
@@ -610,12 +748,47 @@ struct HealthWeightSample: Equatable, Sendable {
     let kilograms: Double
 }
 
+#if os(iOS)
+/// How Health answered a delete. `succeeded` unless it is worth trying again: the iPhone was
+/// locked, a permission that may come back was missing, or Health didn't answer at all (not a
+/// HealthKit error). Any other answer from Health is final – above all "no data" when nothing
+/// matched: there is nothing (more) to delete.
+struct HealthDeletion: Sendable {
+    var succeeded: Bool
+    var count: Int
+    /// The iPhone was locked (protected data): every delete fails until it is unlocked.
+    var locked: Bool
+    var problem: String?
+
+    init(success: Bool, count: Int, error: Error?) {
+        let code = (error as? HKError)?.code
+        let retry: Bool
+        switch code {
+        case .errorDatabaseInaccessible?, .errorAuthorizationDenied?, .errorAuthorizationNotDetermined?, .errorRequiredAuthorizationDenied?:
+            retry = true
+        case .some:
+            retry = false
+        case nil:
+            retry = !success
+        }
+        let done = success || !retry
+        succeeded = done
+        self.count = count
+        locked = code == .errorDatabaseInaccessible
+        problem = done ? nil : (error?.localizedDescription ?? "Health didn't answer")
+    }
+}
+#endif
+
 /// What this device already wrote to Health: entry id → version. Device-only file in Application
 /// Support (never synced, never in iCloud).
 struct HealthLedger: Codable {
     var versions: [String: Int] = [:]
     /// Weigh-ins this device made sure Health has (optional, so older ledger files still load).
     var weights: [String: HealthWeightSync.Mark]?
+    /// What still has to leave Health: deletes Health refused so far (`HealthCleanup`; optional,
+    /// so older ledger files still load).
+    var cleanup: HealthCleanup?
 
     static var url: URL? {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?

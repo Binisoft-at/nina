@@ -3,7 +3,8 @@ import BinisoftKit
 import NinaCore
 
 /// Storage and sync problems where they can't be missed: at the top of every tab on iPhone and
-/// iPad, under the Mac sidebar. Red when Nina runs on an empty temporary store (nothing typed is
+/// iPad and of the Mac window's page, right under the navigation bar (which keeps its title and
+/// buttons). Red when Nina runs on an empty temporary store (nothing typed is
 /// kept), orange when it doesn't sync – this device only, not signed in to iCloud, iCloud full, or
 /// a sync error that has lasted a day (`NinaStorageNotice` decides). Each links to Settings
 /// (iCloud & Data, App Log). Nothing shows while all is well, and never in the demo – except for
@@ -63,7 +64,8 @@ enum StorageBannerClock {
     }
 }
 
-/// The banner itself: red and white when nothing is saved, a light orange otherwise.
+/// The banner itself: red and white when nothing is saved, a light orange otherwise – opaque, so
+/// the list scrolling under it never shows through.
 private struct StorageBannerRow: View {
     let notice: NinaStorageNotice
     let showSettings: () -> Void
@@ -96,14 +98,28 @@ private struct StorageBannerRow: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(isCritical ? Color.red : Color.orange.opacity(0.18))
+        .background { bannerFill }
+    }
+
+    @ViewBuilder
+    private var bannerFill: some View {
+        if isCritical {
+            Color.red
+        } else {
+            ZStack {
+                Rectangle().fill(.background)
+                Color.orange.opacity(0.18)
+            }
+        }
     }
 }
 
 extension View {
-    /// iPhone and iPad: the storage banner above a tab's navigation bar (nothing when all is well).
-    func storageBannerOnTop() -> some View {
-        safeAreaInset(edge: .top, spacing: 0) {
+    /// The storage banner as a bar under the navigation bar of the page it is on (nothing when all
+    /// is well). Put it on the root page inside a NavigationStack, not on the stack: outside, the
+    /// banner sat on top of the bar and hid its title and buttons.
+    func storageBannerBar() -> some View {
+        safeAreaBar(edge: .top, spacing: 0) {
             StorageBanner()
         }
     }

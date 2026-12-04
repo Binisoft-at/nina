@@ -91,7 +91,9 @@ private struct PlanWeekView: View {
             Text("Next 7 days")
                 .info(daysInfo.title, daysInfo.text)
         } footer: {
+            // Wraps on the Mac too, where a list footer stays one line otherwise.
             Text(daysFooter)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

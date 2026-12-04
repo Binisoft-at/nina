@@ -52,11 +52,14 @@ own Mac text (click, right-click, menus and shortcuts instead of tap and touch a
 | dragdrop | 7 | touch and hold an entry and drag it onto a week-strip day to move it there, with Undo; iPad: drop a picture on a photo pose (Mac: drag to move, ⌥ copies, drop a picture from Finder on a pose; Settings, ⌘, has a tab for each topic) | – (Continue) |
 | backgroundWeighIns | 7 | a scale weigh-in in Apple Health reaches the Coach widget and the watch without opening Nina; needs Settings → Apple Health → Weight (Mac: it happens on the iPhone; the Mac counts only weigh-ins typed in Nina) | – (Continue) |
 | backupList | 7 | Settings → Import & Export → Backups on This iPhone: every weekly backup with date and size; ⋯ → Restore… (only what's missing, Undo) or Show in Files (Mac: Settings, ⌘, → Data → Import & Export… → Backups on This Mac, Show in Finder) | – (Continue) |
+| aiPackage | 8 | Create → AI Package: photos of labels, foods and recipes plus notes, Download AI Package for ChatGPT, then its answer file imports foods, usual meals and recipes with a preview and one Undo (Mac: File → AI Package…, drag photos in, drop the answer) | – (Continue) |
+| adjustMeal | 8 | touch and hold one of Your meals (or a meal's + on Today → Adjust & Log): usual amounts filled in, − / + or type, untick, add a food, Log; Remember these amounts; a planned meal is ticked off instead of logged twice (Mac: right-click, Return logs, Edit Meal… in the meal's + menu) | – (Continue) |
 | everywhere | 1 | sync, watch, widgets, Health | – (Continue) |
 | finish | 1 | where to replay | – (Done) |
 
-People who finished version 6 (build 22 on TestFlight) get "What's new" with the three version 7
-steps: dragdrop, backgroundWeighIns and backupList – all read-only (Continue). People who finished
+People who finished version 7 (build 28 on TestFlight) get "What's new" with the two version 8
+steps, aiPackage and adjustMeal (read-only, Continue). People who finished version 6 (build 22)
+also get the three version 7 steps: dragdrop, backgroundWeighIns and backupList – all read-only (Continue). People who finished
 version 5 or version 4 also get the nine version 6
 steps, in tour order: recentsPerMeal, planDayTypes, watchHealth, thalia (shown again with the
 morning weight and the one switch), backup, autobackup, siri, coachWidget and menubar. People who

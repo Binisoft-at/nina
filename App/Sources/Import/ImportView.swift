@@ -9,8 +9,18 @@ import NinaCore
 /// format on its own (goals & settings, foods, meals & recipes, diary, weight & body) with its
 /// prompt, paste, a file picker or a drop, a preview before anything changes, and an export.
 /// Importing the same file again updates instead of duplicating, and only what the file changed.
+/// With `answer` (the AI package's answer, AIPackageView) it shows only that file's preview and
+/// Import – the same reading, preview, import and one Undo – then calls `onImported`.
 struct ImportView: View {
     let initialKind: ImportKind?
+    let answer: ImportLoadedFile?
+    let onImported: (() -> Void)?
+
+    init(initialKind: ImportKind?, answer: ImportLoadedFile? = nil, onImported: (() -> Void)? = nil) {
+        self.initialKind = initialKind
+        self.answer = answer
+        self.onImported = onImported
+    }
 
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
@@ -49,12 +59,14 @@ struct ImportView: View {
     @State private var autoBackupProblem: String?
     @AppStorage(ImportBackupFiles.photosKey) private var includePhotos = true
     @AppStorage(ImportBackupFiles.lastKey) private var lastBackup: Double = 0
+    /// The AI package's answer has been read in.
+    @State private var tookAnswer = false
 
     var body: some View {
         NavigationStack {
             form
                 .formStyle(.grouped)
-                .navigationTitle("Import & Export")
+                .navigationTitle(answer == nil ? "Import & Export" : "Import the Answer")
                 .inlineNavigationTitle()
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
@@ -88,7 +100,11 @@ struct ImportView: View {
                 .coachRemindersPrompt(isPresented: $askReminders) { dismiss() }
                 .onAppear {
                     if let initialKind { kind = initialKind }
-                    pickUpPendingImport()
+                    if let answer {
+                        takeAnswer(answer)
+                    } else {
+                        pickUpPendingImport()
+                    }
                 }
         }
         .sheetFrame(minWidth: 600, minHeight: 540)
@@ -96,16 +112,26 @@ struct ImportView: View {
 
     private var form: some View {
         Form {
-            if backupFirst { backupSections }
-            setupSection
-            formatSection
-            importSection
-            previewSections
-            if let problem {
-                Section { Text(problem).foregroundStyle(.red) }
+            if answer != nil {
+                answerSections
+            } else {
+                aiPackageSection
+                if backupFirst { backupSections }
+                setupSection
+                formatSection
+                importSection
+                previewSections
+                problemSection
+                exportSection
+                if !backupFirst { backupSections }
             }
-            exportSection
-            if !backupFirst { backupSections }
+        }
+    }
+
+    @ViewBuilder
+    private var problemSection: some View {
+        if let problem {
+            Section { Text(problem).foregroundStyle(.red) }
         }
     }
 
@@ -113,6 +139,40 @@ struct ImportView: View {
     private var backupFirst: Bool { initialKind == nil }
 
     // MARK: Sections
+
+    /// The AI package: photos and notes for another AI, and its answer back.
+    private var aiPackageSection: some View {
+        Section {
+            Button("Open the AI Package", systemImage: "shippingbox", action: openAIPackage)
+        } header: {
+            Text("AI Package").info(ImportInfo.aiPackageTitle, ImportInfo.aiPackage)
+        } footer: {
+            Text("Photos of labels, foods and meals and your notes go to ChatGPT or any AI in one zip; its answer comes back here as one file – foods, saved meals and recipes.")
+        }
+    }
+
+    /// In the main window (on the Mac also from the Settings window, which stays as it is).
+    private func openAIPackage() {
+        #if os(macOS)
+        MainWindow.bringForward()
+        #endif
+        app.present(.aiPackage)
+    }
+
+    /// The AI package's answer: the file, its preview and Import.
+    @ViewBuilder
+    private var answerSections: some View {
+        Section {
+            if let loadedFile {
+                Label(loadedFile.title, systemImage: "doc.text")
+                    .lineLimit(1)
+            }
+        } footer: {
+            Text("Nothing changes until you import. One Undo takes it all back.")
+        }
+        previewSections
+        problemSection
+    }
 
     @ViewBuilder
     private var backupSections: some View {
@@ -354,6 +414,13 @@ struct ImportView: View {
         return true
     }
 
+    /// The AI package's answer, once.
+    private func takeAnswer(_ file: ImportLoadedFile) {
+        guard !tookAnswer else { return }
+        tookAnswer = true
+        use(file)
+    }
+
     private func use(_ file: ImportLoadedFile) {
         loadedFile = file
         text = ""
@@ -438,6 +505,7 @@ struct ImportView: View {
         } else {
             app.toasts.show(message, symbol: "square.and.arrow.down.fill")
         }
+        onImported?()
         if !app.isSandbox, !app.launch.isDemo,
            NotificationScheduler.shared.shouldOfferCoachReminders(before: planBefore, after: app.settings.plan) {
             askReminders = true // the answer closes the sheet

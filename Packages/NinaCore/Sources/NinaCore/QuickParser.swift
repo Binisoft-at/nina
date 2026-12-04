@@ -22,12 +22,16 @@ public struct QuickItem: Equatable, Sendable {
     public var unit: QuickUnit?
     /// What to search for ("chicken breast"); may be empty for "350 kcal".
     public var query: String
+    /// The number was written with a decimal point or comma ("0,5 Bier", "0.33 cola"): below 1 on
+    /// a drink that is part of a litre, not half a glass ("½ Bier" is).
+    public var writtenAsDecimal: Bool
 
-    public init(original: String, quantity: Double?, unit: QuickUnit?, query: String) {
+    public init(original: String, quantity: Double?, unit: QuickUnit?, query: String, writtenAsDecimal: Bool = false) {
         self.original = original
         self.quantity = quantity
         self.unit = unit
         self.query = query
+        self.writtenAsDecimal = writtenAsDecimal
     }
 
     /// "350 kcal" without a food: logged as a quick calorie entry.
@@ -56,11 +60,16 @@ public struct QuickAmount: Equatable, Sendable {
     public var serving: Serving?
     /// How many of `serving` (or of the base unit when `serving` is nil).
     public var count: Double
+    /// Nina's guess, not what was typed: one serving for "300 g" of a recipe counted in servings,
+    /// or one portion where a guess would have logged more than `QuickParser.guessLimit`. The
+    /// preview should say so and ask for the amount; nothing should log it unseen.
+    public var isGuess: Bool
 
-    public init(amount: Double, serving: Serving?, count: Double) {
+    public init(amount: Double, serving: Serving?, count: Double, isGuess: Bool = false) {
         self.amount = amount
         self.serving = serving
         self.count = count
+        self.isGuess = isGuess
     }
 }
 
@@ -196,6 +205,9 @@ public enum QuickParser {
         guard !words.isEmpty else { return nil }
         var quantity: Double?
         var unit: QuickUnit?
+        var decimal = false
+        /// The measure word that set `unit` ("Krügerl", "Achtel").
+        var unitWord: String?
 
         // Leading "2x" / "x2".
         if let multiplier = multiplierToken(words[0]) {
@@ -207,6 +219,7 @@ public enum QuickParser {
         if quantity == nil, let first = words.first {
             if let (number, rest) = leadingNumber(first) {
                 quantity = number
+                decimal = isDecimal(first)
                 words.removeFirst()
                 if !rest.isEmpty {
                     if let parsed = Self.unit(for: SearchText.normalize(rest)) {
@@ -222,12 +235,17 @@ public enum QuickParser {
             // "1 1/2", "2 ½"
             if let current = quantity, let next = words.first, let fraction = fractionOnly(next) {
                 quantity = current + fraction
+                decimal = false
                 words.removeFirst()
             }
             // "eine halbe Semmel", "ein halbes Brot", "zwei halbe" (= 1), "a half": the number counts halves.
             if let current = quantity, let next = words.first, halfWords.contains(SearchText.normalize(next)) {
-                quantity = current * 0.5
                 words.removeFirst()
+                if words.isEmpty, SearchText.normalize(next) == "halbe" {
+                    // "eine Halbe", "zwei Halbe": in Austria, half-litres of beer.
+                    return QuickItem(original: chunk, quantity: current, unit: .volume(500), query: "Bier")
+                }
+                quantity = current * 0.5
             }
             // "half a cup"
             if quantity == 0.5, words.count > 1, let next = words.first, ["a", "an"].contains(SearchText.normalize(next)) {
@@ -235,10 +253,14 @@ public enum QuickParser {
             }
         }
 
-        // Unit after the number ("200 g", "2 Scheiben", "1 Achtel"); also a unit without a number ("Achtel Rotwein").
+        // Unit after the number ("200 g", "2 Scheiben", "1 Achtel"); also a unit without a number
+        // ("Achtel Rotwein", and a bare "Krügerl" or "Viertel": a drink measure names its drink).
         if unit == nil, let first = words.first {
-            if let parsed = Self.unit(for: SearchText.normalize(first)), words.count > 1 || quantity != nil {
+            let normalized = SearchText.normalize(first)
+            if let parsed = Self.unit(for: normalized),
+               words.count > 1 || quantity != nil || impliedDrinks[normalized] != nil {
                 unit = parsed
+                unitWord = normalized
                 words.removeFirst()
                 if quantity == nil { quantity = 1 }
             } else if words.count > 1, let parsed = twoWordUnit(words[0], words[1]) {
@@ -261,6 +283,7 @@ public enum QuickParser {
             } else if let (number, rest) = leadingNumber(last) {
                 if rest.isEmpty {
                     quantity = number
+                    decimal = isDecimal(last)
                     words.removeLast()
                 } else if let parsed = Self.unit(for: SearchText.normalize(rest)) {
                     quantity = number
@@ -275,54 +298,128 @@ public enum QuickParser {
             }
         }
 
-        let query = words.joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+        var query = words.joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+        // "ein Krügerl", "a Seidl", "ein Viertel": the measure says which drink.
+        if query.isEmpty, let word = unitWord, let drink = impliedDrinks[word] { query = drink }
+        // "ein Achtel Weiß", "1/4 Rot": the colour of the wine.
+        if let wine = wineColours[SearchText.normalize(query)], isWineMeasure(quantity: quantity, unit: unit) { query = wine }
         if query.isEmpty, quantity == nil { return nil }
         if query.isEmpty, unit != .kilocalories, unit != .kilojoules { return nil }
-        return QuickItem(original: chunk, quantity: quantity, unit: unit, query: query)
+        return QuickItem(original: chunk, quantity: quantity, unit: unit, query: query, writtenAsDecimal: decimal)
+    }
+
+    /// Measures that are always the same drink when said alone ("ein Krügerl", "ein Viertel").
+    static let impliedDrinks: [String: String] = [
+        "krugerl": "Bier", "kruegerl": "Bier", "seidl": "Bier", "seiterl": "Bier", "pfiff": "Bier",
+        "achtel": "Wein", "viertel": "Wein", "vierterl": "Wein",
+    ]
+
+    /// "Weiß" and "Rot" after a wine measure: "ein Achtel Weiß", "ein Viertel Rot".
+    static let wineColours: [String: String] = [
+        "weiss": "Weißwein", "weis": "Weißwein", "weisser": "Weißwein", "weisse": "Weißwein",
+        "rot": "Rotwein", "roter": "Rotwein", "rote": "Rotwein",
+    ]
+
+    /// An Achtel or a Viertel, as a word ("ein Achtel") or a fraction ("1/8").
+    static func isWineMeasure(quantity: Double?, unit: QuickUnit?) -> Bool {
+        switch unit {
+        case .volume(let milliliters)?: return milliliters == 125 || milliliters == 250
+        case nil: return quantity.map(litreMeasures.contains) ?? false
+        default: return false
+        }
+    }
+
+    /// Fractions that are litres on a drink: ¼ is a Viertel, ⅛ an Achtel.
+    static let litreMeasures: Set<Double> = [0.25, 0.125]
+
+    /// "0,5", "0.33", "1,5l": a number written with a decimal separator (not "½", "1/2" or "200").
+    static func isDecimal(_ word: String) -> Bool {
+        var sawSeparator = false
+        for character in word {
+            if character.isNumber {
+                if sawSeparator { return true }
+            } else if character == "," || character == "." {
+                sawSeparator = true
+            } else {
+                return false
+            }
+        }
+        return false
     }
 
     // MARK: Amount for a resolved food
 
+    /// The most energy one line may log on a guess (kcal): about a whole day's energy. A typed
+    /// weight or volume ("1 kg Nudeln") or a count below ten of the food's own portions ("2 Pizza
+    /// Salami") is never capped; a guess – the usual amount, a big bare number read as grams or
+    /// pieces, a bottle of a solid food, ten and more servings – that would log more becomes one
+    /// portion, marked as a guess.
+    public static let guessLimit = 2_500.0
+
     /// The amount of `food` an item means. Without a unit, a number counts the food's first
-    /// portion ("2 eggs"), or grams when the number is large ("chicken 200").
+    /// portion ("2 eggs"), or grams when the number is large ("chicken 200"). Grams or millilitres
+    /// of a food counted in servings are never turned into servings: that is one serving, a guess.
     public static func amount(for item: QuickItem, food: FoodRecord) -> QuickAmount {
+        let (amount, typed) = reading(item, food: food)
+        guard !typed, food.nutrients(forAmount: amount.amount).energy > guessLimit else { return amount }
+        return onePortion(food)
+    }
+
+    /// The amount an item means and whether it is what was typed (a weight, a volume, a count of
+    /// the food's own portions) rather than a reading of it.
+    static func reading(_ item: QuickItem, food: FoodRecord) -> (amount: QuickAmount, typed: Bool) {
         let quantity = item.quantity ?? 1
         switch item.unit {
         case .mass(let grams)?:
             let total = quantity * grams
             switch food.unit {
-            case .gram: return QuickAmount(amount: total, serving: nil, count: total)
+            case .gram: return (QuickAmount(amount: total, serving: nil, count: total), true)
             case .milliliter:
                 let ml = total / food.density
-                return QuickAmount(amount: ml, serving: nil, count: ml)
-            case .serving: return defaultPortion(food, count: quantity)
+                return (QuickAmount(amount: ml, serving: nil, count: ml), true)
+            // "300 g Linsencurry" of a recipe without a weight: grams aren't servings.
+            case .serving: return (onePortion(food), true)
             }
         case .volume(let milliliters)?:
             let total = quantity * milliliters
             switch food.unit {
-            case .milliliter: return QuickAmount(amount: total, serving: nil, count: total)
+            case .milliliter: return (QuickAmount(amount: total, serving: nil, count: total), true)
             case .gram:
                 let grams = total * food.density
-                return QuickAmount(amount: grams, serving: nil, count: grams)
-            case .serving: return defaultPortion(food, count: quantity)
+                return (QuickAmount(amount: grams, serving: nil, count: grams), true)
+            case .serving: return (onePortion(food), true)
             }
         case .portion(let group, let fallback)?:
             if let serving = matchingServing(food, group: group) {
-                return QuickAmount(amount: serving.amount * quantity, serving: serving, count: quantity)
+                return (QuickAmount(amount: serving.amount * quantity, serving: serving, count: quantity), true)
+            }
+            // "ein Paar Würstel" of a food without a pair portion: two pieces.
+            if group == "pair", let piece = countServing(food) ?? food.servings.first {
+                return (QuickAmount(amount: piece.amount * quantity * 2, serving: piece, count: quantity * 2), true)
+            }
+            // "a bowl of oatmeal": a serving, not the first portion (a tablespoon).
+            if group == "bowl", let serving = matchingServing(food, group: "serving") {
+                return (QuickAmount(amount: serving.amount * quantity, serving: serving, count: quantity), false)
             }
             if let fallback, food.unit != .serving {
                 let base = food.unit == .gram ? fallback * food.density : fallback
-                return QuickAmount(amount: base * quantity, serving: nil, count: base * quantity)
+                return (QuickAmount(amount: base * quantity, serving: nil, count: base * quantity), false)
             }
-            return defaultPortion(food, count: quantity)
+            return (defaultPortion(food, count: quantity), false)
         case .kilocalories?, .kilojoules?:
-            return defaultPortion(food, count: 1)
+            return (defaultPortion(food, count: 1), false)
         case nil:
             if item.quantity == nil {
                 if food.usualAmount > 0 {
-                    return QuickAmount(amount: food.usualAmount, serving: nil, count: food.usualAmount)
+                    return (QuickAmount(amount: food.usualAmount, serving: nil, count: food.usualAmount), false)
                 }
-                return defaultPortion(food, count: 1)
+                return (defaultPortion(food, count: 1), false)
+            }
+            // "1/4 Wein" is a Viertel, "1/8 Rotwein" an Achtel, "0,5 Bier" half a litre – not a
+            // quarter of a glass. ("½ Bier" stays half the usual glass or bottle.)
+            if food.unit == .milliliter, quantity < 1, item.writtenAsDecimal || litreMeasures.contains(quantity) {
+                let milliliters = quantity * 1000
+                return (QuickAmount(amount: milliliters, serving: nil, count: milliliters), true)
             }
             // "ein halbes Hendl", "eine halbe Marille", "½ avocado": a food with its own half portion
             // ("half chicken", "Hälfte", "halbe") logs that portion once – half of a "half chicken"
@@ -330,21 +427,34 @@ public enum QuickParser {
             // ("Halbe (0,5 l)"), not half of something, so it doesn't count here.
             if quantity == 0.5, let half = halfServing(food),
                half.amount <= (countServing(food) ?? food.servings.first)?.amount ?? half.amount {
-                return QuickAmount(amount: half.amount, serving: half, count: 1)
+                return (QuickAmount(amount: half.amount, serving: half, count: 1), true)
             }
             // "2 eggs", "12 almonds", "1 Semmel": a count of pieces. "chicken 200": grams, because
             // nobody eats 200 fillets – a big bare number on a food with big portions is a weight.
             if let piece = countServing(food) {
                 if quantity >= 10, piece.amount >= 20, food.unit != .serving {
-                    return QuickAmount(amount: quantity, serving: nil, count: quantity)
+                    return (QuickAmount(amount: quantity, serving: nil, count: quantity), false)
                 }
-                return QuickAmount(amount: piece.amount * quantity, serving: piece, count: quantity)
+                // "12 almonds" is a count; "Nüsse 600" is no longer one anybody eats (more likely
+                // grams or a typo), so from ten on it is a reading, capped like any guess.
+                return (QuickAmount(amount: piece.amount * quantity, serving: piece, count: quantity), quantity < 10)
             }
             if food.unit != .serving, quantity >= 10 {
-                return QuickAmount(amount: quantity, serving: nil, count: quantity)
+                return (QuickAmount(amount: quantity, serving: nil, count: quantity), false)
             }
-            return defaultPortion(food, count: quantity)
+            // "2 Gulasch": two of its portions. Ten and more servings is no longer a count anyone eats.
+            return (defaultPortion(food, count: quantity), quantity < 10)
         }
+    }
+
+    /// One portion of the food – its first household portion, one serving, or 100 g/ml – as a
+    /// guess: what a line logs when what was typed can't be read as an amount of it.
+    static func onePortion(_ food: FoodRecord) -> QuickAmount {
+        if let serving = food.servings.first {
+            return QuickAmount(amount: serving.amount, serving: serving, count: 1, isGuess: true)
+        }
+        let amount = food.unit.basis
+        return QuickAmount(amount: amount, serving: nil, count: amount, isGuess: true)
     }
 
     static func defaultPortion(_ food: FoodRecord, count: Double) -> QuickAmount {
@@ -358,12 +468,30 @@ public enum QuickParser {
         return QuickAmount(amount: amount, serving: nil, count: amount)
     }
 
-    /// The portion a plain count refers to: a piece, an egg, a slice, a medium one …
+    /// The portion a plain count refers to: a piece, an egg, a slice, a medium one … – but "1 Pizza
+    /// Margherita" is the pizza, not its first portion, a slice: a food that comes in slices and has
+    /// a portion named like itself ("pizza (30 cm)", "baguette") counts that one.
     static func countServing(_ food: FoodRecord) -> Serving? {
-        food.servings.first { serving in
+        let piece = food.servings.first { serving in
             let tokens = SearchText.normalize(serving.en).split(separator: " ").map(String.init)
                 + SearchText.normalize(serving.de).split(separator: " ").map(String.init)
             return tokens.contains { countWords.contains($0) }
+        }
+        if let piece, isSlice(piece), let whole = wholeServing(food) { return whole }
+        return piece
+    }
+
+    static func isSlice(_ serving: Serving) -> Bool {
+        SearchText.tokens(serving.en).contains { $0 == "slice" || $0 == "slices" }
+    }
+
+    /// A portion whose label is one word of the food's name: "pizza (30 cm)" of Pizza Margherita.
+    static func wholeServing(_ food: FoodRecord) -> Serving? {
+        let names = Set(SearchText.tokens(food.name) + SearchText.tokens(food.nameDE))
+        return food.servings.first { serving in
+            let label = serving.en.split(separator: "(").first.map(String.init) ?? serving.en
+            let words = SearchText.tokens(label)
+            return words.count == 1 && words[0].count >= 3 && names.contains(words[0])
         }
     }
 
@@ -418,6 +546,8 @@ public enum QuickParser {
         "medium": ["medium", "mittel", "mittelgross", "mittelgrosse"],
         "large": ["large", "big", "gross", "grosse", "grosser", "groses"],
         "cup": ["cup", "cups", "tasse", "tassen"],
+        "mug": ["mug", "mugs", "haferl"],
+        "pair": ["pair", "paar"],
         "tbsp": ["tbsp", "tablespoon", "tablespoons", "el", "essloffel"],
         "tsp": ["tsp", "teaspoon", "teaspoons", "tl", "teeloffel"],
         "glass": ["glass", "glas"],
@@ -457,7 +587,8 @@ public enum QuickParser {
         case "tbsp", "tablespoon", "tablespoons", "el", "essloffel": return .portion(group: "tbsp", fallbackMilliliters: 15)
         case "tsp", "teaspoon", "teaspoons", "tl", "teeloffel": return .portion(group: "tsp", fallbackMilliliters: 5)
         case "glass", "glasses", "glas", "glaser": return .portion(group: "glass", fallbackMilliliters: 250)
-        case "mug", "mugs", "haferl": return .portion(group: "cup", fallbackMilliliters: 250)
+        case "mug", "mugs", "haferl": return .portion(group: "mug", fallbackMilliliters: 250)
+        case "pair", "pairs", "paar": return .portion(group: "pair", fallbackMilliliters: nil)
         case "bottle", "bottles", "flasche", "flaschen": return .portion(group: "bottle", fallbackMilliliters: 500)
         case "can", "cans", "dose", "dosen": return .portion(group: "can", fallbackMilliliters: 330)
         case "piece", "pieces", "pc", "pcs", "stuck", "stk", "stucke": return .portion(group: "piece", fallbackMilliliters: nil)
@@ -479,6 +610,7 @@ public enum QuickParser {
         let pair = SearchText.normalize(first) + " " + SearchText.normalize(second)
         switch pair {
         case "fl oz": return .volume(29.57)
+        case "hand voll": return .portion(group: "handful", fallbackMilliliters: nil)
         default: return nil
         }
     }

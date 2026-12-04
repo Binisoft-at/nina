@@ -16,6 +16,9 @@ struct CoachTourTests {
     /// Version 5's only step (Thalia) moved to version 6 with its new texts.
     static let versionFiveSteps: [String] = []
     static let versionSevenSteps = ["dragdrop", "backgroundWeighIns", "backupList"]
+    static let versionEightSteps = ["aiPackage", "adjustMeal"]
+    /// The steps after version 6, in tour order.
+    static var laterSteps: [String] { versionSevenSteps + versionEightSteps }
     static let versionSixSteps = ["recentsPerMeal", "planDayTypes", "watchHealth", "thalia", "backup", "autobackup",
                                   "siri", "coachWidget", "menubar"]
 
@@ -78,7 +81,7 @@ struct CoachTourTests {
     /// Version 7: dragging entries to another day (and the Mac's Settings tabs), scale weigh-ins
     /// reaching the widget and the watch in the background, and the list of automatic backups.
     @Test func versionSevenAddsDragBackgroundWeighInsAndTheBackupList() throws {
-        #expect(NinaTour.version == 7)
+        #expect(NinaTour.version >= 7)
         let ids = NinaTour.catalog.steps.filter { $0.since == 7 }.map(\.id)
         #expect(ids == Self.versionSevenSteps)
         for step in NinaTour.catalog.steps where step.since == 7 {
@@ -138,25 +141,25 @@ struct CoachTourTests {
         let ids = NinaTour.catalog.steps(newerThan: 2).map(\.id)
         let newer: [String] = ["recentsPerMeal", "daytype", "plan-ahead", "planDayTypes", "checks", "protein", "weigh-in",
                                "measure", "progress", "checkin", "photos", "watchCoach", "watchHealth", "healthBody", "history",
-                               "thalia", "backup", "autobackup", "siri", "coachWidget", "menubar"] + Self.versionSevenSteps
+                               "thalia", "backup", "autobackup", "siri", "coachWidget", "menubar"] + Self.laterSteps
         #expect(ids == ["whats-new"] + newer + ["finish"])
         let all: [String] = Self.coachSteps + Self.versionFourSteps + Self.versionFiveSteps + Self.versionSixSteps
-            + Self.versionSevenSteps
+            + Self.laterSteps
         #expect(Set(newer) == Set(all))
     }
 
     @Test func peopleWhoTookVersionThreeSeeTheVersionFourFiveAndSixSteps() {
         let ids = NinaTour.catalog.steps(newerThan: 3).map(\.id)
         let newer: [String] = ["recentsPerMeal", "planDayTypes", "photos", "watchCoach", "watchHealth", "healthBody", "history",
-                               "thalia", "backup", "autobackup", "siri", "coachWidget", "menubar"] + Self.versionSevenSteps
+                               "thalia", "backup", "autobackup", "siri", "coachWidget", "menubar"] + Self.laterSteps
         #expect(ids == ["whats-new"] + newer + ["finish"])
-        let all: [String] = Self.versionFourSteps + Self.versionFiveSteps + Self.versionSixSteps + Self.versionSevenSteps
+        let all: [String] = Self.versionFourSteps + Self.versionFiveSteps + Self.versionSixSteps + Self.laterSteps
         #expect(Set(newer) == Set(all))
     }
 
     @Test func peopleWhoTookVersionFourSeeTheVersionSixSteps() {
         let ids = NinaTour.catalog.steps(newerThan: 4).map(\.id)
-        let newer: [String] = Self.versionFiveSteps + Self.versionSixSteps + Self.versionSevenSteps
+        let newer: [String] = Self.versionFiveSteps + Self.versionSixSteps + Self.laterSteps
         #expect(ids == ["whats-new"] + newer + ["finish"])
     }
 
@@ -164,15 +167,32 @@ struct CoachTourTests {
     /// again, with its new texts.
     @Test func peopleWhoTookVersionFiveSeeTheVersionSixSteps() {
         let ids = NinaTour.catalog.steps(newerThan: 5).map(\.id)
-        let newer: [String] = Self.versionSixSteps + Self.versionSevenSteps
+        let newer: [String] = Self.versionSixSteps + Self.laterSteps
         #expect(ids == ["whats-new"] + newer + ["finish"])
     }
 
     /// Build 22 (version 6) is on TestFlight: those testers get just the version 7 steps.
     @Test func peopleWhoTookVersionSixSeeTheVersionSevenSteps() {
         let ids = NinaTour.catalog.steps(newerThan: 6).map(\.id)
-        #expect(ids == ["whats-new"] + Self.versionSevenSteps + ["finish"])
-        #expect(NinaTour.catalog.steps(newerThan: 7).isEmpty)
+        #expect(ids == ["whats-new"] + Self.laterSteps + ["finish"])
+    }
+
+    /// Build 28 (version 7) is on TestFlight: those testers get the AI Package and Adjust & Log.
+    @Test func peopleWhoTookVersionSevenSeeTheVersionEightSteps() throws {
+        #expect(NinaTour.version == 8)
+        let ids = NinaTour.catalog.steps(newerThan: 7).map(\.id)
+        #expect(ids == ["whats-new"] + Self.versionEightSteps + ["finish"])
+        #expect(NinaTour.catalog.steps(newerThan: 8).isEmpty)
+        let byID = Dictionary(uniqueKeysWithValues: NinaTour.catalog.allSteps.map { ($0.id, $0) })
+        for id in Self.versionEightSteps {
+            let step = try #require(byID[id])
+            #expect(step.goal.isManual, "\(id) is read-only: nothing on the practice page to tick it off")
+            #expect(step.macBody != step.body, "\(id) needs its own Mac text")
+        }
+        #expect(byID["aiPackage"]?.body.contains("Create → AI Package") == true)
+        #expect(byID["aiPackage"]?.macBody.contains("File → AI Package…") == true)
+        #expect(byID["adjustMeal"]?.body.contains("Adjust & Log") == true)
+        #expect(byID["adjustMeal"]?.body.contains("Remember these amounts") == true)
     }
 
     @Test func firstRunHasEverythingInOrder() {

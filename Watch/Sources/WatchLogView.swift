@@ -3,7 +3,8 @@ import SwiftData
 import NinaCore
 
 /// Log on the wrist: dictate or scribble a whole meal, or pick a favourite, a recent food or a
-/// saved meal and set the amount with the Digital Crown.
+/// saved meal and set the amount with the Digital Crown. Every way of logging ends on the home
+/// screen, with the new "left" number and the Undo of what was just added.
 struct WatchLogView: View {
     @Environment(WatchModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -104,7 +105,8 @@ struct WatchLogView: View {
 
     private func foodLink(_ record: FoodRecord) -> some View {
         NavigationLink {
-            WatchAmountView(record: record, meal: meal)
+            // Add closes this list too: home shows what's left and the Undo.
+            WatchAmountView(record: record, meal: meal) { dismiss() }
         } label: {
             VStack(alignment: .leading, spacing: 1) {
                 Text(record.displayName(model.settings.language)).lineLimit(2)
@@ -179,6 +181,12 @@ private struct WatchQuickMatchRow: View {
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
+            // Nina guessed the amount (one portion): check it before adding.
+            if match.amountIsGuess {
+                Text("Amount guessed – check it")
+                    .font(.caption2)
+                    .foregroundStyle(Color.orange)
+            }
         }
     }
 
@@ -188,10 +196,12 @@ private struct WatchQuickMatchRow: View {
     }
 }
 
-/// The Digital Crown sets the amount: portions in halves, grams in steps of 5.
+/// The Digital Crown sets the amount: portions in halves, grams in steps of 5. After Add it closes,
+/// and `onAdded` closes the screen it came from (the Log list), so you land on the home screen.
 struct WatchAmountView: View {
     let record: FoodRecord
     let meal: String
+    var onAdded: (() -> Void)? = nil
 
     @Environment(WatchModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -235,6 +245,7 @@ struct WatchAmountView: View {
             Button {
                 model.log(record, amount: amount, meal: meal)
                 dismiss()
+                onAdded?()
             } label: {
                 Label("Add", systemImage: "plus")
             }

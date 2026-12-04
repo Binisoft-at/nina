@@ -3,6 +3,8 @@ import BinisoftKit
 import NinaCore
 
 /// A food in lists: category, name (and the other language's), brand, energy per portion or 100 g.
+/// The portion is always readable: the name wraps to its second line before the portion is cut,
+/// and at accessibility text sizes the energy and portion go under the name.
 struct FoodRow: View {
     let record: FoodRecord
     let language: FoodLanguage
@@ -10,50 +12,26 @@ struct FoodRow: View {
     var showsHighlights = false
     var onQuickAdd: (() -> Void)?
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         HStack(spacing: 12) {
-            if record.ref.kind == .recipe {
-                Text(record.source == .recipe && record.unit == .serving && record.servings.isEmpty ? "🍱" : "🍲")
-                    .font(.system(size: 20))
-                    .frame(width: 36, height: 36)
-                    .background(Color.teal.opacity(0.16), in: .rect(cornerRadius: 11, style: .continuous))
+            leadingIcon
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 4) {
+                    nameColumn
+                    stackedAmount
+                }
+                Spacer(minLength: 0)
             } else {
-                CategoryBadge(category: record.category, emoji: record.emoji, size: 36)
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    // Two lines: "Apple sauce, sweetened" and "…, unsweetened" must not look the same.
-                    Text(record.displayName(language))
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if record.isFavorite {
-                        Image(systemName: "star.fill")
-                            .font(.caption2)
-                            .foregroundStyle(.yellow)
-                    }
-                }
-                Text(subtitle)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                if showsHighlights {
-                    HighlightBadges(highlights: record.highlights)
-                }
-            }
-            .layoutPriority(1)
-            Spacer(minLength: 6)
-            VStack(alignment: .trailing, spacing: 1) {
-                Text(Fmt.energy(portionEnergy, showUnit: false))
-                    .font(.subheadline.monospacedDigit())
-                    // A number never breaks over two lines; the name wraps instead.
-                    .lineLimit(1)
-                    .fixedSize()
-                // The portion gives way before the name does.
-                Text(portionLabel)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                // The portion takes the room it needs first, then the name (which keeps room for a
+                // few words and wraps to its second line), then the gap.
+                nameColumn
+                    .frame(minWidth: 96, alignment: .leading)
+                    .layoutPriority(0.5)
+                Spacer(minLength: 6)
+                amountColumn
+                    .layoutPriority(1)
             }
             if let onQuickAdd {
                 Button(action: onQuickAdd) {
@@ -67,6 +45,65 @@ struct FoodRow: View {
             }
         }
         .contentShape(.rect)
+    }
+
+    @ViewBuilder
+    private var leadingIcon: some View {
+        if record.ref.kind == .recipe {
+            Text(record.source == .recipe && record.unit == .serving && record.servings.isEmpty ? "🍱" : "🍲")
+                .font(.system(size: 20))
+                .frame(width: 36, height: 36)
+                .background(Color.teal.opacity(0.16), in: .rect(cornerRadius: 11, style: .continuous))
+        } else {
+            CategoryBadge(category: record.category, emoji: record.emoji, size: 36)
+        }
+    }
+
+    private var nameColumn: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                // Two lines: "Apple sauce, sweetened" and "…, unsweetened" must not look the same.
+                Text(record.displayName(language))
+                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
+                    .fixedSize(horizontal: false, vertical: true)
+                if record.isFavorite {
+                    Image(systemName: "star.fill")
+                        .font(.caption2)
+                        .foregroundStyle(.yellow)
+                }
+            }
+            Text(subtitle)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+            if showsHighlights {
+                HighlightBadges(highlights: record.highlights)
+            }
+        }
+    }
+
+    /// The energy over the portion, right-aligned. Neither breaks: the name wraps instead.
+    private var amountColumn: some View {
+        VStack(alignment: .trailing, spacing: 1) {
+            Text(Fmt.energy(portionEnergy, showUnit: false))
+                .font(.subheadline.monospacedDigit())
+                .lineLimit(1)
+                .fixedSize()
+            // Only a very long own portion label is cut, in the middle.
+            Text(portionLabel)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+        }
+    }
+
+    /// Accessibility sizes: "105 kcal · 1 medium (118 g)" under the name, wrapping if it must.
+    private var stackedAmount: some View {
+        Text("\(Fmt.energy(portionEnergy)) · \(portionLabel)")
+            .font(.subheadline.monospacedDigit())
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private var subtitle: String {

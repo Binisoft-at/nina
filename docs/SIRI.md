@@ -28,7 +28,8 @@ Siri understands these in English and in German (whatever language Siri speaks o
   saved.
 - **What Siri answers** stays English (Nina's texts are English); only the phrases you say have a
   German version.
-- When Nina is open, a Siri request shows the usual message with **Undo**.
+- When Nina is open, a Siri request shows the usual message with **Undo** – food and water too.
+- **Water**: 1 to 5,000 ml at a time; anything else adds nothing and Siri says so.
 - **Locked iPhone**: "Log weight" asks you to unlock first, because Siri's answer says your
   7-day average.
 
