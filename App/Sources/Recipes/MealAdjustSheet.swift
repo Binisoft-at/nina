@@ -56,6 +56,9 @@ struct MealAdjustSheet: View {
             }
         }
         .formStyle(.grouped)
+        #if os(iOS)
+        .scrollDismissesKeyboard(.interactively)
+        #endif
     }
 
     // MARK: Sections

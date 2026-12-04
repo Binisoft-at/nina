@@ -266,9 +266,9 @@ extension NinaStore {
     }
 
     /// Logs an adjusted saved meal onto its plan of that day and meal (`plannedCopy`): each food
-    /// finds its planned entry (same food and name), which takes the new amount and is eaten; a
-    /// food left out takes its planned entry to the trash; a food the plan doesn't have joins it,
-    /// eaten. Planned entries no food matched stay planned. Saves once.
+    /// finds its planned entry (same food and name), which takes the amount the sheet showed and is
+    /// eaten; a food left out takes its planned entry to the trash; a food the plan doesn't have
+    /// joins it, eaten. Planned entries no food matched stay planned. Saves once.
     func logAdjusted(_ parts: [MealAdjust.Part], onto planned: [LogEntry], recipeID: UUID?) -> MealEditUndo {
         if let recipeID, let saved = recipe(recipeID) { saved.lastUsedAt = Date() }
         var pool = planned
@@ -278,7 +278,7 @@ extension NinaStore {
             if let index {
                 let entry = pool.remove(at: index)
                 var onto = MealAdjust.Part(entry: entry)
-                if part.isResized { onto.amount = part.amount }
+                onto.amount = part.amount
                 onto.isIncluded = part.isIncluded
                 mapped.append(onto)
             } else {
