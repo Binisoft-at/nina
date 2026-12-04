@@ -882,6 +882,8 @@ struct NinaStore {
         let next = entries.filter { $0.isPlanned && $0.time >= now }.min { $0.time < $1.time }
         let nextText = next.map { "\(settings.meal($0.meal).name) · \(Fmt.time($0.time))" }
         var snapshot = TodaySnapshot(progress: progress, nextPlanned: nextText, now: now)
+        // The person's priorities (Goals → Priorities) for the widgets and complications.
+        snapshot.use(focus: settings.focus, progress: progress)
         // The plan's day type (its emoji goes in front of the numbers) and tomorrow's goals for
         // the widget's entry after the day changes (calorie cycling changes them from day to day).
         snapshot.use(dayType: settings.dayType(for: today, calendar: calendar),

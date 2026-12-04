@@ -159,6 +159,7 @@ private struct NinaGoCommands: View {
         Divider()
         NinaCommandButton(title: "Search Everything", shortcut: KeyboardShortcut("f", modifiers: [.command, .shift])) {
             go(.search, tab: .search)
+            app.searchFocusRequest += 1
         }
         Divider()
         NinaCommandButton(title: "Goals & Plan…", shortcut: KeyboardShortcut("g", modifiers: [.command, .shift]), isDisabled: busy) {
