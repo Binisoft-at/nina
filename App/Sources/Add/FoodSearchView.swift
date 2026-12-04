@@ -382,6 +382,10 @@ struct FoodSearchView: View {
                                 .background(Color.teal.opacity(0.14), in: .rect(cornerRadius: 12, style: .continuous))
                             }
                             .buttonStyle(.plain)
+                            .contextMenu {
+                                Button("Adjust & Log…", systemImage: "slider.horizontal.3") { adjust(record) }
+                                Button("Log", systemImage: "plus") { quickAdd(record) }
+                            }
                         }
                     }
                 }
@@ -549,6 +553,13 @@ struct FoodSearchView: View {
             onPick(RecipeLine(record: record, amount: amount, language: app.language))
             dismiss()
         }
+    }
+
+    /// "Adjust & Log…" on a "Your meals" chip: a saved meal opens with its usual amounts to change
+    /// (MealAdjustSheet); a recipe opens its amount page.
+    private func adjust(_ record: FoodRecord) {
+        guard !app.adjustAndLog(record, day: day, meal: meal) else { return }
+        path.append(.portion(record, created: false))
     }
 
     private func logMatches() {

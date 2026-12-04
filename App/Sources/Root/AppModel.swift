@@ -432,7 +432,7 @@ final class AppModel {
 
     /// Where something was logged, for its toast: "to Breakfast", "to yesterday's Lunch",
     /// "for tomorrow's Dinner", "to Lunch on Mon, 17 Nov".
-    private func destination(_ day: DayKey, _ meal: String, _ status: EntryStatus = .eaten) -> String {
+    func destination(_ day: DayKey, _ meal: String, _ status: EntryStatus = .eaten) -> String {
         let name = settings.meal(meal).name
         let word = status == .planned ? "for" : "to"
         switch today.days(to: day) {
@@ -560,7 +560,7 @@ final class AppModel {
 
     /// The Undo of entries just added: they go for good, and what the Apple Health pass wrote of
     /// them meanwhile leaves Health at once (the ids are taken now, while the entries exist).
-    private func undoAdding(_ entries: [LogEntry]) -> () -> Void {
+    func undoAdding(_ entries: [LogEntry]) -> () -> Void {
         let ids = entries.map(\.uuid.uuidString)
         let health = self.health
         return { [weak self] in
@@ -1152,6 +1152,8 @@ final class AppModel {
             sidebar = .recipes
             tab = .foods
             foodsPage = .recipes
+        case "mealadjust":
+            sheet = demoMealAdjustSheet // AppModel+MealAdjust.swift
         case "body":
             showProgress(.body)
         case "measure":
