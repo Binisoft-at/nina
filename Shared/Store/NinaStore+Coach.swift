@@ -756,6 +756,8 @@ extension NinaStore {
         }()
         let before = CoachProfileFields(profile)
         var undo = CoachUndo(profile: before)
+        // A day type's weekdays changed: the past days keep the type they had (one Undo with the plan).
+        undo.merge(pinPastDayTypes(from: before.plan, to: plan))
         let text = plan.encoded(keepingUnknownFrom: profile.coachPlan)
         if text != profile.coachPlan, !profile.coachPlan.isEmpty {
             undo.merge(keepVersion(profile.coachPlan, reason: reason, on: day))
@@ -771,6 +773,25 @@ extension NinaStore {
             profile.targetWeight = state.targetWeight
         }
         profile.modifiedAt = Date()
+        return undo
+    }
+
+    /// Pins the past days a new schedule would re-label to the day type they had
+    /// (`PlanEdits.pinnedPastDays`): day-type marks, as if picked by hand, so they keep their
+    /// targets. Nothing when the schedule stays.
+    private func pinPastDayTypes(from old: CoachPlan, to new: CoachPlan) -> CoachUndo {
+        guard !old.dayTypes.isEmpty, old.dayTypes != new.dayTypes else { return CoachUndo() }
+        let today = DayKey.today(calendar: calendar, dayStartHour: profile()?.dayStartHour ?? 0)
+        let pins = PlanEdits.pinnedPastDays(from: old, to: new, marks: dayTypeMarks(), today: today, calendar: calendar)
+        guard !pins.isEmpty else { return CoachUndo() }
+        let now = Date()
+        var undo = CoachUndo()
+        for (day, typeID) in pins.sorted(by: { $0.key < $1.key }) {
+            let mark = DayMark(day: day, kind: .dayType, key: typeID, time: now)
+            context.insert(mark)
+            undo.inserted.append(mark)
+        }
+        AppLog.info("Kept the day type of \(pins.count) past day(s) after a schedule change", category: "store")
         return undo
     }
 

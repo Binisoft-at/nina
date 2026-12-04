@@ -102,8 +102,11 @@ extension CheckInSnapshot {
 /// Measured maintenance as the coach uses it (a phase's starting calories, Calculate, "Hold my
 /// weight", the gain cap, the check-in's cross-check): `Insights.maintenance` over the 28 days
 /// ending on a finished day – never today, which is still being eaten – without the days marked
-/// "Log is incomplete" and the paused days. Those count as eaten too little and would pull the
-/// number down, so a cut would start deeper than planned.
+/// "Log is incomplete". Those count as eaten too little and would pull the number down, so a cut
+/// would start deeper than planned. A pause isn't logged at all: the window never spans one –
+/// it starts the day after the latest pause and ends the day before one that is still on, so the
+/// weight a holiday put on doesn't count against the intake of the logged days (nil while fewer
+/// than 14 days remain).
 public enum CoachMaintenance {
     /// The last day the window may include: `day`, at most yesterday.
     public static func windowEnd(_ day: DayKey, today: DayKey, calendar: Calendar = .current) -> DayKey {
@@ -115,14 +118,30 @@ public enum CoachMaintenance {
         totals.filter { !incomplete.contains($0.day) && !plan.isPaused(on: $0.day) }.sorted { $0.day < $1.day }
     }
 
-    /// Measured maintenance over the 28 days ending on `windowEnd(day, today:)`.
+    /// The days measured maintenance may look at, ending on `windowEnd(day, today:)`: the end
+    /// moves to the day before a pause that is still on then, and nothing counts before the day
+    /// after the latest pause that ended before it (`notBefore`; nil without one).
+    public static func window(through day: DayKey, today: DayKey, plan: CoachPlan,
+                              calendar: Calendar = .current) -> (end: DayKey, notBefore: DayKey?) {
+        var end = windowEnd(day, today: today, calendar: calendar)
+        if let pause = plan.pause(on: end) { end = pause.start.adding(days: -1, calendar: calendar) }
+        let notBefore = plan.pauses.compactMap { pause -> DayKey? in
+            guard pause.start <= end, let last = pause.end, last < end else { return nil }
+            return last.adding(days: 1, calendar: calendar)
+        }.max()
+        return (end, notBefore)
+    }
+
+    /// Measured maintenance over the 28 days ending on `windowEnd(day, today:)`, never across a
+    /// pause (`window(through:today:plan:)`).
     /// - Parameters:
     ///   - totals: the diary totals of the days (any order; others are ignored).
     ///   - weights: the morning weights by day (`WeightSignal.morningWeights`).
     ///   - incomplete: days marked "Log is incomplete".
     public static func measured(totals: [DayTotals], weights: [DayKey: Double], through day: DayKey, today: DayKey,
                                 incomplete: Set<DayKey>, plan: CoachPlan, calendar: Calendar = .current) -> Insights.Maintenance? {
-        Insights.maintenance(totals: counted(totals, incomplete: incomplete, plan: plan), weights: weights,
-                             today: windowEnd(day, today: today, calendar: calendar), calendar: calendar)
+        let window = window(through: day, today: today, plan: plan, calendar: calendar)
+        return Insights.maintenance(totals: counted(totals, incomplete: incomplete, plan: plan), weights: weights,
+                                    today: window.end, notBefore: window.notBefore, calendar: calendar)
     }
 }

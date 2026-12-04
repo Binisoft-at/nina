@@ -121,6 +121,38 @@ public enum PlanEdits {
         return result
     }
 
+    /// How many days back a schedule change pins past days (`pinnedPastDays`): a year, the
+    /// longest Progress range.
+    public static let pinnedDays = 366
+
+    /// The past days a schedule change would re-label, with the day type they had: a day type's
+    /// weekdays or schedule changed (Gym from Mon/Wed/Fri to Tue/Thu/Sat), another type became
+    /// the default. Revisions keep the targets of each type, not which weekday had which type,
+    /// so without a mark last week's gym days would be judged as rest days. Saving these as
+    /// day-type marks (picked by hand) keeps every past day's targets, adherence and rings.
+    /// Days from the plan's first phase start (at most `pinnedDays` back) through yesterday, with
+    /// the plan's targets in force; days with a mark keep it anyway. A type that is gone can't
+    /// be pinned (its days fall back to the schedule). Empty when the schedule didn't change.
+    public static func pinnedPastDays(from old: CoachPlan, to new: CoachPlan, marks: [String: String], today: DayKey,
+                                      calendar: Calendar = .current) -> [DayKey: String] {
+        func schedule(_ plan: CoachPlan) -> [String] {
+            plan.dayTypes.map { "\($0.id)|\($0.schedule.rawValue)|\($0.weekdays.encoded)" }
+        }
+        guard !old.dayTypes.isEmpty, schedule(old) != schedule(new),
+              let firstStart = old.phases.filter(\.isStarted).compactMap(\.start).min() else { return [:] }
+        let first = max(firstStart, today.adding(days: -pinnedDays, calendar: calendar))
+        let yesterday = today.adding(days: -1, calendar: calendar)
+        var pins: [DayKey: String] = [:]
+        for day in DayKey.range(first, through: yesterday, calendar: calendar) {
+            guard old.revision(on: day) != nil, !old.isManualDayType(on: day, marks: marks),
+                  let had = old.dayType(on: day, marks: marks, calendar: calendar),
+                  new.dayType(id: had.id) != nil,
+                  new.dayType(on: day, marks: marks, calendar: calendar)?.id != had.id else { continue }
+            pins[day] = had.id
+        }
+        return pins
+    }
+
     /// The plan without a day type: the type goes, and every daily check that named it no longer
     /// does – a check left without day types is due every day again (as `updatingCheck` saves
     /// it), so no pill or reminder silently disappears. Revisions keep their targets for the type

@@ -149,11 +149,13 @@ struct CoachContext {
     }
 
     /// Measured maintenance over the 28 days ending on `day` (default today), at most yesterday
-    /// (today is still being eaten), without the days marked "Log Is Incomplete" and the paused
-    /// days (`CoachMaintenance`); nil without enough logged days and weigh-ins.
+    /// (today is still being eaten), without the days marked "Log Is Incomplete" and never across
+    /// a pause (`CoachMaintenance`); nil without enough logged days and weigh-ins.
     func maintenance(on day: DayKey? = nil) -> Insights.Maintenance? {
         let end = CoachMaintenance.windowEnd(day ?? today, today: today, calendar: calendar)
-        let start = end.adding(days: -27, calendar: calendar)
+        // The days the window can reach (it ends before a pause that is still on).
+        let start = CoachMaintenance.window(through: end, today: today, plan: plan, calendar: calendar).end
+            .adding(days: -27, calendar: calendar)
         let totals = CoachContext.totals(store: store, from: start, through: end)
         return CoachMaintenance.measured(totals: Array(totals.values), weights: signal.morningWeights, through: end, today: today,
                                          incomplete: store.incompleteDays(from: start, through: end), plan: plan,
@@ -278,7 +280,10 @@ struct CheckInEvaluation {
         // days before the check-in day: it is still being logged, like the adherence window).
         let windowKeys = input.adherenceDays(calendar: calendar)
         let weekKeys = input.weekDays(calendar: calendar)
-        let start = min(windowKeys.first ?? day, weekKeys.first ?? day, day.adding(days: -28, calendar: calendar))
+        let maintenanceEnd = CoachMaintenance.window(through: day.adding(days: -1, calendar: calendar), today: today, plan: plan,
+                                                     calendar: calendar).end
+        let start = min(windowKeys.first ?? day, weekKeys.first ?? day, day.adding(days: -28, calendar: calendar),
+                        maintenanceEnd.adding(days: -27, calendar: calendar))
         let totals = CoachContext.totals(store: store, from: start, through: day)
         let done = store.doneChecks(from: start, through: day)
         let incomplete = store.incompleteDays(from: start, through: day)
