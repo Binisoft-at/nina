@@ -193,7 +193,7 @@ struct MealAdjustSheet: View {
     }
 
     private var primaryAction: SheetAction {
-        SheetAction(primaryTitle, symbol: primarySymbol, isDisabled: isFinishDisabled, action: finish)
+        SheetAction(primaryTitle, symbol: primarySymbol, isDisabled: isFinishDisabled, isDefault: true, action: finish)
     }
 
     private var primarySymbol: String { session.isLogging ? "plus" : "checkmark" }

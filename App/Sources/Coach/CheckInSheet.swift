@@ -174,16 +174,16 @@ struct CheckInSheet: View {
     /// that misses the Apple Health weigh-ins (the check-in belongs on the iPhone).
     private func primaryAction(_ facts: CheckInSheetFacts) -> SheetAction? {
         if page < lastPage {
-            return SheetAction("Next: \(titles[nextPage(facts)])") { next(facts) }
+            return SheetAction("Next: \(titles[nextPage(facts)])", isDefault: true) { next(facts) }
         }
         if facts.result.hasProposal {
-            return SheetAction("Apply from Tomorrow", symbol: "checkmark") { apply(facts) }
+            return SheetAction("Apply from Tomorrow", symbol: "checkmark", isDefault: true) { apply(facts) }
         }
         if facts.needsPhoneForWeighIns { return nil }
         if let title = followUpTitle(facts) {
-            return SheetAction(title, symbol: "arrow.right") { followUp(facts) }
+            return SheetAction(title, symbol: "arrow.right", isDefault: true) { followUp(facts) }
         }
-        return SheetAction("Save Check-in", symbol: "checkmark") { commit(facts, decision: nil) }
+        return SheetAction("Save Check-in", symbol: "checkmark", isDefault: true) { commit(facts, decision: nil) }
     }
 
     /// Back on the steps in between; on the last step Keep as Is with a proposal, Save next to a
