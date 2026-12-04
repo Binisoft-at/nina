@@ -164,8 +164,9 @@ struct TodayHero: View {
 
     // MARK: Ring and numbers
 
-    /// The ring next to eaten and the goal; at the accessibility sizes the ring is centred with the
-    /// numbers under it. One VoiceOver element with the day's actions.
+    /// The ring next to eaten and the goal; in the iPad and Mac day column (about 270 pt wide) the
+    /// ring is centred with the numbers in a row under it, at the accessibility sizes with the
+    /// numbers stacked under it. One VoiceOver element with the day's actions.
     @ViewBuilder
     private var numbers: some View {
         Group {
@@ -175,11 +176,18 @@ struct TodayHero: View {
                         .frame(maxWidth: .infinity)
                     stats
                 }
+            } else if isWide {
+                VStack(spacing: NinaSpace.l) {
+                    ring
+                    statsRow
+                }
+                .frame(maxWidth: .infinity)
             } else {
+                // The numbers take all the width next to the ring (no spacer sharing it with them).
                 HStack(alignment: .center, spacing: NinaSpace.xl) {
                     ring
                     stats
-                    Spacer(minLength: 0)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }
@@ -279,20 +287,75 @@ struct TodayHero: View {
         }
     }
 
+    /// Eaten, the goal and what's planned in one row under the ring (the day column); when that
+    /// doesn't fit, eaten and the goal with the planned line under them, then all stacked.
+    private var statsRow: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 0) {
+                eatenStat
+                Spacer(minLength: NinaSpace.m)
+                goalStat
+                if progress.totals.plannedCount > 0 {
+                    Spacer(minLength: NinaSpace.m)
+                    plannedStat
+                }
+            }
+            VStack(alignment: .leading, spacing: NinaSpace.m) {
+                HStack(alignment: .top, spacing: 0) {
+                    eatenStat
+                    Spacer(minLength: NinaSpace.m)
+                    goalStat
+                }
+                plannedLine
+            }
+            stats
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// "◌ Planned" over its number, for the row under the ring.
+    private var plannedStat: some View {
+        VStack(alignment: .leading, spacing: NinaSpace.xs) {
+            HStack(spacing: NinaSpace.xs) {
+                Image(systemName: "circle.dashed")
+                    .foregroundStyle(NinaColor.accent)
+                Text("Planned")
+                    .foregroundStyle(.secondary)
+            }
+            .font(NinaFont.label)
+            .lineLimit(1)
+            MetricText(value: Fmt.energy(progress.totals.planned.energy, showUnit: false), unit: "kcal",
+                       font: NinaFont.metricM, numericValue: progress.totals.planned.energy, tint: Color.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+    }
+
+    /// "◌ 577 kcal planned" on one line next to its symbol; where that doesn't fit, "577 planned",
+    /// then wrapped.
     @ViewBuilder
     private var plannedLine: some View {
         if progress.totals.plannedCount > 0 {
-            Label {
-                Text("\(Fmt.energy(progress.totals.planned.energy)) planned")
-                    .font(NinaFont.note)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-            } icon: {
+            HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs + NinaSpace.xxs) {
                 Image(systemName: "circle.dashed")
                     .foregroundStyle(NinaColor.accent)
+                ViewThatFits(in: .horizontal) {
+                    plannedText(Fmt.energy(progress.totals.planned.energy))
+                        .lineLimit(1)
+                    plannedText(Fmt.energy(progress.totals.planned.energy, showUnit: false))
+                        .lineLimit(1)
+                    plannedText(Fmt.energy(progress.totals.planned.energy))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
-            .labelStyle(.titleAndIcon)
+            .font(NinaFont.note)
         }
+    }
+
+    private func plannedText(_ amount: String) -> some View {
+        Text("\(amount) planned")
+            .foregroundStyle(.secondary)
+            .monospacedDigit()
     }
 
     /// A label over its number in kcal.

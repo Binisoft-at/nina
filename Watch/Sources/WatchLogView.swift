@@ -69,8 +69,13 @@ struct WatchLogPage: View {
             NavigationLink {
                 WatchQuickCaloriesView { model.showToday() }
             } label: {
-                Label("Quick Calories", systemImage: "bolt.fill")
-                    .foregroundStyle(NinaColor.outside)
+                // White words like the other rows; only the bolt in orange (orange words read as a warning).
+                Label {
+                    Text("Quick Calories")
+                } icon: {
+                    Image(systemName: "bolt.fill")
+                        .foregroundStyle(NinaColor.outside)
+                }
             }
         }
     }

@@ -78,7 +78,7 @@ struct PortionView: View {
             }
         }
         #endif
-        .sheetActionBar(primary: SheetAction(addTitle, symbol: "plus", action: add))
+        .sheetActionBar(primary: SheetAction(addTitle, symbol: "plus", isDefault: true, action: add))
         .onAppear {
             amount = record.initialAmount(language: app.language)
             if !timeEdited { moveTimeToMeal() }
@@ -578,7 +578,7 @@ struct QuickCaloriesView: View {
     /// "Add · 350 kcal" once there is a number.
     private var addAction: SheetAction {
         let title = kilocalories.map { "Add · \(Fmt.energy($0))" } ?? "Add"
-        return SheetAction(title, symbol: "plus", isDisabled: kilocalories == nil, action: add)
+        return SheetAction(title, symbol: "plus", isDisabled: kilocalories == nil, isDefault: true, action: add)
     }
 
     private func add() {

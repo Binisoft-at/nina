@@ -23,15 +23,19 @@ struct SheetAction {
     let role: ButtonRole?
     let isDisabled: Bool
     let isWorking: Bool
+    /// Return presses it on iPhone and iPad with a hardware keyboard (the primary of the portion
+    /// sheet, the check-in and Adjust & Log). The Mac footer's primary always has Return.
+    let isDefault: Bool
     let action: () -> Void
 
     init(_ title: String, symbol: String? = nil, role: ButtonRole? = nil, isDisabled: Bool = false,
-         isWorking: Bool = false, action: @escaping () -> Void) {
+         isWorking: Bool = false, isDefault: Bool = false, action: @escaping () -> Void) {
         self.title = title
         self.symbol = symbol
         self.role = role
         self.isDisabled = isDisabled
         self.isWorking = isWorking
+        self.isDefault = isDefault
         self.action = action
     }
 }
@@ -86,16 +90,32 @@ struct SheetActionBar: View {
         .background(.bar)
     }
     #else
+    /// Side by side; where both don't fit on one line (the large text sizes), stacked full width
+    /// with the primary on top, so neither title is cut ("Keep a…" / "Apply…").
     private var phoneBar: some View {
         GlassEffectContainer(spacing: NinaSpace.m) {
-            HStack(spacing: NinaSpace.m) {
-                if let secondary {
-                    button(secondary, wide: primary == nil)
-                        .ninaSecondaryAction()
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: NinaSpace.m) {
+                    if let secondary {
+                        button(secondary, wide: primary == nil)
+                            .ninaSecondaryAction()
+                    }
+                    if let primary {
+                        button(primary, wide: true)
+                            .ninaPrimaryAction()
+                            .keyboardShortcut(primary.isDefault ? KeyboardShortcut.defaultAction : nil)
+                    }
                 }
-                if let primary {
-                    button(primary, wide: true)
-                        .ninaPrimaryAction()
+                VStack(spacing: NinaSpace.s) {
+                    if let primary {
+                        button(primary, wide: true)
+                            .ninaPrimaryAction()
+                            .keyboardShortcut(primary.isDefault ? KeyboardShortcut.defaultAction : nil)
+                    }
+                    if let secondary {
+                        button(secondary, wide: true)
+                            .ninaSecondaryAction()
+                    }
                 }
             }
         }

@@ -174,16 +174,16 @@ struct CheckInSheet: View {
     /// that misses the Apple Health weigh-ins (the check-in belongs on the iPhone).
     private func primaryAction(_ facts: CheckInSheetFacts) -> SheetAction? {
         if page < lastPage {
-            return SheetAction("Next: \(titles[nextPage(facts)])") { next(facts) }
+            return SheetAction("Next: \(titles[nextPage(facts)])", isDefault: true) { next(facts) }
         }
         if facts.result.hasProposal {
-            return SheetAction("Apply from Tomorrow", symbol: "checkmark") { apply(facts) }
+            return SheetAction("Apply from Tomorrow", symbol: "checkmark", isDefault: true) { apply(facts) }
         }
         if facts.needsPhoneForWeighIns { return nil }
         if let title = followUpTitle(facts) {
-            return SheetAction(title, symbol: "arrow.right") { followUp(facts) }
+            return SheetAction(title, symbol: "arrow.right", isDefault: true) { followUp(facts) }
         }
-        return SheetAction("Save Check-in", symbol: "checkmark") { commit(facts, decision: nil) }
+        return SheetAction("Save Check-in", symbol: "checkmark", isDefault: true) { commit(facts, decision: nil) }
     }
 
     /// Back on the steps in between; on the last step Keep as Is with a proposal, Save next to a
@@ -927,14 +927,31 @@ private struct CheckInNextWeek: View {
         CheckInCopySection(onCopy: onCopy)
     }
 
+    /// The verdict's pill and the week's status ("In range" · "On track"); the status only when it
+    /// says something else ("Off track" once is enough), under the pill where both don't fit.
+    @ViewBuilder
     private var verdictRow: some View {
-        HStack(alignment: .firstTextBaseline, spacing: NinaSpace.s) {
+        if result.status.title == result.verdict.title {
             CheckInSheetStyle.pill(result.verdict)
-            Spacer(minLength: NinaSpace.s)
-            Text(result.status.title)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(CheckInSheetStyle.tone(result.status).ink)
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: NinaSpace.s) {
+                    CheckInSheetStyle.pill(result.verdict)
+                    Spacer(minLength: NinaSpace.s)
+                    statusText
+                }
+                VStack(alignment: .leading, spacing: NinaSpace.xs) {
+                    CheckInSheetStyle.pill(result.verdict)
+                    statusText
+                }
+            }
         }
+    }
+
+    private var statusText: some View {
+        Text(result.status.title)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(CheckInSheetStyle.tone(result.status).ink)
     }
 
     /// The measurements due in the coming week.

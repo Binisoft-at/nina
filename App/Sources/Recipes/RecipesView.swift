@@ -198,11 +198,21 @@ private struct SavedMealCard: View {
                     openButton
                     if isMeal { logButton }
                 }
-            } else {
-                HStack(spacing: NinaSpace.m) {
-                    openButton
-                    if isMeal { logButton }
+            } else if isMeal {
+                // "+ Log" where there is room (iPad, Mac); on the iPhone the round ⊕ of the food
+                // rows, so the name and the foods keep the width.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: NinaSpace.m) {
+                        openButton
+                        logButton
+                    }
+                    HStack(spacing: NinaSpace.s) {
+                        openButton
+                        compactLogButton
+                    }
                 }
+            } else {
+                openButton
             }
         }
         .ninaCard()
@@ -241,6 +251,14 @@ private struct SavedMealCard: View {
         .ninaCardAction()
         .sensoryFeedback(NinaHaptic.success, trigger: logged)
         .accessibilityLabel("Log \(recipe.displayName)")
+    }
+
+    private var compactLogButton: some View {
+        RowAddButton("Log \(recipe.displayName)") {
+            onLog()
+            logged += 1
+        }
+        .sensoryFeedback(NinaHaptic.success, trigger: logged)
     }
 
     /// Up to four of a saved meal's foods, overlapping; a recipe (or an empty meal) shows its symbol.

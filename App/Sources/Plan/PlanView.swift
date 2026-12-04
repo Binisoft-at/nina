@@ -417,10 +417,11 @@ private struct PlanBoardDayRow: View {
     private var plannedText: some View {
         let amount = Fmt.energy(plannedEnergy, showUnit: false)
         let text = target > 0 ? "\(amount) of \(Fmt.energy(target))" : Fmt.energy(plannedEnergy)
+        // Two lines rather than "577 of 2,450 k…" at the large text sizes.
         return Text(text)
             .font(NinaFont.metricXS)
             .foregroundStyle(.secondary)
-            .lineLimit(1)
+            .lineLimit(2)
     }
 
     /// The planned foods' emoji in the order the day runs, each once, at most four.

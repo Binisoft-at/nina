@@ -11,7 +11,7 @@ import NinaCore
 //     }
 //     .onSubmit(save)                                       // Return saves
 //     InlineNumberField(label: "Height", value: $height, unit: "cm", step: 1, range: 100...230)
-//     AmountControl(text: $amount, unit: "g", label: "Amount of oats", step: 10) { delta in … }
+//     AmountControl(text: $amount, unit: "g", label: "oats", step: 10) { delta in … }  // "Amount of oats"
 
 /// Reads and steps typed numbers.
 enum NumberEntryText {
@@ -241,35 +241,43 @@ struct InlineNumberField: View {
 }
 
 /// − amount unit + for rows (Adjust & Log, the Portion page's quick fields): tap the amount to
-/// type. At the accessibility sizes put it under the name (the row decides).
+/// type. At the accessibility sizes put it under the name (the row decides). `label` is the
+/// food's name: the field reads "Amount of oats", the steps "Less oats" / "More oats";
+/// `canDecrease: false` disables − (the smallest amount).
 struct AmountControl: View {
     @Binding var text: String
     let unit: String
     let label: String
     let step: Double
+    let canDecrease: Bool
     let onStep: (Double) -> Void
 
     @FocusState private var focused: Bool
 
-    init(text: Binding<String>, unit: String, label: String, step: Double, onStep: @escaping (Double) -> Void) {
+    init(text: Binding<String>, unit: String, label: String, step: Double, canDecrease: Bool = true,
+         onStep: @escaping (Double) -> Void) {
         _text = text
         self.unit = unit
         self.label = label
         self.step = step
+        self.canDecrease = canDecrease
         self.onStep = onStep
     }
 
     var body: some View {
         HStack(spacing: NinaSpace.xxs) {
             NinaStepButton(.decrease, label: "Less \(label)") { onStep(-step) }
+                .disabled(!canDecrease)
             amount
             NinaStepButton(.increase, label: "More \(label)") { onStep(step) }
         }
     }
 
+    private var fieldLabel: String { "Amount of \(label)" }
+
     private var amount: some View {
         HStack(alignment: .firstTextBaseline, spacing: 3) {
-            TextField(label, text: $text, prompt: Text("0"))
+            TextField(fieldLabel, text: $text, prompt: Text("0"))
                 .labelsHidden()
                 .textFieldStyle(.plain)
                 .font(NinaFont.metricS)
@@ -280,7 +288,7 @@ struct AmountControl: View {
                 #if os(iOS)
                 .keyboardType(.decimalPad)
                 #endif
-                .accessibilityLabel(label)
+                .accessibilityLabel(fieldLabel)
             Text(unit)
                 .font(NinaFont.unit)
                 .foregroundStyle(.secondary)

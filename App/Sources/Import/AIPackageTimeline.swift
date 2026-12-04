@@ -162,20 +162,30 @@ struct AIPackageTile: View {
         } else {
             ZStack(alignment: .topLeading) {
                 NinaColor.inner
+                // The bottom stays free for the kind badge: the words end above it, not under it.
                 Text(note.isEmpty ? "Empty note" : note)
                     .font(NinaFont.note)
                     .foregroundStyle(note.isEmpty ? Color.secondary : Color.primary)
                     .lineLimit(6)
-                    .padding(NinaSpace.s)
+                    .padding([.horizontal, .top], NinaSpace.s)
+                    .padding(.bottom, NinaSpace.xxxl)
             }
         }
     }
 
     /// "Label", "Food", "Recipe", "Usual meal" with its symbol; only the symbol at the accessibility
-    /// sizes (the tile doesn't grow).
+    /// sizes and where the word doesn't fit the tile (no "Usual…").
     private var kindBadge: some View {
+        ViewThatFits(in: .horizontal) {
+            badge(showsTitle: !typeSize.isAccessibilitySize)
+            badge(showsTitle: false)
+        }
+    }
+
+    private func badge(showsTitle: Bool) -> some View {
         Label(AIPackageText.shortTitle(item.kind), systemImage: AIPackageText.symbol(item.kind))
-            .labelStyle(BadgeLabelStyle(showsTitle: !typeSize.isAccessibilitySize))
+            .labelStyle(BadgeLabelStyle(showsTitle: showsTitle))
+            .lineLimit(1)
             .font(NinaFont.label)
             .foregroundStyle(Color.white)
             .padding(.horizontal, 7)

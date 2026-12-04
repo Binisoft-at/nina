@@ -53,6 +53,8 @@ struct NinaButtonLabel: View {
     let symbol: String?
     let isWorking: Bool
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     init(_ title: String, symbol: String? = nil, isWorking: Bool = false) {
         self.title = title
         self.symbol = symbol
@@ -67,8 +69,10 @@ struct NinaButtonLabel: View {
             } else if let symbol {
                 Image(systemName: symbol)
             }
+            // Two centred lines at the accessibility sizes rather than a cut title.
             Text(title)
-                .lineLimit(1)
+                .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+                .multilineTextAlignment(.center)
         }
         .accessibilityElement(children: .combine)
     }
@@ -136,6 +140,8 @@ struct NinaStepButton: View {
     let action: () -> Void
 
     @State private var taps = 0
+    /// Disabled (`.disabled(true)` from the caller, e.g. at the smallest amount): the symbol greys out.
+    @Environment(\.isEnabled) private var isEnabled
 
     init(_ direction: Direction, label: String, action: @escaping () -> Void) {
         self.direction = direction
@@ -150,7 +156,7 @@ struct NinaStepButton: View {
         } label: {
             Image(systemName: direction == .increase ? "plus" : "minus")
                 .font(.body.weight(.semibold))
-                .foregroundStyle(NinaColor.accent)
+                .foregroundStyle(isEnabled ? NinaColor.accent : Color.secondary.opacity(0.6))
                 .frame(width: 32, height: 32)
                 .background(Color.secondary.opacity(0.14), in: .circle)
                 .frame(width: NinaSpace.hitTarget, height: NinaSpace.hitTarget)

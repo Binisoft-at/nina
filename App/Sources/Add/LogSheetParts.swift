@@ -121,8 +121,8 @@ struct QuickMatchRow: View {
         }
     }
 
-    /// The amount as a chip ("150 g", "≈ 1 serving" + "guessed"), or the typed words of a line
-    /// Nina didn't find.
+    /// The amount as a chip ("150 g", "≈ 1 serving" + "guessed") and the typed words it came from
+    /// ("from “150 g chicken”", one line), or the typed words of a line Nina didn't find.
     @ViewBuilder
     private var amountLine: some View {
         if let amount = match.amountText {
@@ -142,6 +142,13 @@ struct QuickMatchRow: View {
                         .font(NinaFont.note.weight(.semibold))
                         .foregroundStyle(NinaColor.outsideInk)
                 }
+                Text("from \u{201C}\(match.item.original)\u{201D}")
+                    .font(NinaFont.note)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    // The chip's own vertical padding, so the words sit level with it.
+                    .padding(.vertical, NinaSpace.xs)
             }
         } else {
             Text(match.item.original)

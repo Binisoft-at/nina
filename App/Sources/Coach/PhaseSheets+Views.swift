@@ -120,9 +120,15 @@ struct PhaseDatesSummary: View {
         .accessibilityHint(isOpen ? "Hides the date pickers" : "Shows the date pickers")
     }
 
+    /// Never squeezed: in a list row a `Label` let the dates take its width ("Da / te / s").
     private var label: some View {
-        Label("Dates", systemImage: "calendar")
-            .foregroundStyle(Color.primary)
+        HStack(alignment: .firstTextBaseline, spacing: NinaSpace.s) {
+            Image(systemName: "calendar")
+            Text("Dates")
+        }
+        .foregroundStyle(Color.primary)
+        .lineLimit(1)
+        .fixedSize()
     }
 
     private var dates: some View {

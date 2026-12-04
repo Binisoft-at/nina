@@ -163,7 +163,8 @@ struct BodyPagePhaseCard: View {
     private var summary: some View {
         VStack(alignment: .leading, spacing: NinaSpace.m) {
             NinaFlow(spacing: NinaSpace.s) {
-                StatusPill(tone: header.tone.ninaTone, text: header.status)
+                // A phase still ahead: the calendar, as in My Plan (not the hourglass of "still learning").
+                StatusPill(tone: header.tone.ninaTone, text: header.status, symbol: header.isActive ? nil : "calendar")
                 if let dates = header.dates {
                     Text(dates)
                         .font(NinaFont.rowDetail)
@@ -215,10 +216,13 @@ struct BodyPagePhaseCard: View {
 /// the goal flag over it and the first and last day under it.
 struct BodyPagePhaseBar: View {
     let timeline: BodyPageTimeline
+    @Environment(AppModel.self) private var app
 
     var body: some View {
         VStack(alignment: .leading, spacing: NinaSpace.xs) {
-            PhaseTimeline(phases: timeline.phases, today: timeline.today, showsList: false)
+            // A tap on a segment opens that phase.
+            PhaseTimeline(phases: timeline.phases, today: timeline.today, showsList: false,
+                          onTap: { (id: String) in app.present(.phase(id)) })
                 .background(alignment: .topLeading) {
                     GeometryReader { (proxy: GeometryProxy) in
                         reviewWindow(width: proxy.size.width, height: proxy.size.height)
@@ -228,6 +232,7 @@ struct BodyPagePhaseBar: View {
                     GeometryReader { (proxy: GeometryProxy) in
                         goalFlag(width: proxy.size.width)
                     }
+                    .allowsHitTesting(false)
                 }
             HStack {
                 Text(timeline.startText)
@@ -242,7 +247,8 @@ struct BodyPagePhaseBar: View {
     @ViewBuilder
     private func reviewWindow(width: CGFloat, height: CGFloat) -> some View {
         if let review = timeline.review {
-            Rectangle()
+            // Rounded like the bar's segments, not a hard-edged block behind them.
+            RoundedRectangle(cornerRadius: min(NinaRadius.tile, height / 2), style: .continuous)
                 .fill(NinaColor.body.opacity(0.18))
                 .frame(width: max(3, CGFloat(review.upperBound - review.lowerBound) * width), height: height)
                 .offset(x: CGFloat(review.lowerBound) * width)

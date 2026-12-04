@@ -65,7 +65,10 @@ private struct WatchCheckTiles: View {
 
     @Environment(WatchModel.self) private var model
 
-    private let columns = [GridItem(.flexible(), spacing: NinaSpace.s), GridItem(.flexible(), spacing: NinaSpace.s)]
+    /// Top-aligned: a tile whose title takes two lines ("Narrow / waist") doesn't push its
+    /// neighbour's circle down.
+    private let columns = [GridItem(.flexible(), spacing: NinaSpace.s, alignment: .top),
+                           GridItem(.flexible(), spacing: NinaSpace.s, alignment: .top)]
 
     var body: some View {
         LazyVGrid(columns: columns, spacing: NinaSpace.m) {
