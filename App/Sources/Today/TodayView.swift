@@ -209,6 +209,10 @@ struct DayView: View {
         #if os(iOS)
         .listStyle(.insetGrouped)
         .environment(\.editMode, $editMode)
+        .onChange(of: editMode.isEditing, initial: true) { _, editing in
+            reportSelecting(editing)
+        }
+        .onDisappear { reportSelecting(false) }
         #else
         .listStyle(.inset)
         .contentMargins(.horizontal, includesDay ? macSideMargin : nil, for: .scrollContent)
@@ -335,6 +339,13 @@ struct DayView: View {
         guard !chosen.isEmpty else { return }
         app.trash(chosen)
         selection = []
+    }
+
+    /// Selection mode's toolbar takes the bottom bar's place on iPhone, so the window shows the
+    /// toasts meanwhile (`AppChrome.accessoryShowsToasts`).
+    private func reportSelecting(_ editing: Bool) {
+        guard !app.isSandbox, app.todaySelecting != editing else { return }
+        app.todaySelecting = editing
     }
 
     /// ⌘C: the selected entries as readable lines; ⌘V on any day copies them there.

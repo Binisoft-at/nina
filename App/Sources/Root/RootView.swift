@@ -342,13 +342,16 @@ struct AppChrome: ViewModifier {
         return app.toasts
     }
 
-    /// The iPhone's bottom bar shows the toasts itself: the tab bar is on screen (no app sheet, no
-    /// tour) and it isn't the search tab (whose keyboard covers the bar). Never on iPad (the
-    /// sidebar), the Mac or the tour's practice page – the kit's toast shows there.
+    /// The iPhone's bottom bar shows the toasts itself: the bar is on screen, the tab bar shows (no
+    /// app sheet, no tour), it isn't the search tab (whose keyboard covers the bar) and Today isn't
+    /// selecting (its toolbar takes the bar's place). Never on iPad (the sidebar), the Mac or the
+    /// tour's practice page – the kit's toast shows there. Whenever this is false the window's
+    /// toast shows instead, so an Undo is always on screen.
     @MainActor
     static func accessoryShowsToasts(_ app: AppModel) -> Bool {
         #if os(iOS)
-        guard PlatformInfo.isPhone, !app.isSandbox else { return false }
+        guard PlatformInfo.isPhone, !app.isSandbox, app.accessoryOnScreen else { return false }
+        if app.tab == .today, app.todaySelecting { return false }
         return app.sheet == nil && app.tour == nil && app.tab != .search
         #else
         return false
