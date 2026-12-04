@@ -265,6 +265,18 @@ enum CheckInSheetText {
         sign(value) + Fmt.number(abs(value).rounded()) + " kcal"
     }
 
+    /// "+100", "−150", "±0": a signed whole number (kcal) without its unit, for stat rows.
+    static func signedWhole(_ value: Double) -> String {
+        sign(value) + Fmt.number(abs(value).rounded())
+    }
+
+    /// The unit after a signed kg number: "kg (+0.5 %)", or "kg" when the share rounds below
+    /// 0.05 % (as `weightChange`).
+    static func kgUnit(percent: Double?) -> String {
+        guard let share = DisplayNumber.signedPercent(percent) else { return "kg" }
+        return "kg (\(share))"
+    }
+
     /// "+0.4 kg", "−1.2 kg", "0.0 kg": the app's one sign style (`DisplayNumber.signed`).
     static func signedKg(_ value: Double, decimals: Int = 1) -> String {
         DisplayNumber.signed(value, decimals: decimals) + " kg"
