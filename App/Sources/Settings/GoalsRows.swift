@@ -6,7 +6,7 @@ import NinaCore
 /// weight. The value follows every keystroke, so a Save, Done or swipe before Return never loses
 /// what was typed; a number outside the range isn't taken (the value stays what it was until the
 /// field holds a valid one again). Where a value may be unset (`canBeEmpty`), an empty field
-/// means "not set". At accessibility text sizes the field goes under the title.
+/// means "not set". At large text sizes the field goes under the title.
 struct GoalsNumberRow: View {
     let title: String
     @Binding var value: Double?
@@ -21,41 +21,58 @@ struct GoalsNumberRow: View {
     var canBeEmpty = false
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// Room for "10000" or "172,5", growing with the text.
+    @ScaledMetric(relativeTo: .body) private var fieldWidth: CGFloat = 64
     @State private var text = ""
     /// The value when typing began: what an invalid entry leaves in place.
     @State private var valueBeforeTyping: Double? = nil
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        let layout: AnyLayout = rowLayout
-        layout {
-            Text(title)
-            controls
-        }
-        .onAppear(perform: showValue)
-        .onChange(of: value) { _, _ in
-            // While typing, the field owns its text (the value follows it); otherwise show the value.
-            if !isFocused { showValue() }
-        }
-        .onChange(of: text) { _, _ in takeTyped() }
-        .onChange(of: isFocused) { _, focused in
-            if focused {
-                valueBeforeTyping = value
-            } else {
-                showValue()
+        row
+            .onAppear(perform: showValue)
+            .onChange(of: value) { _, _ in
+                // While typing, the field owns its text (the value follows it); otherwise show the value.
+                if !isFocused { showValue() }
+            }
+            .onChange(of: text) { _, _ in takeTyped() }
+            .onChange(of: isFocused) { _, focused in
+                if focused {
+                    valueBeforeTyping = value
+                } else {
+                    showValue()
+                }
+            }
+    }
+
+    /// The title beside the field (it wraps; the field, unit and stepper keep their size), or
+    /// above it once the text is large.
+    @ViewBuilder
+    private var row: some View {
+        if typeSize >= .xxLarge {
+            VStack(alignment: .leading, spacing: 6) {
+                titleText
+                HStack {
+                    Spacer(minLength: 0)
+                    controls
+                }
+            }
+        } else {
+            HStack(spacing: 10) {
+                titleText
+                Spacer(minLength: 0)
+                controls
             }
         }
     }
 
-    private var rowLayout: AnyLayout {
-        typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-            : AnyLayout(HStackLayout(spacing: 10))
+    private var titleText: some View {
+        Text(title)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private var controls: some View {
         HStack(spacing: 8) {
-            Spacer(minLength: 0)
             field
             if !unit.isEmpty {
                 Text(unit)
@@ -64,6 +81,7 @@ struct GoalsNumberRow: View {
             Stepper(title, onIncrement: { stepBy(up: true) }, onDecrement: { stepBy(up: false) })
                 .labelsHidden()
         }
+        .fixedSize()
     }
 
     private var field: some View {
@@ -72,16 +90,11 @@ struct GoalsNumberRow: View {
             .multilineTextAlignment(.trailing)
             .monospacedDigit()
             .focused($isFocused)
-            .frame(maxWidth: fieldWidth)
+            .frame(width: fieldWidth)
             .accessibilityLabel(title)
             #if os(iOS)
             .keyboardType(decimals > 0 ? .decimalPad : .numberPad)
             #endif
-    }
-
-    /// Room for "10000" or "172,5"; the whole row under the title at accessibility sizes.
-    private var fieldWidth: CGFloat {
-        typeSize.isAccessibilitySize ? CGFloat.infinity : 96
     }
 
     /// The value as the keyboard types it ("72,5" with a decimal comma, "1990" without grouping).
