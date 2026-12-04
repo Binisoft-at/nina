@@ -16,7 +16,7 @@ click below and the occasional account step you ask for.
 - `Watch/Sources`: watch app. `Widgets/Sources`: iOS widgets and watch complications (one file).
 - `Packages/NinaCore`: platform-free logic with Swift Testing tests: nutrients, search, quick-add
   parser ("2 eggs and a toast"), goals, insights, CSV import formats, Open Food Facts parsing, the
-  tour. Put anything testable here. `Resources/foods.json` is the bundled catalog (1,079 foods).
+  tour. Put anything testable here. `Resources/foods.json` is the bundled catalog (1,081 foods).
 - Coach & body: the plan is JSON in `NinaProfile.coachPlan` (`CoachPlan.swift`, edits in
   `PlanEdits.swift`); tape and body fat are `BodyMeasurement`, day types, check ticks, check-ins
   and phase decisions are `DayMark` (read and written in `Shared/Store/NinaStore+Coach.swift`, each

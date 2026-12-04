@@ -178,6 +178,12 @@ private struct WatchQuickMatchRow: View {
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
+            // Nina guessed the amount (one portion): check it before adding.
+            if match.amountIsGuess {
+                Text("Amount guessed – check it")
+                    .font(.caption2)
+                    .foregroundStyle(Color.orange)
+            }
         }
     }
 

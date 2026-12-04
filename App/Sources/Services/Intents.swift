@@ -24,10 +24,17 @@ struct LogFoodIntent: AppIntent {
         let store = NinaIntentContext.store
         let settings = store.settings
         let all = await NinaIntentContext.quickMatches(text, store: store, language: settings.language)
-        let matches = all.filter(\.isResolved)
+        // A line whose amount is only Nina's guess ("300 g" of a dish counted in servings) isn't
+        // logged unseen: Siri says so, and the app's search asks for the amount.
+        let matches = all.filter { $0.isResolved && !$0.amountIsGuess }
+        let unsure = all.filter { $0.isResolved && $0.amountIsGuess }.map(\.item.query).filter { !$0.isEmpty }
         // What wasn't found is said, not dropped: the diary would be short without a word.
         let missing = all.filter { !$0.isResolved }.map(\.item.query).filter { !$0.isEmpty }
         guard !matches.isEmpty else {
+            if !unsure.isEmpty {
+                let quoted = unsure.map { "\u{201C}\($0)\u{201D}" }.joined(separator: ", ")
+                return .result(dialog: "I couldn't tell how much \(quoted) was. Open Nina to add it with the amount.")
+            }
             return .result(dialog: "I couldn't find \u{201C}\(text)\u{201D} in Nina. Open the app to create it.")
         }
         let day = settings.today()
@@ -46,6 +53,10 @@ struct LogFoodIntent: AppIntent {
         if !missing.isEmpty {
             let quoted = missing.map { "\u{201C}\($0)\u{201D}" }.joined(separator: ", ")
             answer += " Couldn't find \(quoted) – open Nina to add it."
+        }
+        if !unsure.isEmpty {
+            let quoted = unsure.map { "\u{201C}\($0)\u{201D}" }.joined(separator: ", ")
+            answer += " Couldn't tell how much \(quoted) was – open Nina to add it with the amount."
         }
         return .result(dialog: "\(answer)")
     }
