@@ -69,8 +69,6 @@ enum BodyHistoryText {
 struct BodyHistoryExportMenu: ViewModifier {
     @Environment(AppModel.self) private var app
     @State private var file: CSVFile?
-    /// The CSV for the share sheet, made again when the data changes.
-    @State private var csv = ""
 
     func body(content: Content) -> some View {
         content
@@ -82,7 +80,6 @@ struct BodyHistoryExportMenu: ViewModifier {
                     app.toasts.show(error.localizedDescription, symbol: "exclamationmark.triangle.fill")
                 }
             }
-            .task(id: app.dataVersion) { csv = app.store.bodyHistoryExport() }
     }
 
     private var menu: some View {
@@ -90,7 +87,7 @@ struct BodyHistoryExportMenu: ViewModifier {
             Button("Save as CSV File…", systemImage: "doc") {
                 file = CSVFile(text: app.store.bodyHistoryExport())
             }
-            ShareLink(item: BodyHistoryShareFile(text: csv), preview: SharePreview("Weight & Body (CSV)")) {
+            ShareLink(item: BodyHistoryShareFile(app: app), preview: SharePreview("Weight & Body (CSV)")) {
                 Label("Share as CSV…", systemImage: "square.and.arrow.up")
             }
             Button("Copy as CSV", systemImage: "doc.on.doc") {
@@ -115,15 +112,22 @@ struct BodyHistoryExportMenu: ViewModifier {
     }
 }
 
-/// The weight & body history as a CSV file for the share sheet.
+/// The weight & body history as a CSV file for the share sheet, made only when it is shared – not
+/// again after every save while All measurements is open (as `ImportShareFile`).
 struct BodyHistoryShareFile: Transferable {
-    let text: String
+    let app: AppModel
 
     static var transferRepresentation: some TransferRepresentation {
         DataRepresentation(exportedContentType: .commaSeparatedText) { (file: BodyHistoryShareFile) in
-            ImportExports.fileData(file.text)
+            let text = await file.text()
+            return ImportExports.fileData(text)
         }
         .suggestedFileName("Weight and Body.csv")
+    }
+
+    /// The export, made on the main actor (it reads the store).
+    func text() async -> String {
+        await MainActor.run { app.store.bodyHistoryExport() }
     }
 }
 

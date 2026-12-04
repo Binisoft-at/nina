@@ -54,6 +54,12 @@ enum ThaliaExchange {
         return ThaliaFeed.catalog(try? Data(contentsOf: ThaliaFeed.catalogURL(groupRoot: root)))
     }
 
+    /// A failure for the app log, without folder paths: the writer's reason (the day file and the
+    /// error's domain and code), or the error's domain and code (`LogText`).
+    static func logText(_ error: Error) -> String {
+        (error as? ThaliaExchangeWriter.SyncFailure)?.reason ?? LogText.error(error)
+    }
+
     /// Tells Thalia that files changed: the Darwin notification `at.binisoft.exchange.changed`.
     static func postChanged() {
         #if os(iOS) || os(macOS)
@@ -179,6 +185,10 @@ final class ThaliaDelivery {
         observers.append(center.addObserver(forName: .ninaDataChanged, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.passSoon() }
         })
+        // Saves that don't go through NinaStore: ⌘Z and shake to undo work on the main context.
+        observers.append(center.addObserver(forName: ModelContext.didSave, object: container.mainContext, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.passSoon() }
+        })
         observers.append(center.addObserver(forName: .NSCalendarDayChanged, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.passSoon() }
         })
@@ -290,7 +300,7 @@ final class ThaliaDelivery {
                 if try ThaliaExchangeWriter.removeExpired(appFolder: folder, today: today) { ThaliaExchange.postChanged() }
             } catch {
                 if (error as? ThaliaExchangeWriter.SyncFailure)?.changed == true { ThaliaExchange.postChanged() }
-                AppLog.warning("Thalia: old day files not deleted: \(error.localizedDescription)", category: "thalia")
+                AppLog.warning("Thalia: old day files not deleted: \(ThaliaExchange.logText(error))", category: "thalia")
             }
         }
     }
@@ -365,7 +375,8 @@ final class ThaliaDelivery {
         let weights = ((try? container.mainContext.fetch(descriptor)) ?? []).map { entry in
             ThaliaFeed.WeightRecord(id: entry.uuid.uuidString, day: entry.dayKey.rawValue, time: entry.time,
                                     kilograms: entry.kilograms, isDeleted: entry.deletedAt != nil,
-                                    isImported: HealthWeightSync.isImported(note: entry.note))
+                                    isImported: HealthWeightSync.isImported(note: entry.note),
+                                    utcOffset: WeighInZone.offset(in: entry.note))
         }
         let settings = NinaSettings(store.profile())
         let rule = ThaliaFeed.WeighInRule(cutoffMinutes: settings.plan.routine.morningCutoffMinutes,
@@ -397,7 +408,7 @@ final class ThaliaDelivery {
             failed = true
             // The other days were still written: Thalia hears about those.
             if (error as? ThaliaExchangeWriter.SyncFailure)?.changed == true { changed = true }
-            AppLog.warning("Thalia: day files not written: \(error.localizedDescription)", category: "thalia")
+            AppLog.warning("Thalia: day files not written: \(ThaliaExchange.logText(error))", category: "thalia")
         }
         if deliver {
             do {
@@ -406,7 +417,7 @@ final class ThaliaDelivery {
                 if try ThaliaExchangeWriter.syncSource(info, appFolder: folder, today: today, timeZone: timeZone) { changed = true }
             } catch {
                 failed = true
-                AppLog.warning("Thalia: source.json not written: \(error.localizedDescription)", category: "thalia")
+                AppLog.warning("Thalia: source.json not written: \(ThaliaExchange.logText(error))", category: "thalia")
             }
         }
         guard changed else { return failed ? .failed : .unchanged }

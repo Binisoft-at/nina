@@ -61,7 +61,7 @@ struct TodayWidget: Widget {
                 .containerBackground(.fill.tertiary, for: .widget)
         }
         .configurationDisplayName("Today")
-        .description("Calories left with today's day type, protein, carbs, fat and water.")
+        .description("Calories left with today's day type, your priorities (protein, carbs, fat unless you chose others) and water.")
         .supportedFamilies(families)
     }
 
@@ -130,8 +130,11 @@ struct TodayWidgetView: View {
                 Text(leftLine)
                     .font(.headline)
                     .widgetAccentable()
-                Text("P \(Fmt.number(snapshot.protein))/\(Fmt.number(snapshot.proteinGoal)) · C \(Fmt.number(snapshot.carbs)) · F \(Fmt.number(snapshot.fat))")
+                // The priorities from Goals & Plan: "P 82/140 · C 130 · F 41", "Fiber 15/30 · P 82 …".
+                Text(snapshot.focusLine { Fmt.number($0) })
                     .font(.caption)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
                 if let next = snapshot.nextPlanned {
                     Text(next).font(.caption2).foregroundStyle(.secondary)
                 }
@@ -172,14 +175,14 @@ struct TodayWidgetView: View {
     }
 
     #if os(iOS)
-    /// Home Screen, medium: ring, macros, water and two buttons.
+    /// Home Screen, medium: ring, the first three priorities, water and two buttons.
     private var medium: some View {
         HStack(spacing: 16) {
             ring
             VStack(alignment: .leading, spacing: 7) {
-                bar(.protein, snapshot.protein, snapshot.proteinGoal)
-                bar(.carbs, snapshot.carbs, snapshot.carbsGoal)
-                bar(.fat, snapshot.fat, snapshot.fatGoal)
+                ForEach(snapshot.focusValues(), id: \.nutrient) { (item: TodaySnapshot.FocusValue) in
+                    bar(item)
+                }
                 HStack {
                     Label(Fmt.volume(snapshot.water), systemImage: "drop.fill")
                         .font(.caption)
@@ -220,16 +223,19 @@ struct TodayWidgetView: View {
         .frame(maxWidth: 110, maxHeight: 110)
     }
 
-    private func bar(_ nutrient: Nutrient, _ value: Double, _ goal: Double) -> some View {
+    /// "Fiber  15/30 g" over its bar (a limit like sugar fills up to its maximum).
+    private func bar(_ item: TodaySnapshot.FocusValue) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
-                Text(nutrient.shortTitle).font(.caption2.weight(.medium))
+                Text(item.nutrient.shortTitle).font(.caption2.weight(.medium))
                 Spacer()
-                Text("\(Fmt.number(value))/\(Fmt.number(goal)) g").font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                Text("\(Fmt.number(item.value))/\(Fmt.number(item.goal)) \(item.nutrient.measure.symbol)")
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(.secondary)
             }
-            Gauge(value: min(goal > 0 ? value / goal : 0, 1)) { EmptyView() }
+            Gauge(value: min(item.fraction, 1)) { EmptyView() }
                 .gaugeStyle(.accessoryLinearCapacity)
-                .tint(NutrientStyle.color(nutrient))
+                .tint(NutrientStyle.color(item.nutrient))
         }
     }
 }

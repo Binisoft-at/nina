@@ -24,7 +24,7 @@ public enum ImportBundle {
     /// "csv", "Copy code", a label) are skipped, a blank line followed by another header starts a
     /// new part, and settings rows without a `setting,value` line count as settings.
     public static func split(_ text: String) -> Split {
-        let text = text.hasPrefix("\u{FEFF}") ? String(text.dropFirst()) : text
+        let text = lineEnds(text.hasPrefix("\u{FEFF}") ? String(text.dropFirst()) : text)
         var result = Split(parts: [], unrecognised: [])
         var number = 0
         for block in fencedBlocks(text) ?? headerBlocks(text) {
@@ -40,6 +40,14 @@ public enum ImportBundle {
             result.parts += found
         }
         return result
+    }
+
+    /// Windows (CR LF) and old Mac (CR) line ends as "\n". A file an AI wrote with Python's csv
+    /// module ends its lines with CR LF; split as it is, every row would look like it follows an
+    /// empty line, and a meals & recipes row whose kind is "recipe" would start a part of its own.
+    static func lineEnds(_ text: String) -> String {
+        guard text.utf8.contains(13) else { return text } // "\r" (a Character match would miss "\r\n")
+        return text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
     }
 
     /// What to read when no part is recognised: the code blocks' contents, else the whole text.
@@ -67,6 +75,10 @@ public enum ImportBundle {
                 chunks.append(chunkStart..<index)
                 chunkStart = next
                 index = next
+            } else if let kind = strongHeader(trimmed[index]), kind != ImportKind.detectHeader(trimmed[chunkStart]) {
+                // Another format's header right after the last row (no empty line between them).
+                chunks.append(chunkStart..<index)
+                chunkStart = index
             }
             afterBlank = false
             index += 1
@@ -78,6 +90,44 @@ public enum ImportBundle {
             return Part(kind: kind, text: text + "\n")
         }
     }
+
+    /// A line that is surely a header: `setting,value`, or a header line with at least four of its
+    /// format's columns, most of its cells columns and no number in it. It starts a new part even
+    /// without an empty line before it; a row of data never does – not one that only shares a word
+    /// or two with a header ("Recipe" as a food's name), nor a meal's row whose words happen to be
+    /// column names ("Item,meal,,,Date,1,g,30" – food, meal, date, grams – has numbers).
+    static func strongHeader(_ line: String) -> ImportKind? {
+        // Cheap first: a header starts with one of these (a data row almost never does).
+        let first = line.split(whereSeparator: { $0 == "," || $0 == ";" || $0 == "\t" }).first
+            .map { String($0).trimmingCharacters(in: CharacterSet(charactersIn: "\" ")) } ?? ""
+        guard headerStarts.contains(ImportColumns.canonical(first)) || SettingsCSV.isHeader([first]) else { return nil }
+        let raw = CSV.parse(line).first ?? []
+        let cells = raw.map(ImportColumns.canonical)
+        if cells.count == 2, SettingsCSV.isHeader(raw), cells[1] == "value" { return .settings }
+        // Every row of data has a number (kcal, grams, an amount, a weight); a header has none.
+        guard !raw.contains(where: isNumber) else { return nil }
+        guard let kind = ImportKind.detectHeader(line), kind != .settings else { return nil }
+        let columns: [String]
+        switch kind {
+        case .settings: columns = []
+        case .foods: columns = FoodCSV.header
+        case .recipes: columns = RecipeCSV.header
+        case .diary: columns = DiaryCSV.header
+        case .measurements: columns = BodyHistoryCSV.header
+        }
+        let named = Set(cells.filter { !$0.isEmpty })
+        let known = named.intersection(columns.map(ImportColumns.canonical))
+        return known.count >= 4 && known.count * 2 >= named.count ? kind : nil
+    }
+
+    /// "30", "4.5", "1,5", "-2": a cell with a number.
+    static func isNumber(_ cell: String) -> Bool {
+        let text = cell.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
+        return !text.isEmpty && Double(text) != nil
+    }
+
+    /// The first column of Nina's formats (and the names other files use for it).
+    static let headerStarts: Set<String> = ["id", "name", "food", "recipe", "date"]
 
     /// The first line (of the next `look` non-empty ones from `from`) that starts a part: a header,
     /// or – with `settingsWithoutHeader` – settings rows without one.

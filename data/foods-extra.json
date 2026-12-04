@@ -103,6 +103,18 @@
       "note": "Typical label values of Austrian Leberkäse (pork and beef, without liver)"
     },
     {
+      "id": "nina:leberkaessemmel", "en": "Leberkäse roll", "de": "Leberkässemmel",
+      "aliases": ["Leberkässemmerl", "Leberkäsesemmel", "Leberkäsbrötchen", "Fleischkäsebrötchen", "Leberkässemmel mit Senf"],
+      "cat": "fastFood", "unit": "g", "src": "recipe",
+      "recipe": {"ingredients": [
+        {"ndb": "18353", "g": 57, "item": "Kaisersemmel"},
+        {"ndb": "07008", "g": 100, "item": "Leberkäse (USDA bologna, beef and pork, as the closest match)"},
+        {"ndb": "02046", "g": 10, "item": "mustard"}
+      ], "yield": 1.0},
+      "portions": "piece/Stück=167",
+      "note": "A Kaisersemmel with a 100 g slice of Leberkäse and mustard; USDA bologna (beef and pork) stands in for Leberkäse"
+    },
+    {
       "id": "nina:extrawurst", "en": "Extrawurst", "de": "Extrawurst",
       "aliases": ["Lyoner", "Fleischwurst", "Gelbwurst", "Pariser Wurst"],
       "cat": "sausages", "unit": "g", "src": "label",

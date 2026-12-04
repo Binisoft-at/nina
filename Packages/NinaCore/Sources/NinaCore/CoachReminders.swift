@@ -364,7 +364,10 @@ public enum CoachReminders {
         guard input.kinds.contains(.phase), let crossed = input.checkpoint, crossed <= input.today,
               let phase = plan.activePhase(on: input.today), input.reviews.checkpointIsOpen(phase.id, crossing: crossed),
               let weight = WeightSignal.checkpoint(of: phase) else { return nil }
-        let date = input.reviewPlannedAt[phase.id] ?? nextAllowed(after: input.now, calendar: calendar)
+        // A time planned before this crossing was for another phase with the same id (deleted and
+        // added again): this crossing gets its own.
+        let planned = input.reviewPlannedAt[phase.id].flatMap { DayKey(date: $0, calendar: calendar) >= crossed ? $0 : nil }
+        let date = planned ?? nextAllowed(after: input.now, calendar: calendar)
         let day = DayKey(date: date, calendar: calendar)
         let category = Category(id: idPrefix + "review", actions: [
             Action(id: openPrefix + "nina://review/\(phase.id)", title: "Review", style: .foreground),

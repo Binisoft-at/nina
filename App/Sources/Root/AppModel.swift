@@ -36,6 +36,9 @@ final class AppModel {
     /// iPhone/iPad: the Progress tab's page (Body first once a plan is set up).
     var progressPage: ProgressPage = .body
     var sidebar: SidebarItem? = .today
+    /// Bumped by Search Everything (⇧⌘F): the search field takes the keyboard focus again, also
+    /// when Search is already showing.
+    var searchFocusRequest = 0
     var selectedDay: DayKey
     var sheet: AppSheet?
     var tour: TourRequest?
@@ -73,8 +76,11 @@ final class AppModel {
     @ObservationIgnored private var nextDayStart: Date?
     /// This launch planned the routines' meals (after its first iCloud import, or a while without).
     @ObservationIgnored private var launchPlansDone = false
-    /// This launch may sweep the trash (after its first successful iCloud import, or a while without).
+    /// This launch may sweep the trash: after its first successful iCloud import, at once where
+    /// nothing syncs (`TrashSweepTiming`) – never only because a while passed.
     @ObservationIgnored private var launchPurgeDone = false
+    /// This launch's first iCloud import is in (or a while passed without one): the weekly backup may run.
+    @ObservationIgnored private var launchSettled = false
     @ObservationIgnored private var coachQuestionPending = false
 
     init(container: ModelContainer, mode: StorageMode, launch: LaunchOptions = .current, isSandbox: Bool = false) {
@@ -226,7 +232,7 @@ final class AppModel {
         let newDay = rollDay()
         if !newDay, launchPlansDone { store.materializePlans(today: today) }
         thalia.becameActive()
-        if launchPurgeDone { ImportAutoBackup.shared.runIfDue(app: self) } // weekly backup, in the background
+        if launchSettled { ImportAutoBackup.shared.runIfDue(app: self) } // weekly backup, in the background
         let health = self.health
         Task { @MainActor [weak self] in
             let weights = health.weightSamples
@@ -346,9 +352,11 @@ final class AppModel {
     // MARK: After the launch's first sync
 
     /// Planning the routines' meals and sweeping the trash wait for this launch's first iCloud
-    /// import (or a while without one): a device that was off for a while would otherwise plan
-    /// meals again that another device planned or deleted, or delete for good a record another
-    /// device restored.
+    /// import: a device that was off for a while would otherwise plan meals again that another
+    /// device planned or deleted, or delete for good a record another device restored. Plans (and
+    /// the weekly backup) go ahead after a while without an import; the trash sweep only after a
+    /// successful one – or at once where nothing syncs: a store on this device only, or no iCloud
+    /// account (`TrashSweepTiming`).
     private func startLaunchWork() {
         guard mode.isSynced else {
             runLaunchPlans()
@@ -371,6 +379,14 @@ final class AppModel {
         }
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(60))
+            self?.settleLaunch()
+        }
+        // Signed out of iCloud (or restricted): nothing syncs, so nothing can come back from
+        // another device – the trash may be emptied as on a device without iCloud.
+        let sync = self.sync
+        Task { @MainActor [weak self] in
+            await sync.refreshAccount()
+            guard TrashSweepTiming.mayPurge(synced: true, account: sync.state.account, importSucceeded: false) else { return }
             self?.runLaunchPurge()
         }
     }
@@ -388,7 +404,14 @@ final class AppModel {
         guard !launchPurgeDone else { return }
         launchPurgeDone = true
         sweepTrashIfDue()
-        ImportAutoBackup.shared.runIfDue(app: self) // after the launch's first sync: the weekly backup, if due
+        settleLaunch()
+    }
+
+    /// After the launch's first sync (or a while without one): the weekly backup, if due.
+    private func settleLaunch() {
+        guard !launchSettled else { return }
+        launchSettled = true
+        ImportAutoBackup.shared.runIfDue(app: self)
     }
 
     /// Empties the trash of what is past its time, at most once a day.
@@ -409,18 +432,24 @@ final class AppModel {
             logRecipe(recipe, amount: amount, day: day, meal: meal, time: time, status: status)
             return nil
         }
-        if record.recordID != nil, record.ref.kind != .recipe { store.rememberAmount(amount.total, for: record) }
+        // An own food remembers the amount as its usual one; Undo puts the old one back too.
+        let usual = store.remember(usualAmount: amount.total, for: record)
         let entry = store.log(record, amount: amount, day: day, meal: meal, time: time, status: status, source: source, language: language)
         let verb = status == .planned ? "Planned" : "Added"
-        let undo = undoAdding([entry])
+        let undoLog = undoAdding([entry])
         toasts.show("\(verb) \(entry.displayName) \(destination(day, meal, status)) · \(Fmt.energy(entry.energy))",
-                    symbol: "checkmark.circle.fill", undo: undo)
+                    symbol: "checkmark.circle.fill") { [weak self] in
+            undoLog()
+            if let usual { self?.store.undo(usual) }
+        }
         return entry
     }
 
     /// A saved meal (all its foods) or a recipe portion; `time` nil: the meal's usual time (now on today).
     func logRecipe(_ recipe: Recipe, amount: AmountText? = nil, day: DayKey, meal: String, time: Date? = nil,
                    status: EntryStatus = .eaten) {
+        // Planned there already (a routine): eaten as planned, not logged twice (AppModel+MealAdjust).
+        if status == .eaten, confirmPlannedMeal(recipe, day: day, meal: meal) { return }
         let entries = store.logRecipe(recipe, amount: amount, day: day, meal: meal, time: time, status: status,
                                       source: "recipe", language: language)
         let energy = entries.map(\.energy).reduce(0, +)
@@ -432,7 +461,7 @@ final class AppModel {
 
     /// Where something was logged, for its toast: "to Breakfast", "to yesterday's Lunch",
     /// "for tomorrow's Dinner", "to Lunch on Mon, 17 Nov".
-    private func destination(_ day: DayKey, _ meal: String, _ status: EntryStatus = .eaten) -> String {
+    func destination(_ day: DayKey, _ meal: String, _ status: EntryStatus = .eaten) -> String {
         let name = settings.meal(meal).name
         let word = status == .planned ? "for" : "to"
         switch today.days(to: day) {
@@ -448,27 +477,25 @@ final class AppModel {
         abs(today.days(to: day)) <= 1 ? Fmt.dayTitle(day, today: today).lowercased() : Fmt.dayTitle(day, today: today)
     }
 
-    /// Logs every resolved line of a quick-add preview.
-    func logMatches(_ matches: [QuickMatch], day: DayKey, meal: String, status: EntryStatus = .eaten) {
-        var created: [LogEntry] = []
-        let group = matches.count > 1 ? UUID().uuidString : ""
-        for match in matches {
-            if match.item.isEnergyOnly {
-                let name = match.item.query.isEmpty ? "Quick entry" : match.item.query
-                created.append(store.logQuick(name: name, nutrients: match.nutrients, day: day, meal: meal))
-            } else if let food = match.food, let amount = match.amountText {
-                created.append(store.log(food, amount: amount, day: day, meal: meal, status: status, source: "quick",
-                                         language: language, groupID: group, saveNow: false))
-            }
+    /// Logs every resolved line of a quick-add preview (NinaStore+Diary: a saved meal still planned
+    /// there is eaten as planned) with one toast and one Undo for all of it. `missing`: the lines
+    /// that found nothing, named in the toast. Returns what was logged.
+    @discardableResult
+    func logMatches(_ matches: [QuickMatch], day: DayKey, meal: String, status: EntryStatus = .eaten,
+                    source: String = "quick", missing: [String] = []) -> QuickLogResult {
+        let logged = store.logQuickMatches(matches, day: day, meal: meal, status: status, source: source, language: language)
+        guard !logged.isEmpty else { return logged }
+        let message = QuickAddOutcome.message(names: logged.names, plansEaten: logged.plans.count,
+                                              verb: status == .planned ? "Planned" : "Added",
+                                              destination: destination(day, meal, status), energy: Fmt.energy(logged.energy),
+                                              missing: missing)
+        let undoLog = undoAdding(logged.created)
+        let plans = logged.plans
+        toasts.show(message, symbol: "checkmark.circle.fill") { [weak self] in
+            for plan in plans.reversed() { self?.store.undo(plan) }
+            undoLog()
         }
-        store.save()
-        guard !created.isEmpty else { return }
-        let energy = created.map(\.energy).reduce(0, +)
-        let label = created.count == 1 ? created[0].displayName : "\(created.count) foods"
-        let verb = status == .planned ? "Planned" : "Added"
-        let undo = undoAdding(created)
-        toasts.show("\(verb) \(label) \(destination(day, meal, status)) · \(Fmt.energy(energy))",
-                    symbol: "checkmark.circle.fill", undo: undo)
+        return logged
     }
 
     func logQuick(name: String, nutrients: NutrientValues, day: DayKey, meal: String) {
@@ -480,7 +507,7 @@ final class AppModel {
 
     func logAgain(_ entries: [LogEntry]) {
         guard !entries.isEmpty else { return }
-        let meal = entries.count == 1 ? settings.suggestedMeal().id : nil
+        let meal = entries.count == 1 ? store.suggestedMeal().id : nil
         let copies = store.copy(entries, to: today, meal: meal)
         let energy = copies.map(\.energy).reduce(0, +)
         toasts.show("Logged again · \(Fmt.energy(energy))", symbol: "arrow.clockwise.circle.fill",
@@ -489,19 +516,26 @@ final class AppModel {
 
     func trash(_ entries: [LogEntry]) {
         guard !entries.isEmpty else { return }
-        let trashed = store.trash(entries)
-        let label = trashed.count == 1 ? "Deleted \u{201C}\(trashed[0].displayName)\u{201D}" : "Deleted \(trashed.count) entries"
+        let label = entries.count == 1 ? "Deleted \u{201C}\(entries[0].displayName)\u{201D}" : "Deleted \(entries.count) entries"
+        // Undo puts them back exactly (a routine's planned entry stays untouched).
+        let change = store.trashEntries(entries)
         toasts.show(label, symbol: "trash.fill") { [weak self] in
-            self?.store.restore(trashed)
+            self?.store.undo(change)
         }
     }
 
     func move(_ entries: [LogEntry], to meal: String) {
-        let previous = entries.map { ($0, $0.meal) }
+        // Undo puts the meal and a planned entry's change date back (a routine's plan stays untouched).
+        let previous = entries.map { ($0, $0.meal, $0.modifiedAt) }
         store.move(entries, to: meal)
         toasts.show("Moved to \(settings.meal(meal).name)", symbol: "arrow.left.arrow.right") { [weak self] in
             guard let self else { return }
-            for (entry, meal) in previous { entry.meal = meal }
+            let now = Date()
+            for (entry, meal, modified) in previous {
+                entry.meal = meal
+                entry.modifiedAt = HealthMapping.changeDateAfterUndo(previous: modified, isEaten: entry.isEaten,
+                                                                     isTrashed: entry.deletedAt != nil, now: now)
+            }
             self.store.save()
         }
     }
@@ -538,29 +572,34 @@ final class AppModel {
         toasts.show("Planned \(what) like last week", symbol: "calendar.badge.plus", undo: undoAdding(created))
     }
 
-    func confirm(_ entries: [LogEntry]) {
+    /// Planned entries eaten, with Undo. `name`: a saved meal eaten as planned ("Usual breakfast
+    /// eaten as planned · 512 kcal").
+    func confirm(_ entries: [LogEntry], name: String? = nil) {
         let planned = entries.filter { !$0.isEaten }
         guard !planned.isEmpty else { return }
-        let times = planned.map { ($0, $0.time, $0.status) }
-        store.confirm(planned)
         let energy = planned.map(\.energy).reduce(0, +)
-        toasts.show("Eaten · \(Fmt.energy(energy))", symbol: "checkmark.circle.fill") { [weak self] in
-            guard let self else { return }
-            for (entry, time, status) in times {
-                entry.time = time
-                entry.status = status
-            }
-            self.store.save()
+        // Undo puts status, time and change date back: a routine's planned entry stays untouched.
+        let change = store.eat(planned)
+        let message = name.map { "\($0) eaten as planned · \(Fmt.energy(energy))" } ?? "Eaten · \(Fmt.energy(energy))"
+        toasts.show(message, symbol: "checkmark.circle.fill") { [weak self] in
+            self?.store.undo(change)
         }
     }
 
+    /// "Mark as Planned" (or another status), with Undo.
     func setStatus(_ entries: [LogEntry], _ status: EntryStatus) {
-        store.setStatus(entries, status)
+        let changing = entries.filter { $0.entryStatus != status }
+        guard !changing.isEmpty else { return }
+        let change = store.mark(changing, status)
+        let what = changing.count == 1 ? changing[0].displayName : "\(changing.count) entries"
+        toasts.show("Marked \(what) as \(status.rawValue)", symbol: status == .planned ? "circle.dashed" : "checkmark.circle") { [weak self] in
+            self?.store.undo(change)
+        }
     }
 
     /// The Undo of entries just added: they go for good, and what the Apple Health pass wrote of
     /// them meanwhile leaves Health at once (the ids are taken now, while the entries exist).
-    private func undoAdding(_ entries: [LogEntry]) -> () -> Void {
+    func undoAdding(_ entries: [LogEntry]) -> () -> Void {
         let ids = entries.map(\.uuid.uuidString)
         let health = self.health
         return { [weak self] in
@@ -572,6 +611,11 @@ final class AppModel {
     // MARK: Water and weight
 
     func addWater(_ milliliters: Double, day: DayKey? = nil) {
+        // 1–5,000 ml (`WaterAmount`): a typo or a broken link never subtracts water or adds nonsense.
+        guard WaterAmount.isValid(milliliters) else {
+            toasts.show("Add \(WaterAmount.rangeText) of water at a time", symbol: "questionmark.circle")
+            return
+        }
         let log = store.addWater(milliliters, day: day ?? selectedDay, time: (day ?? selectedDay) == today ? Date() : (day ?? selectedDay).date(minutes: 12 * 60))
         let waterID = log.uuid.uuidString
         let health = self.health
@@ -1048,8 +1092,16 @@ final class AppModel {
             case "today":
                 show(day: query("day").flatMap { DayKey($0) } ?? today)
             case "water":
-                let amount = parts?.queryItems?.first { $0.name == "ml" }?.value.flatMap(Double.init) ?? settings.waterGlass
                 show(day: today)
+                // No ml: the glass size. One that isn't an amount of water adds nothing and says so.
+                guard let text = query("ml") else {
+                    addWater(settings.waterGlass, day: today)
+                    return
+                }
+                guard let amount = WaterAmount.parse(text) else {
+                    toasts.show("\u{201C}\(text)\u{201D} isn't an amount of water – \(WaterAmount.rangeText) works", symbol: "questionmark.circle")
+                    return
+                }
                 addWater(amount, day: today)
             case "quick":
                 present(.quickCalories(day: today, meal: nil))
@@ -1101,11 +1153,14 @@ final class AppModel {
             }
             return
         }
-        AppLog.info("Opened \(url.lastPathComponent)", category: "import")
+        // Not its name: a file's name can name the person (the log is copied for support).
+        AppLog.info("Opened a file", category: "import")
         pendingImport = url
         // Import & Export is open already: the file goes into that sheet (ImportView picks it up),
         // instead of the sheet closing and opening again and losing its state.
         if case .importData? = sheet { return }
+        // The AI package is open: its answer goes there (AIPackageView picks it up).
+        if case .aiPackage? = sheet { return }
         present(.importData(nil))
     }
 
@@ -1152,6 +1207,8 @@ final class AppModel {
             sidebar = .recipes
             tab = .foods
             foodsPage = .recipes
+        case "mealadjust":
+            sheet = demoMealAdjustSheet // AppModel+MealAdjust.swift
         case "body":
             showProgress(.body)
         case "measure":
@@ -1180,6 +1237,8 @@ final class AppModel {
             sheet = .importData(.foods)
         case "importbody":
             sheet = .importData(.measurements)
+        case "aipackage":
+            sheet = .aiPackage
         case "settings":
             sheet = .settings
         case "nutrition":

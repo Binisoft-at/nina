@@ -411,7 +411,8 @@ extension NinaStore {
             return (phaseID: mark.key, event: event, day: mark.dayKey,
                     ceilings: PhaseReviews.ceilings(fromMeta: mark.metaText[PhaseReviews.ceilingsKey]))
         }
-        return PhaseReviews(decisions: decisions)
+        // A decision from before its phase started belongs to an older phase with that id.
+        return PhaseReviews(decisions: decisions, plan: CoachPlan(encoded: profile()?.coachPlan ?? ""))
     }
 
     /// Days from `start` through `end` marked "Log Is Incomplete" on Today: left out of logged
@@ -426,9 +427,15 @@ extension NinaStore {
         measurements(kind: .tape).compactMap(\.tapeRecord)
     }
 
-    /// Days with a body-fat assessment, oldest first.
-    func assessmentDays() -> [DayKey] {
-        Array(Set(measurements(kind: .assessment).map(\.dayKey))).sorted()
+    /// Days with a body-fat assessment, oldest first. With `method` a smart scale or Automatic,
+    /// the days body fat was typed with a weigh-in count too (`BodySchedule.assessmentDays`).
+    func assessmentDays(method: BodyMethod?) -> [DayKey] {
+        let records = measurements(kind: .assessment).map(\.dayKey)
+        guard BodySchedule.countsWeighInBodyFat(method: method) else { return Array(Set(records)).sorted() }
+        let none = 0.0
+        let descriptor = FetchDescriptor<WeightEntry>(predicate: #Predicate<WeightEntry> { $0.deletedAt == nil && $0.bodyFat > none })
+        let weighIns = ((try? context.fetch(descriptor)) ?? []).map(\.dayKey)
+        return BodySchedule.assessmentDays(records: records, weighInBodyFat: weighIns, method: method)
     }
 
     /// Every body-fat value: assessments, and the body fat typed with weigh-ins.
@@ -448,8 +455,9 @@ extension NinaStore {
     /// plan's morning cutoff.
     func weightSignal(adding health: [WeightSignal.Reading] = [], settings: NinaSettings? = nil) -> WeightSignal {
         let resolved = settings ?? self.settings
-        return WeightSignal(weightReadings(adding: health), cutoffMinutes: resolved.plan.routine.morningCutoffMinutes,
-                            dayStartHour: resolved.dayStartHour, calendar: calendar)
+        // Built once per set of readings: a refresh asks for it from several places.
+        return WeightSignal.memoized(weightReadings(adding: health), cutoffMinutes: resolved.plan.routine.morningCutoffMinutes,
+                                     dayStartHour: resolved.dayStartHour, calendar: calendar)
     }
 
     /// The measuring schedule of the plan: tape and assessment days, and the review checkpoint
@@ -462,7 +470,7 @@ extension NinaStore {
     /// The same with the checkpoint crossing already worked out.
     func bodySchedule(plan: CoachPlan, checkpoint: DayKey?) -> BodySchedule {
         BodySchedule(plan: plan, start: BodySchedule.measuringStart(of: plan, calendar: calendar), tape: tapeRecords(),
-                     assessmentDays: assessmentDays(), checkpoint: checkpoint)
+                     assessmentDays: assessmentDays(method: plan.routine.bodyFatMethod), checkpoint: checkpoint)
     }
 
     /// The tape-estimate formula people with sex "Prefer not to say" picked (device-only).
@@ -683,10 +691,13 @@ extension NinaStore {
     /// "Apply from tomorrow" (or an edited Δ) on a check-in: the active phase moves by `delta`
     /// kcal a day from `day` on (`CheckInEngine.applying`), and the check-in is saved with the
     /// decision and Δ. Undo: `undo(result)` restores the plan and the check-in as it was.
+    /// A change for the phase the check-in judged (`snapshot.phaseID`) never lands on another
+    /// phase that runs from `day` (a review switched to it from tomorrow).
     @discardableResult
     func applyCheckIn(_ snapshot: CheckInSnapshot, delta: Double, from day: DayKey, weightKg: Double,
                       decision: CheckInDecision = .applied) -> CoachUndo {
-        var undo = writeCheckInChange(delta, from: day, weightKg: weightKg)
+        let phaseID = snapshot.phaseID.isEmpty ? nil : snapshot.phaseID
+        var undo = writeCheckInChange(delta, from: day, weightKg: weightKg, phaseID: phaseID)
         var decided = snapshot
         decided.decision = decision
         decided.deltaKcal = delta
@@ -730,9 +741,10 @@ extension NinaStore {
 
     /// A check-in's change on the plan as stored now: the active phase moves by `delta` kcal a day
     /// from `day` on (`CheckInEngine.applying`), kept as an earlier version with reason "checkIn".
-    private func writeCheckInChange(_ delta: Double, from day: DayKey, weightKg: Double) -> CoachUndo {
+    private func writeCheckInChange(_ delta: Double, from day: DayKey, weightKg: Double, phaseID: String? = nil) -> CoachUndo {
         let settings = self.settings
-        let plan = CheckInEngine.applying(delta, to: settings.plan, from: day, weightKg: weightKg, fallback: settings.targets)
+        let plan = CheckInEngine.applying(delta, to: settings.plan, from: day, weightKg: weightKg, fallback: settings.targets,
+                                          phaseID: phaseID)
         // The mirror follows the revision just added (it starts tomorrow): nothing re-mirrors on
         // the day it takes effect, and older builds would stay one step behind.
         return writePlan(plan, on: max(day, settings.today(calendar: calendar)), reason: "checkIn")
@@ -750,6 +762,8 @@ extension NinaStore {
         }()
         let before = CoachProfileFields(profile)
         var undo = CoachUndo(profile: before)
+        // A day type's weekdays changed: the past days keep the type they had (one Undo with the plan).
+        undo.merge(pinPastDayTypes(from: before.plan, to: plan))
         let text = plan.encoded(keepingUnknownFrom: profile.coachPlan)
         if text != profile.coachPlan, !profile.coachPlan.isEmpty {
             undo.merge(keepVersion(profile.coachPlan, reason: reason, on: day))
@@ -765,6 +779,25 @@ extension NinaStore {
             profile.targetWeight = state.targetWeight
         }
         profile.modifiedAt = Date()
+        return undo
+    }
+
+    /// Pins the past days a new schedule would re-label to the day type they had
+    /// (`PlanEdits.pinnedPastDays`): day-type marks, as if picked by hand, so they keep their
+    /// targets. Nothing when the schedule stays.
+    private func pinPastDayTypes(from old: CoachPlan, to new: CoachPlan) -> CoachUndo {
+        guard !old.dayTypes.isEmpty, old.dayTypes != new.dayTypes else { return CoachUndo() }
+        let today = DayKey.today(calendar: calendar, dayStartHour: profile()?.dayStartHour ?? 0)
+        let pins = PlanEdits.pinnedPastDays(from: old, to: new, marks: dayTypeMarks(), today: today, calendar: calendar)
+        guard !pins.isEmpty else { return CoachUndo() }
+        let now = Date()
+        var undo = CoachUndo()
+        for (day, typeID) in pins.sorted(by: { $0.key < $1.key }) {
+            let mark = DayMark(day: day, kind: .dayType, key: typeID, time: now)
+            context.insert(mark)
+            undo.inserted.append(mark)
+        }
+        AppLog.info("Kept the day type of \(pins.count) past day(s) after a schedule change", category: "store")
         return undo
     }
 

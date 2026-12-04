@@ -31,7 +31,7 @@ public struct NinaTourSnapshot: Equatable, Sendable {
 /// `version`; people who already took the tour then get just the new steps as "What's new".
 /// `swift test` checks the catalog.
 public enum NinaTour {
-    public static let version = 7
+    public static let version = 8
 
     public static let catalog = TourCatalog<NinaTourSnapshot>.standard(
         appName: "Nina",
@@ -229,6 +229,24 @@ public enum NinaTour {
                 id: "backupList", since: 7, symbol: "list.bullet.rectangle", title: "Your backups in one list",
                 body: "Settings → Import & Export → Backups on This iPhone lists every weekly backup with its date and size. Tap ⋯ next to one to restore it – only what's missing comes back, with Undo – or to show it in Files.",
                 macBody: "Settings (⌘,) → Data → Import & Export… → Backups on This Mac lists every weekly backup with its date and size. Click ⋯ next to one to restore it – only what's missing comes back, with Undo – or to show it in the Finder.",
+                goal: .none
+            ),
+            TourStep(
+                id: "aiPackage", since: 8, symbol: "shippingbox", title: "No typing: the AI Package",
+                body: "Create → AI Package: take photos of labels, foods and recipes, add a note like \u{201C}every day: 50 g oats, 150 g yoghurt\u{201D}, tap Download AI Package and send it to ChatGPT. Choose the file it answers with – your foods, usual meals and recipes come in at once, with a preview and one Undo.",
+                macBody: "File → AI Package…: drag photos of labels, foods and recipes onto the list or choose them, add a note like \u{201C}every day: 50 g oats, 150 g yoghurt\u{201D}, save the zip and attach it in ChatGPT. Drop the file it answers with on the window – foods, usual meals and recipes come in at once, with a preview and one Undo.",
+                goal: .none
+            ),
+            TourStep(
+                id: "quickAddSmarter", since: 8, symbol: "text.bubble", title: "Quick add, smarter",
+                body: "Type a whole meal: \u{201C}ein Viertel Wein\u{201D}, \u{201C}ein Krügerl\u{201D}, \u{201C}1 Pizza\u{201D} (the whole one) and \u{201C}250 ml milk\u{201D} now land on the right food and amount. A line Nina doesn't know stays in the search field after you add the rest, and an amount Nina had to guess says so.",
+                macBody: "Type a whole meal and press Return: \u{201C}ein Viertel Wein\u{201D}, \u{201C}ein Krügerl\u{201D}, \u{201C}1 Pizza\u{201D} (the whole one) and \u{201C}250 ml milk\u{201D} now land on the right food and amount. A line Nina doesn't know stays in the search field, and an amount Nina had to guess says so.",
+                goal: .none
+            ),
+            TourStep(
+                id: "adjustMeal", since: 8, symbol: "slider.horizontal.3", title: "Your usual meal, adjusted",
+                body: "Touch and hold one of Your meals when logging – or tap a meal's + on Today → Adjust & Log – to see its foods with their usual amounts. Tap − or + (or the number to type one), untick what you skip, add a food, then Log. Remember these amounts keeps them. A meal your routine planned is now ticked off instead of logged twice.",
+                macBody: "Right-click one of Your meals when logging – or click a meal's + on Today → Adjust & Log – to see its foods with their usual amounts. Click − or + or type a number, untick what you skip, add a food, then press Return to log. Remember these amounts keeps them; Edit Meal… in the meal's + menu changes a meal you logged already.",
                 goal: .none
             ),
             TourStep(

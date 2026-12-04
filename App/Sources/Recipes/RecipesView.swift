@@ -117,6 +117,10 @@ struct RecipesView: View {
         .swipeActions(edge: .leading) {
             Button("Log", systemImage: "plus") { logNow(recipe) }
                 .tint(Brand.accent)
+            if recipe.recipeKind == .meal {
+                Button("Adjust", systemImage: "slider.horizontal.3") { app.adjustAndLog(recipe) }
+                    .tint(.indigo)
+            }
         }
         .swipeActions(edge: .trailing) {
             Button("Delete", systemImage: "trash", role: .destructive) { app.trash(recipe) }
@@ -126,6 +130,9 @@ struct RecipesView: View {
                 ForEach(app.settings.meals) { slot in
                     Button("\(slot.emoji) \(slot.name)") { app.logRecipe(recipe, day: app.selectedDay, meal: slot.id) }
                 }
+            }
+            if recipe.recipeKind == .meal {
+                Button("Adjust & Log…", systemImage: "slider.horizontal.3") { app.adjustAndLog(recipe) }
             }
             Button("Plan as Routine…", systemImage: "calendar.badge.clock") { app.sheet = .planRule(nil, recipe: recipe) }
             Button(recipe.isFavorite ? "Remove from Favorites" : "Add to Favorites", systemImage: "star") {
@@ -147,7 +154,7 @@ struct RecipesView: View {
     }
 
     private func logNow(_ recipe: Recipe) {
-        let meal = recipe.defaultMeal.isEmpty ? app.settings.suggestedMeal().id : recipe.defaultMeal
+        let meal = recipe.defaultMeal.isEmpty ? app.suggestedMeal().id : recipe.defaultMeal
         app.logRecipe(recipe, day: app.selectedDay, meal: meal)
     }
 }
@@ -317,7 +324,7 @@ struct RecipeEditor: View {
                     Section {
                         Button("Log Now", systemImage: "plus.circle") {
                             save(close: false)
-                            app.logRecipe(recipe, day: app.selectedDay, meal: defaultMeal.isEmpty ? app.settings.suggestedMeal().id : defaultMeal)
+                            app.logRecipe(recipe, day: app.selectedDay, meal: defaultMeal.isEmpty ? app.suggestedMeal().id : defaultMeal)
                             dismiss()
                         }
                         Button("Plan as Routine…", systemImage: "calendar.badge.clock") {

@@ -189,6 +189,10 @@ public struct FoodRecord: Identifiable, Hashable, Sendable {
     public var nutrients: NutrientValues
     public var servings: [Serving]
     public var aliases: [String]
+    /// The names of the foods in a saved meal or recipe ("Oats", "Banana"): search finds the meal
+    /// by them, ranked well below foods of that name, and quick add never takes a meal for them –
+    /// unlike `aliases`, they are not other names of this food.
+    public var parts: [String]
     public var barcode: String
     public var tags: [String]
     public var isFavorite: Bool
@@ -199,7 +203,8 @@ public struct FoodRecord: Identifiable, Hashable, Sendable {
     public init(ref: FoodRef, recordID: UUID? = nil, name: String, nameDE: String = "", brand: String = "",
                 category: FoodCategory = .other, unit: BaseUnit = .gram, density: Double = 1,
                 nutrients: NutrientValues, servings: [Serving] = [], aliases: [String] = [], barcode: String = "",
-                tags: [String] = [], isFavorite: Bool = false, source: FoodSource = .custom, usualAmount: Double = 0) {
+                tags: [String] = [], isFavorite: Bool = false, source: FoodSource = .custom, usualAmount: Double = 0,
+                parts: [String] = []) {
         self.ref = ref
         self.recordID = recordID
         self.name = name
@@ -216,6 +221,7 @@ public struct FoodRecord: Identifiable, Hashable, Sendable {
         self.isFavorite = isFavorite
         self.source = source
         self.usualAmount = usualAmount
+        self.parts = parts
     }
 
     public var id: FoodRef { ref }

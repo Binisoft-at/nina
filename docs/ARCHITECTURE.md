@@ -8,12 +8,21 @@ Packages/NinaCore      logic without Apple UI frameworks (Swift Testing, runs on
   Catalog              the bundled foods.json (USDA SR28 + DACH staples), loaded once
   Search               normalisation (umlauts, "ae"→a, accents), typo-tolerant ranked search with usage
   RecentFoods          usage per meal; the log sheet's Recent list for the meal being logged
-                       ("Mostly at breakfast" first, then the rest by recency)
-  QuickParser          "200 g chicken, 2 eggs and 1 Semmel" → items with amounts (EN/DE, dag, Achtel …)
+                       ("Mostly at breakfast" first, then the rest by recency; `keptOrder` keeps
+                       the order shown while foods are added from it)
+  QuickAddOutcome      quick add's lines not found: "Add 2 of 3", the toast naming them, what
+                       stays in the search field
+  FoodCustomization    an own version of a built-in food that changes it (only those are "My Foods")
+  QuickParser          "200 g chicken, 2 eggs and 1 Semmel" → items with amounts (EN/DE, dag, Achtel …);
+                       a guess never logs more than 2,500 kcal from one line (`guessLimit`)
+  QuickChoice          a quick-add line's food: the words decide, the unit settles close calls
+                       (a glass of milk is milk), never a meal for one of its foods
   Goals                Mifflin–St Jeor calculator with explainable steps, targets, macro splits
   GoalSetupPrompt      when Today shows "Set your goal" (no plan; starting targets or no body
                        data) and its "Not now" (7 days) / "Don't show again" (device-only)
-  Days, Diary          day keys (optional late-night day start), meals, day totals and progress
+  Days, Diary          day keys (optional late-night day start), meals, day totals and progress;
+                       the meal to log to now (`MealSlot.suggested(atMinutes:in:logged:)`: a late
+                       breakfast with nothing logged yet is still breakfast)
   Insights             period stats, streaks, top foods, weight trend, measured maintenance
   Plan                 weekday rules, materialisation keys, multi-device duplicate convergence
   FoodCSV, DiaryCSV,   the three import/export formats and their AI prompts; header aliases
@@ -98,6 +107,11 @@ Shared/                compiled into the app, the Mac app and the watch app
                        soft delete, save, widget snapshot, change notification, settings import
   Store/NinaStore+Coach  reading and writing body records and day marks, the plan (with its
                        mirror), check-ins and phase decisions – each write returns a CoachUndo
+  Store/NinaStore+Diary  the meal to log to now; quick add for the log sheet, Siri and the watch
+                       (a saved meal planned there is eaten as planned; one Undo); Eaten, Mark as
+                       Planned and Delete with an exact Undo (status, time, trash, change date, so a
+                       routine's planned entry stays untouched; an entry eaten after the Undo gets a
+                       new change date, so Apple Health's version only grows); the usual amount's Undo
   Store/NinaStore+History  the weight & body history: Nina's own weigh-ins and measurements as
                        BodyHistoryRecord, the import plan and the import (imported weigh-ins get
                        the #import tag), the export – never Apple Health values
@@ -156,8 +170,8 @@ App/Sources            iOS + macOS app (targets Nina and NinaMac, one source tre
 Watch/Sources          watch app: today, water, planned meals, dictation, Digital Crown amounts,
                        recent foods per meal; the coach (WatchModel+Coach: one load for the day and
                        the writes with Undo; WatchCoachViews: chip, checks, Crown screens, status
-                       line); WatchPhoneLink keeps the iPhone's coach part in UserDefaults (never
-                       SwiftData)
+                       line); WatchPhoneLink keeps the iPhone's coach part in a device-only file
+                       out of backups (`DeviceOnlyFile`, never SwiftData or UserDefaults)
 Widgets/Sources        widgets (iPhone) and complications (watch) from one source, day-type emoji;
                        the coach widget and the controls (iPhone only); docs/SIRI.md
 ```
@@ -192,7 +206,11 @@ Widgets/Sources        widgets (iPhone) and complications (watch) from one sourc
   devices that planned before syncing converge on the oldest group.
 - **Apple Health** (iPhone only): eaten entries of the last 14 days are written as food correlations
   with `HKMetadataKeySyncIdentifier` + version; edits replace, deletions remove. What was written is
-  remembered in a device-only file. Weight and active energy are read live, never stored.
+  remembered in a device-only file (`HealthLedger`), and so is a delete Health refused
+  (`HealthCleanup`, planned by `HealthDiarySync`): it is tried at every sync until Health confirms
+  it. No sync while the iPhone is locked (protected data); it runs once unlocked. Weight and active
+  energy are read live, never stored; a failed read never carries yesterday's active energy into
+  today (`ActiveEnergyReading`).
   Weigh-ins saved on the watch, iPad or Mac are written by the iPhone on its sync
   (`HealthWeightSync`): once, found again if already there, removed when edited, deleted or gone
   from the window; the ledger remembers them. Weight samples carry the sync identifier
@@ -216,8 +234,10 @@ Widgets/Sources        widgets (iPhone) and complications (watch) from one sourc
 - **iPhone → watch** (`PhoneWatchLink`, `WatchPhoneLink`, `WatchSnapshotRelay`): after every
   refresh the iPhone hands today's snapshot and what only it knows from Apple Health (this
   morning's Health weigh-in, the status line over typed and Health weigh-ins, today's active
-  energy) to its watch over WatchConnectivity, never iCloud. The watch keeps them in UserDefaults,
-  never in its synced store, and shows the iPhone's numbers while they are fresher than its own.
+  energy) to its watch over WatchConnectivity, never iCloud. The watch keeps them in a device-only
+  file kept out of backups (`DeviceOnlyFile` in WidgetBridge.swift), never in its synced store or
+  UserDefaults, and shows the iPhone's numbers while they are fresher than its own. The activity
+  bonus (iPhone and watch) and `today.json` are kept out of backups the same way.
 
 ### The exchange with Thalia
 
@@ -374,4 +394,7 @@ them when it opens there.
 | Own saves coming back as store notifications | History filter built, off by default (`nina.history.filter`) | One or two extra refreshes per save cost less than a possible `fetchHistory` crash at every launch |
 | Backups list | Restore and Show only; no Delete in the list | Nina keeps the last 4 itself; every destructive action in Nina has an Undo, a deleted folder wouldn't |
 | Energy unit | kcal only; the profile's old `energyUnit` field stays (ignored), an `energy_unit` row in an older settings file is read and left out | The owner's choice ("immer kcal"); old data and files still read |
-| Health on the watch | The iPhone hands its Health-based numbers to the watch over WatchConnectivity, kept in the watch's UserDefaults | Health data never goes through iCloud (5.1.3(ii)); the watch shows the same numbers as the iPhone |
+| Health on the watch | The iPhone hands its Health-based numbers to the watch over WatchConnectivity, kept in a device-only file on the watch, out of backups | Health data never goes through iCloud, device backups included (5.1.3(ii)); the watch shows the same numbers as the iPhone |
+| Deletes Health refuses | Kept in the device-only Health ledger and tried at every sync until Health confirms; no sync while the iPhone is locked | A meal deleted on another device while the iPhone is in a pocket never stays in Health |
+| Trash purge | Only after this launch's first successful iCloud import; at once where nothing syncs (this device only, no iCloud account) – `TrashSweepTiming` | A device that was off for weeks never deletes for good what another device restored meanwhile |
+| Duplicate profiles | The oldest profile wins; copies of one profile (same uuid) keep the newest change; exact twins stay until the next change (`ProfileMerge`) | Every device keeps the same copy, so two devices never delete each other's; a restored backup never beats a newer synced profile |

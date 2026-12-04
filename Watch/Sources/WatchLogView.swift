@@ -3,7 +3,8 @@ import SwiftData
 import NinaCore
 
 /// Log on the wrist: dictate or scribble a whole meal, or pick a favourite, a recent food or a
-/// saved meal and set the amount with the Digital Crown.
+/// saved meal and set the amount with the Digital Crown. Every way of logging ends on the home
+/// screen, with the new "left" number and the Undo of what was just added.
 struct WatchLogView: View {
     @Environment(WatchModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -52,7 +53,7 @@ struct WatchLogView: View {
             }
         }
         .navigationTitle("Log")
-        .onAppear { if meal.isEmpty { meal = model.settings.suggestedMeal().id } }
+        .onAppear { if meal.isEmpty { meal = model.store.suggestedMeal().id } }
         .task {
             model.logIsVisible = true
             await model.prepareLibrary()
@@ -104,7 +105,8 @@ struct WatchLogView: View {
 
     private func foodLink(_ record: FoodRecord) -> some View {
         NavigationLink {
-            WatchAmountView(record: record, meal: meal)
+            // Add closes this list too: home shows what's left and the Undo.
+            WatchAmountView(record: record, meal: meal) { dismiss() }
         } label: {
             VStack(alignment: .leading, spacing: 1) {
                 Text(record.displayName(model.settings.language)).lineLimit(2)
@@ -142,18 +144,21 @@ struct WatchQuickConfirmView: View {
         .task { await model.prepareLibrary() }
     }
 
+    /// The lines found are added; the ones not found stay listed as such and the Undo bar names
+    /// them ("Add 2 of 3").
     private func understood(_ matches: [QuickMatch]) -> some View {
         let resolved = matches.filter(\.isResolved)
         let energy = resolved.map(\.nutrients.energy).reduce(0, +)
+        let title = QuickAddOutcome.buttonTitle(resolved: resolved.count, total: matches.count, energy: Fmt.energy(energy))
         return List {
             ForEach(matches) { match in
                 WatchQuickMatchRow(match: match)
             }
             Button {
-                model.logMatches(resolved, meal: meal)
+                model.logMatches(matches, meal: meal)
                 onDone()
             } label: {
-                Label("Add · \(Fmt.energy(energy))", systemImage: "checkmark")
+                Label(title, systemImage: "checkmark")
             }
             .disabled(resolved.isEmpty)
             .tint(Color.accentColor)
@@ -176,6 +181,12 @@ private struct WatchQuickMatchRow: View {
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
+            // Nina guessed the amount (one portion): check it before adding.
+            if match.amountIsGuess {
+                Text("Amount guessed – check it")
+                    .font(.caption2)
+                    .foregroundStyle(Color.orange)
+            }
         }
     }
 
@@ -185,10 +196,12 @@ private struct WatchQuickMatchRow: View {
     }
 }
 
-/// The Digital Crown sets the amount: portions in halves, grams in steps of 5.
+/// The Digital Crown sets the amount: portions in halves, grams in steps of 5. After Add it closes,
+/// and `onAdded` closes the screen it came from (the Log list), so you land on the home screen.
 struct WatchAmountView: View {
     let record: FoodRecord
     let meal: String
+    var onAdded: (() -> Void)? = nil
 
     @Environment(WatchModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -232,6 +245,7 @@ struct WatchAmountView: View {
             Button {
                 model.log(record, amount: amount, meal: meal)
                 dismiss()
+                onAdded?()
             } label: {
                 Label("Add", systemImage: "plus")
             }
@@ -254,6 +268,8 @@ struct WatchQuickCaloriesView: View {
     @Environment(WatchModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var kilocalories = 300.0
+    /// The meal now (a late breakfast is breakfast), read once – not on every turn of the crown.
+    @State private var meal = MealSlot.snack
 
     var body: some View {
         VStack(spacing: 8) {
@@ -264,13 +280,14 @@ struct WatchQuickCaloriesView: View {
                                       isContinuous: false, isHapticFeedbackEnabled: true)
             Text("kcal").foregroundStyle(.secondary)
             Button {
-                model.quick(kilocalories, meal: model.settings.suggestedMeal().id)
+                model.quick(kilocalories, meal: meal.id)
                 dismiss()
             } label: {
-                Label("Add to \(model.settings.suggestedMeal().name)", systemImage: "bolt.fill")
+                Label("Add to \(meal.name)", systemImage: "bolt.fill")
             }
             .tint(.orange)
         }
         .navigationTitle("Quick")
+        .onAppear { meal = model.store.suggestedMeal() }
     }
 }

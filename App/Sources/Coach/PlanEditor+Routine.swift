@@ -34,6 +34,9 @@ struct PlanEditorMeasuringView: View {
                 Text("Morning weights until")
                     .info(PlanEditorInfo.morningCutoff.title, PlanEditorInfo.morningCutoff.text)
             }
+            if let warning = routine.weighInWarning, let fix = routine.suggestedCutoff {
+                PlanEditorCutoffWarning(warning: warning, fix: fix) { routine.morningCutoffMinutes = fix }
+            }
             Picker("Weekly check-in", selection: $routine.checkInWeekday) {
                 ForEach(1...7, id: \.self) { (weekday: Int) in
                     Text(PlanEditorMeasuringView.weekdayNames[weekday - 1]).tag(weekday)
@@ -155,6 +158,26 @@ struct PlanEditorMeasuringView: View {
     }
 }
 
+/// "Weigh-ins at 11:30 come after your morning cutoff (11:00) …" with a one-tap fix that moves the
+/// cutoff an hour after the reminder.
+private struct PlanEditorCutoffWarning: View {
+    let warning: String
+    let fix: Int
+    let apply: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label(warning, systemImage: "exclamationmark.triangle.fill")
+                .font(.footnote)
+                .foregroundStyle(Color.orange)
+            Button("Move the Cutoff to \(ClockTime.text(fix))", action: apply)
+                .font(.footnote.weight(.semibold))
+                .buttonStyle(.borderless)
+        }
+        .padding(.vertical, 2)
+    }
+}
+
 /// How the weekly check-in adjusts calories: the step, the window and the lock.
 struct PlanEditorAdjustView: View {
     @Environment(AppModel.self) private var app
@@ -173,8 +196,8 @@ struct PlanEditorAdjustView: View {
                 Text("One change moves every day type by the same calories, so the differences between them stay.")
             }
             Section {
-                Stepper(firstTitle, value: $adjust.windowMinDays, in: 7...28, step: 7)
-                Stepper(windowTitle, value: $adjust.windowMaxDays, in: 7...42, step: 7)
+                Stepper(firstTitle, value: $adjust.windowMinDays, in: 7...35, step: 7)
+                Stepper(windowTitle, value: $adjust.windowMaxDays, in: windowMaxRange, step: 7)
                 Stepper(lockTitle, value: $adjust.lockDays, in: 0...42, step: 7)
             } header: {
                 Text("Timing")
@@ -188,7 +211,14 @@ struct PlanEditorAdjustView: View {
         .inlineNavigationTitle()
         .onAppear(perform: load)
         .onDisappear(perform: save)
+        .onChange(of: adjust.windowMinDays) { (_: Int, minimum: Int) in
+            // The look-back stays a week longer than the span (and 10 weigh-ins fit).
+            adjust.windowMaxDays = max(adjust.windowMaxDays, minimum + 7, 14)
+        }
     }
+
+    /// The look-back can't be shorter than a week more than the span the pace needs.
+    private var windowMaxRange: ClosedRange<Int> { max(adjust.windowMinDays + 7, 14)...42 }
 
     private var smallestTitle: String { "At least \(Fmt.number(adjust.stepMin)) kcal" }
     private var largestTitle: String { "At most \(Fmt.number(adjust.stepMax)) kcal" }
@@ -198,7 +228,8 @@ struct PlanEditorAdjustView: View {
 
     private func load() {
         guard original == nil else { return }
-        let stored = PlanEditorData.storedPlan(app).adjust
+        // As the pace uses it: a stored window too short for 10 weigh-ins shows widened.
+        let stored = PlanEditorData.storedPlan(app).adjust.normalizingWindow
         adjust = stored
         original = stored
     }

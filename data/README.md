@@ -112,7 +112,9 @@ algae factors. A deviation without a recorded reason shows as `WARN`; look at it
   `Sour cream, full-fat`; `Duck, roasted, with skin` vs. `… skinless`).
 - Aliases: 0–6 extra search terms — synonyms, plurals with a changed stem (`Äpfel`), Austrian and
   regional words, common brand words where people search by brand (`Nutella`, `Soletti`, `Manner
-  Schnitten`); never the name itself again.
+  Schnitten`); never the name itself again. The bare everyday word goes to the plain food it means
+  (`milk` → Whole milk 3.5 %, `Wein` → Weißwein, `Joghurt` → Naturjoghurt, `Saft` → Apfelsaft):
+  typed exactly, an alias ranks its food first, and quick add logs it for "250 ml milk".
 - Where a USDA food stands in for a European product, say so in the notes (for example `USDA: Kit Kat`
   for the chocolate wafer bar, `USDA 3.25% whole milk` for whole milk 3.5 %).
 

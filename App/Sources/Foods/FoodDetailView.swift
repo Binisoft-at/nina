@@ -117,9 +117,7 @@ struct FoodDetailView: View {
                 }
                 if food.ref.kind != .recipe {
                     Button(food.recordID == nil ? "Customize (Your Own Values or Portions)" : "Edit Food", systemImage: "pencil") {
-                        let editable = app.store.personalize(food)
-                        app.store.save()
-                        app.present(.editFood(editable))
+                        FoodActions.edit(food, app: app)
                     }
                     Button("Save as New Food…", systemImage: "plus.square.on.square") {
                         var draft = FoodDraft(name: food.name + " (copy)", nameDE: food.nameDE, brand: food.brand, category: food.category,
@@ -172,7 +170,7 @@ struct FoodDetailView: View {
             }
         }
         .onAppear {
-            if meal.isEmpty { meal = app.settings.suggestedMeal().id }
+            if meal.isEmpty { meal = app.suggestedMeal().id }
             if portion == nil { portion = portionOptions.first }
         }
     }

@@ -35,18 +35,17 @@ enum PhaseSheetPlan {
     /// The id of the stand-in phase `calculation` uses (never saved).
     private static let standInID = "phase-sheet-stand-in"
 
-    /// A new phase id: the next number after the plan's numeric ids ("1", "2" …).
-    static func newID(in plan: CoachPlan) -> String {
-        var next = (plan.phases.compactMap { Int($0.id) }.max() ?? 0) + 1
-        while plan.phase(id: String(next)) != nil { next += 1 }
-        return String(next)
+    /// A new phase id: the next number after the plan's numeric ids and every id a saved check-in
+    /// or phase decision used ("1", "2" …), so a deleted phase's id is never taken again.
+    static func newID(in plan: CoachPlan, used: [String]) -> String {
+        PlanEdits.newPhaseID(in: plan, used: used)
     }
 
     /// A new planned phase: it starts the day after the last phase's end (else today).
-    static func newPhase(in plan: CoachPlan, today: DayKey, calendar: Calendar = .current) -> CoachPlan.Phase {
+    static func newPhase(in plan: CoachPlan, today: DayKey, used: [String], calendar: Calendar = .current) -> CoachPlan.Phase {
         let lastEnd = plan.phases.compactMap(\.end).max()
         let start = lastEnd.map { max($0.adding(days: 1, calendar: calendar), today) } ?? today
-        return CoachPlan.Phase(id: newID(in: plan), goal: .maintain, start: start)
+        return CoachPlan.Phase(id: newID(in: plan, used: used), goal: .maintain, start: start)
     }
 
     /// A sensible rate range for a goal when none is set yet (kg/week).
@@ -138,7 +137,7 @@ enum PhaseSheetPlan {
     @MainActor
     static func holding(after active: CoachPlan.Phase, in plan: CoachPlan, from day: DayKey,
                         context: CoachContext) -> (start: Start, phaseID: String) {
-        let id = newID(in: plan)
+        let id = newID(in: plan, used: context.usedPhaseIDs)
         let next = nextPhase(after: active, in: plan)
         var end: DayKey?
         if let nextStart = next?.start, nextStart > day { end = nextStart.adding(days: -1, calendar: context.calendar) }
@@ -159,7 +158,7 @@ enum PhaseSheetPlan {
     static func bridging(after active: CoachPlan.Phase, before next: CoachPlan.Phase, days: Int, in plan: CoachPlan,
                          from day: DayKey, context: CoachContext) -> (start: Start, phaseID: String) {
         let calendar = context.calendar
-        let id = newID(in: plan)
+        let id = newID(in: plan, used: context.usedPhaseIDs)
         let end = day.adding(days: max(1, days) - 1, calendar: calendar)
         let bridge = CoachPlan.Phase(id: id, name: "Maintenance bridge", goal: .maintain, start: day, end: end)
         var copy = plan

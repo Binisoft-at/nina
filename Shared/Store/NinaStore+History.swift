@@ -10,10 +10,11 @@ import NinaCore
 // MARK: - Bridges to Core
 
 extension WeightEntry {
-    /// The weigh-in as a row of the history file.
+    /// The weigh-in as a row of the history file: its clock where it was typed (the note's time-zone
+    /// marker, `WeighInZone`), the note without Nina's markers.
     var historyRecord: BodyHistoryRecord {
-        BodyHistoryRecord.weight(day: dayKey, minutes: ClockTime.minutes(of: time), kilograms: kilograms, bodyFat: bodyFat,
-                                 note: HealthWeightSync.noteWithoutImportTag(note))
+        BodyHistoryRecord.weight(day: dayKey, minutes: WeighInZone.clockMinutes(of: time, note: note), kilograms: kilograms,
+                                 bodyFat: bodyFat, note: WeighInZone.visible(HealthWeightSync.noteWithoutImportTag(note)))
     }
 }
 
@@ -55,17 +56,20 @@ extension NinaStore {
 
     /// Adds the plan's weigh-ins and measurements in one save; returns them for Undo
     /// (`trash(weights)`, `trash(measurements)`). Measurements keep their row's import key.
+    /// `dayStartHour` (Settings → Day starts at): a time before it is the night after the row's
+    /// day, as everywhere in the diary, so an export of a 00:30 weigh-in comes back the same.
     @discardableResult
-    func importBodyHistory(_ plan: BodyHistoryPlan) -> (weights: [WeightEntry], measurements: [BodyMeasurement]) {
+    func importBodyHistory(_ plan: BodyHistoryPlan, dayStartHour: Int) -> (weights: [WeightEntry], measurements: [BodyMeasurement]) {
         var weights: [WeightEntry] = []
         var measurements: [BodyMeasurement] = []
         for record in plan.records {
-            let time = record.day.date(minutes: record.minutes, calendar: calendar)
+            let time = record.day.date(minutes: record.minutes, dayStartHour: dayStartHour, calendar: calendar)
             guard let kind = record.kind.recordKind else {
                 let entry = WeightEntry(day: record.day, time: time, kilograms: record.kilograms)
                 entry.bodyFat = record.bodyFat
-                // Tagged as history, so no device writes it to Apple Health (HealthWeightSync).
-                entry.note = HealthWeightSync.importedNote(record.note)
+                // Tagged as history, so no device writes it to Apple Health (HealthWeightSync); the
+                // file's clock is read on this device's, so its zone goes with it (`WeighInZone`).
+                entry.note = WeighInZone.stamped(HealthWeightSync.importedNote(record.note), time: time, timeZone: calendar.timeZone)
                 context.insert(entry)
                 weights.append(entry)
                 continue

@@ -190,9 +190,10 @@ struct InsightData {
             let byDay = Dictionary(grouping: more, by: \.day)
             longTotals = DayKey.range(longStart, through: yesterday).map { DayTotals(day: $0, entries: byDay[$0] ?? []) }
         }
-        let paused = Set(longTotals.map(\.day).filter { plan.isPaused(on: $0) })
-        let excluded = store.incompleteDays(from: longStart, through: yesterday).union(paused)
-        return Insights.maintenance(totals: longTotals, weights: signal.morningWeights, today: yesterday, excluding: excluded)
+        // The coach's rule: paused and incomplete days left out, and the window never spans a pause.
+        return CoachMaintenance.measured(totals: longTotals, weights: signal.morningWeights, through: yesterday,
+                                         today: app.today, incomplete: store.incompleteDays(from: longStart, through: yesterday),
+                                         plan: plan)
     }
 }
 
@@ -207,6 +208,7 @@ private enum InsightVerdict {
 
 struct InsightsView: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.colorScheme) private var colorScheme
     @AppStorage("nina.insights.range") private var range: InsightRange = .month
     /// The tape formula picked on this device (the compact body goal can depend on it).
     @AppStorage(BodyPageKeys.navyFormula) private var navyFormula = ""
@@ -343,13 +345,15 @@ struct InsightsView: View {
         var range: [Color] = [Brand.accent, Color.orange, InsightsView.underColor]
         if showsToday {
             domain.append(InsightVerdict.today)
-            range.append(InsightsView.todayColor)
+            range.append(todayColor)
         }
         return (domain, range)
     }
 
     private static var underColor: Color { NutrientStyle.color(.protein).opacity(0.7) }
-    private static var todayColor: Color { Brand.accent.opacity(0.3) }
+    /// Today's bar while the day isn't over: a pale green on the light card, a stronger one on the
+    /// dark card (where 30 % almost disappears).
+    private var todayColor: Color { Brand.accent.opacity(colorScheme == .dark ? 0.55 : 0.3) }
 
     private func balanceText(_ data: InsightData) -> String {
         let note = data.showsToday ? " Today counts once it's over." : ""
@@ -556,7 +560,7 @@ struct InsightsView: View {
         switch point.verdict {
         case InsightVerdict.onTrack: return Brand.accent
         case InsightVerdict.over: return .orange
-        case InsightVerdict.today: return InsightsView.todayColor
+        case InsightVerdict.today: return todayColor
         default: return InsightsView.underColor
         }
     }

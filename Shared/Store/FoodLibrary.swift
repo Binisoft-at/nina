@@ -33,6 +33,11 @@ struct QuickMatch: Identifiable {
     }
 
     var isResolved: Bool { item.isEnergyOnly || food != nil }
+
+    /// The amount is Nina's guess, not what was typed ("300 g" of a recipe counted in servings, or
+    /// a reading that would have logged more than `QuickParser.guessLimit`): the line logs one
+    /// portion, and should say so and ask for the amount.
+    var amountIsGuess: Bool { amount?.isGuess ?? false }
 }
 
 /// Every food Nina can log, in one place: the bundled catalog, the person's own foods (and
@@ -196,12 +201,18 @@ final class FoodLibrary {
             sortBy: [SortDescriptor(\.time)]
         )
         var counts: [FoodRef: FoodUsage] = [:]
+        var meals: [SavedMealUse.Logged] = []
         for entry in (try? context.fetch(descriptor)) ?? [] where entry.isEaten {
             var use = counts[entry.ref] ?? FoodUsage()
             use.record(meal: entry.meal, at: entry.time, amount: entry.totalAmount)
             counts[entry.ref] = use
+            // A saved meal's own use (`SavedMealUse`): once per eaten meal, from the group id its
+            // foods share. Planned meals (a routine's) don't count until they are eaten.
+            if entry.groupID.hasPrefix("recipe:") {
+                meals.append(SavedMealUse.Logged(groupID: entry.groupID, meal: entry.meal, time: entry.time))
+            }
         }
-        return counts
+        return SavedMealUse.adding(meals, to: counts)
     }
 
     func record(_ ref: FoodRef) -> FoodRecord? { byRef[ref] }
@@ -210,8 +221,9 @@ final class FoodLibrary {
         index.search(text, usage: usage, limit: limit)
     }
 
+    /// The food a name means (import rows, recipe ingredients): never a meal that only contains it.
     func bestMatch(_ text: String) -> FoodRecord? {
-        index.search(text, usage: usage, limit: 1).first
+        index.search(text, usage: usage, limit: 1, matchingParts: false).first
     }
 
     var favorites: [FoodRecord] {
@@ -270,29 +282,17 @@ final class FoodLibrary {
         return order
     }
 
-    /// "200 g chicken, 2 eggs" → matches with amounts (the preview before logging). A line with a
-    /// joiner that finds nothing is tried again split on it ("2 Semmeln mit Butter").
+    /// "200 g chicken, 2 eggs" → matches with amounts (the preview before logging, Siri, the
+    /// watch). The words pick the food, the unit settles close calls ("a glass of milk" is milk,
+    /// not milk chocolate), a meal is never taken for one of its foods, and a line with a joiner
+    /// that finds nothing is tried again split on it (`FoodSearchIndex.quickChoices`).
     func quickMatches(_ text: String) -> [QuickMatch] {
-        QuickParser.parse(text).flatMap { item -> [QuickMatch] in
-            let match = quickMatch(item)
-            guard match.food == nil, !item.isEnergyOnly else { return [match] }
-            let parts = QuickParser.splitOnEveryJoiner(item)
-            guard !parts.isEmpty else { return [match] }
-            let retried = parts.map(quickMatch)
-            return retried.contains { $0.food != nil } ? retried : [match]
+        let language = self.language
+        let lines: [(item: QuickItem, choice: QuickChoice)] = index.quickChoices(for: text, usage: usage)
+        return lines.map { (line: (item: QuickItem, choice: QuickChoice)) -> QuickMatch in
+            QuickMatch(item: line.item, food: line.choice.food, alternatives: line.choice.alternatives,
+                       amount: line.choice.amount, language: language)
         }
-    }
-
-    private func quickMatch(_ item: QuickItem) -> QuickMatch {
-        if item.isEnergyOnly {
-            return QuickMatch(item: item, food: nil, alternatives: [], amount: nil, language: language)
-        }
-        let found = index.search(item.query, usage: usage, limit: 5)
-        guard let food = found.first else {
-            return QuickMatch(item: item, food: nil, alternatives: [], amount: nil, language: language)
-        }
-        return QuickMatch(item: item, food: food, alternatives: Array(found.dropFirst()),
-                          amount: QuickParser.amount(for: item, food: food), language: language)
     }
 
     /// True when the text reads like an amount + food list rather than a plain search ("2 eggs, toast").

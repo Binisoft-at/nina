@@ -207,14 +207,21 @@ public enum Insights {
     /// says was stored or burned (7,700 kcal per kg). Needs ≥ 14 days with weigh-ins at both
     /// ends of the window and ≥ 10 logged days. `today` is the window's last day: pass the last
     /// finished day (yesterday while today is still being logged). `excluding`: days whose
-    /// intake doesn't count (marked "Log Is Incomplete", paused); their weigh-ins still do.
+    /// intake doesn't count (marked "Log Is Incomplete"); their weigh-ins still do.
+    /// `notBefore`: the first day anything may count, intake and weigh-ins alike (the day after a
+    /// pause: what was eaten in it isn't logged, so the weight it put on or took off can't count
+    /// either – `CoachMaintenance` sets it); the window is shorter then, nil below 14 days.
     public static func maintenance(totals: [DayTotals], weights: [DayKey: Double], window: Int = 28,
-                                   today: DayKey, excluding: Set<DayKey> = [], calendar: Calendar = .current) -> Maintenance? {
-        let start = today.adding(days: -(window - 1), calendar: calendar)
+                                   today: DayKey, excluding: Set<DayKey> = [], notBefore: DayKey? = nil,
+                                   calendar: Calendar = .current) -> Maintenance? {
+        var start = today.adding(days: -(window - 1), calendar: calendar)
+        if let notBefore, notBefore > start { start = notBefore }
         let inWindow = totals.filter { $0.day >= start && $0.day <= today }
         let logged = inWindow.filter { $0.isLogged && !excluding.contains($0.day) }
         guard logged.count >= 10 else { return nil }
-        let windowWeights = weights.filter { $0.key >= start.adding(days: -14, calendar: calendar) && $0.key <= today }
+        var weightsFrom = start.adding(days: -14, calendar: calendar)
+        if let notBefore, notBefore > weightsFrom { weightsFrom = notBefore }
+        let windowWeights = weights.filter { $0.key >= weightsFrom && $0.key <= today }
         let trend = weightTrend(windowWeights, through: today, smoothing: 0.15, calendar: calendar)
         let points = trend.filter { $0.day >= start }
         guard let firstPoint = points.first, let lastPoint = points.last, let startTrend = firstPoint.trend, let endTrend = lastPoint.trend else { return nil }

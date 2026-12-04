@@ -58,12 +58,22 @@ extension WeightEntry {
 }
 
 extension NinaStore {
-    /// Changes a weigh-in, its time included; returns the values before (for Undo).
+    /// Changes a weigh-in, its time included; returns the values before (for Undo). The note's
+    /// time-zone marker (`WeighInZone`) stays while the time does; a new time was picked on this
+    /// device's clock and gets its zone. A note with a marker (Undo) is written as it is.
     @discardableResult
     func update(_ weight: WeightEntry, to values: BodySheetWeighIn) -> BodySheetWeighIn {
         let previous = weight.bodySheetValues
+        let note: String
+        if WeighInZone.offset(in: values.note) != nil {
+            note = values.note
+        } else if abs(values.time.timeIntervalSince(weight.time)) < 1 {
+            note = WeighInZone.keeping(markerOf: weight.note, in: values.note)
+        } else {
+            note = WeighInZone.stamped(values.note, time: values.time, timeZone: calendar.timeZone)
+        }
         weight.time = values.time
-        update(weight, kilograms: values.kilograms, day: values.day, bodyFat: values.bodyFat, note: values.note)
+        update(weight, kilograms: values.kilograms, day: values.day, bodyFat: values.bodyFat, note: note)
         return previous
     }
 

@@ -105,25 +105,21 @@ private struct PhoneRoot: View {
     var body: some View {
         @Bindable var app = app
         TabView(selection: $app.tab) {
+            // The storage banner sits on each tab's root page, under its navigation bar.
             Tab("Today", systemImage: "fork.knife", value: AppTab.today) {
-                NavigationStack { TodayView() }
-                    .storageBannerOnTop()
+                NavigationStack { TodayView().storageBannerBar() }
             }
             Tab("Foods", systemImage: "carrot", value: AppTab.foods) {
-                NavigationStack { FoodsHomeView() }
-                    .storageBannerOnTop()
+                NavigationStack { FoodsHomeView().storageBannerBar() }
             }
             Tab("Plan", systemImage: "calendar.badge.clock", value: AppTab.plan) {
-                NavigationStack { PlanView() }
-                    .storageBannerOnTop()
+                NavigationStack { PlanView().storageBannerBar() }
             }
             Tab("Progress", systemImage: "chart.line.uptrend.xyaxis", value: AppTab.insights) {
-                NavigationStack { ProgressHome() }
-                    .storageBannerOnTop()
+                NavigationStack { ProgressHome().storageBannerBar() }
             }
             Tab(value: AppTab.search, role: .search) {
-                NavigationStack { GlobalSearchView() }
-                    .storageBannerOnTop()
+                NavigationStack { GlobalSearchView().storageBannerBar() }
             }
         }
         .tabViewStyle(.sidebarAdaptable)
@@ -150,7 +146,8 @@ private struct MacRoot: View {
             MacSidebar()
         } detail: {
             NavigationStack {
-                detail
+                // The storage banner on top of the page, under the toolbar (not in the sidebar).
+                detail.storageBannerBar()
             }
         }
         .frame(minWidth: 820, minHeight: 560)
@@ -198,7 +195,7 @@ private struct MacRoot: View {
 }
 
 /// The sections, with badges for what's due on the body page and what's in Recently Deleted;
-/// storage problems and today at a glance underneath.
+/// today at a glance underneath (storage problems show on top of the page, `storageBannerBar`).
 private struct MacSidebar: View {
     @Environment(AppModel.self) private var app
     @State private var dueCount = 0
@@ -219,10 +216,7 @@ private struct MacSidebar: View {
         }
         .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 320)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: 0) {
-                StorageBanner()
-                MacSidebarSummary()
-            }
+            MacSidebarSummary()
         }
         .task(id: app.dataVersion) {
             // Once a burst of saves has settled.
@@ -257,7 +251,8 @@ private struct MacSidebar: View {
     }
 
     private func countBadges() {
-        dueCount = app.settings.plan.isSetUp ? CoachContext.load(app: app, day: app.today).dueItems.count : 0
+        // The schedule and this morning's weigh-in only, not a whole coach context (Today builds that).
+        dueCount = CoachContext.dueCount(app: app)
         let context = app.container.mainContext
         var trashed = 0
         trashed += (try? context.fetchCount(FetchDescriptor<LogEntry>(predicate: #Predicate<LogEntry> { $0.deletedAt != nil }))) ?? 0
@@ -381,10 +376,14 @@ private struct SheetContent: View {
             FoodEditor(food: nil, draft: draft)
         case .editFood(let food):
             FoodEditor(food: food, draft: nil)
+        case .customizeFood(let record):
+            FoodEditor(food: nil, draft: nil, customizing: record)
         case .recipe(let recipe, let kind):
             RecipeEditor(recipe: recipe, kind: kind)
         case .saveAsMeal(let entries):
             SaveAsMealView(entries: entries)
+        case .mealAdjust(let session):
+            MealAdjustSheet(session: session)
         case .planRule(let rule, let recipe):
             PlanRuleEditor(rule: rule, recipe: recipe)
         case .weight(let entry):
@@ -421,6 +420,8 @@ private struct SheetContent: View {
                 .sheetFrame(minWidth: 580, minHeight: 560)
         case .importData(let kind):
             ImportView(initialKind: kind)
+        case .aiPackage:
+            AIPackageView()
         case .settings:
             NavigationStack { SettingsView() }
                 .sheetFrame(minWidth: 580, minHeight: 560)

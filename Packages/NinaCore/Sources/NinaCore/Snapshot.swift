@@ -37,6 +37,38 @@ public struct TodaySnapshot: Codable, Equatable, Sendable {
     /// The planned meals still to come today and tomorrow, so the widget's "next planned" line
     /// moves on by itself (`timeline`); nil in files of older builds.
     public var planned: [PlannedItem]?
+    /// The priorities (Goals & Plan → Shown first) with the day's values and goals, in order; nil
+    /// in files of older builds, which show protein, carbs and fat (`focusValues`).
+    public var focus: [FocusItem]?
+
+    /// A priority in the file: the nutrient's name (one a newer build adds is skipped when shown,
+    /// never a file that fails to read), the day's value and its goal (for a limit, the maximum).
+    public struct FocusItem: Codable, Equatable, Sendable {
+        public var nutrient: String
+        public var value: Double
+        public var goal: Double
+
+        public init(nutrient: Nutrient, value: Double, goal: Double) {
+            self.nutrient = nutrient.rawValue
+            self.value = value
+            self.goal = goal
+        }
+    }
+
+    /// A priority as the widget shows it.
+    public struct FocusValue: Equatable, Sendable {
+        public var nutrient: Nutrient
+        public var value: Double
+        public var goal: Double
+
+        public init(nutrient: Nutrient, value: Double, goal: Double) {
+            self.nutrient = nutrient
+            self.value = value
+            self.goal = goal
+        }
+
+        public var fraction: Double { goal > 0 ? value / goal : 0 }
+    }
 
     /// A planned meal on the widget: "Lunch · 12:30" at its time on its diary day.
     public struct PlannedItem: Codable, Equatable, Sendable {
@@ -115,6 +147,51 @@ public struct TodaySnapshot: Codable, Equatable, Sendable {
                                                   carbs: 130, carbsGoal: 230, fat: 41, fatGoal: 70, water: 1250, waterGoal: 2250,
                                                   nextPlanned: "Dinner · 18:30", updatedAt: Date(timeIntervalSince1970: 0))
 
+    /// The priorities with the day's values and goals (the first four).
+    public mutating func use(focus nutrients: [Nutrient], progress: DayProgress) {
+        focus = nutrients.prefix(4).map { (nutrient: Nutrient) -> FocusItem in
+            let value = nutrient == .water ? progress.totals.water : progress.totals.eaten.value(nutrient)
+            let goal = nutrient == .energy ? progress.energyBudget : (progress.targets.target(for: nutrient) ?? 0)
+            return FocusItem(nutrient: nutrient, value: value, goal: goal)
+        }
+    }
+
+    /// What the widget shows under the ring, in order (at most `limit`): the priorities without
+    /// energy and water (the ring and the water line show those), else protein, carbs and fat –
+    /// also for a file of an older build.
+    public func focusValues(limit: Int = 3) -> [FocusValue] {
+        let chosen: [FocusValue] = (focus ?? []).compactMap { (item: FocusItem) -> FocusValue? in
+            guard let nutrient = Nutrient(rawValue: item.nutrient), nutrient != .energy, nutrient != .water else { return nil }
+            return FocusValue(nutrient: nutrient, value: item.value, goal: item.goal)
+        }
+        let values: [FocusValue] = chosen.isEmpty ? [
+            FocusValue(nutrient: .protein, value: protein, goal: proteinGoal),
+            FocusValue(nutrient: .carbs, value: carbs, goal: carbsGoal),
+            FocusValue(nutrient: .fat, value: fat, goal: fatGoal),
+        ] : chosen
+        return Array(values.prefix(max(0, limit)))
+    }
+
+    /// The Lock Screen and watch face line: "P 82/140 · C 130 · F 41" – the first priority with
+    /// its goal, the next ones without; letters for the macros, short names for the rest
+    /// ("Fiber 15/30 · P 82 · Sugar 40"). `number` formats a value.
+    public func focusLine(limit: Int = 3, number: (Double) -> String) -> String {
+        focusValues(limit: limit).enumerated().map { (pair: (offset: Int, element: FocusValue)) -> String in
+            let item = pair.element
+            let label = TodaySnapshot.label(item.nutrient)
+            return pair.offset == 0 ? "\(label) \(number(item.value))/\(number(item.goal))" : "\(label) \(number(item.value))"
+        }
+        .joined(separator: " · ")
+    }
+
+    /// "P", "C", "F" for the macros, the short name for the rest.
+    public static func label(_ nutrient: Nutrient) -> String {
+        switch nutrient {
+        case .protein, .carbs, .fat: nutrient.letter
+        default: nutrient.shortTitle
+        }
+    }
+
     /// The day type of the day (nil clears it); a type without its own emoji gets a fitting one.
     public mutating func use(dayType: CoachPlan.DayType?, isManual: Bool = false) {
         dayTypeID = dayType?.id
@@ -153,7 +230,25 @@ public struct TodaySnapshot: Codable, Equatable, Sendable {
         }
         snapshot.dayStartHour = dayStartHour
         snapshot.planned = planned
+        let day = snapshot
+        snapshot.focus = focus.map { (items: [FocusItem]) -> [FocusItem] in items.map { day.emptied($0) } }
         return snapshot
+    }
+
+    /// A priority on an empty day: nothing eaten yet; the macros' and water's goals are this
+    /// (new) day's, the others stay.
+    private func emptied(_ item: FocusItem) -> FocusItem {
+        var empty = item
+        empty.value = 0
+        switch Nutrient(rawValue: item.nutrient) {
+        case .protein?: empty.goal = proteinGoal
+        case .carbs?: empty.goal = carbsGoal
+        case .fat?: empty.goal = fatGoal
+        case .water?: empty.goal = waterGoal
+        case .energy?: empty.goal = energyGoal
+        default: break
+        }
+        return empty
     }
 
     /// The snapshot for `today` – emptied when it is from an earlier day.
@@ -282,5 +377,15 @@ public enum HealthMapping {
     /// A version that grows with every edit (seconds since 2001 of the last change).
     public static func syncVersion(modifiedAt: Date) -> Int {
         max(1, Int(modifiedAt.timeIntervalSinceReferenceDate))
+    }
+
+    /// The change date an Undo gives a diary entry. One that is not eaten afterwards (planned
+    /// again, skipped, in the trash) gets the date it had, so a routine's plan the person hadn't
+    /// acted on is untouched again (`PlanSchedule.isUntouched`). One that is eaten and live
+    /// afterwards gets `now`: Apple Health may hold the version the undone change wrote, and a
+    /// sample with a lower version than Health's is refused there – Health would keep the undone
+    /// amounts. So its version only grows (`syncVersion`), and the next sync writes it again.
+    public static func changeDateAfterUndo(previous: Date, isEaten: Bool, isTrashed: Bool, now: Date = Date()) -> Date {
+        isEaten && !isTrashed ? max(previous, now) : previous
     }
 }

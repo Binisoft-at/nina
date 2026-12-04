@@ -129,8 +129,12 @@ enum AppSheet: Identifiable {
     case food(FoodRecord)
     case newFood(FoodDraft?)
     case editFood(Food)
+    /// "Customize…" on a built-in food: the editor with its values; the own version is made on Save.
+    case customizeFood(FoodRecord)
     case recipe(Recipe?, kind: RecipeKind)
     case saveAsMeal([LogEntry])
+    /// "Adjust & Log…" of a saved meal, or "Edit Meal…" of a logged one (`MealAdjustSheet`).
+    case mealAdjust(MealAdjustSession)
     case planRule(PlanRule?, recipe: Recipe?)
     /// The weigh-in sheet (`WeighInSheet`): nil logs a new weigh-in.
     case weight(WeightEntry?)
@@ -156,6 +160,8 @@ enum AppSheet: Identifiable {
     case copyEntries([LogEntry])
     case goals
     case importData(ImportKind?)
+    /// The AI package (`AIPackageView`): photos and notes for another AI, and its answer back.
+    case aiPackage
     case settings
     case trash
 
@@ -168,8 +174,10 @@ enum AppSheet: Identifiable {
         case .food(let record): "food-" + record.ref.rawValue
         case .newFood: "new-food"
         case .editFood(let food): "edit-food-" + food.uuid.uuidString
+        case .customizeFood(let record): "customize-food-" + record.ref.rawValue
         case .recipe(let recipe, let kind): "recipe-\(recipe?.uuid.uuidString ?? "new")-\(kind.rawValue)"
         case .saveAsMeal: "save-as-meal"
+        case .mealAdjust(let session): "meal-adjust-" + session.id.uuidString
         case .planRule(let rule, _): "plan-" + (rule?.uuid.uuidString ?? "new")
         case .weight(let entry): "weight-" + (entry?.uuid.uuidString ?? "new")
         case .measure(let mode, let record): "measure-\(mode.rawValue)-" + (record?.uuid.uuidString ?? "new")
@@ -186,6 +194,7 @@ enum AppSheet: Identifiable {
         case .copyEntries: "copy-entries"
         case .goals: "goals"
         case .importData: "import"
+        case .aiPackage: "ai-package"
         case .settings: "settings"
         case .trash: "trash"
         }

@@ -29,6 +29,14 @@ struct FoodSearchView: View {
     @State private var shownKey = ""
     /// Mac: the result Return opens and ⌘Return adds; ↑ and ↓ move it.
     @State private var highlighted: FoodRef?
+    /// The search text the shown results belong to: a new one highlights the first result.
+    @State private var shownText = ""
+    /// The Recent list as last shown (its order and how many lead) and the scope, meal and language
+    /// it is for. Once something was added from this sheet it keeps that order
+    /// (`RecentFoods.keptOrder`), so the next tap never hits a row that just moved.
+    @State private var recentShown: [FoodRef] = []
+    @State private var recentLead = 0
+    @State private var recentKey = ""
     @State private var added = 0
     /// "+18 g protein to reach 35" for the meal being logged to (with a protein minimum).
     @State private var proteinHint: String? = nil
@@ -71,9 +79,11 @@ struct FoodSearchView: View {
     var body: some View {
         NavigationStack(path: $path) {
             list
-                .searchable(text: $text, placement: searchPlacement, prompt: "Food, or \u{201C}2 eggs and a toast\u{201D}")
+                #if os(iOS)
+                .searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always), prompt: Self.searchPrompt)
                 .searchFocused($searchFocused)
                 .onSubmit(of: .search) { submit() }
+                #endif
                 .task(id: searchKey) { await refreshResults() }
                 .safeAreaInset(edge: .top, spacing: 0) {
                     topBar
@@ -118,9 +128,15 @@ struct FoodSearchView: View {
         }
     }
 
-    /// The scope picker, and the protein hint for the meal when it is below the minimum.
+    private static let searchPrompt = "Food, or \u{201C}2 eggs and a toast\u{201D}"
+
+    /// The scope picker, and the protein hint for the meal when it is below the minimum. On the
+    /// Mac the search field heads it, across the sheet.
     private var topBar: some View {
         VStack(spacing: 0) {
+            #if os(macOS)
+            macSearchField
+            #endif
             Picker("Show", selection: $scope) {
                 ForEach(Scope.allCases) { scope in Text(scope.title).tag(scope) }
             }
@@ -157,13 +173,37 @@ struct FoodSearchView: View {
         return ProteinMeals.hint(current.total, minimum: current.minimum)
     }
 
-    private var searchPlacement: SearchFieldPlacement {
-        #if os(iOS)
-        .navigationBarDrawer(displayMode: .always)
-        #else
-        .automatic
-        #endif
+    #if os(macOS)
+    /// Mac: the search field across the top of the sheet, with room for the whole hint (a toolbar
+    /// field cut it off). Return searches or adds the quick add, like the iPhone's search field.
+    private var macSearchField: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            TextField("Search", text: $text, prompt: Text(Self.searchPrompt))
+                .textFieldStyle(.plain)
+                .focused($searchFocused)
+                .onSubmit { submit() }
+            if !text.isEmpty {
+                Button {
+                    text = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear")
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .padding(.horizontal)
+        .padding(.top, 8)
+        .padding(.bottom, 4)
     }
+    #endif
 
     /// "Log to Lunch", "Log to Dinner · Yesterday" (another day than today is always named).
     private var title: String {
@@ -212,7 +252,12 @@ struct FoodSearchView: View {
         results = current.records
         mealFirst = current.forMeal
         shownKey = key
-        highlighted = results.first?.ref
+        // A new search highlights its first result; the same one (a food just added) keeps the row.
+        let sameText = text == shownText
+        shownText = text
+        if !sameText || !results.contains(where: { $0.ref == highlighted }) {
+            highlighted = results.first?.ref
+        }
     }
 
     /// The list for the current search and scope, and how many of it lead as "Mostly at …".
@@ -222,7 +267,7 @@ struct FoodSearchView: View {
             switch scope {
             case .all, .recent: return recentResults()
             case .favorites: return (library.favorites, 0)
-            case .mine: return (library.records.filter { $0.recordID != nil && $0.ref.kind != .recipe }, 0)
+            case .mine: return (library.records.filter { library.isOwn($0) }, 0)
             case .meals: return (library.records.filter { $0.ref.kind == .recipe }, 0)
             }
         }
@@ -231,14 +276,33 @@ struct FoodSearchView: View {
         case .all: return (list, 0)
         case .favorites: return (list.filter(\.isFavorite), 0)
         case .recent: return (list.filter { library.usage(of: $0.ref) != nil }, 0)
-        case .mine: return (list.filter { $0.recordID != nil && $0.ref.kind != .recipe }, 0)
+        case .mine: return (list.filter { library.isOwn($0) }, 0)
         case .meals: return (list.filter { $0.ref.kind == .recipe }, 0)
         }
     }
 
+    /// The Recent list. Once something was added from this sheet, the order it showed stays (the
+    /// counts still update): a food just logged doesn't jump to the top and push the rest down
+    /// under the next tap; a food new to the list joins at the end.
+    private func recentResults() -> (records: [FoodRecord], forMeal: Int) {
+        let fresh = freshRecents()
+        let key = "\(scope.rawValue)\u{1}\(meal)\u{1}\(app.language.rawValue)"
+        if added > 0, key == recentKey, !recentShown.isEmpty {
+            let kept = RecentFoods.keptOrder(shown: recentShown, lead: recentLead, current: fresh.records.map(\.ref))
+            let byRef = Dictionary(fresh.records.map { ($0.ref, $0) }, uniquingKeysWith: { first, _ in first })
+            recentShown = kept.refs
+            recentLead = kept.lead
+            return (kept.refs.compactMap { byRef[$0] }, kept.lead)
+        }
+        recentShown = fresh.records.map(\.ref)
+        recentLead = fresh.forMeal
+        recentKey = key
+        return fresh
+    }
+
     /// Logging: the foods mostly logged at this meal first, then the rest by recency. Picking an
     /// ingredient: the most recent first.
-    private func recentResults() -> (records: [FoodRecord], forMeal: Int) {
+    private func freshRecents() -> (records: [FoodRecord], forMeal: Int) {
         guard mode.isLogging, !meal.isEmpty else { return (library.recents(limit: 40), 0) }
         let recents = library.recents(for: meal, limit: 40)
         return (recents.all, recents.forMeal.count)
@@ -352,12 +416,12 @@ struct FoodSearchView: View {
         }
     }
 
-    /// Saved meals and recipes that are favourites or were logged lately; the ones mostly logged at
-    /// this meal first.
+    /// Saved meals and recipes that are favourites or were logged lately (a saved meal counts its own
+    /// use, `SavedMealUse`); the ones mostly logged at this meal first, then the most recent.
     private var savedMeals: [FoodRecord] {
         let saved = library.records.filter { $0.ref.kind == .recipe && ($0.isFavorite || library.usage(of: $0.ref) != nil) }
-        guard !meal.isEmpty, saved.count > 1 else { return saved }
-        let order = RecentFoods.sortedForMeal(saved.map(\.ref), usage: library.usage, meal: meal)
+        guard saved.count > 1 else { return saved }
+        let order = SavedMealUse.rowOrder(saved.map(\.ref), usage: library.usage, meal: meal)
         return order.compactMap { library.record($0) }
     }
 
@@ -369,24 +433,33 @@ struct FoodSearchView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(meals.prefix(12)) { record in
-                            Button {
-                                quickAdd(record)
-                            } label: {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(record.displayName(app.language)).font(.subheadline.weight(.medium)).lineLimit(1)
-                                    Text(Fmt.energy(record.nutrients(forAmount: record.initialAmount(language: app.language).total).energy))
-                                        .font(.caption).foregroundStyle(.secondary)
-                                }
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 8)
-                                .background(Color.teal.opacity(0.14), in: .rect(cornerRadius: 12, style: .continuous))
-                            }
-                            .buttonStyle(.plain)
+                            savedMealChip(record)
                         }
                     }
                 }
                 .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
             }
+        }
+    }
+
+    /// A tap logs the meal; hold (or right-click) for "Adjust & Log…".
+    private func savedMealChip(_ record: FoodRecord) -> some View {
+        Button {
+            quickAdd(record)
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(record.displayName(app.language)).font(.subheadline.weight(.medium)).lineLimit(1)
+                Text(Fmt.energy(record.nutrients(forAmount: record.initialAmount(language: app.language).total).energy))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(Color.teal.opacity(0.14), in: .rect(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button("Adjust & Log…", systemImage: "slider.horizontal.3") { adjust(record) }
+            Button("Log", systemImage: "plus") { quickAdd(record) }
         }
     }
 
@@ -397,18 +470,7 @@ struct FoodSearchView: View {
                     text = query
                 }
             }
-            let resolved = matches.filter(\.isResolved)
-            Button {
-                logMatches()
-            } label: {
-                let energy = resolved.map(\.nutrients.energy).reduce(0, +)
-                Label(resolved.count == 1 ? "Add · \(Fmt.energy(energy))" : "Add All \(resolved.count) · \(Fmt.energy(energy))",
-                      systemImage: "checkmark.circle.fill")
-                    .frame(maxWidth: .infinity)
-            }
-            .primaryActionStyle()
-            .disabled(resolved.isEmpty)
-            .listRowBackground(Color.clear)
+            quickAddButton
         } header: {
             Text("Understood")
                 .info(LogInfo.quickAdd.title, LogInfo.quickAdd.text)
@@ -417,11 +479,29 @@ struct FoodSearchView: View {
         }
     }
 
+    /// "Add All 3 · 540 kcal"; with lines not found "Add 2 of 3 · 360 kcal" (`QuickAddOutcome`).
+    private var quickAddButton: some View {
+        let resolved = matches.filter(\.isResolved)
+        let energy = resolved.map(\.nutrients.energy).reduce(0, +)
+        let title = QuickAddOutcome.buttonTitle(resolved: resolved.count, total: matches.count, energy: Fmt.energy(energy))
+        return Button {
+            logMatches()
+        } label: {
+            Label(title, systemImage: "checkmark.circle.fill")
+                .frame(maxWidth: .infinity)
+        }
+        .primaryActionStyle()
+        .disabled(resolved.isEmpty)
+        .listRowBackground(Color.clear)
+    }
+
+    /// How to change a line, and what Return does – also with lines not found.
     private var quickFooter: String {
+        let resolved = matches.filter(\.isResolved).count
         #if os(macOS)
-        "Click a line to pick another food. Press Return to add everything."
+        return QuickAddOutcome.footer(resolved: resolved, total: matches.count, isMac: true)
         #else
-        "Tap a line to pick another food. Press Return to add everything."
+        return QuickAddOutcome.footer(resolved: resolved, total: matches.count, isMac: false)
         #endif
     }
 
@@ -530,13 +610,14 @@ struct FoodSearchView: View {
         searchFocused = true
     }
 
-    /// Today: the meal of the hour. Another day: the first meal with nothing logged yet there
-    /// (else the meal of the hour).
+    /// Today: the meal of the hour, or a main meal that is due with nothing logged yet (a late
+    /// breakfast, `AppModel.suggestedMeal`). Another day: the first meal with nothing logged yet
+    /// there (else the meal now).
     private func suggestedMeal() -> String {
-        let byClock = app.settings.suggestedMeal().id
-        guard day != app.today else { return byClock }
+        let now = app.suggestedMeal().id
+        guard day != app.today else { return now }
         let logged = Set(app.store.entries(on: day).map(\.meal))
-        return app.settings.meals.first { !logged.contains($0.id) }?.id ?? byClock
+        return app.settings.meals.first { !logged.contains($0.id) }?.id ?? now
     }
 
     private func quickAdd(_ record: FoodRecord) {
@@ -551,21 +632,36 @@ struct FoodSearchView: View {
         }
     }
 
+    /// "Adjust & Log…" on a "Your meals" chip: a saved meal opens with its usual amounts to change
+    /// (MealAdjustSheet); a recipe opens its amount page.
+    private func adjust(_ record: FoodRecord) {
+        guard !app.adjustAndLog(record, day: day, meal: meal) else { return }
+        path.append(.portion(record, created: false))
+    }
+
+    /// Adds the lines found. Lines not found are never dropped silently: the toast names them and
+    /// they stay in the search field (`QuickAddOutcome.leftoverText`) to search for or create; the
+    /// sheet closes only when everything was added.
     private func logMatches() {
         let resolved = matches.filter(\.isResolved)
         guard !resolved.isEmpty else { return }
+        let missing = matches.filter { !$0.isResolved }.map(\.item)
         switch mode {
         case .log:
-            app.logMatches(resolved, day: day, meal: meal)
-            dismiss()
+            app.logMatches(resolved, day: day, meal: meal, missing: missing.map(QuickAddOutcome.missingName))
+            added += resolved.count
         case .pick(let onPick):
             for match in resolved {
                 if let food = match.food, let amount = match.amountText {
                     onPick(RecipeLine(record: food, amount: amount, language: app.language))
                 }
             }
-            dismiss()
         }
+        guard missing.isEmpty else {
+            text = QuickAddOutcome.leftoverText(missing)
+            return
+        }
+        dismiss()
     }
 
     private func submit() {
@@ -659,6 +755,13 @@ private struct QuickMatchRow: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                // Nina guessed the amount (one portion): say so before it is added.
+                if match.amountIsGuess {
+                    Text("Amount guessed – tap to check, or type it")
+                        .font(.caption)
+                        .foregroundStyle(Color.orange)
+                        .lineLimit(2)
+                }
             }
             Spacer()
             if match.isResolved {

@@ -97,8 +97,10 @@ private struct NinaFileCommands: View {
         NinaCommandButton(title: "Import & Export…", shortcut: KeyboardShortcut("i", modifiers: [.command, .shift]), isDisabled: busy) {
             target.sheet = .importData(nil)
         }
-        // Import & Export → Back Up Everything.
+        NinaCommandButton(title: "AI Package…", isDisabled: busy) { target.sheet = .aiPackage }
+        // Import & Export → Back Up Everything, started right away (the folder picker follows).
         NinaCommandButton(title: "Back Up \(AppInfo.name)…", shortcut: KeyboardShortcut("b", modifiers: [.command, .shift]), isDisabled: busy) {
+            ImportBackupRequest.request()
             target.sheet = .importData(nil)
         }
     }
@@ -159,6 +161,7 @@ private struct NinaGoCommands: View {
         Divider()
         NinaCommandButton(title: "Search Everything", shortcut: KeyboardShortcut("f", modifiers: [.command, .shift])) {
             go(.search, tab: .search)
+            app.searchFocusRequest += 1
         }
         Divider()
         NinaCommandButton(title: "Goals & Plan…", shortcut: KeyboardShortcut("g", modifiers: [.command, .shift]), isDisabled: busy) {
@@ -236,7 +239,7 @@ struct NinaCreateSheet: View {
 
     private var options: [CreateOption] {
         let day = app.selectedDay
-        let meal = app.settings.suggestedMeal().id
+        let meal = app.suggestedMeal().id
         var options: [CreateOption] = [
             CreateOption(id: "log", title: "Log Food", subtitle: "Search, scan, or type \u{201C}2 eggs and a toast\u{201D}",
                          symbol: "fork.knife") { app.sheet = .addFood(day: day, meal: meal) },
@@ -267,6 +270,8 @@ struct NinaCreateSheet: View {
                          symbol: "frying.pan.fill", tint: .brown, isFeatured: false) { app.sheet = .recipe(nil, kind: .recipe) },
             CreateOption(id: "routine", title: "New Routine", subtitle: "Plan a meal on chosen weekdays",
                          symbol: "calendar.badge.clock", tint: .purple, isFeatured: false) { app.sheet = .planRule(nil, recipe: nil) },
+            CreateOption(id: "aipackage", title: "AI Package", subtitle: "Photos of labels, foods and meals for ChatGPT – its answer fills Nina",
+                         symbol: "shippingbox.fill", tint: .indigo, isFeatured: false) { app.sheet = .aiPackage },
             CreateOption(id: "import", title: "Import My Data", subtitle: "Plan, foods, diary, recipes or weigh-ins – your file, or one another AI wrote",
                          symbol: "square.and.arrow.down", tint: .pink, isFeatured: false) { app.sheet = .importData(nil) },
         ]

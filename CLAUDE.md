@@ -16,7 +16,7 @@ click below and the occasional account step you ask for.
 - `Watch/Sources`: watch app. `Widgets/Sources`: iOS widgets and watch complications (one file).
 - `Packages/NinaCore`: platform-free logic with Swift Testing tests: nutrients, search, quick-add
   parser ("2 eggs and a toast"), goals, insights, CSV import formats, Open Food Facts parsing, the
-  tour. Put anything testable here. `Resources/foods.json` is the bundled catalog (1,079 foods).
+  tour. Put anything testable here. `Resources/foods.json` is the bundled catalog (1,081 foods).
 - Coach & body: the plan is JSON in `NinaProfile.coachPlan` (`CoachPlan.swift`, edits in
   `PlanEdits.swift`); tape and body fat are `BodyMeasurement`, day types, check ticks, check-ins
   and phase decisions are `DayMark` (read and written in `Shared/Store/NinaStore+Coach.swift`, each
@@ -50,6 +50,18 @@ click below and the occasional account step you ask for.
   `com.apple.developer.healthkit.background-delivery`), the Mac Settings tabs in
   `App/Sources/Settings/SettingsMacTabs.swift`, drags in `App/Sources/Today/TodayEntryDrag.swift` and
   `App/Sources/Coach/BodyPhotosDrop.swift`. `LARGE_TEXT_SCREENS` in `Config/ci.env`: large-text shots.
+- Round 5: the AI Package – NinaCore `ZipWriter`, `AIPackage` (+README: the instructions for the AI)
+  with `App/Sources/Import/AIPackage*.swift` (device-only photos, the zip, ImportView's answer mode);
+  Adjust & Log – NinaCore `MealAdjust`, `SavedMealUse` (a logged meal's group id is
+  `recipe:<meal uuid>#<uuid>`) with `Shared/Store/NinaStore+MealAdjust.swift` and
+  `App/Sources/Recipes/MealAdjust*.swift`; NinaCore `GoalsForm`, `NumberStep` (Goals writes only what
+  changed), `HealthCleanup`, `ProfileMerge`, `TrashSweepTiming`, `WaterAmount`; `DeviceOnlyFile` in
+  `Shared/Store/WidgetBridge.swift` (Health-derived values kept out of iCloud device backups);
+  quick add – NinaCore `QuickChoice`, `QuickAddOutcome`, `QuickParser.guessLimit` (a guessed amount
+  logs one portion, marked), `FoodCustomization`, `MealSlot.suggested(atMinutes:in:logged:)`,
+  `RecentFoods.keptOrder` with `Shared/Store/NinaStore+Diary.swift` and `App/Sources/Root/AppModel+Diary.swift`;
+  coach – `WeighInZone` (a typed weigh-in's note carries `#utc±hh:mm`, hidden everywhere),
+  `PlanEdits.pinnedPastDays`, `WeightSignal.memoized`.
 - `project.yml` (XcodeGen) generates the Xcode project; never committed. All identifiers live in
   `Config/Base.xcconfig`; entitlements use its variables.
 - `cloudkit/schema.ckdb` is generated from the models: `python3 tools/cloudkit-schema.py`

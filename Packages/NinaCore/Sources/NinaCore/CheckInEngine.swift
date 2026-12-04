@@ -117,6 +117,8 @@ public struct CheckInInput: Equatable, Sendable {
     /// Basal metabolic rate (kcal, 0 = unknown) and sex for the energy floor.
     public var bmr: Double
     public var sex: Sex
+    /// The first day a change would apply ("Apply from tomorrow"); nil = the day after `day`.
+    public var applyFrom: DayKey?
 
     public init(day: DayKey, plan: CoachPlan, fallback: DailyTargets = .standard, rate: Double? = nil, windowDays: Int = 0,
                 weighIns: Int = 0, windowStart: DayKey? = nil, weightKg: Double = 0, countedDays: Int = 0, loggedDays: Int = 0,
@@ -204,7 +206,8 @@ public struct CheckInResult: Equatable, Sendable {
 
 /// The weekly adjustment rules (F11), as pure functions.
 ///
-/// 1. Window: at least `windowMinDays` days and 10 morning weigh-ins, else "gathering".
+/// 1. Window: at least `windowMinDays` days and 10 morning weigh-ins, else "gathering"
+///    (`Adjust.effectiveMinDays`/`effectiveMaxDays`: a window too short for 10 weigh-ins is widened).
 /// 2. Adherence gate: logged on at least 80 % of the window's days and the average intake
 ///    within ±`intakeTolerance` of the average resolved target, else no change.
 /// 3. Inside the range (± `tolerance`): keep.
@@ -255,6 +258,8 @@ public enum CheckInEngine {
         case weightCheckHold
         /// The targets already reach measured maintenance + 500.
         case gainCap
+        /// Another phase (or none) runs from the day a change would apply: its own targets start then.
+        case phaseChange
         /// The targets are already at the safe minimum.
         case energyFloor
         case proposal
@@ -287,7 +292,7 @@ public enum CheckInEngine {
         // Rule 1: a rate from a window that is too short (or has too few weigh-ins) is noise. It
         // never gives a side, so a check-in saved while gathering (or at the checkpoint) doesn't
         // count as "outside" at the next one.
-        let windowValid = input.rate != nil && input.windowDays >= adjust.windowMinDays && input.weighIns >= minimumWeighIns
+        let windowValid = input.rate != nil && input.windowDays >= adjust.effectiveMinDays && input.weighIns >= minimumWeighIns
         let deviation = windowValid ? input.rate.flatMap { CheckInEngine.deviation(rate: $0, phase: phase, tolerance: adjust.tolerance) } : nil
 
         if input.checkpointReached {
@@ -313,10 +318,23 @@ public enum CheckInEngine {
         let inForce = pendingChange == nil ? newest : plan.lastCalorieChange(on: day, inForce: true)
         let lastApplied = inForce?.from
 
+        // A review decided a switch from tomorrow (or the phase ends): a change would land on the
+        // next phase's starting targets, so there is none.
+        let applyDay = input.applyFrom ?? day.adding(days: 1, calendar: calendar)
+        let phaseChangeReason = CheckInEngine.phaseChangeReason(plan: plan, phase: phase, applyDay: applyDay, calendar: calendar)
+
         // 1. Window.
         guard windowValid, let rate = input.rate else {
             if let pendingReason {
                 return CheckInResult(verdict: .gathering, status: weekStatus, rule: .locked, reason: pendingReason)
+            }
+            if let phaseChangeReason {
+                return CheckInResult(verdict: .gathering, status: weekStatus, rule: .phaseChange, reason: phaseChangeReason)
+            }
+            // The weigh-ins span the days, but even the full window won't hold 10 at this rhythm
+            // (Mon/Wed/Fri): no date that would only move on every week – say how often instead.
+            if let advice = weighInAdvice(input, calendar: calendar) {
+                return CheckInResult(verdict: .gathering, status: weekStatus, rule: .gathering, reason: "Gathering data – " + advice)
             }
             let first = firstAdjustmentCheck(plan: plan, on: day, windowStart: input.windowStart, lastApplied: lastApplied, calendar: calendar)
             return CheckInResult(verdict: .gathering, status: weekStatus, rule: .gathering,
@@ -342,7 +360,8 @@ public enum CheckInEngine {
             inARow = 1
             let earlier = input.history
                 .filter { snapshot in
-                    snapshot.day < day && snapshot.phaseID == phase.id && (inForce.map { $0.covers(checkInOn: snapshot.day) } ?? true)
+                    snapshot.day < day && snapshot.phaseID == phase.id && (phase.start.map { snapshot.day >= $0 } ?? true)
+                        && (inForce.map { $0.covers(checkInOn: snapshot.day) } ?? true)
                 }
                 .sorted { $0.day > $1.day }
             for snapshot in earlier {
@@ -380,16 +399,20 @@ public enum CheckInEngine {
         }
 
         if let pendingReason { return result(.locked, pendingReason) }
+        if let phaseChangeReason { return result(.phaseChange, phaseChangeReason) }
 
-        // 2. Adherence gate.
+        // 2. Adherence gate, over the days the pace looks back on (not just this week): the sentence
+        // says so, the sheet shows those days next to the week.
         let needed = Int((minimumLoggedShare * Double(input.countedDays) - 1e-9).rounded(.up))
         if input.countedDays <= 0 || input.loggedDays < needed {
-            return result(.logging, "You logged \(input.loggedDays) of \(input.countedDays) days – log your meals this week first.")
+            return result(.logging, "You logged \(input.loggedDays) of the last \(input.countedDays) days – Nina needs "
+                          + "\(max(1, needed)) to judge your pace, so keep logging.")
         }
         let balance = input.averageIntake - input.averageTarget
         if abs(balance) > adjust.intakeTolerance + 1e-9 {
             let side = balance < 0 ? "under" : "over"
-            return result(.intake, "You ate \(CheckInFormat.kcal(abs(balance))) kcal \(side) your targets – hit them this week first.")
+            return result(.intake, "Over the last \(input.countedDays) days you ate \(CheckInFormat.kcal(abs(balance))) kcal \(side) "
+                          + "your targets – hit them so Nina can judge your pace.")
         }
 
         // 3. Inside the range.
@@ -444,6 +467,41 @@ public enum CheckInEngine {
 
     // MARK: Pieces
 
+    /// Morning weigh-ins a week the pace needs at least: 10 in a look-back of `windowDays`
+    /// (4 a week in 21 days, 3 in 28).
+    public static func weighInsPerWeek(windowDays: Int) -> Int {
+        let weeks = Double(max(7, windowDays)) / 7
+        return max(1, Int((Double(minimumWeighIns) / weeks - 1e-9).rounded(.up)))
+    }
+
+    /// "the pace needs 10 morning weigh-ins in the last 3 weeks (9 so far) – weigh in on at least 4
+    /// mornings a week." when the weigh-ins already span the days the pace needs but too few of
+    /// them, and even the full look-back won't hold 10 at this rhythm. nil otherwise (a short
+    /// window since a phase start or a calorie change still grows).
+    static func weighInAdvice(_ input: CheckInInput, calendar: Calendar) -> String? {
+        let adjust = input.plan.adjust
+        guard input.windowDays >= adjust.effectiveMinDays, input.weighIns < minimumWeighIns else { return nil }
+        let start = input.windowStart ?? windowStart(plan: input.plan, on: input.day, lastApplied: input.lastApplied, calendar: calendar)
+        let length = max(1, start.days(to: input.day, calendar: calendar) + 1)
+        let projected = Double(input.weighIns) * Double(adjust.effectiveMaxDays) / Double(length)
+        guard projected < Double(minimumWeighIns) - 1e-9 else { return nil }
+        return WeightSignal.Rate.weighInAdvice(weighIns: input.weighIns, windowDays: adjust.effectiveMaxDays)
+    }
+
+    /// "Fat loss starts Tue 3 Dec with its own targets – nothing to change here." when another
+    /// phase runs on `applyDay` than the one the check-in judges, "… has ended …" when none does;
+    /// nil when the same phase goes on.
+    static func phaseChangeReason(plan: CoachPlan, phase: CoachPlan.Phase, applyDay: DayKey, calendar: Calendar) -> String? {
+        let next = plan.activePhase(on: applyDay)
+        guard next?.id != phase.id else { return nil }
+        guard let next else { return "\(CoachBoard.name(of: phase)) has ended – nothing to change here." }
+        // A check-in looked at later: the next phase may have started already.
+        guard let start = next.start, start >= applyDay else {
+            return "\(CoachBoard.name(of: next)) has started with its own targets – nothing to change here."
+        }
+        return "\(CoachBoard.name(of: next)) starts \(CheckInFormat.day(start, calendar: calendar)) with its own targets – nothing to change here."
+    }
+
     /// Which side of the phase's range (± tolerance) a rate is on; nil inside it, or when the
     /// phase has no range. The range is `WeightSignal.range(for:)` (a maintain phase without a
     /// rate of its own keeps ±0.1 kg/week), so Progress and the check-in always agree.
@@ -479,7 +537,7 @@ public enum CheckInEngine {
     /// The first day of the decision window ending on `day`: the last `windowMaxDays` days, never
     /// before the active phase's start, the last calorie change or the day after a pause.
     public static func windowStart(plan: CoachPlan, on day: DayKey, lastApplied: DayKey? = nil, calendar: Calendar = .current) -> DayKey {
-        var start = day.adding(days: -(max(1, plan.adjust.windowMaxDays) - 1), calendar: calendar)
+        var start = day.adding(days: -(plan.adjust.effectiveMaxDays - 1), calendar: calendar)
         if let phaseStart = plan.activePhase(on: day)?.start { start = max(start, phaseStart) }
         if let applied = lastApplied ?? lastAdjustment(in: plan, on: day) { start = max(start, min(applied, day)) }
         for pause in plan.pauses where pause.start <= day {
@@ -505,15 +563,37 @@ public enum CheckInEngine {
         plan.lastCalorieChange(on: day, inForce: inForce)?.from
     }
 
-    /// The first tick of a check that affects weight: `ticks` are (day, check id) of the done marks.
-    public static func weightCheck(in plan: CoachPlan, ticks: [(day: DayKey, checkID: String)]) -> WeightCheck? {
-        var first: WeightCheck?
-        for tick in ticks {
-            guard let check = plan.check(id: tick.checkID), check.affectsWeight else { continue }
-            if let current = first, current.firstTick <= tick.day { continue }
-            first = WeightCheck(name: check.name.isEmpty ? check.id : check.name, firstTick: tick.day)
+    /// The latest start of a check that affects weight, on or before `day` (nil = any day): its
+    /// first tick, or the first after a break of more than 28 days (`starts`) – starting creatine
+    /// again after two months brings the same water. `ticks` are (day, check id) of the done marks.
+    public static func weightCheck(in plan: CoachPlan, ticks: [(day: DayKey, checkID: String)], on day: DayKey? = nil,
+                                   calendar: Calendar = .current) -> WeightCheck? {
+        var days: [String: [DayKey]] = [:]
+        for tick in ticks { days[tick.checkID, default: []].append(tick.day) }
+        var latest: WeightCheck?
+        for check in plan.checks where check.affectsWeight {
+            let started = starts(of: days[check.id] ?? [], calendar: calendar).filter { start in day.map { start <= $0 } ?? true }
+            guard let start = started.last else { continue }
+            if let current = latest, current.firstTick >= start { continue }
+            latest = WeightCheck(name: check.name.isEmpty ? check.id : check.name, firstTick: start)
         }
-        return first
+        return latest
+    }
+
+    /// The days a check (re)started, oldest first: its first tick, and every tick more than
+    /// `weightCheckHoldDays` (28) days after the one before it.
+    public static func starts(of ticks: [DayKey], calendar: Calendar = .current) -> [DayKey] {
+        var result: [DayKey] = []
+        var previous: DayKey?
+        for day in Set(ticks).sorted() {
+            if let previous, previous.days(to: day, calendar: calendar) <= weightCheckHoldDays {
+                // Still the same run.
+            } else {
+                result.append(day)
+            }
+            previous = day
+        }
+        return result
     }
 
     /// The first check-in day after `day` that can judge the rate: the rate is valid once the
@@ -523,7 +603,7 @@ public enum CheckInEngine {
     public static func firstAdjustmentCheck(plan: CoachPlan, on day: DayKey, windowStart start: DayKey? = nil, lastApplied: DayKey? = nil,
                                             calendar: Calendar = .current) -> DayKey {
         let start = start ?? windowStart(plan: plan, on: day, lastApplied: lastApplied, calendar: calendar)
-        let valid = WeightSignal.firstRateDay(from: start, minimumDays: plan.adjust.windowMinDays, calendar: calendar)
+        let valid = WeightSignal.firstRateDay(from: start, minimumDays: plan.adjust.effectiveMinDays, calendar: calendar)
         let earliest = max(valid, day.adding(days: 1, calendar: calendar))
         return nextCheckIn(onOrAfter: earliest, weekday: plan.routine.checkInWeekday, calendar: calendar)
     }
@@ -553,16 +633,18 @@ public enum CheckInEngine {
 
     /// The plan with the change applied from `day` on ("Apply from tomorrow": a new revision of
     /// the active phase, the same Δ for every day type; the macro rule follows the phase goal).
+    /// `phaseID`: the phase the check-in judged – when another phase runs from `day` (a review
+    /// switched to it from tomorrow), nothing changes.
     public static func applying(_ delta: Double, to plan: CoachPlan, from day: DayKey, weightKg: Double = 0,
-                                fallback: DailyTargets = .standard) -> CoachPlan {
+                                fallback: DailyTargets = .standard, phaseID: String? = nil) -> CoachPlan {
         guard delta != 0 else { return plan }
-        return plan.applyingDelta(delta, from: day, weightKg: weightKg, fallback: fallback)
+        return plan.applyingDelta(delta, from: day, weightKg: weightKg, fallback: fallback, phaseID: phaseID)
     }
 
     /// Every day type before and after `delta` from `day` on, in plan order.
     public static func preview(_ delta: Double, plan: CoachPlan, from day: DayKey, weightKg: Double = 0,
-                               fallback: DailyTargets = .standard) -> [TypeChange] {
-        let changed = applying(delta, to: plan, from: day, weightKg: weightKg, fallback: fallback)
+                               fallback: DailyTargets = .standard, phaseID: String? = nil) -> [TypeChange] {
+        let changed = applying(delta, to: plan, from: day, weightKg: weightKg, fallback: fallback, phaseID: phaseID)
         let before = plan.revision(on: day), after = changed.revision(on: day)
         guard !plan.dayTypes.isEmpty else {
             return [TypeChange(typeID: "", before: before?.baseline ?? fallback, after: after?.baseline ?? fallback)]

@@ -394,7 +394,7 @@ struct BodyPageData {
         measurementCount = context.measurements.count
         due = BodyPageData.dueItems(context)
         header = BodyPageData.header(context)
-        let events: [ProgressWeightEvent] = plan.isSetUp ? ProgressWeightEvent.events(in: plan, ticks: store.checkTicks()) : []
+        let events: [ProgressWeightEvent] = plan.isSetUp ? ProgressWeightEvent.events(in: plan, ticks: store.checkTicks(), calendar: context.calendar) : []
         weight = BodyPageData.weight(context, events: events)
         let routine = plan.isSetUp ? plan.routine : CoachPlan.Routine.defaults(for: sex)
         let sites = BodyPageData.tileSites(routine: routine)
@@ -476,13 +476,8 @@ extension BodyPageData {
                 checkpointLine: nil, isActive: false, statusInfo: BodyPageInfo.plannedPhase(isDue: isDue))
         }
         var title = BodyPageText.name(of: phase)
-        if let week = phase.week(on: today, calendar: calendar) {
-            if let weeks = phase.weeks(calendar: calendar) {
-                title += " · week \(week) of \(weeks)"
-            } else {
-                title += " · week \(week)"
-            }
-        }
+        // "· week 3 of 16", past the (soft) end "· week 18 · 2 weeks past the end".
+        if let week = phase.weekText(on: today, calendar: calendar) { title += " · " + week }
         var progress: Double?
         if let start = phase.start, let end = phase.end, end >= start {
             let total = Double(start.days(to: end, calendar: calendar) + 1)
@@ -585,7 +580,8 @@ extension BodyPageData {
                 rateNote = line.text(date: { Fmt.shortDay($0, calendar: calendar) }, calendar: calendar)
                     + ". The pace starts again after every calorie change (\(summary.rate.weighIns) morning weigh-ins so far)."
             } else {
-                rateNote = "The rate needs \(summary.rate.minimumWeighIns) morning weigh-ins over \(summary.rate.minimumDays / 7) weeks (\(summary.rate.weighIns) so far)."
+                // Too few weigh-ins for the look-back: how often to weigh in, not "N more".
+                rateNote = summary.rate.missingText(windowDays: context.plan.adjust.effectiveMaxDays)
             }
         }
         let goalText = phase.flatMap { rateText($0) }
@@ -606,32 +602,34 @@ extension BodyPageData {
             charts: charts,
             summaryText: weightSummary(context, events: events),
             hasWeighIns: hasWeighIns,
-            rateInfo: BodyPageInfo.rate(summary.rate, maxDays: context.plan.adjust.windowMaxDays, inPhase: phase != nil))
+            rateInfo: BodyPageInfo.rate(summary.rate, maxDays: context.plan.adjust.effectiveMaxDays, inPhase: phase != nil))
     }
 
-    /// "This week +0.20 kg, inside your goal of +0.15 to +0.25 kg a week. 7-day average 76.4 kg.
-    /// Creatine started on 3 Mar."
+    /// What VoiceOver says for the weight chart, each number with its own label and the status in
+    /// the status line's words (Off track and Paused included): "Pace +0.20 kg a week, In range,
+    /// goal +0.15 to +0.25 kg a week. This week −0.10 kg. 7-day average 76.4 kg. Creatine started
+    /// on 3 Mar." The pace and its status never go with this week's change.
     static func weightSummary(_ context: CoachContext, events: [ProgressWeightEvent] = []) -> String {
         let summary = context.summary
+        let calendar = context.calendar
         var parts: [String] = []
-        var first: String
+        let status = statusLine(context).map {
+            $0.text(date: { Fmt.shortDay($0, calendar: calendar) }, calendar: calendar).replacingOccurrences(of: " · ", with: ", ")
+        }
+        let goal = context.activePhase.flatMap { rateText($0) }.map { "goal " + $0 }
+        let words = [status, goal].compactMap { $0 }
+        if let rate = summary.rate.value {
+            parts.append((["Pace " + BodyPageText.signed(rate, decimals: 2) + " kg a week"] + words).joined(separator: ", "))
+        } else if !words.isEmpty {
+            parts.append("Pace: " + words.joined(separator: ", "))
+        }
         if let change = summary.weeklyChange {
-            first = "This week " + BodyPageText.signed(change.kilograms, decimals: 2) + " kg"
-        } else if let rate = summary.rate.value {
-            first = "Rate " + BodyPageText.signed(rate, decimals: 2) + " kg a week"
+            parts.append("This week " + BodyPageText.signed(change.kilograms, decimals: 2) + " kg")
         } else if context.weights.isEmpty, context.healthReadings.isEmpty {
-            first = "No weigh-ins yet"
+            parts.append("No weigh-ins yet")
         } else {
-            first = summary.average.prompt ?? "Not enough weigh-ins for a weekly change yet"
+            parts.append(summary.average.prompt ?? "Not enough weigh-ins for a weekly change yet")
         }
-        if let phase = context.activePhase, let range = WeightSignal.range(for: phase), let status = summary.status {
-            let goal = BodyPageText.range(range) + " kg a week"
-            switch status {
-            case .inRange: first += ", inside your goal of " + goal
-            case .slower, .faster, .gathering: first += ", " + status.title.lowercased() + " – your goal is " + goal
-            }
-        }
-        parts.append(first)
         if let average = summary.average.value { parts.append("7-day average " + Fmt.kilograms(average)) }
         for event in events {
             parts.append("\(event.name) started on \(Fmt.shortDay(event.day, calendar: context.calendar))")

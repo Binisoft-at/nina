@@ -58,7 +58,8 @@ private struct TodayCoachWorkoutHint: ViewModifier {
 }
 
 /// The hint as a tinted pill on the card (content, so no glass) with a small "Not now" button
-/// whose tap area is 44 pt.
+/// whose tap area is 44 pt. The text wraps to a second line rather than cutting off the question
+/// (what a tap does); the pill's corners then stay round without squeezing the text.
 private struct TodayCoachWorkoutPill: View {
     let suggestion: WorkoutSuggestion
     let accept: () -> Void
@@ -70,11 +71,12 @@ private struct TodayCoachWorkoutPill: View {
                 Text(label)
                     .font(.footnote.weight(.semibold))
                     .multilineTextAlignment(.leading)
-                    .lineLimit(2)
+                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 7)
-                    .background(Brand.accent.opacity(0.14), in: .capsule)
-                    .contentShape(.capsule)
+                    .background(Brand.accent.opacity(0.14), in: .rect(cornerRadius: 16, style: .continuous))
+                    .contentShape(.rect(cornerRadius: 16, style: .continuous))
             }
             .buttonStyle(.plain)
             .accessibilityLabel(suggestion.text)
