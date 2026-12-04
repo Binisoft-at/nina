@@ -216,10 +216,13 @@ struct BodyPagePhaseCard: View {
 /// the goal flag over it and the first and last day under it.
 struct BodyPagePhaseBar: View {
     let timeline: BodyPageTimeline
+    @Environment(AppModel.self) private var app
 
     var body: some View {
         VStack(alignment: .leading, spacing: NinaSpace.xs) {
-            PhaseTimeline(phases: timeline.phases, today: timeline.today, showsList: false)
+            // A tap on a segment opens that phase.
+            PhaseTimeline(phases: timeline.phases, today: timeline.today, showsList: false,
+                          onTap: { (id: String) in app.present(.phase(id)) })
                 .background(alignment: .topLeading) {
                     GeometryReader { (proxy: GeometryProxy) in
                         reviewWindow(width: proxy.size.width, height: proxy.size.height)
@@ -229,6 +232,7 @@ struct BodyPagePhaseBar: View {
                     GeometryReader { (proxy: GeometryProxy) in
                         goalFlag(width: proxy.size.width)
                     }
+                    .allowsHitTesting(false)
                 }
             HStack {
                 Text(timeline.startText)

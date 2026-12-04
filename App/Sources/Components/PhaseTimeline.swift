@@ -54,12 +54,7 @@ struct PhaseTimeline: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: NinaSpace.m) {
-            GeometryReader { (proxy: GeometryProxy) in
-                bar(width: proxy.size.width)
-            }
-            .frame(height: barHeight + 10)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(spokenText)
+            barView
             if showsList {
                 VStack(alignment: .leading, spacing: NinaSpace.s) {
                     ForEach(phases) { (phase: Phase) in
@@ -70,18 +65,59 @@ struct PhaseTimeline: View {
         }
     }
 
+    /// One spoken summary of the bar; with `onTap` each segment is a button of its own instead.
+    @ViewBuilder
+    private var barView: some View {
+        let geometry = GeometryReader { (proxy: GeometryProxy) in
+            bar(width: proxy.size.width)
+        }
+        .frame(height: barHeight + 10)
+        if onTap != nil {
+            geometry
+                .accessibilityElement(children: .contain)
+        } else {
+            geometry
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(spokenText)
+        }
+    }
+
     private func bar(width: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
             ForEach(phases) { (phase: Phase) in
-                PhaseTimelineSegment(phase: phase, height: barHeight)
-                    .frame(width: segmentWidth(phase, width), height: barHeight)
-                    .offset(x: CGFloat(clamp(phase.start)) * width + 1, y: 5)
+                segment(phase, width: width)
             }
             if let today {
                 marker(at: CGFloat(clamp(today)) * width)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
         }
         .frame(width: width, height: barHeight + 10, alignment: .topLeading)
+    }
+
+    /// A segment; with `onTap` a button that opens its phase, as tall as the whole bar (26 pt).
+    @ViewBuilder
+    private func segment(_ phase: Phase, width: CGFloat) -> some View {
+        let x = CGFloat(clamp(phase.start)) * width + 1
+        let shape = PhaseTimelineSegment(phase: phase, height: barHeight)
+            .frame(width: segmentWidth(phase, width), height: barHeight)
+        if let onTap {
+            Button {
+                onTap(phase.id)
+            } label: {
+                shape
+                    .padding(.vertical, 5)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(phase.title), \(PhaseTimelineLine.stageText(phase.stage))")
+            .accessibilityHint("Opens the phase")
+            .offset(x: x)
+        } else {
+            shape
+                .offset(x: x, y: 5)
+        }
     }
 
     private func segmentWidth(_ phase: Phase, _ width: CGFloat) -> CGFloat {
