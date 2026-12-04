@@ -35,6 +35,7 @@ struct PortionView: View {
         return app.store.recipe(id)
     }
     private var isSavedMeal: Bool { recipe?.recipeKind == .meal }
+    private var isFavorite: Bool { record.isFavorite || app.library.record(record.ref)?.isFavorite == true }
 
     var body: some View {
         Form {
@@ -53,29 +54,12 @@ struct PortionView: View {
                         HighlightBadges(highlights: record.highlights)
                     }
                     Spacer()
-                    Button {
-                        app.toggleFavorite(record)
-                    } label: {
-                        Image(systemName: record.isFavorite || app.library.record(record.ref)?.isFavorite == true ? "star.fill" : "star")
-                            .font(.title3)
-                            .foregroundStyle(.yellow)
-                    }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel("Favorite")
+                    favoriteButton
                 }
             }
 
             if let recipe, isSavedMeal {
-                Section("In this meal") {
-                    ForEach(recipe.sortedItems) { item in
-                        HStack {
-                            Text(item.name)
-                            Spacer()
-                            Text(Fmt.amount(item.amount)).foregroundStyle(.secondary)
-                            Text(Fmt.energy(item.values.energy)).monospacedDigit()
-                        }
-                    }
-                }
+                savedMealSection(recipe)
             } else {
                 Section {
                     AmountPicker(record: record, language: app.language, amount: $amount)
@@ -130,6 +114,43 @@ struct PortionView: View {
         }
         .onChange(of: meal) { _, _ in
             if !timeEdited { moveTimeToMeal() }
+        }
+    }
+
+    /// The star: VoiceOver hears whether the food is a favorite ("Favorite, selected").
+    private var favoriteButton: some View {
+        let isOn = isFavorite
+        return Button {
+            app.toggleFavorite(record)
+        } label: {
+            Image(systemName: isOn ? "star.fill" : "star")
+                .font(.title3)
+                .foregroundStyle(.yellow)
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel("Favorite")
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityHint(isOn ? "Removes it from your favorites" : "Adds it to your favorites")
+    }
+
+    /// A saved meal's foods at their usual amounts; "Adjust & Log…" changes them before logging.
+    private func savedMealSection(_ recipe: Recipe) -> some View {
+        Section {
+            ForEach(recipe.sortedItems) { item in
+                HStack {
+                    Text(item.name)
+                    Spacer()
+                    Text(Fmt.amount(item.amount)).foregroundStyle(.secondary)
+                    Text(Fmt.energy(item.values.energy)).monospacedDigit()
+                }
+            }
+            if mode.isLogging {
+                Button("Adjust & Log…", systemImage: "slider.horizontal.3") {
+                    app.adjustAndLog(recipe, day: day, meal: meal.isEmpty ? nil : meal)
+                }
+            }
+        } header: {
+            Text("In this meal")
         }
     }
 
@@ -326,7 +347,7 @@ struct QuickCaloriesView: View {
                 }
             }
             .onAppear {
-                chosenMeal = meal ?? app.settings.suggestedMeal().id
+                chosenMeal = meal ?? app.suggestedMeal().id
                 energyFocused = true
             }
         }
