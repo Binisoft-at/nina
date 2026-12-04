@@ -158,6 +158,20 @@ public enum WatchCoach {
         pills(weighedInOnPhone ? strip.filter { $0.action != .weighIn } : strip)
     }
 
+    /// The watch Coach page's tiles (round 6): everything in the strip the watch can do, in the
+    /// strip's order – open, done or skipped – so a done check keeps its tile (a tap opens it
+    /// again). Without the weigh-in once the iPhone saw this morning's weigh-in in Apple Health.
+    /// Empty without anything the watch can do.
+    public static func tiles(_ strip: [CoachBoard.StripItem], weighedInOnPhone: Bool) -> [CoachBoard.StripItem] {
+        let kept = weighedInOnPhone ? strip.filter { $0.action != .weighIn } : strip
+        return kept.filter { act(for: $0) != nil }
+    }
+
+    /// Every tile is done or skipped (the page says "All done today").
+    public static func allDone(_ tiles: [CoachBoard.StripItem]) -> Bool {
+        !tiles.isEmpty && !tiles.contains { $0.state == .open }
+    }
+
     /// What tapping a pill does on the watch; nil for what only the phone does.
     public static func act(for item: CoachBoard.StripItem) -> Act? {
         switch item.action {

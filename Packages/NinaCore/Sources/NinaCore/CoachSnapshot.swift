@@ -130,14 +130,20 @@ public struct CoachSnapshot: Codable, Equatable, Sendable {
         public var tone: Tone
         /// The active phase ("Lean gain").
         public var phaseName: String?
+        /// The active phase's planned rate and the band that still counts as on track, for the
+        /// pace gauge (round 6); nil without a phase with a rate range, while paused, and in files
+        /// of older builds.
+        public var pace: Pace?
 
-        public init(average: Double?, rate: Double?, word: String?, line: String?, tone: Tone, phaseName: String?) {
+        public init(average: Double?, rate: Double?, word: String?, line: String?, tone: Tone, phaseName: String?,
+                    pace: Pace? = nil) {
             self.average = average
             self.rate = rate
             self.word = word
             self.line = line
             self.tone = tone
             self.phaseName = phaseName
+            self.pace = pace
         }
 
         /// "+0.15 kg/wk"; nil without a rate. `number` writes an absolute value with fixed decimals.
@@ -154,6 +160,50 @@ public struct CoachSnapshot: Codable, Equatable, Sendable {
         public func statusText(number: (Double, Int) -> String = CoachSnapshot.fixed) -> String? {
             let parts = [rateText(number: number), word].compactMap { $0 }
             return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        }
+    }
+
+    /// The plan's pace for a phase (kg/week, signed: a loss runs below zero): the planned range and
+    /// the corridor around it that still counts as on track (the range ± the plan's tolerance, as
+    /// `WeightSignal.status` judges it). The watch's Coach page and the Coach widget draw it as a
+    /// pace gauge.
+    public struct Pace: Codable, Equatable, Sendable {
+        public var plannedLow: Double
+        public var plannedHigh: Double
+        public var corridorLow: Double
+        public var corridorHigh: Double
+
+        public init(plannedLow: Double, plannedHigh: Double, corridorLow: Double, corridorHigh: Double) {
+            self.plannedLow = min(plannedLow, plannedHigh)
+            self.plannedHigh = max(plannedLow, plannedHigh)
+            self.corridorLow = min(corridorLow, corridorHigh, self.plannedLow)
+            self.corridorHigh = max(corridorLow, corridorHigh, self.plannedHigh)
+        }
+
+        /// The phase's signed range widened by `tolerance`; nil for a gain or loss phase without
+        /// a rate (`WeightSignal.range`).
+        public init?(phase: CoachPlan.Phase, tolerance: Double) {
+            guard let range = WeightSignal.range(for: phase) else { return nil }
+            let slack = tolerance.isFinite ? max(0, tolerance) : 0
+            self.init(plannedLow: range.lowerBound, plannedHigh: range.upperBound,
+                      corridorLow: range.lowerBound - slack, corridorHigh: range.upperBound + slack)
+        }
+
+        /// The active phase's pace on `day`; nil without one (or without a rate range).
+        public init?(plan: CoachPlan, on day: DayKey) {
+            guard let phase = plan.activePhase(on: day) else { return nil }
+            self.init(phase: phase, tolerance: plan.adjust.tolerance)
+        }
+
+        public var planned: ClosedRange<Double> { plannedLow...plannedHigh }
+        public var corridor: ClosedRange<Double> { corridorLow...corridorHigh }
+
+        /// Where a rate sits: −1 below the corridor, 0 inside, +1 above (the gauge's arrow:
+        /// below points down, above points up, whatever the phase's goal).
+        public func side(of rate: Double) -> Int {
+            if rate < corridorLow { return -1 }
+            if rate > corridorHigh { return 1 }
+            return 0
         }
     }
 
@@ -381,9 +431,11 @@ extension CoachSnapshot {
             case .paused: return "Paused"
             }
         }
+        // The gauge's corridor: only for a running (not paused) phase with a rate range.
+        let pace = plan.isSetUp && line?.isPaused != true ? Pace(plan: plan, on: input.today) : nil
         return Weight(average: average, rate: rate, word: word, line: line?.text(calendar: calendar),
                       tone: line.map { Tone(rawValue: $0.tone.rawValue) ?? .neutral } ?? .neutral,
-                      phaseName: plan.activePhase(on: input.today)?.name)
+                      phaseName: plan.activePhase(on: input.today)?.name, pace: pace)
     }
 
     /// The earliest of the weekly sites, the full set and the body-fat assessment (a full set
@@ -528,7 +580,8 @@ extension CoachSnapshot {
         let gym = DayType(id: "gym", name: "Gym", emoji: "🏋️", energy: 2500, isManual: false)
         let today = Day(day: day, dayType: gym, checks: checks, weighInUntil: nil, isPaused: false)
         let weight = Weight(average: 74.6, rate: 0.15, word: WeightSignal.Status.inRange.title,
-                            line: WeightSignal.Status.inRange.title, tone: .good, phaseName: "Lean gain")
+                            line: WeightSignal.Status.inRange.title, tone: .good, phaseName: "Lean gain",
+                            pace: Pace(plannedLow: 0.1, plannedHigh: 0.2, corridorLow: 0.07, corridorHigh: 0.23))
         return CoachSnapshot(day: day, updatedAt: Date(timeIntervalSince1970: 0), dayStartHour: 0, isSetUp: true, days: [today],
                              weight: weight, measurement: NextMeasurement(kind: .weekly, title: "Waist", dueDay: day))
     }()
