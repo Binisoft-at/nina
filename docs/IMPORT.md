@@ -42,6 +42,50 @@ tap), choose a file, or drop a CSV or text file on Import & Export (Mac and iPad
 shows as "name · 1,204 rows" with a button to clear it. **Getting files out**: each export has
 Save as File, Share and Copy.
 
+A file with several parts – an AI's answer with foods and meals & recipes – is read the same way
+whether you paste it, choose it or drop it: each part starts with its header line, and Nina finds
+the next part at its header (after an empty line, or right after the last row). Files written on
+Windows or by a script (line ends CR LF) work the same as any other.
+
+## AI Package – photos in, one file back
+
+The easiest way to get your foods into Nina without typing: ⋯ → Create… → **AI Package** (on the
+Mac also File → AI Package…, or the top of Import & Export). One screen, three steps:
+
+1. **Add photos and notes.** **Take Photos** (iPhone and iPad: the camera stays open, one photo
+   after the other, ✕ when you're done), **Choose Photos** (several at once), on the Mac also
+   **Choose Images…** or drag image files onto the list; **Add a Note** for things without a
+   photo, e.g. "every weekday: 50 g oats, 150 g Greek yoghurt, 1 banana, 10 g chia seeds". Each
+   photo or note has a kind – **Package label** (the default for photos), **Food**, **Recipe** or
+   **Usual meal** (the default for notes) – and a note field for what it is and the amounts. Swipe
+   left (Mac: the − button or right-click) to remove one; Undo brings it back. Photos are made
+   smaller (1600 px) and lose their location and camera details. Everything here stays on this
+   device – not in iCloud, not in Nina's backups – until you remove it.
+2. **Download AI Package.** Makes `Nina AI Package 2030-01-07.zip` and opens the share sheet
+   (ChatGPT, Save to Files, AirDrop …); on the Mac a save panel (Share… is next to it). **Copy the
+   Message** copies the line to send with it: "Here is my Nina AI package. Open README-for-AI.md
+   in the zip and do exactly what it says. Answer with one CSV file." The zip holds:
+   - `README-for-AI.md` – the whole task for the AI, so it needs nothing else: what to make of each
+     kind (a label becomes a food with the label's values per 100 g; a food photo a food with
+     typical values marked "estimated"; a recipe a recipe; a usual meal a saved meal with each
+     part's usual amount), to use the names Nina already has instead of making duplicates, never to
+     invent brands, to ask nothing back, and the exact answer format;
+   - `items.csv` – one row per photo or note: file, kind, note, when you added it;
+   - `photos/01.jpg` …;
+   - `inventory/` – what Nina already has: `my-foods.csv` and `meals-and-recipes.csv` (the same as
+     the exports), `built-in-foods.csv` (Nina's 1,079 basic foods with their English and German
+     names, aliases, values per 100 g or 100 ml and portions) and `settings.csv` (goals, meals and
+     meal times, for context).
+3. **Import the answer.** The AI answers with one file, `nina-import.csv`: your new foods, one
+   empty line, then your meals & recipes. **Choose the CSV File…**, share the file to Nina from
+   the AI's app, drop it on the window (Mac, iPad), or copy the answer and tap **Paste**. You get
+   Import & Export's preview, nothing changes until you import, and one Undo takes it all back.
+   Ingredients Nina knows (built-in foods, your foods, the new foods of the same answer) get Nina's
+   values for the usual amount. Afterwards Nina asks "Remove the 12 photos you sent?" – **Remove**
+   (with Undo) or **Keep** them to send them again.
+
+A usual meal arrives as a saved meal: one tap in search logs all its parts at their usual amounts.
+
 ## Back up everything
 
 iCloud sync keeps your iPhone, iPad, Mac and Apple Watch the same – but it isn't a backup: a
