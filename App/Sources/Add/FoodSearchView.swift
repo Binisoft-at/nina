@@ -369,28 +369,33 @@ struct FoodSearchView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(meals.prefix(12)) { record in
-                            Button {
-                                quickAdd(record)
-                            } label: {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(record.displayName(app.language)).font(.subheadline.weight(.medium)).lineLimit(1)
-                                    Text(Fmt.energy(record.nutrients(forAmount: record.initialAmount(language: app.language).total).energy))
-                                        .font(.caption).foregroundStyle(.secondary)
-                                }
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 8)
-                                .background(Color.teal.opacity(0.14), in: .rect(cornerRadius: 12, style: .continuous))
-                            }
-                            .buttonStyle(.plain)
-                            .contextMenu {
-                                Button("Adjust & Log…", systemImage: "slider.horizontal.3") { adjust(record) }
-                                Button("Log", systemImage: "plus") { quickAdd(record) }
-                            }
+                            savedMealChip(record)
                         }
                     }
                 }
                 .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
             }
+        }
+    }
+
+    /// A tap logs the meal; hold (or right-click) for "Adjust & Log…".
+    private func savedMealChip(_ record: FoodRecord) -> some View {
+        Button {
+            quickAdd(record)
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(record.displayName(app.language)).font(.subheadline.weight(.medium)).lineLimit(1)
+                Text(Fmt.energy(record.nutrients(forAmount: record.initialAmount(language: app.language).total).energy))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(Color.teal.opacity(0.14), in: .rect(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button("Adjust & Log…", systemImage: "slider.horizontal.3") { adjust(record) }
+            Button("Log", systemImage: "plus") { quickAdd(record) }
         }
     }
 

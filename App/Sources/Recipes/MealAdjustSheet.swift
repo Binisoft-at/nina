@@ -227,9 +227,12 @@ private struct MealAdjustRow: View {
         }
         .buttonStyle(.borderless)
         .accessibilityLabel(part.name)
-        .accessibilityValue(part.isIncluded ? "Included" : "Left out")
-        .accessibilityHint(part.isIncluded ? "Leaves it out" : "Puts it back")
+        .accessibilityValue(tickValue)
+        .accessibilityHint(tickHint)
     }
+
+    private var tickValue: String { part.isIncluded ? "Included" : "Left out" }
+    private var tickHint: String { part.isIncluded ? "Leaves it out" : "Puts it back" }
 
     private var label: some View {
         VStack(alignment: .leading, spacing: 2) {
