@@ -1106,6 +1106,8 @@ final class AppModel {
         // Import & Export is open already: the file goes into that sheet (ImportView picks it up),
         // instead of the sheet closing and opening again and losing its state.
         if case .importData? = sheet { return }
+        // The AI package is open: its answer goes there (AIPackageView picks it up).
+        if case .aiPackage? = sheet { return }
         present(.importData(nil))
     }
 
@@ -1180,6 +1182,8 @@ final class AppModel {
             sheet = .importData(.foods)
         case "importbody":
             sheet = .importData(.measurements)
+        case "aipackage":
+            sheet = .aiPackage
         case "settings":
             sheet = .settings
         case "nutrition":

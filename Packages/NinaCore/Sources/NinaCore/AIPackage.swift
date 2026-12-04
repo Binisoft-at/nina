@@ -314,12 +314,16 @@ public enum AIPackage {
         photoBytes + 150_000
     }
 
+    /// Under the download button: "12 photos · 2.4 MB"; with notes only "2 notes".
+    public static func downloadDetail(photos: Int, notes: Int, photoBytes: Int) -> String {
+        if photos == 0 { return countText(photos: 0, notes: notes) }
+        return "\(countText(photos: photos, notes: 0)) · \(sizeText(bytes: estimatedBytes(photoBytes: photoBytes)))"
+    }
+
     /// "Download AI Package · 12 photos · 2.4 MB"; with notes only "Download AI Package · 2 notes".
     public static func downloadTitle(photos: Int, notes: Int, photoBytes: Int) -> String {
-        if photos == 0 {
-            return notes == 0 ? "Download AI Package" : "Download AI Package · \(countText(photos: 0, notes: notes))"
-        }
-        return "Download AI Package · \(countText(photos: photos, notes: 0)) · \(sizeText(bytes: estimatedBytes(photoBytes: photoBytes)))"
+        if photos == 0, notes == 0 { return "Download AI Package" }
+        return "Download AI Package · " + downloadDetail(photos: photos, notes: notes, photoBytes: photoBytes)
     }
 
     /// After an import from the AI package: "Remove the 12 photos you sent?"

@@ -162,6 +162,8 @@ import BinisoftKitCore
         #expect(AIPackage.downloadTitle(photos: 12, notes: 2, photoBytes: 2_200_000) == "Download AI Package · 12 photos · 2.4 MB")
         #expect(AIPackage.downloadTitle(photos: 0, notes: 2, photoBytes: 0) == "Download AI Package · 2 notes")
         #expect(AIPackage.downloadTitle(photos: 0, notes: 0, photoBytes: 0) == "Download AI Package")
+        #expect(AIPackage.downloadDetail(photos: 3, notes: 1, photoBytes: 1_000_000) == "3 photos · 1.2 MB")
+        #expect(AIPackage.downloadDetail(photos: 0, notes: 1, photoBytes: 0) == "1 note")
         #expect(AIPackage.removeQuestion(photos: 12, notes: 0) == "Remove the 12 photos you sent?")
         #expect(AIPackage.removeQuestion(photos: 3, notes: 1) == "Remove the 3 photos and 1 note you sent?")
         #expect(AIPackage.removedText(photos: 1, notes: 0) == "Removed 1 photo")

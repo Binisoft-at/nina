@@ -1,0 +1,138 @@
+import SwiftUI
+import UniformTypeIdentifiers
+import BinisoftKit
+import NinaCore
+
+// Making the AI package: what Nina already has comes from the exports of Import & Export (own
+// foods, meals & recipes, goals & settings – the same files, so ids and names are the ones an
+// import matches), the built-in foods from the bundled catalog, then everything is streamed into
+// "Nina AI Package 2030-01-07.zip" in a new temporary folder, off the main thread. The share
+// sheet gets the zip only when the person picks where it goes; the Mac's save panel gets a copy.
+
+@MainActor
+enum AIPackageExport {
+    enum Failure: LocalizedError {
+        case empty
+
+        var errorDescription: String? { "There is nothing in the package yet." }
+    }
+
+    /// The folder of the last zip, removed when the next one is made.
+    private static var lastFolder: URL?
+
+    /// Writes the zip and marks its items as sent; returns its URL.
+    static func write(app: AppModel, store: AIPackageStore) async throws -> URL {
+        store.flush()
+        let items = store.items
+        guard !items.isEmpty else { throw Failure.empty }
+        var photos: [UUID: URL] = [:]
+        for item in items where item.hasPhoto {
+            if let url = store.photoURL(item.id) { photos[item.id] = url }
+        }
+        let myFoods = ImportExports.text(.foods, app: app)
+        let meals = ImportExports.text(.recipes, app: app)
+        let settings = ImportExports.settingsText(app)
+        // Catalog foods the person hid aren't found by an import any more.
+        let hidden = Set(app.store.foods().filter { $0.isHidden && !$0.catalogID.isEmpty }.map { FoodRef($0.catalogID) })
+        let name = AIPackage.fileName(appName: AppInfo.name, day: app.today)
+        let appName = AppInfo.name
+        let created = Date()
+        if let lastFolder { try? FileManager.default.removeItem(at: lastFolder) }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        lastFolder = folder
+        let url = try await Task.detached(priority: .userInitiated) { () throws -> URL in
+            let inventory = AIPackage.Inventory(myFoods: myFoods, mealsAndRecipes: meals,
+                                                builtInFoods: AIPackage.catalogCSV(FoodCatalog.bundled.foods, hidden: hidden),
+                                                settings: settings)
+            let entries = AIPackage.entries(items: items, inventory: inventory, appName: appName, created: created)
+            return try AIPackageZipFile.write(entries, photos: photos, to: folder.appendingPathComponent(name), created: created)
+        }.value
+        store.markSent(items.map(\.id), at: created)
+        AppLog.info("AI package made: \(items.count) items", category: "import")
+        return url
+    }
+}
+
+/// Streams the package's files into a zip (`ZipWriter`), reading each photo when its turn comes.
+enum AIPackageZipFile {
+    static func write(_ entries: [AIPackage.Entry], photos: [UUID: URL], to url: URL, created: Date) throws -> URL {
+        let manager = FileManager.default
+        try manager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        guard manager.createFile(atPath: url.path(percentEncoded: false), contents: nil) else { throw CocoaError(.fileWriteUnknown) }
+        let handle = try FileHandle(forWritingTo: url)
+        defer { try? handle.close() }
+        let writer = ZipWriter(modified: created) { (data: Data) throws in
+            try handle.write(contentsOf: data)
+        }
+        for entry in entries {
+            switch entry.content {
+            case .text(let text):
+                try writer.add(entry.path, data: Data(text.utf8))
+            case .photo(let id):
+                guard let file = photos[id] else { throw CocoaError(.fileNoSuchFile) }
+                try writer.add(entry.path, data: try Data(contentsOf: file))
+            }
+        }
+        try writer.finish()
+        return url
+    }
+}
+
+/// The package for the share sheet (with the message for the chat), made only when the person
+/// picks where it goes.
+struct AIPackageShareFile: Transferable {
+    let app: AppModel
+    let store: AIPackageStore
+
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(exportedContentType: .zip) { (file: AIPackageShareFile) in
+            let url = try await AIPackageExport.write(app: file.app, store: file.store)
+            return SentTransferredFile(url)
+        }
+    }
+}
+
+/// The zip for the Mac's save panel.
+struct AIPackageZipDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.zip] }
+
+    let data: Data
+
+    init(data: Data) {
+        self.data = data
+    }
+
+    init(configuration: ReadConfiguration) throws {
+        data = configuration.file.regularFileContents ?? Data()
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
+    }
+}
+
+/// What can be dropped on the AI package: images (a new photo each) or the AI's answer.
+enum AIPackageDropped: Transferable {
+    case image(Data)
+    case answer(ImportDroppedText)
+
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(importedContentType: .commaSeparatedText) { (received: ReceivedTransferredFile) in
+            AIPackageDropped.answer(try ImportDroppedText(file: received.file))
+        }
+        FileRepresentation(importedContentType: .tabSeparatedText) { (received: ReceivedTransferredFile) in
+            AIPackageDropped.answer(try ImportDroppedText(file: received.file))
+        }
+        // Files (Finder, Files, Photos on the Mac) – read while the system still holds the file.
+        FileRepresentation(importedContentType: .image) { (received: ReceivedTransferredFile) in
+            AIPackageDropped.image(try Data(contentsOf: received.file))
+        }
+        // Image data without a file (an image dragged out of another app).
+        DataRepresentation(importedContentType: .image) { (data: Data) in
+            AIPackageDropped.image(data)
+        }
+        DataRepresentation(importedContentType: .plainText) { (data: Data) in
+            AIPackageDropped.answer(ImportDroppedText(name: "", text: CSV.decode(data)))
+        }
+    }
+}

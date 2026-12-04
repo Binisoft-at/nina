@@ -156,6 +156,8 @@ enum AppSheet: Identifiable {
     case copyEntries([LogEntry])
     case goals
     case importData(ImportKind?)
+    /// The AI package (`AIPackageView`): photos and notes for another AI, and its answer back.
+    case aiPackage
     case settings
     case trash
 
@@ -186,6 +188,7 @@ enum AppSheet: Identifiable {
         case .copyEntries: "copy-entries"
         case .goals: "goals"
         case .importData: "import"
+        case .aiPackage: "ai-package"
         case .settings: "settings"
         case .trash: "trash"
         }
