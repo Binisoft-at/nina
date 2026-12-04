@@ -350,7 +350,7 @@ struct PaceGauge: View {
     }
 
     /// "+0.15", "−0.20", "0.00" (two decimals, a real minus sign).
-    static func signed(_ value: Double) -> String {
+    nonisolated static func signed(_ value: Double) -> String {
         let text = abs(value).formatted(.number.precision(.fractionLength(2)))
         if value > 0.0049 { return "+" + text }
         if value < -0.0049 { return "\u{2212}" + text }
