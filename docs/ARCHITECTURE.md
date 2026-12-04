@@ -9,7 +9,10 @@ Packages/NinaCore      logic without Apple UI frameworks (Swift Testing, runs on
   Search               normalisation (umlauts, "ae"→a, accents), typo-tolerant ranked search with usage
   RecentFoods          usage per meal; the log sheet's Recent list for the meal being logged
                        ("Mostly at breakfast" first, then the rest by recency)
-  QuickParser          "200 g chicken, 2 eggs and 1 Semmel" → items with amounts (EN/DE, dag, Achtel …)
+  QuickParser          "200 g chicken, 2 eggs and 1 Semmel" → items with amounts (EN/DE, dag, Achtel …);
+                       a guess never logs more than 2,500 kcal from one line (`guessLimit`)
+  QuickChoice          a quick-add line's food: the words decide, the unit settles close calls
+                       (a glass of milk is milk), never a meal for one of its foods
   Goals                Mifflin–St Jeor calculator with explainable steps, targets, macro splits
   GoalSetupPrompt      when Today shows "Set your goal" (no plan; starting targets or no body
                        data) and its "Not now" (7 days) / "Don't show again" (device-only)

@@ -207,6 +207,7 @@ struct FoodSearchSpeedTests {
         "vollmilch 3,5 %", "nudeln", "bananen", "reis", "chiken", "brokoli", "spagetti", "mozarella", "yoghurt",
         "olivenöl", "erdäpfel", "topfen", "kaiserschmarrn", "schnitzel", "orange juice", "peanutbutter", "almonds",
         "lachs", "thunfisch", "zucchini", "avocadoo", "mandeln geröstet", "kaffee", "bier", "wein rot", "oats",
+        "milk", "rice", "wein", "cola light", "chicken with vegetables", "cinnamon", "mil",
     ]
 
     /// Usage, favourites and an own food, so every bonus takes part in the ranking.
@@ -222,6 +223,10 @@ struct FoodSearchSpeedTests {
                                   name: "Oat bar, homemade", nameDE: "Haferriegel, selbst gemacht",
                                   nutrients: NutrientValues([.energy: 410, .protein: 9, .carbs: 60, .fat: 14]),
                                   aliases: ["Müsliriegel"], tags: ["snack"]))
+        records.append(FoodRecord(ref: FoodRef("recipe:00000000-0000-0000-0000-000000000002"), recordID: UUID(),
+                                  name: "Morning bowl", category: .dishes, unit: .serving,
+                                  nutrients: NutrientValues([.energy: 480, .protein: 20, .carbs: 70, .fat: 12]),
+                                  source: .recipe, parts: ["Oats", "Milch", "Banana"]))
         return (records, usage)
     }
 
@@ -321,7 +326,10 @@ struct SeededGenerator: RandomNumberGenerator {
 }
 
 /// The search as it was before it was made faster (string tokens, a full distance per token),
-/// kept here to prove the ranking didn't change.
+/// kept here to prove the fast search ranks exactly like these plain rules. Round 5 changed the
+/// rules on purpose, here and in `FoodSearchIndex` alike: a meal's foods (`parts`) match at 0.4,
+/// a query that is only the start of a longer name ("milk" of "Milk chocolate") gets no prefix or
+/// head bonus, and a variant ("Wein, alkoholfrei") loses 0.25 unless the query asks for one.
 struct LegacySearchIndex {
     struct Entry {
         let record: FoodRecord
@@ -332,9 +340,11 @@ struct LegacySearchIndex {
         let secondary: [String]
         let aliases: [String]
         let aliasPhrases: Set<String>
+        let parts: [String]
         let brand: [String]
         let tags: [String]
         let category: [String]
+        let mainWords: [String]
     }
 
     let entries: [Entry]
@@ -362,8 +372,10 @@ struct LegacySearchIndex {
                          sides: sides.filter { !Self.sideMarkers.contains($0) }, primaryJoined: primary.joined(separator: " "),
                          secondary: SearchText.tokens(otherName), aliases: record.aliases.flatMap { SearchText.tokens($0) },
                          aliasPhrases: Set(record.aliases.map { SearchText.tokens($0).joined(separator: " ") }),
+                         parts: record.parts.flatMap { SearchText.tokens($0) },
                          brand: SearchText.tokens(record.brand), tags: record.tags.flatMap { SearchText.tokens($0) },
-                         category: SearchText.tokens(record.category.title))
+                         category: SearchText.tokens(record.category.title),
+                         mainWords: main.filter { $0.contains(where: \.isLetter) })
         }
     }
 
@@ -401,24 +413,32 @@ struct LegacySearchIndex {
             if best < 1 { best = max(best, 0.8 * bestMatch(word, in: entry.aliases)) }
             if best < 0.6 { best = max(best, 0.6 * bestMatch(word, in: entry.brand)) }
             if best < 0.5 { best = max(best, 0.5 * bestMatch(word, in: entry.tags)) }
+            if best < 0.4 { best = max(best, 0.4 * bestMatch(word, in: entry.parts)) }
             if best < 0.3 { best = max(best, 0.3 * bestMatch(word, in: entry.category)) }
             guard best > 0 else { return nil }
             total += best
         }
         var score = total / Double(words.count)
+        let modifier = entry.mainWords.count > words.count
+            && zip(words, entry.mainWords).allSatisfy { $0 == $1 || FoodSearchIndex.stems($0).contains($1) }
         if entry.primaryJoined == joined {
             score += 1.0
         } else if entry.aliasPhrases.contains(joined) {
             score += 1.0
+        } else if !entry.secondary.isEmpty, entry.secondary.joined(separator: " ") == joined {
+            score += 1.0
         } else if entry.primaryJoined.hasPrefix(joined), !(words.count == 1 && FoodSearchIndex.isCompoundStart(words[0], of: entry.primary.first)) {
-            score += 0.5
+            score += modifier ? 0 : 0.5
         }
-        if let first = words.first, let head = entry.primary.first,
+        if !modifier, let first = words.first, let head = entry.primary.first,
            (head.hasPrefix(first) && !FoodSearchIndex.isCompoundStart(first, of: head)) || FoodSearchIndex.stems(first).contains(head) {
             score += 0.25
         }
         let nameWords = (entry.primary + entry.details).filter { $0.contains(where: \.isLetter) }.count
         score -= 0.03 * Double(max(0, nameWords - words.count))
+        let markers = FoodSearchIndex.variantMarkers
+        let name = entry.primaryJoined.split(separator: " ").map(String.init)
+        if name.contains(where: markers.contains), !words.contains(where: markers.contains) { score -= 0.25 }
         return score
     }
 

@@ -150,6 +150,7 @@ extension Recipe {
     }
 
     /// A recipe as a food (per 100 g or per serving). A saved meal counts as one serving = all of it.
+    /// Its foods' names are `parts`, not aliases: "oats" finds the meal in search, below the oats.
     var record: FoodRecord {
         var record: FoodRecord
         if recipeKind == .meal {
@@ -159,7 +160,7 @@ extension Recipe {
             record = RecipeMath.record(ref: .recipe(uuid), recordID: uuid, name: displayName, totals: totals,
                                        servings: servings, weight: weight, isFavorite: isFavorite, tags: tagList)
         }
-        record.aliases = sortedItems.map(\.name)
+        record.parts = sortedItems.map(\.name)
         return record
     }
 
