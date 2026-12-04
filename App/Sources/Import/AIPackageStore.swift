@@ -62,7 +62,7 @@ final class AIPackageStore {
             do {
                 try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
             } catch {
-                AppLog.error("AI package folder: \(error.localizedDescription)", category: "import")
+                AppLog.error("AI package folder: \(LogText.error(error))", category: "import")
                 return nil
             }
             var values = URLResourceValues()
@@ -111,7 +111,7 @@ final class AIPackageStore {
         do {
             try AIPackageList(items: items).encoded().write(to: folder.appendingPathComponent(AIPackage.listFile), options: .atomic)
         } catch {
-            AppLog.error("AI package list: \(error.localizedDescription)", category: "import")
+            AppLog.error("AI package list: \(LogText.error(error))", category: "import")
         }
     }
 

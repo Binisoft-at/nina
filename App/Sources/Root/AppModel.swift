@@ -1152,7 +1152,8 @@ final class AppModel {
             }
             return
         }
-        AppLog.info("Opened \(url.lastPathComponent)", category: "import")
+        // Not its name: a file's name can name the person (the log is copied for support).
+        AppLog.info("Opened a file", category: "import")
         pendingImport = url
         // Import & Export is open already: the file goes into that sheet (ImportView picks it up),
         // instead of the sheet closing and opening again and losing its state.
