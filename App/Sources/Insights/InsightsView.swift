@@ -60,6 +60,8 @@ struct InsightData {
     let typeAverages: [ProgressTypeAverage]
     /// The long-term body goal, compact (nil without one).
     let goal: BodyPageGoal?
+    /// The finished logged days' macros per week (per day on the Week page), for the stacked bars.
+    let macroBuckets: [Insights.MacroBucket]
 
     /// Today is logged (its bar shows in the "Today" style).
     var showsToday: Bool { points.contains { $0.isToday } }
@@ -106,7 +108,8 @@ struct InsightData {
                            targets: stats.averageTargets,
                            proteinMeals: ProgressInsights.proteinMeals(totals: finished, settings: settings, incomplete: incomplete),
                            typeAverages: ProgressInsights.typeAverages(totals: finished, settings: settings, incomplete: incomplete),
-                           goal: ProgressInsights.goal(app: app))
+                           goal: ProgressInsights.goal(app: app),
+                           macroBuckets: Insights.macroBuckets(totals, excluding: unfinished, weekly: range != .week))
     }
 
     private static func point(for total: DayTotals, today: DayKey, settings: NinaSettings) -> DayPoint {
@@ -198,7 +201,7 @@ struct InsightData {
 }
 
 /// The verdict names of the calories chart and the consistency grid.
-private enum InsightVerdict {
+enum InsightVerdict {
     static let onTrack = "On track"
     static let over = "Over"
     static let under = "Under"
@@ -206,44 +209,48 @@ private enum InsightVerdict {
     static let notLogged = "Not logged"
 }
 
+/// Progress → Nutrition (iPhone, iPad) and the Mac's Nutrition: the period in the toolbar
+/// ("Month ⌄"), then the calories with the goal band, by day type, the consistency calendar, the
+/// macros per week, fiber/sugar/fat/salt, top foods, the rhythm, the body goal and the weight with
+/// the measured maintenance.
 struct InsightsView: View {
+    /// "Progress" under the Progress tab (with the Body | Nutrition picker), "Nutrition" on the Mac.
+    let title: String
+
     @Environment(AppModel.self) private var app
-    @Environment(\.colorScheme) private var colorScheme
     @AppStorage("nina.insights.range") private var range: InsightRange = .month
     /// The tape formula picked on this device (the compact body goal can depend on it).
     @AppStorage(BodyPageKeys.navyFormula) private var navyFormula = ""
     @State private var data: InsightData?
     @State private var topNutrient: Nutrient? = nil
+    /// iPad and Mac: the cards under the calories in two columns.
+    @State private var isWide = false
+
+    init(title: String = "Nutrition") {
+        self.title = title
+    }
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 16) {
-                Picker("Period", selection: $range) {
-                    ForEach(InsightRange.allCases) { range in Text(range.title).tag(range) }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
+            VStack(spacing: NinaSpace.m) {
                 if let data {
                     cards(data)
                 } else {
-                    ProgressView().padding(40)
+                    ProgressView().padding(NinaSpace.huge)
                 }
             }
-            .padding()
+            .onGeometryChange(for: Bool.self) { proxy in
+                proxy.size.width >= 700
+            } action: { newValue in
+                isWide = newValue
+            }
+            .padding(.horizontal, NinaSpace.l)
+            .padding(.vertical, NinaSpace.m)
             .readableWidth(920)
         }
         .background(Color.groupedBackground)
-        .navigationTitle(pageTitle)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    Button("Log Weight…", systemImage: "scalemass") { app.sheet = .weight(nil) }
-                    Button("Goals & Plan…", systemImage: "target") { app.sheet = .goals }
-                } label: {
-                    Label("More", systemImage: "ellipsis")
-                }
-            }
-        }
+        .navigationTitle(title)
+        .toolbar { toolbar }
         .task(id: loadKey) {
             let loaded = await InsightData.load(app: app, range: range)
             // A newer key (another change, another range) loads again.
@@ -252,32 +259,82 @@ struct InsightsView: View {
         }
     }
 
-    /// "Nutrition" everywhere: under Progress on iPhone and iPad (the segment's name), and the Mac
-    /// sidebar's Nutrition.
-    private var pageTitle: String { "Nutrition" }
-
     /// Reload on range and data changes, when Apple Health weights arrive (read live, never
     /// stored) and when a tape formula is picked.
     private var loadKey: String {
         "\(range.rawValue)-\(app.dataVersion)-\(app.health.weights.count)-\(app.health.weightSamples.count)-\(navyFormula)"
     }
 
+    // MARK: Toolbar
+
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .primaryAction) {
+            rangeMenu
+        }
+        ToolbarItem(placement: .primaryAction) {
+            Menu {
+                Button("Log Weight…", systemImage: "scalemass") { app.sheet = .weight(nil) }
+                Button("Goals & Plan…", systemImage: "target") { app.sheet = .goals }
+            } label: {
+                Label("More", systemImage: "ellipsis")
+            }
+        }
+    }
+
+    /// The period as a menu ("Month ⌄"): one segmented control on screen is enough.
+    private var rangeMenu: some View {
+        Menu {
+            Picker("Period", selection: $range) {
+                ForEach(InsightRange.allCases) { (option: InsightRange) in
+                    Text(option.title).tag(option)
+                }
+            }
+        } label: {
+            #if os(macOS)
+            Text(range.title)
+            #else
+            Text("\(range.title) \(Image(systemName: "chevron.down"))")
+            #endif
+        }
+        .accessibilityLabel("Period")
+        .accessibilityValue(range.title)
+    }
+
     // MARK: Cards
 
-    /// The cards; the ones made of averages wait for a finished day (today counts once it's over).
+    /// The calories first (full width), then the rest – in two columns on a wide screen. The cards
+    /// made of averages wait for a finished day (today counts once it's over).
     @ViewBuilder
     private func cards(_ data: InsightData) -> some View {
         if data.loggedDays == 0 {
             ContentUnavailableView("Nothing logged in this period", systemImage: "chart.bar.xaxis",
                                    description: Text("Insights fill up as you log. Importing your history from another app works too."))
         } else {
-            caloriesCard(data)
+            InsightsCaloriesCard(data: data)
+        }
+        if isWide {
+            LazyVGrid(columns: columns, alignment: .leading, spacing: NinaSpace.m) {
+                restCards(data)
+            }
+        } else {
+            restCards(data)
+        }
+    }
+
+    private var columns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: NinaSpace.m, alignment: .top), count: 2)
+    }
+
+    @ViewBuilder
+    private func restCards(_ data: InsightData) -> some View {
+        if data.loggedDays > 0 {
             if !data.typeAverages.isEmpty {
                 ProgressTypeAveragesCard(rows: data.typeAverages)
             }
-            consistencyCard(data)
+            InsightsConsistencyCard(data: data)
             if data.stats.loggedDays > 0 {
-                macrosCard(data)
+                InsightsMacrosCard(data: data)
                 nutrientsCard(data)
             }
             topFoodsCard(data)
@@ -291,207 +348,32 @@ struct InsightsView: View {
         weightCard(data)
     }
 
-    private func caloriesCard(_ data: InsightData) -> some View {
-        let trailing: String? = data.stats.loggedDays > 0 ? "avg \(Fmt.energy(data.stats.average.energy))" : nil
-        return CardSection(title: "Calories", symbol: "flame.fill", trailing: trailing) {
-            caloriesChart(data)
-            Text(balanceText(data))
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-        }
-    }
-
-    private func caloriesChart(_ data: InsightData) -> some View {
-        let logged = data.points.filter(\.logged)
-        let isBars = data.range.rawValue <= 30
-        let goal = data.stats.loggedDays > 0 ? data.stats.averageTarget : data.stats.averageTargets.energy
-        let scale = verdictScale(showsToday: data.showsToday)
-        return Chart {
-            ForEach(logged) { point in
-                if isBars {
-                    BarMark(x: .value("Day", point.date, unit: .day), y: .value("Energy", point.energy))
-                        .foregroundStyle(by: .value("Verdict", point.verdict))
-                        .cornerRadius(4)
-                } else {
-                    LineMark(x: .value("Day", point.date, unit: .day), y: .value("Energy", point.energy))
-                        .interpolationMethod(.catmullRom)
-                        .foregroundStyle(Brand.accent)
-                }
-            }
-            RuleMark(y: .value("Goal", goal))
-                .lineStyle(StrokeStyle(lineWidth: 1.2, dash: [5, 4]))
-                .foregroundStyle(.secondary)
-        }
-        .chartForegroundStyleScale(domain: scale.domain, range: scale.range)
-        .chartXAxis {
-            AxisMarks(preset: .aligned, values: .automatic(desiredCount: data.range == .week ? 7 : 5)) { _ in
-                AxisGridLine()
-                AxisValueLabel(format: .dateTime.month(.abbreviated).day())
-            }
-        }
-        .chartYAxis {
-            AxisMarks(values: .automatic)
-            AxisMarks(position: .leading, values: [goal]) { _ in
-                AxisValueLabel("Goal")
-            }
-        }
-        .chartLegend(isBars ? .visible : .hidden)
-        .frame(height: 200)
-    }
-
-    /// The bar colours: on track, over, under, and today's bar while the day isn't over.
-    private func verdictScale(showsToday: Bool) -> (domain: [String], range: [Color]) {
-        var domain = [InsightVerdict.onTrack, InsightVerdict.over, InsightVerdict.under]
-        var range: [Color] = [Brand.accent, Color.orange, InsightsView.underColor]
-        if showsToday {
-            domain.append(InsightVerdict.today)
-            range.append(todayColor)
-        }
-        return (domain, range)
-    }
-
-    private static var underColor: Color { NutrientStyle.color(.protein).opacity(0.7) }
-    /// Today's bar while the day isn't over: a pale green on the light card, a stronger one on the
-    /// dark card (where 30 % almost disappears).
-    private var todayColor: Color { Brand.accent.opacity(colorScheme == .dark ? 0.55 : 0.3) }
-
-    private func balanceText(_ data: InsightData) -> String {
-        let note = data.showsToday ? " Today counts once it's over." : ""
-        guard data.stats.loggedDays > 0 else { return "Today counts once it's over." }
-        let balance = data.stats.averageBalance
-        let text = balance >= 0
-            ? "On average \(Fmt.energy(balance)) above your goal per logged day."
-            : "On average \(Fmt.energy(-balance)) below your goal per logged day."
-        return text + note
-    }
-
-    private func consistencyCard(_ data: InsightData) -> some View {
-        BodyPageInfoSection(title: "Consistency", symbol: "flame.circle",
-                            trailing: "\(data.loggedDays) of \(InsightsView.days(data.points.count))", about: BodyPageInfo.consistency) {
-            HStack(spacing: 24) {
-                StatTile(title: "Streak", value: InsightsView.days(data.streak.current), tint: Brand.accent)
-                StatTile(title: "Best streak", value: InsightsView.days(data.streak.best))
-                StatTile(title: "On track", value: Fmt.percent(data.stats.onTrackShare), detail: "within ±10 % of the goal")
-            }
-            consistencyGrid(data)
-            HStack(spacing: 12) {
-                legend(InsightVerdict.onTrack, Brand.accent)
-                legend(InsightVerdict.over, .orange)
-                legend(InsightVerdict.under, InsightsView.underColor)
-                legend(InsightVerdict.notLogged, Color.secondary.opacity(0.18))
-            }
-            .font(.caption2)
-            .foregroundStyle(.secondary)
-            .accessibilityHidden(true)
-        }
-    }
-
-    /// One square per day; VoiceOver reads the grid as one summary.
-    private func consistencyGrid(_ data: InsightData) -> some View {
-        let columns = Array(repeating: GridItem(.flexible(), spacing: 3), count: data.range == .week ? 7 : 15)
-        let shown = Array(data.points.suffix(data.range == .year ? 105 : data.points.count))
-        return LazyVGrid(columns: columns, spacing: 3) {
-            ForEach(shown) { point in
-                RoundedRectangle(cornerRadius: 3, style: .continuous)
-                    .fill(color(for: point))
-                    .aspectRatio(1, contentMode: .fit)
-                    .help("\(Fmt.shortDay(point.day)): \(point.logged ? Fmt.energy(point.energy) : "not logged")")
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Logged days")
-        .accessibilityValue(gridSummary(shown))
-    }
-
-    /// "21 of 30 days logged: 15 on track, 3 over, 3 under."
-    private func gridSummary(_ points: [InsightData.DayPoint]) -> String {
-        func count(_ verdict: String) -> Int { points.filter { $0.verdict == verdict }.count }
-        let logged = points.filter(\.logged).count
-        var parts = ["\(count(InsightVerdict.onTrack)) on track", "\(count(InsightVerdict.over)) over",
-                     "\(count(InsightVerdict.under)) under"]
-        if count(InsightVerdict.today) > 0 { parts.append("today not over yet") }
-        return "\(logged) of \(InsightsView.days(points.count)) logged: " + parts.joined(separator: ", ")
-    }
-
-    /// "1 day", "12 days".
-    private static func days(_ count: Int) -> String {
-        count == 1 ? "1 day" : "\(count) days"
-    }
-
-    private func macrosCard(_ data: InsightData) -> some View {
-        let average = data.stats.average
-        let shares = data.stats.macroShares
-        let slices = [MacroSlice(nutrient: .protein, share: shares.protein), MacroSlice(nutrient: .carbs, share: shares.carbs),
-                      MacroSlice(nutrient: .fat, share: shares.fat)]
-        return CardSection(title: "Macros", symbol: "chart.pie.fill", trailing: "\(shares.percentText) %") {
-            HStack(alignment: .center, spacing: 20) {
-                Chart {
-                    ForEach(slices) { slice in
-                        SectorMark(angle: .value("Share", slice.share), innerRadius: .ratio(0.62), angularInset: 2)
-                            .foregroundStyle(NutrientStyle.color(slice.nutrient))
-                            .cornerRadius(4)
-                    }
-                }
-                .frame(width: 130, height: 130)
-                VStack(spacing: 10) {
-                    ForEach(Nutrient.macros, id: \.self) { nutrient in
-                        NutrientBar(nutrient: nutrient, value: average.value(nutrient), target: data.targets.target(for: nutrient) ?? 0)
-                    }
-                }
-            }
-            let split = data.targets.split
-            Text("Your target split is \(split.percentText) % (protein / carbs / fat). Averages are per logged day, each day against its own targets.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            if let protein = data.proteinMeals {
-                Divider()
-                ProgressProteinMealsRow(protein: protein)
-            }
-        }
-    }
-
     private func nutrientsCard(_ data: InsightData) -> some View {
         let average = data.stats.average
-        return CardSection(title: "Fiber, sugar, fat & salt", symbol: "leaf.fill") {
-            VStack(spacing: 10) {
+        return NinaCard("Fiber, sugar, fat & salt", symbol: "leaf.fill",
+                        footer: "Sugar, saturated fat and salt are limits (WHO): less is better. Fiber and water are goals.") {
+            VStack(spacing: NinaSpace.m) {
                 NutrientBar(nutrient: .fiber, value: average.value(.fiber), target: data.targets.fiber)
                 NutrientBar(nutrient: .sugar, value: average.value(.sugar), target: data.targets.sugarMax)
                 NutrientBar(nutrient: .saturatedFat, value: average.value(.saturatedFat), target: data.targets.saturatedFatMax)
                 NutrientBar(nutrient: .sodium, value: average.value(.sodium), target: data.targets.sodiumMax)
                 NutrientBar(nutrient: .water, value: data.stats.averageWater, target: data.targets.water)
             }
-            Text("Sugar, saturated fat and salt are limits (WHO): less is better. Fiber and water are goals.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
         }
     }
 
     private func topFoodsCard(_ data: InsightData) -> some View {
         let top = Insights.topFoods(data.entries, by: topNutrient, limit: 8)
-        return CardSection(title: "Top foods", symbol: "trophy.fill") {
-            Picker("Rank by", selection: $topNutrient) {
-                Text("Most often").tag(Nutrient?.none)
-                Text("Calories").tag(Optional(Nutrient.energy))
-                Text("Protein").tag(Optional(Nutrient.protein))
-                Text("Sugar").tag(Optional(Nutrient.sugar))
+        return NinaCard("Top foods", symbol: "trophy.fill") {
+            NinaFlow(spacing: NinaSpace.s) {
+                FilterChip("Most Often", isOn: topNutrient == nil) { topNutrient = nil }
+                FilterChip("Calories", isOn: topNutrient == .energy) { topNutrient = .energy }
+                FilterChip("Protein", isOn: topNutrient == .protein) { topNutrient = .protein }
+                FilterChip("Sugar", isOn: topNutrient == .sugar) { topNutrient = .sugar }
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            VStack(spacing: 8) {
+            VStack(spacing: NinaSpace.s) {
                 ForEach(Array(top.enumerated()), id: \.element.id) { index, rank in
-                    HStack(spacing: 10) {
-                        Text("\(index + 1)").font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 18)
-                        CategoryBadge(category: rank.category, emoji: FoodEmoji.emoji(for: [rank.name], category: rank.category), size: 28)
-                        Text(rank.name).lineLimit(1)
-                        Spacer()
-                        Text("\(rank.count)×").foregroundStyle(.secondary).monospacedDigit()
-                        if let nutrient = topNutrient {
-                            Text(Fmt.nutrient(rank.total.value(nutrient), nutrient))
-                                .monospacedDigit()
-                                .frame(minWidth: 80, alignment: .trailing)
-                        }
-                    }
-                    .font(.subheadline)
+                    InsightsTopFoodRow(index: index, rank: rank, nutrient: topNutrient)
                 }
             }
         }
@@ -500,8 +382,8 @@ struct InsightsView: View {
     private func rhythmCard(_ data: InsightData) -> some View {
         let names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
         let weekdays = (1...7).map { WeekdayValue(name: names[$0 - 1], value: data.stats.byWeekday[$0] ?? 0) }
-        return CardSection(title: "Rhythm", symbol: "clock.fill") {
-            HStack(spacing: 24) {
+        return NinaCard("Rhythm", symbol: "clock.fill", footer: "Average calories per weekday – weekends often look different.") {
+            NinaFlow(spacing: NinaSpace.xxl, lineSpacing: NinaSpace.m) {
                 if let first = data.stats.firstMealMinutes {
                     StatTile(title: "First meal, avg", value: Fmt.clock(first))
                 }
@@ -513,34 +395,39 @@ struct InsightsView: View {
                 }
             }
             Chart {
-                ForEach(weekdays) { day in
+                ForEach(weekdays) { (day: WeekdayValue) in
                     BarMark(x: .value("Weekday", day.name), y: .value("Energy", day.value))
-                        .foregroundStyle(Brand.accent.gradient)
-                        .cornerRadius(4)
+                        .foregroundStyle(NinaColor.accent)
+                        .cornerRadius(NinaChart.barCornerRadius)
                 }
             }
+            .ninaChartAxes(yValues: 3, xValues: 7)
             .frame(height: 140)
-            Text("Average calories per weekday – weekends often look different.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Average calories per weekday")
+            .accessibilityValue(weekdays.map { "\($0.name) \(Fmt.energy($0.value))" }.joined(separator: ", "))
         }
     }
 
     /// The weight chart lives on the Body page; here the 7-day average (as Body shows it), a way
     /// there and the measured maintenance (it comes from your intake).
     private func weightCard(_ data: InsightData) -> some View {
-        CardSection(title: "Weight", symbol: "scalemass.fill", trailing: weightHeader(data.weight)) {
+        NinaCard("Weight", symbol: "scalemass.fill", tint: NinaColor.body, value: weightHeader(data.weight)) {
             if !data.weight.hasWeighIns {
                 Text("Log your weight (or allow Apple Health) to see your measured maintenance calories.")
-                    .font(.subheadline)
+                    .font(NinaFont.rowDetail)
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 Button("Log Weight", systemImage: "plus") { app.sheet = .weight(nil) }
+                    .ninaCardAction()
             } else {
                 Text("Your weight chart, measurements and body fat are on the Body page.")
-                    .font(.subheadline)
+                    .font(NinaFont.rowDetail)
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Button("Open Body", systemImage: "figure") { app.showProgress(.body) }
+                .ninaLink()
             if let maintenance = data.maintenance {
                 Divider()
                 MaintenanceView(maintenance: maintenance)
@@ -554,58 +441,65 @@ struct InsightsView: View {
         if let trend = weight.trend { return "Trend \(Fmt.kilograms(trend))" }
         return nil
     }
+}
 
-    private func color(for point: InsightData.DayPoint) -> Color {
-        guard point.logged else { return Color.secondary.opacity(0.18) }
-        switch point.verdict {
-        case InsightVerdict.onTrack: return Brand.accent
-        case InsightVerdict.over: return .orange
-        case InsightVerdict.today: return todayColor
-        default: return InsightsView.underColor
-        }
-    }
+/// "1  🍌 Banana  12×  1,260 kcal".
+private struct InsightsTopFoodRow: View {
+    let index: Int
+    let rank: Insights.FoodRank
+    let nutrient: Nutrient?
 
-    private func legend(_ title: String, _ color: Color) -> some View {
-        HStack(spacing: 4) {
-            RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 10, height: 10)
-            Text(title)
+    var body: some View {
+        HStack(spacing: NinaSpace.m) {
+            Text("\(index + 1)")
+                .font(NinaFont.metricXS)
+                .foregroundStyle(.secondary)
+                .frame(minWidth: 18)
+            CategoryBadge(category: rank.category, emoji: FoodEmoji.emoji(for: [rank.name], category: rank.category), size: 28)
+            Text(rank.name)
+                .font(NinaFont.row)
+                .lineLimit(1)
+            Spacer(minLength: NinaSpace.s)
+            Text("\(rank.count)×")
+                .font(NinaFont.metricXS)
+                .foregroundStyle(.secondary)
+            if let nutrient {
+                Text(Fmt.nutrient(rank.total.value(nutrient), nutrient))
+                    .font(NinaFont.metricXS)
+                    .frame(minWidth: 80, alignment: .trailing)
+            }
         }
+        .accessibilityElement(children: .combine)
     }
 }
 
-private struct MacroSlice: Identifiable {
-    let nutrient: Nutrient
-    let share: Double
-    var id: String { nutrient.rawValue }
-}
-
-private struct WeekdayValue: Identifiable {
+struct WeekdayValue: Identifiable {
     let name: String
     let value: Double
     var id: String { name }
 }
 
-/// "Your measured maintenance": what your intake and weight trend say, explained with your numbers.
+/// "Your measured maintenance": one big number with its ⓘ, then what your intake and weight trend
+/// say, with your numbers.
 struct MaintenanceView: View {
     let maintenance: Insights.Maintenance
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Label("Measured maintenance", systemImage: "gauge.with.dots.needle.50percent")
-                    .font(.subheadline.weight(.semibold))
-                    .info(BodyPageInfo.maintenance)
-                Spacer()
-                Text(Fmt.energy(maintenance.kilocalories))
-                    .font(.title3.weight(.bold).monospacedDigit())
-                    .foregroundStyle(Brand.accent)
-            }
-            Text(explanation)
-                .font(.footnote)
+        VStack(alignment: .leading, spacing: NinaSpace.s) {
+            Text("Measured maintenance")
+                .font(NinaFont.label)
                 .foregroundStyle(.secondary)
+                .info(BodyPageInfo.maintenance)
+            MetricText(value: Fmt.energy(maintenance.kilocalories, showUnit: false), unit: "kcal a day", font: NinaFont.metricL,
+                       numericValue: maintenance.kilocalories.rounded(), tint: NinaColor.accent)
+            Text(explanation)
+                .font(NinaFont.note)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             Button("Use for My Goal…") { app.sheet = .goals }
-                .font(.footnote)
+                .font(.subheadline.weight(.semibold))
+                .ninaLink()
         }
     }
 

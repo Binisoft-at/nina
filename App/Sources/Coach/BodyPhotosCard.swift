@@ -75,11 +75,14 @@ struct BodyPhotosCard: View {
     @Environment(AppModel.self) private var app
     @Query(filter: BodyPhotoQuery.live, sort: BodyPhotoQuery.order) private var photos: [ProgressPhoto]
     @State private var viewing: BodyPhotoViewerItem?
+    /// The thumbnails the viewer zooms out of (iPhone, iPad).
+    @Namespace private var zoom
 
     private var lock: BodyPhotoLock { BodyPhotoLock.shared }
 
     var body: some View {
-        BodyPageInfoSection(title: "Photos", symbol: "camera", trailing: trailing, about: BodyPageInfo.comparablePhotos) {
+        BodyPageInfoSection(title: "Photos", symbol: "camera", trailing: trailing, about: BodyPageInfo.comparablePhotos,
+                            tint: NinaColor.body) {
             if photos.isEmpty {
                 emptyContent
             } else {
@@ -88,7 +91,7 @@ struct BodyPhotosCard: View {
                 allPhotosLink
             }
         }
-        .bodyPhotoViewer(item: $viewing)
+        .bodyPhotoViewer(item: $viewing, zoom: zoom)
     }
 
     /// The latest photo day ("7 Jan").
@@ -97,30 +100,31 @@ struct BodyPhotosCard: View {
     }
 
     private var emptyContent: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: NinaSpace.m) {
             Text("Front, side and back photos every few weeks show what the scale and the tape miss. They sync only to your iCloud.")
-                .font(.subheadline)
+                .font(NinaFont.rowDetail)
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             Button(BodyPhotoText.takeTitle, systemImage: "camera") { startSession(PhotoPose.session) }
-                .buttonStyle(.bordered)
+                .ninaCardAction()
         }
     }
 
     private var tiles: some View {
-        HStack(alignment: .top, spacing: 10) {
+        HStack(alignment: .top, spacing: NinaSpace.s) {
             ForEach(PhotoPose.session) { pose in
-                BodyPhotoTile(pose: pose, photo: latest(pose), today: app.today, isLocked: lock.isLocked,
+                BodyPhotoTile(pose: pose, photo: latest(pose), today: app.today, isLocked: lock.isLocked, zoom: zoom,
                               action: { open(pose) }, onDrop: { data in dropped(data, on: pose) })
             }
         }
     }
 
     private var buttons: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: NinaSpace.s) {
             Button(BodyPhotoText.takeTitle, systemImage: "camera") { startSession(PhotoPose.session) }
-                .buttonStyle(.bordered)
+                .ninaCardAction()
             Button("Compare", systemImage: "square.split.2x1") { app.sheet = .photos(.compare(nil)) }
-                .buttonStyle(.bordered)
+                .ninaCardAction()
                 .disabled(!canCompare)
             Spacer(minLength: 0)
             Menu {
@@ -185,24 +189,25 @@ struct BodyPhotosCard: View {
 }
 
 /// One pose on the card: the thumbnail (3:4), the pose and the day. An image dropped on the
-/// thumbnail starts that pose's photo session with it.
+/// thumbnail starts that pose's photo session with it; the viewer zooms out of the thumbnail.
 private struct BodyPhotoTile: View {
     let pose: PhotoPose
     let photo: ProgressPhoto?
     let today: DayKey
     let isLocked: Bool
+    let zoom: Namespace.ID
     let action: () -> Void
     let onDrop: (Data) -> Bool
 
     var body: some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: NinaSpace.xs) {
                 frame
                 Text(pose.title)
-                    .font(.caption.weight(.semibold))
+                    .font(NinaFont.label)
                     .foregroundStyle(.primary)
                 Text(dayText)
-                    .font(.caption2)
+                    .font(NinaFont.note)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
@@ -221,8 +226,9 @@ private struct BodyPhotoTile: View {
         Color.clear
             .aspectRatio(3.0 / 4.0, contentMode: .fit)
             .overlay { picture }
-            .clipShape(.rect(cornerRadius: 14, style: .continuous))
-            .bodyPhotoDrop(cornerRadius: 14, perform: onDrop)
+            .clipShape(.rect(cornerRadius: NinaRadius.inner, style: .continuous))
+            .bodyPhotoZoomSource(id: photo?.uuid, in: zoom)
+            .bodyPhotoDrop(cornerRadius: NinaRadius.inner, perform: onDrop)
     }
 
     @ViewBuilder
@@ -241,23 +247,24 @@ private struct BodyPhotoTile: View {
     }
 }
 
-/// An empty pose: a dashed frame with the figure and a plus.
+/// An empty pose: a dashed frame with the figure and a plus, in the body tint.
 struct BodyPhotoEmptyFrame: View {
     let pose: PhotoPose
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Brand.accent.opacity(0.06))
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(Brand.accent.opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
-            VStack(spacing: 6) {
+            RoundedRectangle(cornerRadius: NinaRadius.inner, style: .continuous)
+                .fill(NinaColor.body.opacity(0.06))
+            RoundedRectangle(cornerRadius: NinaRadius.inner, style: .continuous)
+                .strokeBorder(NinaColor.body.opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+            VStack(spacing: NinaSpace.xs + 2) {
                 Image(systemName: BodyPhotoText.symbol(pose))
                     .font(.title2)
+                    .symbolRenderingMode(.hierarchical)
                 Image(systemName: "plus.circle.fill")
                     .font(.caption)
             }
-            .foregroundStyle(Brand.accent)
+            .foregroundStyle(NinaColor.body)
         }
     }
 }
@@ -303,14 +310,44 @@ struct BodyPhotoViewerItem: Identifiable, Hashable {
 }
 
 extension View {
-    /// The full-screen photo viewer (a large sheet on the Mac).
-    func bodyPhotoViewer(item: Binding<BodyPhotoViewerItem?>) -> some View {
-        modifier(BodyPhotoViewerPresenter(item: item))
+    /// The full-screen photo viewer (a large sheet on the Mac). With `zoom`, on iPhone and iPad it
+    /// zooms out of the thumbnail marked with `bodyPhotoZoomSource` in the same namespace, and back.
+    func bodyPhotoViewer(item: Binding<BodyPhotoViewerItem?>, zoom: Namespace.ID? = nil) -> some View {
+        modifier(BodyPhotoViewerPresenter(item: item, zoom: zoom))
+    }
+
+    /// The thumbnail of `id` that the viewer zooms out of (iPhone, iPad; the Mac has no zoom).
+    @ViewBuilder
+    func bodyPhotoZoomSource(id: UUID?, in namespace: Namespace.ID) -> some View {
+        #if os(iOS)
+        if let id {
+            self.matchedTransitionSource(id: id, in: namespace)
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
+    }
+
+    /// The viewer's zoom out of the thumbnail of `sourceID` (iPhone, iPad).
+    @ViewBuilder
+    func bodyPhotoZoom(sourceID: UUID, in namespace: Namespace.ID?) -> some View {
+        #if os(iOS)
+        if let namespace {
+            self.navigationTransition(.zoom(sourceID: sourceID, in: namespace))
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
     }
 }
 
 private struct BodyPhotoViewerPresenter: ViewModifier {
     @Binding var item: BodyPhotoViewerItem?
+    let zoom: Namespace.ID?
     @Environment(AppModel.self) private var app
 
     func body(content: Content) -> some View {
@@ -330,5 +367,6 @@ private struct BodyPhotoViewerPresenter: ViewModifier {
             .environment(app)
             .modelContainer(app.container)
             .appearanceFromSettings()
+            .bodyPhotoZoom(sourceID: item.id, in: zoom)
     }
 }

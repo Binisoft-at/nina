@@ -15,6 +15,7 @@ struct BodyPhotoSessionSheet: View {
 
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query(filter: BodyPhotoQuery.live, sort: BodyPhotoQuery.order) private var photos: [ProgressPhoto]
     @State private var step: PhotoSession.Step
     @State private var drafts: [PhotoPose: BodyPhotoDraft] = [:]
@@ -155,8 +156,8 @@ struct BodyPhotoSessionSheet: View {
                 poseButtons(pose)
                 if let problem {
                     Text(problem)
-                        .font(.footnote)
-                        .foregroundStyle(.red)
+                        .font(NinaFont.note)
+                        .foregroundStyle(NinaColor.alertInk)
                 }
             }
             .padding()
@@ -197,8 +198,8 @@ struct BodyPhotoSessionSheet: View {
                 // An image dropped on a tile here that couldn't be read.
                 if let problem {
                     Text(problem)
-                        .font(.footnote)
-                        .foregroundStyle(.red)
+                        .font(NinaFont.note)
+                        .foregroundStyle(NinaColor.alertInk)
                 }
             } footer: {
                 if !takenPoses.isEmpty {
@@ -254,9 +255,9 @@ struct BodyPhotoSessionSheet: View {
                 Text(nextTitle)
                     .font(.headline)
                     .lineLimit(1)
-                    .padding(.horizontal, 6)
+                    .padding(.horizontal, NinaSpace.xs + 2)
             }
-            .primaryActionStyle()
+            .ninaPrimaryAction()
             .disabled(nextDisabled)
             #if os(macOS)
             .keyboardShortcut(.defaultAction)
@@ -328,7 +329,7 @@ struct BodyPhotoSessionSheet: View {
         if step == .review {
             save()
         } else if let following = session.next(after: step) {
-            withAnimation { step = following }
+            NinaMotion.animate(NinaMotion.snappy, reduceMotion: reduceMotion) { step = following }
         }
     }
 
@@ -336,7 +337,7 @@ struct BodyPhotoSessionSheet: View {
         drafts[pose] = nil
         problem = nil
         if let following = session.next(after: .pose(pose)) {
-            withAnimation { step = following }
+            NinaMotion.animate(NinaMotion.snappy, reduceMotion: reduceMotion) { step = following }
         }
     }
 

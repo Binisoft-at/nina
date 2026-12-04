@@ -3,11 +3,16 @@ import BinisoftKit
 import NinaCore
 
 /// The body page: Progress → Body on iPhone and iPad, the Body sidebar item on the Mac. Shown
-/// inside a NavigationStack. Top to bottom: what's due today, the phase and its status, the
-/// weight card and chart, the body goal, the tape tiles, body composition, the phases timeline,
+/// inside a NavigationStack. Top to bottom: what's due today (each with its action), the phase
+/// (the phases as a timeline, the pace gauge and where it leads), the weight card and chart, the
+/// body goal, the tape tiles with their sparklines, body composition, the photos, the phases list,
 /// the check-ins, the check adherence and the full histories. On a wide screen (iPad, Mac) the
 /// cards under the weight chart sit in two columns.
 struct BodyPageView: View {
+    /// "Progress" under the Progress tab (the tab's own name, with the Body | Nutrition picker),
+    /// "Body" as the Mac's sidebar item.
+    let title: String
+
     @Environment(AppModel.self) private var app
     @State private var data: BodyPageData?
     @State private var latest: BodyPageLatestWeighIn?
@@ -15,14 +20,19 @@ struct BodyPageView: View {
     /// The tape formula picked for sex "Prefer not to say" (device-only): the page reloads when it changes.
     @AppStorage(BodyPageKeys.navyFormula) private var navyFormula = ""
 
+    init(title: String = "Body") {
+        self.title = title
+    }
+
     var body: some View {
         ScrollView {
             content
-                .padding()
+                .padding(.horizontal, NinaSpace.l)
+                .padding(.vertical, NinaSpace.m)
                 .readableWidth(1100)
         }
         .background(Color.groupedBackground)
-        .navigationTitle("Body")
+        .navigationTitle(title)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 BodyPageAddMenu()
@@ -51,7 +61,7 @@ struct BodyPageView: View {
                 }
         } else {
             ProgressView()
-                .padding(40)
+                .padding(NinaSpace.huge)
                 .frame(maxWidth: .infinity)
         }
     }
@@ -118,17 +128,17 @@ private struct BodyPageLayout: View {
     let isWide: Bool
 
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: NinaSpace.m) {
             top
             if isWide {
-                HStack(alignment: .top, spacing: 16) {
-                    VStack(spacing: 16) {
+                HStack(alignment: .top, spacing: NinaSpace.m) {
+                    VStack(spacing: NinaSpace.m) {
                         goal
                         composition
                         checkIns
                     }
                     .frame(maxWidth: .infinity, alignment: .top)
-                    VStack(spacing: 16) {
+                    VStack(spacing: NinaSpace.m) {
                         tiles
                         timeline
                         history
@@ -155,7 +165,7 @@ private struct BodyPageLayout: View {
             BodyPageDueCard(items: data.due, today: data.today)
         }
         if let header = data.header {
-            BodyPagePhaseCard(header: header)
+            BodyPagePhaseCard(header: header, timeline: data.timeline)
         }
         BodyPageWeightCard(weight: data.weight, latest: latest?.text(today: data.today))
     }
@@ -181,10 +191,11 @@ private struct BodyPageLayout: View {
         BodyPhotosCard()
     }
 
+    /// The phases list; its bar only when the phase card above doesn't draw it already.
     @ViewBuilder
     private var timeline: some View {
         if let timeline = data.timeline {
-            BodyPageTimelineCard(timeline: timeline)
+            BodyPageTimelineCard(timeline: timeline, showsBar: data.header == nil)
         }
     }
 
@@ -205,79 +216,85 @@ private struct BodyPageLayout: View {
 
 // MARK: - Style
 
-/// Colours of the body page: status tones and phase goals (gain warm, maintain neutral, lose cool).
+extension BodyPageTone {
+    /// The round-6 state: in range = on track, slower / faster / off track = outside (warm, never
+    /// red: nothing here is an emergency), no rate yet = neutral.
+    var ninaTone: NinaTone {
+        switch self {
+        case .good: .onTrack
+        case .watch, .alert: .outside
+        case .neutral: .neutral
+        }
+    }
+}
+
+/// Colours of the body page, from the design tokens (`NinaTone`, `NinaColor`).
 enum BodyPageStyle {
     /// A check that moves the scale started (creatine) on the weight chart.
-    static let event: Color = Color.indigo.opacity(0.8)
+    static let event: Color = NinaColor.body
 
+    /// A status's colour (its fill; text on a pale tint takes `tone.ninaTone.ink`).
     static func color(_ tone: BodyPageTone) -> Color {
-        switch tone {
-        case .good: .green
-        case .watch: .orange
-        case .alert: .red
-        case .neutral: .secondary
-        }
+        tone.ninaTone.fill
     }
 
+    /// A phase goal's colour: every phase is body work, so the body tint; maintain stays calm.
     static func color(_ goal: WeightGoal) -> Color {
         switch goal {
-        case .gain: .orange
-        case .maintain: .gray
-        case .lose: .teal
+        case .gain, .lose: NinaColor.body
+        case .maintain: NinaColor.under
+        }
+    }
+
+    /// ▲ gain, ● maintain, ▼ lose.
+    static func symbol(_ goal: WeightGoal) -> String {
+        switch goal {
+        case .gain: "arrowtriangle.up.fill"
+        case .maintain: "circle.fill"
+        case .lose: "arrowtriangle.down.fill"
         }
     }
 }
 
-/// A thin progress capsule.
+/// A thin progress capsule (`MeterBar`): the fill on its own pale track.
 struct BodyPageCapsule: View {
     let progress: Double
-    var tint: Color = Brand.accent
+    var tint: Color = NinaColor.accent
 
     var body: some View {
-        GeometryReader { proxy in
-            ZStack(alignment: .leading) {
-                Capsule().fill(tint.opacity(0.16))
-                Capsule()
-                    .fill(tint.gradient)
-                    .frame(width: max(6, proxy.size.width * CGFloat(min(max(progress, 0), 1))))
-            }
-        }
-        .frame(height: 6)
-        .accessibilityHidden(true)
+        MeterBar(fraction: progress, fill: tint, height: 6)
     }
 }
 
-/// A row that pushes or opens something: icon, title, detail, chevron. The icon's circle grows
-/// with the text size, so a large symbol never spills out of it.
+/// A row that pushes or opens something: an icon tile, title, detail, chevron. The tile grows with
+/// the text size, so a large symbol never spills out of it.
 struct BodyPageLinkRow: View {
     let title: String
     var detail: String?
     let symbol: String
-
-    @ScaledMetric(relativeTo: .body) private var iconSize: CGFloat = 30
+    var hue: NinaTileHue = .body
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: symbol)
-                .font(.body.weight(.semibold))
-                .foregroundStyle(Brand.accent)
-                .frame(width: iconSize, height: iconSize)
-                .background(Brand.accent.opacity(0.13), in: .circle)
-            VStack(alignment: .leading, spacing: 2) {
+        HStack(spacing: NinaSpace.m) {
+            NinaIconTile(symbol, hue: hue)
+            VStack(alignment: .leading, spacing: NinaSpace.xxs) {
                 Text(title)
-                    .font(.subheadline.weight(.semibold))
+                    .font(NinaFont.row)
                     .foregroundStyle(.primary)
                 if let detail {
                     Text(detail)
-                        .font(.caption)
+                        .font(NinaFont.rowDetail)
                         .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            Spacer(minLength: 8)
+            Spacer(minLength: NinaSpace.s)
             Image(systemName: "chevron.right")
-                .font(.caption.weight(.semibold))
+                .font(.footnote.weight(.semibold))
                 .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
         }
+        .frame(minHeight: NinaSpace.hitTarget)
         .contentShape(.rect)
     }
 }

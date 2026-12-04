@@ -11,25 +11,26 @@ struct ProgressProteinMealsRow: View {
     let protein: ProgressProteinMeals
 
     var body: some View {
-        HStack(alignment: .top, spacing: 6) {
+        VStack(alignment: .leading, spacing: NinaSpace.xs) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Protein meals")
+                    .font(NinaFont.row)
+                    .info(BodyPageInfo.proteinMeals(minimum: Fmt.grams(protein.minimum)))
+                Spacer(minLength: NinaSpace.xs)
+                Text(protein.period.text)
+                    .font(NinaFont.metricXS)
+                    .foregroundStyle(NutrientStyle.ink(.protein))
+                    .accessibilityHidden(true)
+            }
             row
-            InfoButton(BodyPageInfo.proteinMeals(minimum: Fmt.grams(protein.minimum)))
         }
     }
 
     private var row: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Protein meals")
-                    .font(.subheadline.weight(.medium))
-                Spacer(minLength: 4)
-                Text(protein.period.text)
-                    .font(.subheadline.monospacedDigit())
-                    .foregroundStyle(.secondary)
-            }
-            BodyPageCapsule(progress: protein.period.share, tint: NutrientStyle.color(.protein))
+        VStack(alignment: .leading, spacing: NinaSpace.xs) {
+            MeterBar(fraction: protein.period.share, fill: NutrientStyle.color(.protein))
             Text("A meal counts from \(Fmt.grams(protein.minimum)) of protein. Logged days up to yesterday.")
-                .font(.caption)
+                .font(NinaFont.note)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -44,34 +45,44 @@ struct ProgressTypeAveragesCard: View {
     let rows: [ProgressTypeAverage]
 
     var body: some View {
-        BodyPageInfoSection(title: "By day type", symbol: "calendar", trailing: "eaten / target", about: BodyPageInfo.byDayType) {
-            ForEach(rows) { row in
-                ProgressTypeAverageRow(row: row)
+        BodyPageInfoSection(title: "By day type", symbol: "calendar.badge.clock", trailing: "eaten / target",
+                            about: BodyPageInfo.byDayType) {
+            VStack(spacing: NinaSpace.m) {
+                ForEach(rows) { row in
+                    ProgressTypeAverageRow(row: row)
+                }
             }
             Text("Average per logged day of each type up to yesterday, against that type's calorie target. Paused days and days marked incomplete are left out.")
-                .font(.footnote)
+                .font(NinaFont.note)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
 
-/// "🏋️ Gym · 12 days   2,410 / 2,500 kcal" and a bar.
+/// "🏋️ Gym · 12 days   2,410 / 2,500 kcal" and a bar in the verdict's colour.
 struct ProgressTypeAverageRow: View {
     let row: ProgressTypeAverage
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(title)
-                    .font(.subheadline.weight(.medium))
-                    .lineLimit(1)
-                Spacer(minLength: 4)
-                Text(valueText)
-                    .font(.subheadline.monospacedDigit())
-                    .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: NinaSpace.xs) {
+            HStack(alignment: .firstTextBaseline, spacing: NinaSpace.s) {
+                if !row.emoji.isEmpty {
+                    Text(row.emoji)
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(row.name)
+                        .font(NinaFont.row)
+                        .lineLimit(1)
+                    Text(row.days == 1 ? "1 day" : "\(row.days) days")
+                        .font(NinaFont.note)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: NinaSpace.xs)
+                MetricText(value: Fmt.energy(row.averageIntake, showUnit: false),
+                           unit: "/ " + Fmt.energy(row.averageTarget), font: NinaFont.metricXS)
             }
-            BodyPageCapsule(progress: row.share, tint: tint)
+            MeterBar(fraction: row.share, fill: tint)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
@@ -84,32 +95,23 @@ struct ProgressTypeAverageRow: View {
         return "\(name) · \(row.days) \(row.days == 1 ? "day" : "days")"
     }
 
-    private var valueText: String {
-        Fmt.energy(row.averageIntake, showUnit: false) + " / " + Fmt.energy(row.averageTarget)
-    }
-
     /// On target (the day-adherence band), over, or under – the colours of the calories chart.
     private var tint: Color {
-        if row.isInBand { return Brand.accent }
-        return row.isOver ? Color.orange : NutrientStyle.color(.protein).opacity(0.7)
+        if row.isInBand { return NinaChart.verdictColor(.onTrack) }
+        return NinaChart.verdictColor(row.isOver ? .outside : .under)
     }
 }
 
 /// The long-term body goal, compact: one bar per row (lean mass, fat mass, body fat) and the
-/// series it is measured with. A tap opens the Body page.
+/// series it is measured with. The whole card opens the Body page.
 struct ProgressGoalCard: View {
     let goal: BodyPageGoal
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        Button {
-            app.showProgress(.body)
-        } label: {
-            CardSection(title: "Body goal", symbol: "target", trailing: goal.goalText) {
-                content
-            }
+        NinaCard("Body goal", symbol: "target", tint: NinaColor.body, value: goal.goalText, action: { app.showProgress(.body) }) {
+            content
         }
-        .buttonStyle(.plain)
         .accessibilityHint("Opens the Body page")
     }
 
@@ -117,8 +119,9 @@ struct ProgressGoalCard: View {
     private var content: some View {
         if goal.card.isEmpty {
             Text(BodyGoalCard.emptyText)
-                .font(.subheadline)
+                .font(NinaFont.rowDetail)
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         } else {
             ForEach(goal.card.rows) { row in
                 ProgressGoalRow(row: row)
@@ -126,7 +129,7 @@ struct ProgressGoalCard: View {
         }
         if let measured {
             Text(measured)
-                .font(.caption)
+                .font(NinaFont.note)
                 .foregroundStyle(.secondary)
         }
     }
@@ -143,27 +146,19 @@ struct ProgressGoalRow: View {
     let row: BodyGoalRow
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: NinaSpace.xs) {
             HStack(alignment: .firstTextBaseline) {
                 Text(row.kind.title)
-                    .font(.subheadline)
-                Spacer(minLength: 4)
+                    .font(NinaFont.row)
+                Spacer(minLength: NinaSpace.xs)
                 Text(row.text)
-                    .font(.subheadline.monospacedDigit())
-                    .foregroundStyle(row.isMovedAway ? Color.orange : Color.secondary)
+                    .font(NinaFont.metricXS)
+                    .foregroundStyle(row.isMovedAway ? NinaColor.outsideInk : Color.secondary)
             }
-            BodyPageCapsule(progress: row.progress, tint: tint)
+            BodyPageCapsule(progress: row.progress, tint: BodyPageGoalStyle.tint(row.kind))
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(row.kind.title)
         .accessibilityValue(row.text)
-    }
-
-    private var tint: Color {
-        switch row.kind {
-        case .lean: Color.green
-        case .fat: Color.orange
-        case .bodyFat: Brand.accent
-        }
     }
 }

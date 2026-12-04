@@ -27,6 +27,7 @@ struct BodyPhotoCompareSheet: View {
 
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query(filter: BodyPhotoQuery.live, sort: BodyPhotoQuery.order) private var photos: [ProgressPhoto]
     @State private var pose: PhotoPose?
     @State private var pair: ProgressPhotos.Pair?
@@ -34,6 +35,8 @@ struct BodyPhotoCompareSheet: View {
     @State private var amount = 0.5
     @State private var context: CoachContext?
     @State private var viewing: BodyPhotoViewerItem?
+    /// The side-by-side photos the viewer zooms out of (iPhone, iPad).
+    @Namespace private var zoom
 
     private var lock: BodyPhotoLock { BodyPhotoLock.shared }
     private var records: [PhotoRecord] { photos.map(\.record) }
@@ -43,7 +46,8 @@ struct BodyPhotoCompareSheet: View {
         NavigationStack {
             ScrollView {
                 content
-                    .padding()
+                    .padding(.horizontal, NinaSpace.l)
+                    .padding(.vertical, NinaSpace.m)
                     .readableWidth(920)
             }
             .background(Color.groupedBackground)
@@ -66,7 +70,7 @@ struct BodyPhotoCompareSheet: View {
         }
         .onChange(of: pose) { _, newPose in poseChanged(newPose) }
         .onChange(of: photos.count) { _, _ in revalidate() }
-        .bodyPhotoViewer(item: $viewing)
+        .bodyPhotoViewer(item: $viewing, zoom: zoom)
         // Fits a laptop screen on the Mac (the content scrolls).
         .sheetFrame(minWidth: 720, minHeight: 560)
     }
@@ -74,7 +78,7 @@ struct BodyPhotoCompareSheet: View {
     @ViewBuilder
     private var content: some View {
         if let pose, let pair {
-            VStack(spacing: 16) {
+            VStack(spacing: NinaSpace.m) {
                 controls(pose: pose, pair: pair)
                 pictures(pose: pose, pair: pair)
                 facts(pair)
@@ -94,7 +98,7 @@ struct BodyPhotoCompareSheet: View {
     // MARK: Controls
 
     private func controls(pose: PhotoPose, pair: ProgressPhotos.Pair) -> some View {
-        VStack(spacing: 12) {
+        VStack(spacing: NinaSpace.m) {
             if comparable.count > 1 {
                 Picker("Pose", selection: $pose) {
                     ForEach(comparable) { item in
@@ -104,32 +108,36 @@ struct BodyPhotoCompareSheet: View {
                 .pickerStyle(.segmented)
                 .labelsHidden()
             }
-            HStack(alignment: .top, spacing: 12) {
+            HStack(alignment: .top, spacing: NinaSpace.m) {
                 dayPicker("Before", selection: binding(asBefore: true), days: days(pose), excluding: pair.after)
                 dayPicker("After", selection: binding(asBefore: false), days: days(pose), excluding: pair.before)
             }
-            HStack(spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: NinaSpace.s) {
                 stylePicker
+                Spacer(minLength: 0)
                 InfoButton(BodyPageInfo.compare)
             }
         }
-        .card()
+        .ninaCard()
     }
 
+    /// Side by Side · Fade · Slider as filter chips (they wrap at large text sizes).
     private var stylePicker: some View {
-        Picker("Show", selection: $style) {
-            ForEach(BodyPhotoCompareStyle.allCases) { item in
-                Text(item.title).tag(item)
+        NinaFlow(spacing: NinaSpace.s) {
+            ForEach(BodyPhotoCompareStyle.allCases) { (item: BodyPhotoCompareStyle) in
+                FilterChip(item.title, isOn: style == item) {
+                    NinaMotion.animate(NinaMotion.snappy, reduceMotion: reduceMotion) { style = item }
+                }
             }
         }
-        .pickerStyle(.segmented)
-        .labelsHidden()
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Show")
     }
 
     private func dayPicker(_ title: String, selection: Binding<DayKey>, days: [DayKey], excluding: DayKey) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: NinaSpace.xs) {
             Text(title)
-                .font(.caption)
+                .font(NinaFont.label)
                 .foregroundStyle(.secondary)
             Picker(title, selection: selection) {
                 ForEach(Array(days.filter { $0 != excluding }.reversed())) { day in
@@ -179,16 +187,19 @@ struct BodyPhotoCompareSheet: View {
     }
 
     private func pictureFrame(_ photo: ProgressPhoto?, title: String, day: DayKey) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: NinaSpace.xs + 2) {
             Text("\(title) · \(Fmt.dayTitle(day, today: app.today))")
-                .font(.caption.weight(.semibold))
+                .font(NinaFont.label)
                 .foregroundStyle(.secondary)
             Color.black
                 .aspectRatio(3.0 / 4.0, contentMode: .fit)
                 .overlay { photoImage(photo) }
-                .clipShape(.rect(cornerRadius: 14, style: .continuous))
+                .clipShape(.rect(cornerRadius: NinaRadius.inner, style: .continuous))
+                .bodyPhotoZoomSource(id: photo?.uuid, in: zoom)
                 .contentShape(.rect)
                 .onTapGesture { open(photo) }
+                .accessibilityAddTraits(.isButton)
+                .accessibilityLabel("\(title) photo, \(Fmt.dayTitle(day, today: app.today))")
         }
         .frame(maxWidth: .infinity)
     }
@@ -198,7 +209,7 @@ struct BodyPhotoCompareSheet: View {
             .aspectRatio(3.0 / 4.0, contentMode: .fit)
             .overlay { photoImage(before) }
             .overlay { afterLayer(after) }
-            .clipShape(.rect(cornerRadius: 16, style: .continuous))
+            .clipShape(.rect(cornerRadius: NinaRadius.inner, style: .continuous))
             .frame(maxWidth: 560)
     }
 
@@ -299,31 +310,43 @@ private struct BodyPhotoCompareFacts: View {
     let comparison: PhotoComparison
 
     var body: some View {
-        CardSection(title: "Between These Days", symbol: "calendar") {
+        NinaCard("Between These Days", symbol: "calendar", tint: NinaColor.body,
+                 footer: "Weight and tape from the days around each photo (up to a week apart). Nothing here is saved with the photos.") {
             row("Time", value: ProgressPhotos.spanText(days: comparison.days), detail: nil)
             Divider()
             row("Weight, 7-day average", value: weightText, detail: weightChange)
             Divider()
             row(comparison.waistSite.title, value: waistText, detail: waistChange)
-            Text("Weight and tape from the days around each photo (up to a week apart). Nothing here is saved with the photos.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
         }
     }
 
+    /// The label left and the numbers right; stacked when they don't fit side by side.
     private func row(_ title: String, value: String, detail: String?) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(title)
-                .font(.subheadline)
-            Spacer(minLength: 8)
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(value)
-                    .font(.subheadline.monospacedDigit())
-                if let detail {
-                    Text(detail)
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                }
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(title)
+                    .font(NinaFont.row)
+                Spacer(minLength: NinaSpace.s)
+                numbers(value: value, detail: detail, alignment: .trailing)
+            }
+            VStack(alignment: .leading, spacing: NinaSpace.xxs) {
+                Text(title)
+                    .font(NinaFont.row)
+                numbers(value: value, detail: detail, alignment: .leading)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func numbers(value: String, detail: String?, alignment: HorizontalAlignment) -> some View {
+        VStack(alignment: alignment, spacing: NinaSpace.xxs) {
+            Text(value)
+                .font(NinaFont.metricXS)
+            if let detail {
+                Text(detail)
+                    .font(NinaFont.note)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
             }
         }
     }

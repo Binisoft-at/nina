@@ -2,8 +2,9 @@ import SwiftUI
 import BinisoftKit
 import NinaCore
 
-/// The Progress tab on iPhone and iPad (`AppTab.insights`): Body | Nutrition (`app.progressPage`),
-/// with Body first once a plan is set up. Nutrition is the insights page. Shown inside the tab's
+/// The Progress tab on iPhone and iPad (`AppTab.insights`): the title "Progress" (the tab's own
+/// name) over one Body | Nutrition picker (`app.progressPage`), with Body first once a plan is set
+/// up. Nutrition is the insights page (its period sits in the toolbar). Shown inside the tab's
 /// NavigationStack. When a plan appears (set up, imported, or synced from another device) the
 /// page switches to Body once, also when that happened while this tab was never opened; a later
 /// choice of Nutrition stays.
@@ -16,8 +17,8 @@ struct ProgressHome: View {
         @Bindable var app = app
         Group {
             switch app.progressPage {
-            case .body: BodyPageView()
-            case .nutrition: InsightsView()
+            case .body: BodyPageView(title: ProgressHome.title)
+            case .nutrition: InsightsView(title: ProgressHome.title)
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
@@ -28,8 +29,8 @@ struct ProgressHome: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .padding(.horizontal)
-            .padding(.bottom, 6)
+            .padding(.horizontal, NinaSpace.l)
+            .padding(.bottom, NinaSpace.s)
         }
         .onAppear { followPlan() }
         .onChange(of: app.settings.plan.isSetUp) { _, _ in followPlan() }
@@ -44,6 +45,9 @@ struct ProgressHome: View {
         planSeen = isSetUp
         if isSetUp { app.progressPage = .body }
     }
+
+    /// The tab's name as the page title: the picker names the page under it.
+    static let title = "Progress"
 
     /// Body first once a plan is set up, else Nutrition first.
     private var pages: [ProgressPage] {
