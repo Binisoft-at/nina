@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 import NinaCore
 
-// The coach on the wrist (F20): what the home screen shows for today with a set-up plan, and
+// The coach on the wrist (F20): what the Today and Coach pages show for today with a set-up plan, and
 // the writes it makes – day type, daily checks, weigh-ins and the weekly tape – through the
 // same store as the phone, each with a short Undo. Logic lives in NinaCore `WatchCoach`; the
 // watch reads no Apple Health data, so its own weight signal has the weigh-ins typed in Nina.
@@ -17,22 +17,26 @@ struct WatchUndo: Identifiable {
     let action: @MainActor () -> Void
 }
 
-/// Where a tap in the coach part of the home screen goes.
+/// Where a tap on the Today or Coach page goes.
 enum WatchCoachRoute: Hashable {
     case dayType
     case weighIn
     case measure([BodySite])
 }
 
-/// One load of the coach for a day: the chip, the checks row, the status line and where the
-/// Crown screens start. nil without a set-up plan, so the watch then looks as before.
+/// One load of the coach for a day: the chip, the check tiles, the status with the pace and where
+/// the Crown screens start. nil without a set-up plan (the watch then shows no Coach page).
 struct WatchCoachData {
     let day: DayKey
     let plan: CoachPlan
     let chip: CoachBoard.Chip?
-    /// The watch's part of the checks strip (`WatchCoach.pills`); empty = no row. Without the
-    /// weigh-in once the iPhone saw this morning's weigh-in in Apple Health.
-    let pills: [CoachBoard.StripItem]
+    /// The Coach page's tiles (`WatchCoach.tiles`): what the watch can do today, done ones
+    /// included (a tap opens them again). Without the weigh-in once the iPhone saw this
+    /// morning's weigh-in in Apple Health.
+    let tiles: [CoachBoard.StripItem]
+    /// The plan's pace for the gauge (planned range and corridor); nil without a running phase
+    /// with a rate range, and while paused.
+    let pace: CoachSnapshot.Pace?
     /// The status line: the iPhone's (Health weigh-ins included) while it is at least as fresh as
     /// the watch's own numbers, else the watch's own (`WatchSnapshotRelay.coachView`).
     let status: WatchCoach.Status?
@@ -74,9 +78,11 @@ struct WatchCoachData {
                                                 phone: phone, watchToday: today.rawValue)
         let ownReference = signal.average(on: today).value ?? signal.trend(on: today)
         let phoneReference = view.isFromPhone ? view.status?.average : nil
+        let weighedInOnPhone = day == today && view.hidesWeighIn
         return WatchCoachData(
             day: day, plan: plan, chip: board.chip,
-            pills: WatchCoach.pills(board.strip, weighedInOnPhone: day == today && view.hidesWeighIn),
+            tiles: WatchCoach.tiles(board.strip, weighedInOnPhone: weighedInOnPhone),
+            pace: plan.isPaused(on: today) ? nil : CoachSnapshot.Pace(plan: plan, on: today),
             status: view.status, statusIsFromPhone: view.isFromPhone, healthMorning: day == today ? view.healthMorning : nil,
             latestWeight: latest, startWeight: WatchCoach.startWeight(latest: latest, bodyWeight: settings.bodyWeightKg),
             weightReference: phoneReference ?? ownReference,
@@ -87,7 +93,7 @@ struct WatchCoachData {
 extension WatchModel {
     // MARK: Undo
 
-    /// Shows a short Undo on the home screen; it goes after `seconds` or the next write.
+    /// Shows a short Undo at the bottom of the pages; it goes after `seconds` or the next write.
     func offerUndo(_ message: String, symbol: String, seconds: Double = 8, action: @escaping @MainActor () -> Void) {
         let offer = WatchUndo(message: message, symbol: symbol, action: action)
         undo = offer
