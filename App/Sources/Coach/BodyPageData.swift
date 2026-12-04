@@ -33,6 +33,17 @@ struct BodyPageDue: Identifiable {
     let detail: String?
     let symbol: String
     let action: CoachBoard.Action
+    /// The verb on the row's button: "Weigh In", "Measure", "Add", "Start", "Review".
+    var actionTitle: String = "Open"
+}
+
+/// The active phase's pace for the gauge, kg a week: the rate (nil while gathering or paused), the
+/// corridor that counts as on track (the planned range widened by the plan's tolerance) and the
+/// planned range.
+struct BodyPagePace: Equatable {
+    let rate: Double?
+    let corridor: ClosedRange<Double>
+    let planned: ClosedRange<Double>
 }
 
 /// "Lean gain · week 3 of 16", its dates, rate range and status.
@@ -53,6 +64,8 @@ struct BodyPagePhaseHeader {
     var isPaused: Bool = false
     /// What the status words mean (the ⓘ next to them).
     var statusInfo: BodyPageInfo? = nil
+    /// The pace gauge (an active phase with a rate range).
+    var pace: BodyPagePace? = nil
 }
 
 /// One weigh-in on the chart.
@@ -212,6 +225,8 @@ struct BodyPageTile: Identifiable {
     let change: GirthChange?
     /// The waist tile: Apple Health's own waist series, never merged into the tape (read live).
     var health: BodyPageHealthWaist? = nil
+    /// The latest standard readings, oldest first (the tile's sparkline; up to 8).
+    var history: [Double] = []
     var id: String { site.rawValue }
 
     /// "+1.2 cm" when clear, else "no clear change"; nil without two readings.
@@ -434,26 +449,32 @@ extension BodyPageData {
             }
             let symbol: String
             let action: CoachBoard.Action
+            let verb: String
             switch item.kind {
             case .weighIn:
-                symbol = "scalemass"
+                symbol = "scalemass.fill"
                 action = .weighIn
+                verb = "Weigh In"
             case .weekly:
                 symbol = "ruler"
                 action = .measure(item)
+                verb = "Measure"
             case .full:
                 symbol = "figure.arms.open"
                 action = .measure(item)
+                verb = "Measure"
             case .assessment:
                 symbol = "percent"
                 action = .assessment(item)
+                verb = "Add"
             }
-            return BodyPageDue(id: item.id, title: item.title, detail: detail, symbol: symbol, action: action)
+            return BodyPageDue(id: item.id, title: item.title, detail: detail, symbol: symbol, action: action, actionTitle: verb)
         }
         // The review and the week's check-in whenever they are due, whichever card Today shows.
         for card in context.board.dueCards {
             items.append(BodyPageDue(id: card.key, title: card.title, detail: card.message,
-                                     symbol: card.kind == .checkIn ? "checklist" : "flag.checkered", action: card.primary.action))
+                                     symbol: card.kind == .checkIn ? "checklist" : "flag.pattern.checkered",
+                                     action: card.primary.action, actionTitle: card.primary.title))
         }
         return items
     }
@@ -504,7 +525,17 @@ extension BodyPageData {
             phaseID: phase.id, title: title, dates: phaseDates(phase, today: today), rate: rateText(phase), status: status, tone: tone,
             progress: progress, projectedEnd: line?.isPaused == true ? nil : summary.projectedEnd, checkpointLine: checkpointLine,
             isActive: true, isPaused: line?.isPaused ?? false,
-            statusInfo: BodyPageInfo.status(line, plan: plan, rate: summary.rate, range: rateText(phase)))
+            statusInfo: BodyPageInfo.status(line, plan: plan, rate: summary.rate, range: rateText(phase)),
+            pace: pace(phase, plan: plan, rate: line?.isPaused == true ? nil : summary.rate.value))
+    }
+
+    /// The gauge of an active phase with a range: the planned range, the corridor with the plan's
+    /// tolerance on both sides (what the check-in calls in range), and the rate.
+    static func pace(_ phase: CoachPlan.Phase, plan: CoachPlan, rate: Double?) -> BodyPagePace? {
+        guard let range = WeightSignal.range(for: phase) else { return nil }
+        let tolerance = max(0, plan.adjust.tolerance)
+        let corridor = (range.lowerBound - tolerance)...(range.upperBound + tolerance)
+        return BodyPagePace(rate: rate, corridor: corridor, planned: range)
     }
 
     /// The status line of the active phase on the context's day, by the check-in's rules
@@ -739,7 +770,9 @@ extension BodyPageData {
     static func tile(_ site: BodySite, records: [BodyTapeRecord], since: DayKey?) -> BodyPageTile {
         let latest = GirthTrend.readings(site, in: records, includeNonStandard: true).last
         let change = GirthTrend.change(site, in: records, since: since)
-        return BodyPageTile(site: site, value: latest?.value, day: latest?.day, change: change)
+        let standard = GirthTrend.readings(site, in: records, includeNonStandard: false)
+        return BodyPageTile(site: site, value: latest?.value, day: latest?.day, change: change,
+                            history: standard.suffix(8).map(\.value))
     }
 
     // MARK: Composition
