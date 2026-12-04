@@ -3,8 +3,9 @@ import SwiftData
 import BinisoftKit
 import NinaCore
 
-/// Goals & Plan: a prominent link to the plan editor, the calculator with every step explained,
-/// your targets, training days and priorities. With a running phase the goal, pace and targets
+/// Goals & Plan: the answer first (your goal: calories and the macros as chips), a prominent link
+/// to the plan editor, the calculator (born as a year menu, numbers typed inline) with every step
+/// explained, your targets, training days and priorities. With a running phase the goal, pace and targets
 /// come from the plan: the calculator's result goes to the phase ("Use for This Phase"), and
 /// saving leaves the plan's mirrored profile fields alone.
 ///
@@ -85,6 +86,7 @@ struct GoalsView: View {
 
     private var sections: some View {
         Form {
+            resultSection
             if showsPlanLink {
                 planSection
             }
@@ -137,6 +139,28 @@ struct GoalsView: View {
     }
 
     // MARK: Sections
+
+    /// "Your goal · 2,400 kcal" with the macros (§6 Goals): the targets as edited below, or today's
+    /// from the running phase.
+    private var resultSection: some View {
+        Section {
+            GoalsResultCard(title: resultTitle, detail: resultDetail, targets: resultTargets)
+        }
+    }
+
+    private var resultTargets: DailyTargets {
+        phase == nil ? form.targets : app.settings.targets(for: app.today)
+    }
+
+    private var resultTitle: String {
+        phase == nil ? "Your daily goal" : "Your goal today"
+    }
+
+    private var resultDetail: String? {
+        if let phase { return "From \(PlanEditorData.phaseName(phase)) in My Plan." }
+        guard form.trainingOn, !form.trainingDays.isEmpty else { return nil }
+        return "+\(Fmt.energy(form.trainingExtra)) on training days."
+    }
 
     private var planSection: some View {
         Section {
@@ -195,15 +219,16 @@ struct GoalsView: View {
     @ViewBuilder
     private var goalRows: some View {
         if let phase {
-            LabeledContent("Goal and pace", value: phaseGoalText(phase))
+            phaseGoalRow(phase)
         } else {
             Picker("Goal", selection: $form.goal) {
                 ForEach(WeightGoal.allCases) { Text($0.title).tag($0) }
             }
             if form.goal != .maintain {
-                Stepper(paceTitle, value: paceValue, in: GoalsForm.paceRange, step: 0.05)
+                GoalsNumberRow(title: "Pace", value: paceValue, unit: "kg a week", step: 0.05, range: GoalsForm.paceRange,
+                               decimals: 2, start: 0.25)
                 Text(paceNote)
-                    .font(.caption)
+                    .font(NinaFont.note)
                     .foregroundStyle(.secondary)
                 GoalsNumberRow(title: "Target weight", value: targetWeightValue, unit: "kg", step: 0.5, range: 30...250,
                                decimals: 1, start: (weight * 2).rounded() / 2, placeholder: "Optional", canBeEmpty: true)
@@ -213,31 +238,21 @@ struct GoalsView: View {
 
     private var stepsSection: some View {
         Section {
-            ForEach(plan.steps) { step in
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack {
-                        Text(step.title).font(.subheadline.weight(.semibold))
-                        Spacer()
-                        Text("\(Fmt.number(step.value)) \(step.unit)").monospacedDigit()
-                    }
-                    Text(step.formula).font(.caption).foregroundStyle(.secondary)
-                }
+            ForEach(Array(plan.steps.enumerated()), id: \.offset) { (item: (offset: Int, element: GoalStep)) in
+                GoalsStepRow(number: item.offset + 1, step: item.element)
             }
             if plan.hitFloor {
                 Label("Raised to a safe minimum – going lower needs medical guidance.", systemImage: "exclamationmark.triangle")
-                    .font(.caption)
-                    .foregroundStyle(.orange)
+                    .font(NinaFont.note)
+                    .foregroundStyle(NinaColor.outsideInk)
             }
             Button(action: useCalculatedTargets) {
-                // An explicit white icon: in a form row the label's icon takes the accent colour,
-                // which disappears on the green button.
-                HStack(spacing: 6) {
-                    Image(systemName: "checkmark.circle.fill")
-                    Text(phase == nil ? "Use These Targets" : "Use for This Phase")
-                }
-                .foregroundStyle(.white)
+                // An explicit white icon and title on the action fill (a form row would tint the icon).
+                NinaButtonLabel(phase == nil ? "Use These Targets" : "Use for This Phase", symbol: "checkmark.circle.fill")
+                    .foregroundStyle(Color.white)
+                    .frame(maxWidth: .infinity)
             }
-            .primaryActionStyle()
+            .ninaPrimaryAction()
         } header: {
             Text("How it's calculated")
         } footer: {
@@ -251,12 +266,12 @@ struct GoalsView: View {
         Section {
             GoalsTargetRows(targets: $form.targets)
             Text("Your split: \(form.targets.split.percentText) % of calories from protein / carbs / fat.")
-                .font(.caption)
+                .font(NinaFont.note)
                 .foregroundStyle(.secondary)
         } header: {
             Text("Your daily targets")
         } footer: {
-            Text("Type any number or use − and + – the calculator is just a starting point.")
+            Text("Type any number; − and + join it while you do. The calculator is just a starting point.")
         }
     }
 
@@ -329,10 +344,11 @@ struct GoalsView: View {
         Binding<MacroSplit>(get: { split }, set: { (preset: MacroSplit) in form.splitID = preset.id })
     }
 
-    /// 0.05–1.0 kg a week in 0.05 steps.
-    private var paceValue: Binding<Double> {
-        Binding<Double>(get: { form.ratePerWeek }, set: { (value: Double) in
-            form.ratePerWeek = min(GoalsForm.paceRange.upperBound, max(GoalsForm.paceRange.lowerBound, (value * 20).rounded() / 20))
+    /// 0.05–1.0 kg a week, typed (two decimals) or in 0.05 steps.
+    private var paceValue: Binding<Double?> {
+        Binding<Double?>(get: { form.ratePerWeek }, set: { (value: Double?) in
+            guard let value else { return }
+            form.ratePerWeek = min(GoalsForm.paceRange.upperBound, max(GoalsForm.paceRange.lowerBound, (value * 100).rounded() / 100))
         })
     }
 
@@ -360,8 +376,6 @@ struct GoalsView: View {
         return text
     }
 
-    private var paceTitle: String { "Pace \(Fmt.number(form.ratePerWeek, decimals: 2)) kg a week" }
-
     /// "0.31 % of your weight a week · Slow (lean) gain", plus a calm caution when it's fast. The
     /// percentage uses the 7-day average (spec F2), else the weight above.
     private var paceNote: String {
@@ -377,6 +391,24 @@ struct GoalsView: View {
             text += text.isEmpty ? caution : "\n" + caution
         }
         return text
+    }
+
+    /// "Goal and pace · Gain weight · 0.15–0.25 kg a week ›": it comes from the running phase,
+    /// so the row opens My Plan (where Goals & Plan links to it; from the plan editor it only says it).
+    @ViewBuilder
+    private func phaseGoalRow(_ phase: CoachPlan.Phase) -> some View {
+        if showsPlanLink {
+            Button {
+                save()
+                showPlan = true
+            } label: {
+                NinaRow(title: "Goal and pace", subtitle: "From your running phase · \(phaseGoalText(phase))",
+                        accessory: .chevron)
+            }
+            .buttonStyle(.plain)
+        } else {
+            LabeledContent("Goal and pace", value: phaseGoalText(phase))
+        }
     }
 
     private func phaseGoalText(_ phase: CoachPlan.Phase) -> String {
@@ -494,17 +526,14 @@ private struct GoalsPlanLink: View {
     let detail: String
 
     var body: some View {
-        HStack(spacing: 14) {
-            Image(systemName: "calendar.badge.checkmark")
-                .font(.title2)
-                .foregroundStyle(Brand.accent)
-                .frame(width: 34)
-            VStack(alignment: .leading, spacing: 2) {
+        HStack(spacing: NinaSpace.m) {
+            NinaIconTile("calendar.badge.checkmark", hue: .body, size: 34)
+            VStack(alignment: .leading, spacing: NinaSpace.xxs) {
                 Text("My Plan")
-                    .font(.headline)
+                    .font(NinaFont.cardTitle)
                     .foregroundStyle(.primary)
                 Text(detail)
-                    .font(.subheadline)
+                    .font(NinaFont.rowDetail)
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)

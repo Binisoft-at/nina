@@ -148,7 +148,7 @@ struct PlanEditorView: View {
             // Title only: in a form row the icon would take the button's own colour.
             Button("Set Up My Plan", systemImage: "sparkles", action: setUp)
                 .labelStyle(.titleOnly)
-                .primaryActionStyle()
+                .ninaPrimaryAction()
             Button("Add a Phase", systemImage: "flag") { openPhase(nil) }
         } header: {
             Text("Your Plan")
@@ -159,6 +159,11 @@ struct PlanEditorView: View {
 
     private var phasesSection: some View {
         Section {
+            if let timeline = PlanEditorTimeline.content(plan: plan, today: today) {
+                // The phases as one bar (§6 My Plan) above their rows; "you are here" marks today.
+                PhaseTimeline(phases: timeline.phases, today: timeline.today, showsList: false)
+                    .padding(.vertical, NinaSpace.xs)
+            }
             ForEach(sortedPhases) { (phase: CoachPlan.Phase) in
                 phaseRow(phase)
             }
@@ -176,13 +181,12 @@ struct PlanEditorView: View {
     }
 
     private func phaseRow(_ phase: CoachPlan.Phase) -> some View {
-        let isActive = plan.activePhase(on: today)?.id == phase.id
-        return Button {
+        Button {
             openPhase(phase.id)
         } label: {
             PlanEditorPhaseRow(name: PlanEditorData.phaseName(phase),
-                               status: PlanEditorData.phaseStatus(phase, plan: plan, today: today),
-                               detail: PlanEditorData.phaseDetail(phase), isActive: isActive)
+                               status: PlanEditorData.phaseStatusPill(phase, plan: plan, today: today),
+                               detail: PlanEditorData.phaseDetail(phase))
         }
         .buttonStyle(.plain)
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {

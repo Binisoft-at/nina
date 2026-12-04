@@ -4,35 +4,52 @@ import NinaCore
 
 // Rows and small parts of the plan editor.
 
-/// A phase: name, status pill, dates and pace.
+/// A phase: name, status pill (§5.4 `StatusPill`: running in the body tint with its week, done
+/// and planned neutral), dates and pace.
 struct PlanEditorPhaseRow: View {
     let name: String
-    let status: String
+    let status: StatusPill
     let detail: String
-    let isActive: Bool
+
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(name)
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(.primary)
-                Spacer(minLength: 8)
-                Text(status)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(tint)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(tint.opacity(0.14), in: .capsule)
+        VStack(alignment: .leading, spacing: NinaSpace.xs) {
+            if typeSize.isAccessibilitySize {
+                title
+                status
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: NinaSpace.s) {
+                    title
+                    Spacer(minLength: NinaSpace.s)
+                    status
+                }
             }
             Text(detail)
-                .font(.caption)
+                .font(NinaFont.rowDetail)
                 .foregroundStyle(.secondary)
         }
+        .padding(.vertical, NinaSpace.xxs)
         .contentShape(.rect)
     }
 
-    private var tint: Color { isActive ? Brand.accent : Color.secondary }
+    private var title: some View {
+        Text(name)
+            .font(NinaFont.row.weight(.semibold))
+            .foregroundStyle(.primary)
+    }
+}
+
+extension PlanEditorData {
+    /// The phase's state as a pill: "Running · week 2 of 21" in the body tint, "Ready to start"
+    /// in the body tint with a play symbol, "Done" / "Ended" and "Planned" neutral.
+    static func phaseStatusPill(_ phase: CoachPlan.Phase, plan: CoachPlan, today: DayKey) -> StatusPill {
+        let text = phaseStatus(phase, plan: plan, today: today)
+        if plan.activePhase(on: today)?.id == phase.id { return StatusPill(tone: .body, text: text) }
+        if phase.status == .done || phase.isStarted { return StatusPill(tone: .neutral, text: text, symbol: "checkmark") }
+        if let start = phase.start, start <= today { return StatusPill(tone: .body, text: text, symbol: "play.fill") }
+        return StatusPill(tone: .neutral, text: text, symbol: "calendar")
+    }
 }
 
 /// A day type: emoji and name, schedule, and its calories in the running phase.
@@ -42,17 +59,19 @@ struct PlanEditorDayTypeRow: View {
     let targets: String
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 2) {
+        HStack(alignment: .firstTextBaseline, spacing: NinaSpace.s) {
+            VStack(alignment: .leading, spacing: NinaSpace.xxs) {
                 Text(title)
+                    .font(NinaFont.row)
                 Text(schedule)
-                    .font(.caption)
+                    .font(NinaFont.rowDetail)
                     .foregroundStyle(.secondary)
             }
-            Spacer(minLength: 8)
+            Spacer(minLength: NinaSpace.s)
             Text(targets)
-                .monospacedDigit()
+                .font(NinaFont.metricS)
                 .foregroundStyle(.secondary)
+                .multilineTextAlignment(.trailing)
         }
     }
 }
@@ -66,7 +85,7 @@ struct PlanEditorTitleRow: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
             Text(detail)
-                .font(.caption)
+                .font(NinaFont.rowDetail)
                 .foregroundStyle(.secondary)
         }
     }
@@ -107,12 +126,11 @@ struct PlanEditorWeekFooter: View {
         VStack(alignment: .leading, spacing: 4) {
             if let line = lines.line {
                 Text(line)
-                    .font(.footnote.weight(.semibold))
-                    .monospacedDigit()
+                    .font(NinaFont.metricXS)
             }
             ForEach(lines.warnings, id: \.self) { (warning: String) in
                 Label(warning, systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(NinaColor.outsideInk)
             }
             if !note.isEmpty {
                 Text(note)
@@ -145,7 +163,7 @@ struct PlanEditorWeekdayChips: View {
                 .font(.caption.weight(.semibold))
                 .frame(maxWidth: .infinity, minHeight: 30)
                 .foregroundStyle(isOn ? Color.white : Color.primary)
-                .background(isOn ? AnyShapeStyle(Brand.accent) : AnyShapeStyle(Color.secondary.opacity(0.12)),
+                .background(isOn ? AnyShapeStyle(NinaColor.actionFill) : AnyShapeStyle(Color.secondary.opacity(0.12)),
                             in: .rect(cornerRadius: 8, style: .continuous))
         }
         .buttonStyle(.plain)
@@ -213,11 +231,11 @@ struct PlanEditorTargetsFields: View {
         if let warning = CoachPlan.macroWarning(targets) {
             Label(warning, systemImage: "exclamationmark.triangle")
                 .font(.callout)
-                .foregroundStyle(.orange)
+                .foregroundStyle(NinaColor.outsideInk)
         }
         if let perKg = perKgLine {
             Text(perKg)
-                .font(.caption)
+                .font(NinaFont.note)
                 .foregroundStyle(.secondary)
         }
     }
