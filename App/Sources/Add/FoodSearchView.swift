@@ -35,6 +35,9 @@ struct FoodSearchView: View {
     @State private var shownKey = ""
     /// Mac: the result Return opens and ⌘Return adds; ↑ and ↓ move it.
     @State private var highlighted: FoodRef?
+    /// Mac: bumped by ↑/↓ only, so the list follows the keys but not a new search (which would
+    /// scroll "Understood" out of sight).
+    @State private var highlightMoves = 0
     /// The search text the shown results belong to: a new one highlights the first result.
     @State private var shownText = ""
     /// The Recent list as last shown (its order and how many lead) and the scope, meal and language
@@ -138,8 +141,8 @@ struct FoodSearchView: View {
                 actionsSection
             }
             #if os(macOS)
-            .onChange(of: highlighted) { _, ref in
-                if let ref { proxy.scrollTo(ref) }
+            .onChange(of: highlightMoves) {
+                if let highlighted { proxy.scrollTo(highlighted) }
             }
             #endif
         }
@@ -789,6 +792,7 @@ struct FoodSearchView: View {
         let index = results.firstIndex { $0.ref == highlighted } ?? -1
         let next = min(max(index + step, 0), results.count - 1)
         highlighted = results[next].ref
+        highlightMoves += 1
     }
 
     private func addHighlighted() {

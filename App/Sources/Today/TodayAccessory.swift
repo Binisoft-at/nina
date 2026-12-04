@@ -120,15 +120,17 @@ private struct TodayAccessoryContent: View {
 
     /// "✓ Added Banana to Breakfast · 105 kcal   Undo" on one line (the middle gives way).
     private func toastView(_ toast: Toast) -> some View {
-        HStack(spacing: NinaSpace.s + 2) {
+        HStack(spacing: NinaSpace.s) {
             Image(systemName: toast.symbol)
                 .foregroundStyle(NinaColor.accent)
                 .accessibilityHidden(true)
+            // Shrinks a little before the middle gives way, so "Breakfast" stays whole.
             Text(toast.message)
                 .font(.subheadline.weight(.medium))
                 .lineLimit(1)
+                .minimumScaleFactor(0.82)
                 .truncationMode(.middle)
-            Spacer(minLength: NinaSpace.xs)
+            Spacer(minLength: 0)
             if toast.undo != nil {
                 Button {
                     undoTaps += 1
@@ -137,7 +139,7 @@ private struct TodayAccessoryContent: View {
                     Text("Undo")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(NinaColor.accent)
-                        .frame(minWidth: NinaSpace.hitTarget, minHeight: NinaSpace.hitTarget)
+                        .frame(minWidth: NinaSpace.hitTarget, minHeight: NinaSpace.hitTarget, alignment: .trailing)
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
