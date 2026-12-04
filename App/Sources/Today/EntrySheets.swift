@@ -58,6 +58,8 @@ struct EntryEditor: View {
 
     @State private var fields: EntryEditorFields
     @State private var confirmDiscard = false
+    /// "Log Again Now", "Save as Meal…" or "Food Details" waiting for "Save your changes first?".
+    @State private var pendingAction: EntryEditorAction?
     /// The fields as the editor opened: changes ask before they're thrown away.
     private let initial: EntryEditorFields
 
@@ -142,6 +144,10 @@ struct EntryEditor: View {
                 Button("Keep Editing", role: .cancel) {}
             }
         }
+        .confirmationDialog("Save your changes first?", isPresented: leaveQuestion, titleVisibility: .visible,
+                            presenting: pendingAction) { action in
+            leaveButtons(action)
+        }
         .sheetFrame(minWidth: 520, minHeight: 560)
     }
 
@@ -208,22 +214,61 @@ struct EntryEditor: View {
         }
     }
 
+    /// Actions that leave the editor. With unsaved changes they ask first (`leave`): nothing typed
+    /// is thrown away without a word, and "Log Again Now" can log the edited amount.
     private var actionsSection: some View {
         Section {
-            Button("Log Again Now", systemImage: "arrow.clockwise") {
-                app.logAgain([entry])
-                dismiss()
-            }
-            Button("Save as Meal…", systemImage: "square.and.arrow.down.on.square") {
-                app.present(.saveAsMeal([entry]))
-            }
+            Button("Log Again Now", systemImage: "arrow.clockwise") { leave(.logAgain) }
+            Button("Save as Meal…", systemImage: "square.and.arrow.down.on.square") { leave(.saveAsMeal) }
             if let food = app.library.record(entry.ref) {
-                Button("Food Details", systemImage: "info.circle") { app.present(.food(food)) }
+                Button("Food Details", systemImage: "info.circle") { leave(.foodDetails(food)) }
             }
             Button("Delete Entry", systemImage: "trash", role: .destructive) {
                 app.trash([entry])
                 dismiss()
             }
+        }
+    }
+
+    @ViewBuilder
+    private func leaveButtons(_ action: EntryEditorAction) -> some View {
+        if canSave {
+            Button("Save Changes") {
+                if commit() { perform(action) }
+            }
+        }
+        Button("Don\u{2019}t Save", role: .destructive) { perform(action) }
+        Button("Keep Editing", role: .cancel) {}
+    }
+
+    private var leaveQuestion: Binding<Bool> {
+        Binding<Bool>(
+            get: { pendingAction != nil },
+            set: { (isShown: Bool) in
+                if !isShown { pendingAction = nil }
+            }
+        )
+    }
+
+    /// Runs an action that leaves the editor – after "Save your changes first?" when something
+    /// changed.
+    private func leave(_ action: EntryEditorAction) {
+        if isDirty {
+            pendingAction = action
+        } else {
+            perform(action)
+        }
+    }
+
+    private func perform(_ action: EntryEditorAction) {
+        switch action {
+        case .logAgain:
+            app.logAgain([entry])
+            dismiss()
+        case .saveAsMeal:
+            app.present(.saveAsMeal([entry]))
+        case .foodDetails(let food):
+            app.present(.food(food))
         }
     }
 
@@ -255,9 +300,14 @@ struct EntryEditor: View {
     }
 
     private func save() {
+        if commit() { dismiss() }
+    }
+
+    /// Writes the fields to the entry; false while a quick entry's number doesn't read.
+    private func commit() -> Bool {
         let store = app.store
         if isQuick {
-            guard let values = quickValues else { return }
+            guard let values = quickValues else { return false }
             if values != entry.values { store.setNutrients(entry, values) }
         } else if fields.amount != entry.amount {
             store.update(entry, amount: fields.amount)
@@ -266,8 +316,15 @@ struct EntryEditor: View {
         if TagText.join(tagList) != entry.tags { store.setTags([entry], tagList) }
         store.update(entry, name: fields.name, meal: fields.meal, day: editedDay, time: fields.date, note: fields.note,
                      status: fields.status)
-        dismiss()
+        return true
     }
+}
+
+/// An Entry Editor action that leaves it (`EntryEditor.leave`).
+private enum EntryEditorAction {
+    case logAgain
+    case saveAsMeal
+    case foodDetails(FoodRecord)
 }
 
 /// Copy entries to any day, as eaten or planned – or move them there ("Move to Day…": same time
@@ -330,6 +387,10 @@ struct CopyEntriesView: View {
                 }
             }
             .onAppear(perform: setUp)
+            .onChange(of: targetDay) { _, day in
+                // A copy to a day still ahead is planned (it can't be eaten yet); still changeable.
+                planned = DiaryEntryEdits.copyStatus(to: day, today: app.today) == .planned
+            }
             .onDisappear { TodayEntrySheetMode.opensToMove = false }
         }
         .sheetFrame(minWidth: 420, minHeight: 340)
@@ -342,12 +403,16 @@ struct CopyEntriesView: View {
         return isMove ? summary + " · same time of day" : summary
     }
 
-    /// Starts on the diary's today (at noon, so a late day start never shifts the date) and on the
-    /// entries' own meal.
+    /// Starts on the entries' own meal and, at noon (a late day start never shifts the date), on
+    /// the diary's today for a move; a copy starts on the day after theirs when that is today or
+    /// later (`DiaryEntryEdits.copyStartDay`), planned on a day still ahead.
     private func setUp() {
         guard !isSetUp else { return }
         isSetUp = true
-        date = app.today.date(minutes: 12 * 60)
+        let from = entries.map(\.dayKey).max() ?? app.today
+        let start = isMove ? app.today : DiaryEntryEdits.copyStartDay(from: from, today: app.today)
+        date = start.date(minutes: 12 * 60)
+        planned = !isMove && DiaryEntryEdits.copyStatus(to: start, today: app.today) == .planned
         if let first = entries.first, app.settings.meals.contains(where: { $0.id == first.meal }) {
             meal = first.meal
         } else if let slot = app.settings.meals.first {
@@ -366,7 +431,8 @@ struct CopyEntriesView: View {
     }
 }
 
-/// Save diary entries as a meal for one-tap logging (and routines).
+/// Save diary entries as a meal for one-tap logging (and routines). It takes the eaten food
+/// (planned food only when nothing is eaten yet, skipped food never: `DiaryEntryEdits.mealParts`).
 struct SaveAsMealView: View {
     let entries: [LogEntry]
     @Environment(AppModel.self) private var app
@@ -375,26 +441,24 @@ struct SaveAsMealView: View {
     @State private var planRoutine = false
     @FocusState private var focused: Bool
 
+    /// The entries the meal takes.
+    private var parts: [LogEntry] {
+        DiaryEntryEdits.mealParts(entries.map(\.entryStatus)).map { entries[$0] }
+    }
+
     var body: some View {
+        let parts = self.parts
         NavigationStack {
             Form {
                 Section {
                     TextField("Name, e.g. Usual breakfast", text: $name)
                         .focused($focused)
                 } footer: {
-                    Text(entries.count == 1
+                    Text(parts.count == 1
                          ? "Log this food again with one tap from any meal's + menu or the search."
-                         : "Log all \(entries.count) foods again with one tap from any meal's + menu or the search.")
+                         : "Log all \(parts.count) foods again with one tap from any meal's + menu or the search.")
                 }
-                Section {
-                    ForEach(entries) { entry in
-                        HStack {
-                            Text(entry.displayName)
-                            Spacer()
-                            Text(Fmt.energy(entry.energy)).foregroundStyle(.secondary)
-                        }
-                    }
-                }
+                partsSection(parts)
                 Section {
                     Toggle("Plan it as a routine next", isOn: $planRoutine)
                 } footer: {
@@ -408,8 +472,8 @@ struct SaveAsMealView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        let meal = entries.first?.meal ?? "snack"
-                        let recipe = app.store.saveAsMeal(entries, name: name.isEmpty ? "My meal" : name, defaultMeal: meal)
+                        let meal = parts.first?.meal ?? "snack"
+                        let recipe = app.store.saveAsMeal(parts, name: name.isEmpty ? "My meal" : name, defaultMeal: meal)
                         app.toasts.show("Saved \u{201C}\(recipe.displayName)\u{201D}", symbol: "square.and.arrow.down.fill")
                         if planRoutine {
                             app.present(.planRule(nil, recipe: recipe))
@@ -417,15 +481,33 @@ struct SaveAsMealView: View {
                             dismiss()
                         }
                     }
-                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || parts.isEmpty)
                 }
             }
             .onAppear {
                 focused = true
-                if name.isEmpty, let first = entries.first { name = "My \(app.settings.meal(first.meal).name.lowercased())" }
+                if name.isEmpty, let first = self.parts.first { name = "My \(app.settings.meal(first.meal).name.lowercased())" }
             }
         }
         .sheetFrame(minWidth: 460, minHeight: 480)
+    }
+
+    /// The foods it takes, and how many it leaves out (planned or skipped).
+    private func partsSection(_ parts: [LogEntry]) -> some View {
+        let leftOut = entries.count - parts.count
+        return Section {
+            ForEach(parts) { entry in
+                HStack {
+                    Text(entry.displayName)
+                    Spacer()
+                    Text(Fmt.energy(entry.energy)).foregroundStyle(.secondary)
+                }
+            }
+        } footer: {
+            if leftOut > 0 {
+                Text(leftOut == 1 ? "1 planned or skipped food is left out." : "\(leftOut) planned or skipped foods are left out.")
+            }
+        }
     }
 }
 

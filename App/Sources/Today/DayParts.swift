@@ -206,7 +206,7 @@ struct WeekStrip: View {
             Button {
                 withAnimation(.snappy) { app.selectedDay = selected.adding(days: -7) }
             } label: {
-                Image(systemName: "chevron.left").font(.caption.weight(.semibold))
+                WeekStripChevron(symbol: "chevron.left")
             }
             .buttonStyle(.borderless)
             .accessibilityLabel("Previous week")
@@ -217,7 +217,7 @@ struct WeekStrip: View {
             Button {
                 withAnimation(.snappy) { app.selectedDay = selected.adding(days: 7) }
             } label: {
-                Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                WeekStripChevron(symbol: "chevron.right")
             }
             .buttonStyle(.borderless)
             .accessibilityLabel("Next week")
@@ -235,6 +235,19 @@ struct WeekStrip: View {
                 guard abs(horizontal) > 60, abs(horizontal) > abs(value.translation.height) * 1.5 else { return }
                 withAnimation(.snappy) { app.selectedDay = selected.adding(days: horizontal < 0 ? 7 : -7) }
             }
+    }
+}
+
+/// A week strip arrow: a small glyph on a 44 pt high target that also takes the strip's spacing on
+/// both sides (44 pt wide to the touch), so it is easy to hit next to the days.
+private struct WeekStripChevron: View {
+    let symbol: String
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.caption.weight(.semibold))
+            .frame(width: 36, height: 44)
+            .contentShape(Rectangle().inset(by: -4))
     }
 }
 
@@ -341,9 +354,10 @@ struct MealSection: View {
     /// The meal's protein against the plan's minimum; nil = no pill (no minimum, or the meal
     /// doesn't count).
     var protein: ProteinMeals.Meal? = nil
+    /// The saved meals for the + menu (queried once by the day, `DayView`).
+    var savedMeals: [Recipe] = []
 
     @Environment(AppModel.self) private var app
-    @Query(filter: #Predicate<Recipe> { $0.deletedAt == nil }, sort: \Recipe.sortOrder) private var recipes: [Recipe]
 
     private var eatenEnergy: Double { entries.filter(\.isEaten).map(\.energy).reduce(0, +) }
     private var planned: [LogEntry] { entries.filter(\.isPlanned) }
@@ -425,14 +439,13 @@ struct MealSection: View {
                 #if os(iOS)
                 Button("Scan Barcode…", systemImage: "barcode.viewfinder") { app.sheet = .scanBarcode(day: day, meal: slot.id) }
                 #endif
-                let meals = recipes.filter { $0.recipeKind == .meal }
-                if !meals.isEmpty {
+                if !savedMeals.isEmpty {
                     Menu("Log a Saved Meal", systemImage: "takeoutbag.and.cup.and.straw") {
-                        ForEach(meals) { recipe in
+                        ForEach(savedMeals) { recipe in
                             Button("\(recipe.symbol) \(recipe.displayName)") { app.logRecipe(recipe, day: day, meal: slot.id) }
                         }
                     }
-                    MealAdjustLogMenu(meals: meals, day: day, meal: slot.id) // "Adjust & Log" (MealAdjust+Menus.swift)
+                    MealAdjustLogMenu(meals: savedMeals, day: day, meal: slot.id) // "Adjust & Log" (MealAdjust+Menus.swift)
                 }
                 Button("Copy from Yesterday", systemImage: "arrow.uturn.down") { copyFromYesterday() }
                 if !entries.isEmpty {
