@@ -29,6 +29,8 @@ struct WeighInSheet: View {
     @State private var check: BodySheetWeightCheck?
     /// Counts the "Did you mean …?" warnings (a warning haptic each).
     @State private var warnings = 0
+    @State private var isSaved = false
+    @State private var lastSaveTap = Date.distantPast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(entry: WeightEntry?) {
@@ -280,6 +282,11 @@ struct WeighInSheet: View {
     /// (or "Save … Anyway") keeps a far-off weight, an out-of-range one is never saved.
     private func save() {
         guard let kilograms, !bodyFatIsInvalid else { return }
+        // Return in the field and the Save button can both arrive for one key press (a hardware
+        // keyboard): the second within a moment is the same tap, so "Did you mean …?" stays up.
+        let now = Date()
+        guard now.timeIntervalSince(lastSaveTap) > 0.5 else { return }
+        lastSaveTap = now
         if let shownCheck {
             if !shownCheck.isOutOfRange { commit(kilograms) }
             return
@@ -299,6 +306,9 @@ struct WeighInSheet: View {
     }
 
     private func commit(_ kilograms: Double) {
+        // Once only ("Save … Anyway" and Save can't both log it).
+        guard !isSaved else { return }
+        isSaved = true
         // An edit that keeps the time keeps the day it was typed for (read on this device's clock,
         // a weigh-in typed in another time zone could land on another day).
         let keepsDay = entry.map { abs($0.time.timeIntervalSince(time)) < 1 } ?? false

@@ -25,6 +25,7 @@ struct AssessmentSheet: View {
     @State private var note: String
     @State private var context: BodySheetAssessmentContext?
     @State private var confirmsDiscard = false
+    @State private var isSaved = false
     /// What the sheet opened with, for "Discard changes?".
     private let initialTyped: [String]
     private let initialMethod: BodyMethod
@@ -271,7 +272,9 @@ struct AssessmentSheet: View {
     }
 
     private func save() {
-        guard let fat = bodyFatValue, !massIsInvalid else { return }
+        // Once only: Return in the field and the Save button can both arrive (a Mac keyboard).
+        guard let fat = bodyFatValue, !massIsInvalid, !isSaved else { return }
+        isSaved = true
         let assessment = context ?? BodySheetAssessmentContext.load(app: app, editing: record)
         let values = BodySheetAssessment.values(base: record?.bodyValues ?? BodyValues(), bodyFat: fat,
                                                 leanKg: BodySheetNumber.parse(leanKg), fatKg: BodySheetNumber.parse(fatKg),
