@@ -28,31 +28,22 @@ struct TodayGoalCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            titleRow
-            Text(message)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            buttons
-                .padding(.top, 2)
+        NinaCard("Set your goal", symbol: "target", tint: NinaColor.accent, info: NinaInfo(note.title, note.text)) {
+            VStack(alignment: .leading, spacing: NinaSpace.m) {
+                Text(message)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                buttons
+                    .padding(.top, NinaSpace.xxs)
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card(padding: 16, cornerRadius: 22)
         .accessibilityElement(children: .contain)
     }
 
-    /// The title with an ⓘ on why the goal (or the body data) matters.
-    private var titleRow: some View {
-        let note: TodayInfo.Note = TodayInfo.goalCard(reason)
-        return Label {
-            Text("Set your goal")
-                .font(.headline)
-        } icon: {
-            Image(systemName: "target")
-                .foregroundStyle(Brand.accent)
-        }
-        .info(note.title, note.text)
+    /// The ⓘ on why the goal (or the body data) matters.
+    private var note: TodayInfo.Note {
+        TodayInfo.goalCard(reason)
     }
 
     /// One line on why it matters.
@@ -87,7 +78,8 @@ struct TodayGoalCard: View {
         Button("Set Your Goal") {
             app.sheet = .goals
         }
-        .primaryActionStyle()
+        .buttonStyle(.borderedProminent)
+        .tint(NinaColor.actionFill)
         .lineLimit(1)
         .accessibilityHint("Opens Goals & Plan")
     }

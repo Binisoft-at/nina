@@ -66,9 +66,9 @@ struct TodayCoachDayTypeMenu: View {
     }
 }
 
-/// The day type at the top of the summary card: "🏋️ Gym day" or "🎾 Tennis · 1 of 2 this week".
-/// Filled when picked by hand, outlined when it comes from the schedule; a tap opens the
-/// day-type menu.
+/// The day type at the top of the hero: "🏋️ Gym day" or "🎾 Tennis · 1 of 2 this week" (§5.4
+/// `DayTypeChip`). Filled when picked by hand, outlined when it comes from the schedule; a tap
+/// opens the day-type menu.
 struct TodayCoachChip: View {
     let chip: CoachBoard.Chip
     let day: DayKey
@@ -83,62 +83,41 @@ struct TodayCoachChip: View {
         Menu {
             TodayCoachDayTypeMenu(chip: chip, day: day)
         } label: {
-            chipFace
+            face
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize(horizontal: !wraps, vertical: true)
+        .sensoryFeedback(NinaHaptic.selection, trigger: chip.id)
         .accessibilityLabel(accessibilityText)
         .accessibilityHint("Choose the day type")
     }
 
-    private var text: String {
-        let name = chip.quotaText ?? chip.title
-        return chip.emoji.isEmpty ? name : "\(chip.emoji) \(name)"
+    /// A flexible type shows its name and count ("Tennis · 1 of 2 this week"), others the title.
+    private var face: DayTypeChip {
+        let state: DayTypeChipState = chip.isManual ? .manual : .schedule
+        if chip.quotaText != nil, let quota = chip.options.first(where: { $0.isSelected })?.quotaText {
+            return DayTypeChip(emoji: chip.emoji, title: chip.name, quota: quota, state: state)
+        }
+        return DayTypeChip(emoji: chip.emoji, title: chip.title, state: state)
     }
 
     private var accessibilityText: String {
         let source = chip.isManual ? "picked by hand" : "from your schedule"
         return "Day type: \(chip.quotaText ?? chip.title), \(source)"
     }
-
-    @ViewBuilder
-    private var chipFace: some View {
-        let face = HStack(spacing: 5) {
-            Text(text)
-                .lineLimit(wraps ? 3 : 1)
-            Image(systemName: "chevron.down")
-                .font(.caption2.weight(.bold))
-        }
-        .font(.subheadline.weight(.semibold))
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .contentShape(.capsule)
-        // Content on the summary card: tinted capsules (glass is for floating controls).
-        if chip.isManual {
-            face
-                .foregroundStyle(Color.white)
-                .background(Brand.accent, in: .capsule)
-        } else {
-            face
-                .foregroundStyle(Brand.accent)
-                .background(Brand.accent.opacity(0.1), in: .capsule)
-                .overlay {
-                    Capsule().strokeBorder(Brand.accent.opacity(0.5), lineWidth: 1)
-                }
-        }
-    }
 }
 
-// MARK: - Checks strip
+// MARK: - Checks
 
-/// The checks strip under the summary card: the weigh-in, due measurements and the plan's daily
-/// checks as tinted pills, shown only while something is open. A tap acts (a sheet, or a tick with
-/// Undo); touch and hold a check for "Not Today". Right after a weigh-in the weigh-in pill shows
-/// the weight and the 7-day average for 2 seconds, then the strip moves on or collapses. An ⓘ
-/// after the last pill says what the strip is.
-struct TodayCoachStrip: View {
+/// Today's checks at the foot of the hero, under a hairline: the weigh-in, due measurements and
+/// the plan's daily checks as pills that wrap onto the next line. A tap acts (a sheet, or a tick
+/// with Undo); touch and hold a check for Done / Not Today / Open Again / Edit in My Plan. A done
+/// check keeps its name ("✓ 💊 Creatine"). Right after a weigh-in its pill reads "✓ 74.2 · avg
+/// 74.6" for 2 seconds, then the row moves on. Once every check is ticked off the row collapses
+/// into "All done today ✓" (it bounces once, right after the last tick). An ⓘ follows the last pill.
+struct TodayCoachChecks: View {
     let day: DayKey
     let input: TodayCoachStripInput
 
@@ -147,6 +126,9 @@ struct TodayCoachStrip: View {
     @State private var flash: String? = nil
     /// The pills to show once the flash is over.
     @State private var pending: [CoachBoard.StripItem]? = nil
+    /// The last tick just finished the day's checks: "All done today" celebrates once.
+    @State private var justFinished = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(day: DayKey, input: TodayCoachStripInput) {
         self.day = day
@@ -154,12 +136,22 @@ struct TodayCoachStrip: View {
         _shown = State(initialValue: input.items)
     }
 
+    /// Nothing to show: no height at all (the hero adds no gap for it).
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: NinaSpace.m) {
+            if !shown.isEmpty || input.allDone {
+                Divider()
+                    .padding(.top, NinaSpace.l)
+            }
             if !shown.isEmpty {
                 pills
-                    .padding(.top, 10)
-                    .transition(AnyTransition.opacity.combined(with: .scale(scale: 0.95, anchor: .top)))
+                    .transition(AnyTransition.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
+            } else if input.allDone {
+                HStack(spacing: NinaSpace.xs) {
+                    AllDonePill(celebrates: justFinished)
+                    InfoButton(TodayInfo.checks.title, TodayInfo.checks.text)
+                }
+                .transition(.opacity)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -169,27 +161,30 @@ struct TodayCoachStrip: View {
     }
 
     private var pills: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(shown) { item in
-                    TodayCoachPill(item: item, day: day, flash: item.kind == .weighIn ? flash : nil)
-                        .transition(AnyTransition.scale(scale: 0.8).combined(with: .opacity))
-                }
-                InfoButton(TodayInfo.checks.title, TodayInfo.checks.text)
+        NinaFlow(spacing: NinaSpace.s, lineSpacing: 0) {
+            ForEach(shown) { (item: CoachBoard.StripItem) in
+                TodayCoachPill(item: item, day: day, flash: item.kind == .weighIn ? flash : nil)
+                    .transition(AnyTransition.scale(scale: 0.85).combined(with: .opacity))
             }
-            .padding(.horizontal, 2)
-            .padding(.vertical, 4)
+            InfoButton(TodayInfo.checks.title, TodayInfo.checks.text)
+                .frame(height: NinaSpace.hitTarget)
         }
-        // No grey edge band behind the pills, and pills aren't cut off at the row's edges.
-        .scrollEdgeEffectHidden(true, for: .horizontal)
-        .scrollClipDisabled()
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Checks")
+        .accessibilityLabel(summary)
     }
 
-    private var spring: Animation { .spring(duration: 0.45, bounce: 0.2) }
+    /// "Checks, 2 of 3 done".
+    private var summary: String {
+        let done = shown.filter { $0.state == .done }.count
+        return "Checks, \(done) of \(shown.count) done"
+    }
 
     private func update(from old: TodayCoachStripInput, to new: TodayCoachStripInput) {
+        let hadOpen = shown.contains { $0.state == .open }
+        if new.allDone, hadOpen, old.isLoaded, CelebrationMemory.shouldShow(.allChecksDone, on: day) {
+            CelebrationMemory.markShown(.allChecksDone, on: day)
+            justFinished = true
+        }
         if flash != nil {
             pending = new.items
             return
@@ -203,21 +198,21 @@ struct TodayCoachStrip: View {
         if hadOpenWeighIn, weighInGone, old.weighIn == nil, let weighIn = new.weighIn {
             showSaved(weighIn.text, then: new.items)
         } else {
-            withAnimation(spring) {
+            NinaMotion.animate(NinaMotion.settle, reduceMotion: reduceMotion) {
                 shown = new.items
             }
         }
     }
 
-    /// The weigh-in pill reads "74.2 · avg 74.6" for 2 seconds, then the strip catches up.
+    /// The weigh-in pill reads "✓ 74.2 · avg 74.6" for 2 seconds, then the row catches up.
     private func showSaved(_ text: String, then next: [CoachBoard.StripItem]) {
         pending = next
-        withAnimation(.snappy) {
+        NinaMotion.animate(NinaMotion.snappy, reduceMotion: reduceMotion) {
             flash = text
         }
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(2))
-            withAnimation(spring) {
+            NinaMotion.animate(NinaMotion.settle, reduceMotion: reduceMotion) {
                 shown = pending ?? shown
                 pending = nil
                 flash = nil
@@ -226,8 +221,8 @@ struct TodayCoachStrip: View {
     }
 }
 
-/// One pill of the checks strip. Open: icon, title and "overdue 3 days"; done: a check mark;
-/// skipped ("Not Today"): a dash.
+/// One check of the hero's checks row (`CheckPill`): body items (weigh-in, tape) in the body tint,
+/// daily checks in the accent; done = filled with ✓ and the name; skipped = "–" and the name.
 private struct TodayCoachPill: View {
     let item: CoachBoard.StripItem
     let day: DayKey
@@ -256,83 +251,26 @@ private struct TodayCoachPill: View {
             guard flash == nil else { return }
             app.perform(item.action, on: day)
         } label: {
-            face
+            CheckPill(title: item.title, emoji: item.emoji, symbol: item.symbol, detail: item.detail, state: pillState,
+                      tone: item.kind == .check ? .onTrack : .body)
+                // A 44 pt tall target; the row's lines sit closer instead.
+                .padding(.vertical, NinaSpace.xs)
+                .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .sensoryFeedback(.selection, trigger: item.state)
+        // The toast that follows a tick plays the success haptic.
+        .sensoryFeedback(NinaHaptic.selection, trigger: item.state)
         .accessibilityLabel(labelText)
         .accessibilityHint(hintText)
     }
 
-    @ViewBuilder
-    private var face: some View {
-        if let flash {
-            savedFace(flash)
-        } else if item.state == .done {
-            compactFace(symbol: "checkmark", tint: Brand.accent)
-        } else if item.state == .skipped {
-            compactFace(symbol: "minus", tint: nil)
-        } else {
-            openFace
+    private var pillState: CheckPillState {
+        if let flash { return .flash(flash) }
+        switch item.state {
+        case .open: return .open
+        case .done: return .done
+        case .skipped: return .skipped
         }
-    }
-
-    private var openFace: some View {
-        HStack(spacing: 6) {
-            icon
-            VStack(alignment: .leading, spacing: 0) {
-                Text(item.title)
-                    .font(.subheadline.weight(.semibold))
-                if let detail = item.detail {
-                    Text(detail)
-                        .font(.caption2.weight(.medium))
-                        .foregroundStyle(Color.orange)
-                }
-            }
-        }
-        .lineLimit(1)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 7)
-        .frame(minHeight: 36)
-        .background(Brand.accent.opacity(0.1), in: .capsule)
-        .contentShape(.capsule)
-    }
-
-    @ViewBuilder
-    private var icon: some View {
-        if !item.emoji.isEmpty {
-            Text(item.emoji)
-        } else {
-            Image(systemName: item.symbol.isEmpty ? "circle" : item.symbol)
-                .foregroundStyle(Brand.accent)
-        }
-    }
-
-    /// A 36 pt circle with a 44 pt tap area.
-    private func compactFace(symbol: String, tint: Color?) -> some View {
-        let fill: Color = tint ?? Color.secondary.opacity(0.15)
-        return Image(systemName: symbol)
-            .font(.subheadline.weight(.bold))
-            .foregroundStyle(tint == nil ? Color.secondary : Color.white)
-            .frame(width: 36, height: 36)
-            .background(fill, in: .circle)
-            .frame(width: 44, height: 44)
-            .contentShape(.rect)
-    }
-
-    private func savedFace(_ text: String) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: "checkmark")
-                .font(.subheadline.weight(.bold))
-            Text(text)
-                .font(.subheadline.weight(.semibold).monospacedDigit())
-        }
-        .lineLimit(1)
-        .foregroundStyle(Color.white)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 7)
-        .frame(minHeight: 36)
-        .background(Brand.accent, in: .capsule)
     }
 
     @ViewBuilder
@@ -375,9 +313,9 @@ private struct TodayCoachPill: View {
 // MARK: - Coach card
 
 /// The one coach card above the meals (phase start or end, review, weekly check-in, baseline,
-/// welcome back): title, one sentence, the calories before and after a phase start, its buttons,
-/// more choices, "Pause Coaching" and "Later" (hides it on this device until tomorrow; the review,
-/// the baseline measurement and "Still on a break?" for a week: `CoachBoard.isDismissed`).
+/// welcome back): title with one ⓘ, one sentence, the calories before and after a phase start, its
+/// buttons, more choices, "Pause Coaching" and "Later" (hides it on this device until tomorrow; the
+/// review, the baseline measurement and "Still on a break?" for a week: `CoachBoard.isDismissed`).
 struct TodayCoachCard: View {
     let card: CoachBoard.Card
     let day: DayKey
@@ -395,20 +333,19 @@ struct TodayCoachCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            titleRow
-            Text(card.message)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            if !targets.isEmpty {
-                TodayCoachTargetList(rows: targets)
+        NinaCard(card.title, symbol: symbol, tint: tint, info: NinaInfo(note.title, note.text)) {
+            VStack(alignment: .leading, spacing: NinaSpace.m) {
+                Text(card.message)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if !targets.isEmpty {
+                    TodayCoachTargetList(rows: targets)
+                }
+                buttons
+                    .padding(.top, NinaSpace.xxs)
             }
-            buttons
-                .padding(.top, 2)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card(padding: 16, cornerRadius: 22)
         .accessibilityElement(children: .contain)
         .confirmationDialog("Pause coaching?", isPresented: pauseBinding, titleVisibility: .visible,
                             presenting: pauseReason) { (reason: CoachPlan.PauseReason) in
@@ -418,17 +355,9 @@ struct TodayCoachCard: View {
         }
     }
 
-    /// The title with the card kind's ⓘ.
-    private var titleRow: some View {
-        let note: TodayInfo.Note = TodayInfo.card(card.kind)
-        return Label {
-            Text(card.title)
-                .font(.headline)
-        } icon: {
-            Image(systemName: symbol)
-                .foregroundStyle(Brand.accent)
-        }
-        .info(note.title, note.text)
+    /// The card kind's ⓘ.
+    private var note: TodayInfo.Note {
+        TodayInfo.card(card.kind)
     }
 
     /// The dialog's text for the picked reason (from the presented value, so it stays put while
@@ -445,14 +374,14 @@ struct TodayCoachCard: View {
     /// The buttons in one row, or stacked when they don't fit (large text).
     private var buttons: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 10) {
+            HStack(spacing: NinaSpace.s + 2) {
                 choiceButtons
                 Spacer(minLength: 0)
                 trailingButtons
             }
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: NinaSpace.s) {
                 choiceButtons
-                HStack(spacing: 10) {
+                HStack(spacing: NinaSpace.s + 2) {
                     Spacer(minLength: 0)
                     trailingButtons
                 }
@@ -460,14 +389,16 @@ struct TodayCoachCard: View {
         }
     }
 
+    /// The card's own action is filled (content, so not glass); the second one bordered.
     @ViewBuilder
     private var choiceButtons: some View {
         Button(card.primary.title) { act(card.primary) }
-            .primaryActionStyle()
+            .buttonStyle(.borderedProminent)
+            .tint(NinaColor.actionFill)
             .lineLimit(1)
         if let secondary = card.secondary {
             Button(secondary.title) { act(secondary) }
-                .buttonStyle(.bordered)
+                .ninaCardAction()
                 .lineLimit(1)
         }
     }
@@ -499,7 +430,9 @@ struct TodayCoachCard: View {
         } label: {
             Image(systemName: "ellipsis.circle")
                 .font(.title3)
-                .foregroundStyle(Brand.accent)
+                .foregroundStyle(NinaColor.accent)
+                .frame(minWidth: NinaSpace.hitTarget, minHeight: NinaSpace.hitTarget)
+                .contentShape(.rect)
         }
         .menuStyle(.button)
         .buttonStyle(.borderless)
@@ -572,6 +505,14 @@ struct TodayCoachCard: View {
         }
     }
 
+    /// Phases and measuring are the body domain (indigo); the check-in and the rest the accent.
+    private var tint: Color {
+        switch card.kind {
+        case .phaseStart, .phaseEnd, .review, .baseline: NinaColor.body
+        case .checkIn, .welcomeBack, .pauseCheck: NinaColor.accent
+        }
+    }
+
     private func act(_ choice: CoachBoard.Card.Choice) {
         // "Resume coaching" on "Still on a break?" resumes right here (its action opens My Plan
         // wherever else it is offered).
@@ -588,28 +529,33 @@ private struct TodayCoachTargetList: View {
     let rows: [CoachBoard.TargetChange]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: NinaSpace.xs) {
             Text("Calories a day")
-                .font(.caption.weight(.medium))
+                .font(NinaFont.label)
                 .foregroundStyle(.secondary)
             ForEach(rows) { (row: CoachBoard.TargetChange) in
                 rowView(row)
             }
         }
-        .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Brand.accent.opacity(0.08), in: .rect(cornerRadius: 12, style: .continuous))
+        .ninaInner(padding: NinaSpace.m)
     }
 
     private func rowView(_ row: CoachBoard.TargetChange) -> some View {
-        HStack(spacing: 8) {
-            Text(row.title)
-                .lineLimit(1)
-            Spacer(minLength: 8)
-            Text(row.todayCoachText)
-                .fontWeight(.semibold)
-                .monospacedDigit()
-                .lineLimit(1)
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: NinaSpace.s) {
+                Text(row.title)
+                    .lineLimit(1)
+                Spacer(minLength: NinaSpace.s)
+                Text(row.todayCoachText)
+                    .font(NinaFont.metricXS)
+                    .lineLimit(1)
+            }
+            VStack(alignment: .leading, spacing: NinaSpace.xxs) {
+                Text(row.title)
+                Text(row.todayCoachText)
+                    .font(NinaFont.metricXS)
+            }
         }
         .font(.subheadline)
         .accessibilityElement(children: .ignore)
@@ -617,113 +563,64 @@ private struct TodayCoachTargetList: View {
     }
 }
 
-// MARK: - Phase line
+// MARK: - Phase status
 
-/// Today's running phase above the summary card: "Lean gain · week 3 of 16", a thin progress
-/// capsule and the status pill. A tap opens Progress → Body. While coaching is paused the pill
-/// says so ("Paused · until 12 Feb") and Resume sits next to it. The ⓘ at the end explains the
-/// status words.
-struct TodayCoachPhaseLineView: View {
+/// Today's running phase in the hero's header: a status pill "Lean gain · wk 3/16 · In range"
+/// (the status words go when it gets tight; the symbol keeps the state). A tap opens Progress →
+/// Body. While coaching is paused it says so ("Paused · until 12 Feb") and Resume sits next to it.
+struct TodayCoachPhaseStatus: View {
     let line: TodayCoachPhaseLine
+    /// "· In range" after the phase; false = just the phase and its week.
+    var showsStatus = true
 
     @Environment(AppModel.self) private var app
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: NinaSpace.s) {
             Button {
                 app.showProgress(.body)
             } label: {
-                content
+                StatusPill(tone: line.ninaTone, text: text, symbol: line.symbol)
+                    .contentShape(Rectangle().inset(by: -8))
             }
             .buttonStyle(.plain)
             .accessibilityLabel(line.accessibilityText)
             .accessibilityHint("Opens your body progress")
             if line.isPaused {
                 Button("Resume") { PlanEditorData.resume(app: app) }
-                    .buttonStyle(.bordered)
+                    .ninaCardAction()
                     .buttonBorderShape(.capsule)
                     .controlSize(.small)
                     .accessibilityHint("Starts coaching again from today")
             }
-            InfoButton(note.title, note.text)
         }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
-    /// What the status words mean and what to do.
-    private var note: TodayInfo.Note {
-        TodayInfo.phase(status: line.status, tone: line.tone, isPaused: line.isPaused, hasPace: line.hasPace)
-    }
-
-    /// The title and the status side by side, or the status under the title when they don't fit
-    /// ("New targets since Tue · first look Mon 21 Jan" is long, and Resume takes room too).
-    private var content: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) {
-                titleRow
-                Spacer(minLength: 4)
-                statusChip
-            }
-            VStack(alignment: .leading, spacing: 6) {
-                titleRow
-                statusChip
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(.horizontal, 6)
-        .contentShape(.rect)
-    }
-
-    /// "Lean gain · week 3 of 16" and the thin progress capsule.
-    private var titleRow: some View {
-        HStack(spacing: 8) {
-            Text(line.title)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.primary)
-                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
-                .minimumScaleFactor(0.85)
-            if let progress = line.progress {
-                BodyPageCapsule(progress: progress)
-                    .frame(width: 44)
-            }
-        }
-    }
-
-    private var statusChip: some View {
-        Chip(text: line.status, tint: BodyPageStyle.color(line.tone), isSelected: line.tone == .alert)
+    private var text: String {
+        showsStatus ? "\(line.shortTitle) · \(line.status)" : line.shortTitle
     }
 }
 
 // MARK: - Protein pill
 
-/// Protein of one meal against the plan's minimum in the meal header: "32 / 35 g", outlined
-/// below the minimum, filled from it on; dimmed while planned food is part of it.
+/// Protein of one meal against the plan's minimum in the meal header: "32 / 35 g", with ✓ once
+/// reached (`ProteinPill`); a dashed outline while planned food is part of it.
 struct TodayCoachProteinPill: View {
     let meal: ProteinMeals.Meal
 
-    private var tint: Color { NutrientStyle.color(.protein) }
-
     var body: some View {
-        Text(meal.todayCoachText)
-            .font(.caption.weight(.semibold).monospacedDigit())
-            .foregroundStyle(meal.todayCoachIsReached ? Color.white : tint)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background { pillBackground }
-            .opacity(meal.planned > 0 ? 0.65 : 1)
+        ProteinPill(grams: meal.total.rounded(), goal: meal.minimum.rounded())
+            .overlay {
+                if meal.planned > 0 {
+                    Capsule()
+                        .strokeBorder(NinaColor.protein.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
+                }
+            }
             .textCase(nil)
             .fixedSize()
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(accessibilityText)
-    }
-
-    @ViewBuilder
-    private var pillBackground: some View {
-        if meal.todayCoachIsReached {
-            Capsule().fill(tint.gradient)
-        } else {
-            Capsule().strokeBorder(tint, lineWidth: 1.2)
-        }
     }
 
     private var accessibilityText: String {

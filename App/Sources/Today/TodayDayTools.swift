@@ -1,0 +1,163 @@
+import SwiftUI
+import BinisoftKit
+import NinaCore
+
+/// The day tools at the end of Today (§5.3): one card with up to three equal buttons – Nutrients
+/// (all nutrients of the day), Copy & Plan (copy to today, plan tomorrow like this, another day,
+/// save the day as a meal) and Checks (a past day's daily checks, a tap ticks one with Undo) – and,
+/// with a plan, the "Not Everything Is Logged" switch (the day stays out of the check-in). The
+/// buttons stack at the accessibility sizes.
+struct TodayDayTools: View {
+    let day: DayKey
+    let entries: [LogEntry]
+    /// A past day's checks (empty on today and later days).
+    let dayChecks: [TodayCoachDayCheck]
+    /// The switch shows (a set-up plan, today or earlier, something logged or already marked).
+    let showsIncompleteLog: Bool
+    @Binding var isIncompleteLog: Bool
+
+    @Environment(AppModel.self) private var app
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: NinaSpace.m) {
+            tools
+            if showsIncompleteLog {
+                Divider()
+                incompleteLogRow
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .ninaCard()
+    }
+
+    @ViewBuilder
+    private var tools: some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: NinaSpace.s) {
+                toolButtons
+            }
+        } else {
+            HStack(alignment: .top, spacing: NinaSpace.s) {
+                toolButtons
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var toolButtons: some View {
+        Button {
+            app.sheet = .dayNutrition(day)
+        } label: {
+            TodayDayToolLabel(title: "Nutrients", symbol: "list.bullet.rectangle", isStacked: typeSize.isAccessibilitySize)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("All nutrients of the day")
+        if !entries.isEmpty {
+            Menu {
+                dayActions
+            } label: {
+                TodayDayToolLabel(title: "Copy & Plan", symbol: "doc.on.doc", isStacked: typeSize.isAccessibilitySize)
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .accessibilityLabel("Copy or plan this day")
+        }
+        if !dayChecks.isEmpty {
+            Menu {
+                pastChecks
+            } label: {
+                TodayDayToolLabel(title: "Checks", symbol: "checklist", isStacked: typeSize.isAccessibilitySize)
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .accessibilityLabel("Checks of this day")
+        }
+    }
+
+    /// "Not Everything Is Logged": the day stays out of check-ins and adherence.
+    private var incompleteLogRow: some View {
+        VStack(alignment: .leading, spacing: NinaSpace.xs) {
+            Toggle(isOn: $isIncompleteLog) {
+                Label("Not Everything Is Logged", systemImage: "exclamationmark.circle")
+            }
+            .tint(NinaColor.actionFill)
+            Text("This day stays out of your check-in.")
+                .font(NinaFont.note)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    @ViewBuilder
+    private var dayActions: some View {
+        Button("Copy to Today", systemImage: "doc.on.doc") { app.copy(entries.filter(\.isEaten), to: app.today) }
+            .disabled(day == app.today || !entries.contains(where: \.isEaten))
+        Button("Plan Tomorrow Like This", systemImage: "calendar.badge.plus") {
+            app.copy(entries.filter { $0.entryStatus != .skipped }, to: app.today.adding(days: 1), status: .planned)
+        }
+        Button("Copy to Another Day…", systemImage: "calendar") { app.todayOpenDaySheet(entries, move: false) }
+        // Eaten food only (planned food when nothing is eaten yet, never skipped food): SaveAsMealView.
+        Button("Save Day as Meal…", systemImage: "square.and.arrow.down.on.square") { app.sheet = .saveAsMeal(entries) }
+            .disabled(!entries.contains { $0.entryStatus != .skipped })
+    }
+
+    /// A past day's daily checks: a tap marks one done (or open again), with Undo.
+    @ViewBuilder
+    private var pastChecks: some View {
+        ForEach(dayChecks) { (check: TodayCoachDayCheck) in
+            Button {
+                _ = app.toggleCheck(check.id, on: day)
+            } label: {
+                Label(check.title, systemImage: check.symbol)
+            }
+        }
+    }
+}
+
+/// A day tool: the symbol over its name in an inner tile (side by side in a row when stacked).
+private struct TodayDayToolLabel: View {
+    let title: String
+    let symbol: String
+    let isStacked: Bool
+
+    var body: some View {
+        Group {
+            if isStacked {
+                HStack(spacing: NinaSpace.m) {
+                    icon
+                    name
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, NinaSpace.m)
+            } else {
+                VStack(spacing: NinaSpace.xs + 2) {
+                    icon
+                    name
+                }
+                .padding(.horizontal, NinaSpace.xs)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: isStacked ? 52 : 68)
+        .background(NinaColor.inner, in: .rect(cornerRadius: NinaRadius.inner, style: .continuous))
+        .contentShape(.rect(cornerRadius: NinaRadius.inner, style: .continuous))
+    }
+
+    private var icon: some View {
+        Image(systemName: symbol)
+            .font(.title3)
+            .symbolRenderingMode(.hierarchical)
+            .foregroundStyle(NinaColor.accent)
+            .accessibilityHidden(true)
+    }
+
+    private var name: some View {
+        Text(title)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(.primary)
+            .multilineTextAlignment(.center)
+            .lineLimit(2)
+    }
+}

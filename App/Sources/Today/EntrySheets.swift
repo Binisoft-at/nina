@@ -283,7 +283,7 @@ struct EntryEditor: View {
             TextField(title, text: text, prompt: Text("0"))
                 .labelsHidden()
                 .multilineTextAlignment(.trailing)
-                .foregroundStyle(isInvalid ? Color.red : Color.primary)
+                .foregroundStyle(isInvalid ? NinaColor.alertInk : Color.primary)
                 #if os(iOS)
                 .keyboardType(.decimalPad)
                 #endif
@@ -593,7 +593,7 @@ struct DayNutritionView: View {
                     }
                     if let target, target > 0, let value, nutrient != .water {
                         ProgressView(value: min(value / target, 1))
-                            .tint(nutrient.isLimit && value > target ? Color.orange : NutrientStyle.color(nutrient))
+                            .tint(nutrient.isLimit && value > target ? NinaColor.outside : NutrientStyle.color(nutrient))
                     }
                     if nutrient == .sodium, let value {
                         Text("= \(Fmt.salt(fromSodium: value)) salt").font(.caption).foregroundStyle(.secondary)

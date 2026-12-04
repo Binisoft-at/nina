@@ -265,17 +265,24 @@ private struct MacSidebar: View {
     }
 }
 
-/// Today at a glance under the Mac sidebar, and how iCloud sync is doing.
+/// Today at a glance under the Mac sidebar – only while another section shows, so it never repeats
+/// Today's own hero – and how iCloud sync is doing.
 private struct MacSidebarSummary: View {
     @Environment(AppModel.self) private var app
 
+    private var showsToday: Bool { (app.sidebar ?? .today) != .today }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            TodaySummaryLine(day: app.today)
-                .id(app.today)
+        VStack(alignment: .leading, spacing: NinaSpace.s) {
+            if showsToday {
+                TodaySummaryLine(day: app.today)
+                    .id(app.today)
+                    .transition(.opacity)
+            }
             MacSyncLine()
         }
-        .padding(12)
+        .ninaAnimation(NinaMotion.snappy, value: showsToday)
+        .padding(NinaSpace.m)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.bar)
     }
@@ -307,6 +314,8 @@ private struct MacSyncLine: View {
 /// The sheets any screen can open, toasts and undo. Shared by the window and the tour's practice page.
 /// While an app sheet is up, the sheet shows the toasts (SheetToasts.swift): once, and on top. On
 /// the Mac the window's toasts stay silent while the Settings window is key (it shows them then).
+/// On iPhone, while the tab bar shows, the bottom bar above it is the toast (`TodayAccessory`):
+/// one floating layer instead of a toast over the bar.
 struct AppChrome: ViewModifier {
     @Bindable var app: AppModel
     /// How far the window's toasts sit above the bottom: on iPhone above the tab bar and Today's
@@ -329,7 +338,21 @@ struct AppChrome: ViewModifier {
         #if os(macOS)
         if MacWindowState.shared.settingsIsKey { return ToastCenter.silent }
         #endif
+        if AppChrome.accessoryShowsToasts(app) { return ToastCenter.silent }
         return app.toasts
+    }
+
+    /// The iPhone's bottom bar shows the toasts itself: the tab bar is on screen (no app sheet, no
+    /// tour) and it isn't the search tab (whose keyboard covers the bar). Never on iPad (the
+    /// sidebar), the Mac or the tour's practice page – the kit's toast shows there.
+    @MainActor
+    static func accessoryShowsToasts(_ app: AppModel) -> Bool {
+        #if os(iOS)
+        guard PlatformInfo.isPhone, !app.isSandbox else { return false }
+        return app.sheet == nil && app.tour == nil && app.tab != .search
+        #else
+        return false
+        #endif
     }
 }
 
