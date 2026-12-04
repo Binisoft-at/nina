@@ -18,11 +18,29 @@ deep forest-green ground, with no text, faces or cutlery.
 | Dark appearance background | `#1E2723` → `#101512` → `#050707` |
 | Tinted appearance | the same glyph in luminance-matched greys (`#ECECEC` → `#9A9A9A` ring) on `#000000` |
 | In-app mark (`mark.svg`) | the same glyph a shade deeper so it holds on white: ring `#CBEB45` → `#95DC35` → `#1FAA55`, leaf `#27BC66`/`#73E6A1` and `#0F9150`/`#3FCF7E` |
-| **Accent, light** (AccentColor) | `#1A9A4D`, 3.64 : 1 against white |
-| **Accent, dark** (AccentColor) | `#2FC66B`, 7.62 : 1 against `#1C1C1E`, 9.41 : 1 against black |
+| **Accent, light** (AccentColor) | `#127F3F`, 5.08 : 1 against white, 4.55 : 1 against `#F2F2F7` |
+| **Accent, dark** (AccentColor) | `#34C46B`, 7.50 : 1 against `#1C1C1E`, 6.14 : 1 against `#2C2C2E` |
+| **Accent, Increase Contrast** (AccentColor) | `#0B6B33` light, `#5BE08E` dark |
+| **Action fill** (white labels: buttons, chips) | `#127F3F` light, `#178544` dark (white on it 5.08 / 4.69 : 1) |
+| **Forest** (widget, watch and celebration backgrounds) | `#0F6A48` → `#08452F`; white text 6.61 : 1, lime `#C8F25A` 5.13 : 1 |
+| **Calorie ring** | `#2A9D4B` → `#127F3F` light, `#A6E34B` → `#34C46B` dark – the icon's lime → green |
 
-The accent is the ring's green (hue 144°), darkened until it passes 3 : 1 on white. It stays clearly
-apart from the teal (`#13707F`, hue 188°), blue and amber of the sibling apps.
+The accent is the ring's green (hue ≈ 142°). Round 6 made it one step deeper (it was `#1A9A4D`,
+3.64 : 1) because Nina uses it as text far more than a 3 : 1 target assumed: green text and white
+text on green now pass WCAG AA (4.5 : 1) in light and dark. It stays clearly apart from the teal
+(`#13707F`, hue 188°), blue and amber of the sibling apps.
+
+## Design system (in the app)
+
+All colours, type, spacing, radii, materials, motion and haptics are tokens in
+`Shared/UI/NinaTheme.swift` (app, Mac, watch and widgets); the shared gauges are in
+`Shared/UI/NinaGauges.swift` and the ring in `Shared/UI/Rings.swift`; the components (cards, pills,
+buttons, rows, number entry, sheets, phase timeline, celebrations, chart style) are in
+`App/Sources/Components/`. The three `AccentColor` colour sets (app, watch, widgets) carry the same
+light, dark and Increase Contrast values as `NinaPalette.accent`. Every token and component is on
+the gallery screen – open the app with `-Demo -DemoScreen gallery` (or `gallery:<section>`, e.g.
+`gallery:pills`); CI screenshots it in light, dark and large text, and prints each colour's hex and
+contrast there.
 
 ## Files
 
