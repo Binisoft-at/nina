@@ -55,6 +55,8 @@ struct ImportView: View {
     @State private var isBackingUp = false
     @State private var restore: ImportRestore?
     @State private var useBackupProfile = false
+    /// A restore that is running (its records are added off the main thread, in batches).
+    @State private var restoring = ImportRestoreProgress()
     /// What went wrong choosing the automatic backup's folder.
     @State private var autoBackupProblem: String?
     @AppStorage(ImportBackupFiles.photosKey) private var includePhotos = true
@@ -69,8 +71,12 @@ struct ImportView: View {
                 .navigationTitle(answer == nil ? "Import & Export" : "Import the Answer")
                 .inlineNavigationTitle()
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Close") { dismiss() }
+                            .disabled(restoring.isRunning)
+                    }
                 }
+                .interactiveDismissDisabled(restoring.isRunning)
                 .fileImporter(isPresented: $showFilePicker, allowedContentTypes: picker.types) { result in
                     picked(result)
                 }
@@ -104,6 +110,8 @@ struct ImportView: View {
                         takeAnswer(answer)
                     } else {
                         pickUpPendingImport()
+                        // File → Back Up Nina… (⇧⌘B): straight to Back Up Everything.
+                        if ImportBackupRequest.take(), !isBackingUp { makeBackup() }
                     }
                 }
         }
@@ -179,10 +187,15 @@ struct ImportView: View {
         ImportBackupSection(includePhotos: $includePhotos, lastBackup: newestBackup, isWorking: isBackingUp, problem: backupProblem,
                             onBackUp: { makeBackup() }, onRestore: { chooseBackup() })
         if let restore {
-            ImportRestoreSection(restore: restore, useBackupProfile: $useBackupProfile, onRestore: { restoreBackup() },
-                                 onCancel: { self.restore = nil })
+            ImportRestoreSection(restore: restore, useBackupProfile: $useBackupProfile, readiness: restoreReadiness,
+                                 progress: restoring, onRestore: { restoreBackup() }, onCancel: { self.restore = nil })
         }
         ImportAutoBackupSection(onChooseFolder: { chooseAutoBackupFolder() }, onRestore: { readBackup($0) }, problem: autoBackupProblem)
+    }
+
+    /// Whether a restore now can't add what iCloud is still bringing to this device.
+    private var restoreReadiness: BackupRestoreReadiness {
+        BackupRestoreReadiness(app.sync.state)
     }
 
     /// This device's newest backup, saved by hand or automatically (seconds since 1970).
@@ -341,7 +354,9 @@ struct ImportView: View {
         #endif
     }
 
-    /// Diary rows from the last 14 days while Nina writes meals to Apple Health.
+    /// Diary rows from the last 14 days while Nina writes meals to Apple Health on this device.
+    /// Where the switch isn't offered (the Mac, Health writing off, only older rows), imported rows
+    /// never go to Apple Health – no other device writes them later either (docs/HEALTH.md).
     private func offerHealth(_ preview: ImportPreview) -> Bool {
         preview.kind == .diary && preview.recentRows > 0 && app.health.isAvailable && app.health.options.contains(.writeDiary)
     }
@@ -424,7 +439,8 @@ struct ImportView: View {
     private func use(_ file: ImportLoadedFile) {
         loadedFile = file
         text = ""
-        AppLog.info("Import file read: \(file.name)", category: "import")
+        // Kind and size only: a file's name can name the person (the log is copied for support).
+        AppLog.info("Import file read: \(LogText.file(name: file.name, bytes: file.text.utf8.count))", category: "import")
         makePreview(file.text)
     }
 
@@ -453,17 +469,21 @@ struct ImportView: View {
         }
     }
 
-    /// Reads a CSV (coordinated, so a file that is only in iCloud Drive is downloaded first).
-    /// `received`: another app sent it to Nina; its copy in Documents/Inbox is removed once read
-    /// (a file the person picks is never removed, wherever it is).
+    /// Reads a CSV off the main thread (coordinated, so a file that is only in iCloud Drive is
+    /// downloaded first – "Reading…" meanwhile). `received`: another app sent it to Nina; its copy
+    /// in Documents/Inbox is removed once read (a file the person picks is never removed, wherever it is).
     private func load(_ url: URL, received: Bool = false) {
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        do {
-            use(ImportLoadedFile(name: url.lastPathComponent, text: CSV.decode(try ImportBackupFolder.read(url))))
-            if received { ImportInbox.removeCopy(url) }
-        } catch {
-            problem = "Couldn't read \(url.lastPathComponent): \(error.localizedDescription)"
+        problem = nil
+        isReading = true
+        Task {
+            do {
+                let file = try await ImportFileReader.read(url, received: received)
+                use(file)
+            } catch {
+                isReading = false
+                AppLog.warning("Import file not read: \(LogText.error(error))", category: "import")
+                problem = "Couldn't read \(url.lastPathComponent): \(error.localizedDescription)"
+            }
         }
     }
 
@@ -483,7 +503,7 @@ struct ImportView: View {
         let planBefore = app.settings.plan
         // Settings first, then foods, so meals and recipes find foods imported in the same go.
         for preview in previews.sorted(by: { order($0.kind) < order($1.kind) }) where preview.hasChanges(excluding: untickedBody) {
-            let applied = preview.apply(app: app, excluding: untickedBody, writeToHealth: !offerHealth(preview) || writeToHealth)
+            let applied = preview.apply(app: app, excluding: untickedBody, writeToHealth: offerHealth(preview) && writeToHealth)
             summaries.append(applied.summary)
             if let undo = applied.undo { settingsUndo = undo }
             rowsUndo.merge(applied.rows)
@@ -558,7 +578,7 @@ struct ImportView: View {
         switch result {
         case .success(let url):
             lastBackup = Date().timeIntervalSince1970
-            AppLog.info("Backup saved: \(url.lastPathComponent)", category: "backup")
+            AppLog.info("Backup saved", category: "backup")
             app.toasts.show("Backup saved: \(url.lastPathComponent)", symbol: "externaldrive.fill")
         case .failure(let error):
             if (error as? CocoaError)?.code != .userCancelled { backupProblem = "The backup wasn't saved: \(error.localizedDescription)" }
@@ -584,18 +604,14 @@ struct ImportView: View {
     }
 
     private func readBackup(_ url: URL) {
+        guard !restoring.isRunning else { return }
         isBackingUp = true
         restore = nil
         useBackupProfile = false
         Task {
             do {
                 let folder = try await Task.detached(priority: .userInitiated) { try ImportBackupFolder(url: url) }.value
-                let store = app.store
-                let existing = store.backupExisting()
-                let current = store.profile()?.backupRecord
-                let plan = await Task.detached(priority: .userInitiated) {
-                    BackupRestorePlan(folder.records, existing: existing, currentProfile: current)
-                }.value
+                let plan = await ImportRestorePlanning.plan(folder, app: app)
                 restore = ImportRestore(folder: folder, plan: plan)
             } catch let error as NinaBackup.ReadError {
                 backupProblem = error.message
@@ -606,27 +622,67 @@ struct ImportView: View {
         }
     }
 
+    /// Restore: planned again first (iCloud may have brought some of the backup's records since the
+    /// preview), then the missing records are added off the main thread in batches – the photos a
+    /// few at a time –, then the goals & plan. One Undo takes it all back.
     private func restoreBackup() {
-        guard let restore else { return }
+        guard let restore, !restoring.isRunning else { return }
+        backupProblem = nil
         let folder = restore.folder
-        let scoped = folder.url.startAccessingSecurityScopedResource()
-        let undo = app.store.restoreBackup(restore.plan, useBackupProfile: useBackupProfile) { record in folder.photo(record) }
-        if scoped { folder.url.stopAccessingSecurityScopedResource() }
-        app.refresh()
-        self.restore = nil
+        let useProfile = useBackupProfile
+        let progress = restoring
+        progress.start(total: restore.plan.newCount)
+        let model = app
+        Task {
+            let plan = await ImportRestorePlanning.plan(folder, app: model)
+            progress.total = plan.newCount
+            let added = await ImportRestorePlanning.add(plan, from: folder, app: model, progress: progress)
+            let undo = model.store.finishRestore(plan, useBackupProfile: useProfile, added: added)
+            model.refresh()
+            progress.finish()
+            showRestored(undo)
+            self.restore = nil
+            if added.problem == nil {
+                dismiss()
+            } else {
+                backupProblem = "The restore stopped before the end. What it added stays (Undo in the message takes it back); "
+                    + "restore again to add the rest."
+            }
+        }
+    }
+
+    /// "Restored 1,204 records · goals & plan", with Undo when anything changed.
+    private func showRestored(_ undo: BackupRestoreUndo) {
+        let message = BackupRestorePlan.restoredText(records: undo.added.count, profile: undo.changedProfile,
+                                                     missingPhotos: undo.added.missingPhotos)
         guard !undo.isEmpty else {
-            app.toasts.show("Nothing to restore – Nina has everything in this backup")
+            app.toasts.show(message, symbol: "clock.arrow.circlepath")
             return
         }
-        var message = undo.count == 1 ? "Restored 1 record" : "Restored \(undo.count.formatted()) records"
-        if undo.missingPhotos > 0 { message += undo.missingPhotos == 1 ? " · 1 photo missing" : " · \(undo.missingPhotos) photos missing" }
         let model = app
         app.toasts.show(message, symbol: "clock.arrow.circlepath") { [weak model] in
             guard let model else { return }
             model.store.undo(undo)
             model.refresh()
         }
-        dismiss()
+    }
+}
+
+/// File → Back Up Nina… (⇧⌘B): Import & Export opens and starts Back Up Everything at once (the
+/// folder picker follows), instead of only opening like Import & Export… (⇧⌘I).
+@MainActor
+enum ImportBackupRequest {
+    private static var requestedAt: Date?
+
+    static func request(now: Date = Date()) {
+        requestedAt = now
+    }
+
+    /// Whether a backup was asked for just now – once (a request the sheet never picked up expires).
+    static func take(now: Date = Date()) -> Bool {
+        guard let asked = requestedAt else { return false }
+        requestedAt = nil
+        return now.timeIntervalSince(asked) < 10
     }
 }
 
@@ -654,7 +710,7 @@ enum ImportInbox {
         let path = url.resolvingSymlinksInPath().path(percentEncoded: false)
         guard path.hasPrefix(inbox.hasSuffix("/") ? inbox : inbox + "/") else { return }
         try? FileManager.default.removeItem(at: url)
-        AppLog.info("Removed the received copy of \(url.lastPathComponent)", category: "import")
+        AppLog.info("Removed the received copy of an opened file", category: "import")
     }
 }
 

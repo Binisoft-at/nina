@@ -409,17 +409,17 @@ struct AIPackageView: View {
         showAnswer(ImportLoadedFile(name: "Pasted answer", text: text))
     }
 
-    /// Reads the answer (coordinated, so a file only in iCloud Drive is downloaded first). A copy
-    /// another app sent to Nina is removed once read.
+    /// Reads the answer off the main thread (coordinated, so a file only in iCloud Drive is
+    /// downloaded first). A copy another app sent to Nina is removed once read.
     private func loadAnswer(_ url: URL, received: Bool) {
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        do {
-            let text = CSV.decode(try ImportBackupFolder.read(url))
-            if received { ImportInbox.removeCopy(url) }
-            showAnswer(ImportLoadedFile(name: url.lastPathComponent, text: text))
-        } catch {
-            problem = "Couldn't read \(url.lastPathComponent): \(error.localizedDescription)"
+        problem = nil
+        Task {
+            do {
+                showAnswer(try await ImportFileReader.read(url, received: received))
+            } catch {
+                AppLog.warning("AI package answer not read: \(LogText.error(error))", category: "import")
+                problem = "Couldn't read \(url.lastPathComponent): \(error.localizedDescription)"
+            }
         }
     }
 

@@ -369,9 +369,25 @@ struct FoodEditor: View {
             isFavorite: isFavorite,
             notes: notes
         )
+        let before = food.map { (food: $0, draft: $0.draft) }
         let saved = app.store.saveFood(draft, editing: food, source: barcode.isEmpty ? .custom : .barcode)
+        // A corrected food reaches the saved meals and recipes that use it; Undo puts both back.
+        let uses = food == nil ? FoodUseUpdate() : app.store.updateUses(of: [saved])
         app.refresh()
-        app.toasts.show(food == nil ? "Saved \u{201C}\(saved.name)\u{201D}" : "Updated \u{201C}\(saved.name)\u{201D}", symbol: "checkmark.circle.fill")
+        if let before, let usesText = uses.text {
+            let model = app
+            app.toasts.show("Updated \u{201C}\(saved.name)\u{201D} · \(usesText)", symbol: "checkmark.circle.fill") { [weak model] in
+                guard let model else { return }
+                let store = model.store
+                store.undo(uses, saveNow: false)
+                before.food.apply(before.draft)
+                before.food.touch()
+                store.save()
+                model.refresh()
+            }
+        } else {
+            app.toasts.show(food == nil ? "Saved \u{201C}\(saved.name)\u{201D}" : "Updated \u{201C}\(saved.name)\u{201D}", symbol: "checkmark.circle.fill")
+        }
         guard food == nil else {
             dismiss()
             return
