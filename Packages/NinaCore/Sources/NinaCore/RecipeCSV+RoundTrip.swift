@@ -36,8 +36,11 @@ extension RecipeCSV {
     /// `existing`: the stored recipes by `key(forName:)`. A recipe the file has is merged over the
     /// stored one (`mergeImported`), so an untouched export plans as unchanged.
     public static func planImport(_ text: String, existing: [String: RecipeDraft]) -> ImportPlan<RecipeDraft> {
-        let parsed = parse(text)
-        let columns = ImportColumns.headerColumns(text)
+        planImport(parse(text), columns: ImportColumns.headerColumns(text), existing: existing)
+    }
+
+    /// The same for a file already read (`parse`), with its header's columns (`headerColumns`).
+    public static func planImport(_ parsed: Parsed, columns: Set<String>, existing: [String: RecipeDraft]) -> ImportPlan<RecipeDraft> {
         let incoming = parsed.rows.map { row -> (key: String, record: RecipeDraft) in
             guard let stored = existing[row.key] else { return (row.key, row.draft) }
             return (row.key, mergeImported(row.draft, over: stored, columns: columns))

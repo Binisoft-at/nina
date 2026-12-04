@@ -107,6 +107,8 @@ public enum DiaryCSV {
         public var columns: Set<String> = []
         /// Per row: the nutrients its cells give (an empty cell keeps what Nina has).
         public var given: [Set<Nutrient>] = []
+        /// What the preview says about numbers like "1.050" (`ImportNumbers`); no row is left out for them.
+        public var notes: [String] = []
     }
 
     public static func parse(_ text: String) -> Parsed {
@@ -115,6 +117,7 @@ public enum DiaryCSV {
             return Parsed(rows: [], skipped: ["The first line needs a \u{201C}date\u{201D} column (expected: \(Self.header.joined(separator: ",")))."])
         }
         var parsed = Parsed(rows: [], skipped: [], columns: Set(header))
+        var numbers = ImportNumbers(rows: records)
         // Two identical rows without an id (two coffees as snacks on one day) are two entries:
         // the second gets "#2" on its content key, the same each time the file is imported.
         var repeats: [String: Int] = [:]
@@ -125,15 +128,19 @@ public enum DiaryCSV {
                 parsed.skipped.append("Row \(line): date \u{201C}\(record["date"] ?? "")\u{201D} not understood (use YYYY-MM-DD)")
                 continue
             }
-            let nutrients = ImportColumns.nutrients(record)
+            let row = name.isEmpty ? "Row \(line)" : "Row \(line) (\(name))"
+            let nutrients = numbers.nutrients(record, row: row)
             guard !name.isEmpty || nutrients[.energy] != nil else {
                 parsed.skipped.append("Row \(line): no food")
                 continue
             }
             let unitText = (record["unit"] ?? "").trimmingCharacters(in: .whitespaces)
-            let quantity = ImportColumns.number(record["amount"]) ?? 1
-            let amount = baseAmount(quantity: quantity, unitText: unitText, grams: ImportColumns.number(record["grams"]) ?? 0,
-                                    base: record["base"] ?? "")
+            // "1.050" in grams can mean 1050 g (`ImportNumbers`); a count of slices or servings is read as written.
+            let measure = measureSymbol(unitText)
+            let quantity = (measure.map { numbers.grams(record["amount"], unit: $0, energy: nutrients[.energy], record: record, row: row) }
+                ?? ImportColumns.number(record["amount"])) ?? 1
+            let grams = numbers.grams(record["grams"], unit: measure ?? "g", energy: nutrients[.energy], record: record, row: row) ?? 0
+            let amount = baseAmount(quantity: quantity, unitText: unitText, grams: grams, base: record["base"] ?? "")
             var values = nutrients
             if values[.energy] != nil {
                 for nutrient in [Nutrient.protein, .carbs, .fat] where values[nutrient] == nil { values[nutrient] = 0 }
@@ -161,7 +168,17 @@ public enum DiaryCSV {
             parsed.rows.append((key, draft))
             parsed.given.append(Set(nutrients.known))
         }
+        parsed.notes = numbers.notes
         return parsed
+    }
+
+    /// "g" or "ml" for a unit word that is a plain measure (where "1.050" can mean 1050), else nil.
+    static func measureSymbol(_ unitText: String) -> String? {
+        switch SearchText.normalize(unitText) {
+        case "g", "gram", "grams", "gramm": "g"
+        case "ml", "milliliter", "millilitre": "ml"
+        default: nil
+        }
     }
 
     /// What a row without an id of Nina's is matched by: day, meal, food, amount and unit.
@@ -179,6 +196,38 @@ public enum DiaryCSV {
             keys.append(ImportPlan<DiaryDraft>.contentKey(contentParts(draft())))
         }
         return keys
+    }
+
+    /// The diary entries a file's rows can match (`storedKeys`), so an import reads only those
+    /// instead of the whole diary: entries with one of the file's Nina ids, entries imported under
+    /// one of its keys, and the entries of the days of its rows without an id (an entry an earlier
+    /// version imported under an AI's number answers to its content key, which starts with its day).
+    public struct Lookup: Equatable, Sendable {
+        public var uuids: [UUID]
+        public var keys: [String]
+        public var days: [String]
+    }
+
+    public static func lookup(_ rows: [(key: String, draft: DiaryDraft)]) -> Lookup {
+        var uuids: [UUID] = []
+        var keys: [String] = []
+        var days: [String] = []
+        var seenKeys = Set<String>()
+        var seenDays = Set<String>()
+        for row in rows {
+            if seenKeys.insert(row.key).inserted { keys.append(row.key) }
+            if row.key.hasPrefix("id:"), let uuid = UUID(uuidString: String(row.key.dropFirst(3))) {
+                uuids.append(uuid)
+                continue
+            }
+            // The row's day, and the day its content key starts with (the stored entry's, when a
+            // merged row moves it).
+            let keyDay = row.key.split(separator: "|", maxSplits: 1).first.flatMap { DayKey(String($0)) }
+            for day in [row.draft.day] + (keyDay.map { [$0] } ?? []) where seenDays.insert(day.rawValue).inserted {
+                days.append(day.rawValue)
+            }
+        }
+        return Lookup(uuids: uuids, keys: keys, days: days.sorted())
     }
 
     /// The base amount and unit of a row: from the unit word (g, ml, kg, l, cl, dl), the grams

@@ -73,6 +73,8 @@ public enum FoodCSV {
         public var columns: [Set<String>] = []
         /// Per row: the nutrients its cells give (an empty cell keeps what Nina has).
         public var given: [Set<Nutrient>] = []
+        /// What the preview says about numbers like "1.050" (`ImportNumbers`); no row is left out for them.
+        public var notes: [String] = []
     }
 
     public static func parse(_ text: String) -> Parsed {
@@ -82,6 +84,7 @@ public enum FoodCSV {
         }
         let fileColumns = Set(header)
         var parsed = Parsed(rows: [], skipped: [])
+        var numbers = ImportNumbers(rows: records)
         for (offset, record) in records.enumerated() {
             let line = offset + 2
             let name = (record["name"].flatMap { $0.isEmpty ? nil : $0 } ?? record["food"] ?? "").trimmingCharacters(in: .whitespaces)
@@ -89,7 +92,7 @@ public enum FoodCSV {
                 parsed.skipped.append("Row \(line): no name")
                 continue
             }
-            let nutrients = ImportColumns.nutrients(record)
+            let nutrients = numbers.nutrients(record, row: "Row \(line) (\(name))")
             guard nutrients[.energy] != nil else {
                 parsed.skipped.append("Row \(line) (\(name)): no kcal")
                 continue
@@ -127,6 +130,7 @@ public enum FoodCSV {
             parsed.columns.append(columns)
             parsed.given.append(Set(nutrients.known))
         }
+        parsed.notes = numbers.notes
         return parsed
     }
 

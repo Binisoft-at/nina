@@ -278,15 +278,7 @@ public enum ImportColumns {
     /// "4,5g"), and so are approximations, limits and footnotes ("~52", "ca. 52", "<0.5",
     /// "12.5 (est.)", "3*").
     static func number(_ raw: String?) -> Double? {
-        guard var text = raw?.trimmingCharacters(in: .whitespaces), !text.isEmpty else { return nil }
-        // A remark in brackets after the number: "12.5 (est.)", "52 (approx)".
-        if text.hasSuffix(")"), let open = text.lastIndex(of: "("), open > text.startIndex {
-            text = String(text[..<open]).trimmingCharacters(in: .whitespaces)
-        }
-        text = withoutApproximation(text)
-        text = text.trimmingCharacters(in: CharacterSet.letters.union(.whitespaces).union(CharacterSet(charactersIn: "µ%*")))
-        guard !text.isEmpty, text != "-", text != "–" else { return nil }
-        text = withoutThousandsSpaces(text)
+        guard var text = numberText(raw) else { return nil }
         if text.contains(","), text.contains(".") {
             // 1.234,5 (German) or 1,234.5 (English)
             if let comma = text.lastIndex(of: ","), let dot = text.lastIndex(of: "."), comma > dot {
@@ -297,6 +289,20 @@ public enum ImportColumns {
         }
         guard let value = NumberText.parse(text), value >= 0 else { return nil }
         return value
+    }
+
+    /// A cell's number as written, without a remark in brackets, an approximation, a unit or
+    /// thousands spaces ("ca. 1.050 kcal" → "1.050"); nil for an empty cell or a dash.
+    static func numberText(_ raw: String?) -> String? {
+        guard var text = raw?.trimmingCharacters(in: .whitespaces), !text.isEmpty else { return nil }
+        // A remark in brackets after the number: "12.5 (est.)", "52 (approx)".
+        if text.hasSuffix(")"), let open = text.lastIndex(of: "("), open > text.startIndex {
+            text = String(text[..<open]).trimmingCharacters(in: .whitespaces)
+        }
+        text = withoutApproximation(text)
+        text = text.trimmingCharacters(in: CharacterSet.letters.union(.whitespaces).union(CharacterSet(charactersIn: "µ%*")))
+        guard !text.isEmpty, text != "-", text != "–" else { return nil }
+        return withoutThousandsSpaces(text)
     }
 
     /// What people and AIs put in front of a number they aren't sure of, or of a value under or
