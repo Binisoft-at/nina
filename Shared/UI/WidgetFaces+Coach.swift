@@ -57,6 +57,11 @@ struct CoachFaceText {
         shown.weight?.rateText(number: CoachFaceText.number)
     }
 
+    /// The status's word: "In range", "Slower than planned"; nil without one.
+    var word: String? {
+        shown.weight?.word
+    }
+
     /// The status's state (the app's colours): on track, outside the plan, off track, neither.
     var tone: NinaTone {
         switch shown.weight?.tone ?? .neutral {
@@ -88,6 +93,16 @@ struct CoachFaceText {
         if shown.isOutdated { return "Open Nina for today" }
         if let checks = shown.checksText { return "Checks: " + checks.lowercased() }
         return shown.measurementLine()
+    }
+
+    /// `nextLine` for a narrow face: a measurement as its name over its day ("Narrow waist" /
+    /// "today"), everything else as one part.
+    var nextParts: (title: String, detail: String?)? {
+        guard let line = nextLine else { return nil }
+        if let measurement = shown.measurement, line == shown.measurementLine() {
+            return (measurement.title, shown.measurementWhen())
+        }
+        return (line, nil)
     }
 
     var nextSymbol: String {
@@ -278,19 +293,25 @@ private struct CoachAverageBlock: View {
         .accessibilityLabel("7-day average \(average) kilograms")
     }
 
+    /// The rate and the word on lines of their own, both next to the symbol ("↘ +0.11 kg/wk" /
+    /// "Slower than planned"), so neither wraps under the arrow.
     @ViewBuilder
     private var status: some View {
-        if let status = text.status {
+        if text.status != nil {
             HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs) {
                 Image(systemName: text.toneSymbol)
                     .foregroundStyle(mode.isFullColor ? ForestStyle.symbol(text.tone) : Color.primary)
-                Text(status)
-                    .foregroundStyle(Color.primary)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
-                    .privacySensitive()
+                VStack(alignment: .leading, spacing: 0) {
+                    if let rate = text.rate {
+                        statusLine(rate)
+                    }
+                    if let word = text.word {
+                        statusLine(word)
+                    }
+                }
             }
             .font(.caption2.weight(.semibold))
+            .accessibilityElement(children: .combine)
         } else if text.average == nil {
             Text(text.shown.isSetUp ? "Weigh in a few mornings to see your average." : "Your coach plan lives in Nina.")
                 .font(.caption2)
@@ -298,25 +319,42 @@ private struct CoachAverageBlock: View {
                 .lineLimit(3)
         }
     }
+
+    private func statusLine(_ line: String) -> some View {
+        Text(line)
+            .foregroundStyle(Color.primary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+            .privacySensitive()
+    }
 }
 
-/// "⚖︎ Weigh in this morning": the next thing to do.
+/// "⚖︎ Weigh in this morning": the next thing to do; a measurement as its name over its day.
 private struct CoachNextLabel: View {
     let text: CoachFaceText
     let mode: WidgetFaceMode
 
     var body: some View {
-        if let line = text.nextLine {
+        if let next = text.nextParts {
             HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs) {
                 Image(systemName: text.nextSymbol)
                     .foregroundStyle(mode.isFullColor ? ForestStyle.brand : Color.primary)
                     .faceAccentable()
-                Text(line)
-                    .foregroundStyle(Color.primary)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.85)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(next.title)
+                        .foregroundStyle(Color.primary)
+                        .lineLimit(next.detail == nil ? 2 : 1)
+                        .minimumScaleFactor(0.8)
+                    if let detail = next.detail {
+                        Text(detail)
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(mode.isFullColor ? ForestStyle.secondary : Color.secondary)
+                            .lineLimit(1)
+                    }
+                }
             }
             .font(.caption.weight(.medium))
+            .accessibilityElement(children: .combine)
         }
     }
 }
