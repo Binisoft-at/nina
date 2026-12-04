@@ -117,7 +117,7 @@ struct PhaseSheet: View {
         Form {
             PhaseSheetBasics(draft: $draft, isDone: isDone, isStarted: isStarted, today: app.today)
             if draft.goal != .maintain {
-                PhaseSheetRate(draft: $draft, weightKg: weightKg, isDone: isDone)
+                PhaseSheetRate(draft: $draft, weightKg: weightKg, isDone: isDone, today: app.today)
             }
             PhaseSheetGoals(draft: $draft, reviewOn: $reviewOn, reviewMin: $reviewMinText, reviewMax: $reviewMaxText,
                             targetWeight: $targetWeightText, targetFat: $targetFatText, bodyFatCeiling: $bodyFatCeilingText,
@@ -396,30 +396,42 @@ private enum PhaseSheetFormat {
     }
 }
 
-/// Name, goal and dates.
+/// Name, goal (three cards) and dates (one row that opens the pickers).
 private struct PhaseSheetBasics: View {
     @Binding var draft: CoachPlan.Phase
     let isDone: Bool
     let isStarted: Bool
     let today: DayKey
+    @State private var showsDates = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Section {
             TextField(CoachPlan.Phase.defaultName(for: draft.goal), text: $draft.name)
-            Picker("Goal", selection: $draft.goal) {
-                Text("Gain").tag(WeightGoal.gain)
-                Text("Maintain").tag(WeightGoal.maintain)
-                Text("Lose").tag(WeightGoal.lose)
+            PhaseGoalCards(goal: $draft.goal)
+                .disabled(isDone)
+            Button(action: toggleDates) {
+                PhaseDatesSummary(text: datesText, isOpen: showsDates)
             }
-            .pickerStyle(.segmented)
-            .disabled(isDone)
-            startRows
-            endRows
+            .buttonStyle(.plain)
+            if showsDates {
+                startRows
+                endRows
+            }
         } header: {
             Text("Phase")
         } footer: {
             Text(footer)
         }
+    }
+
+    private var datesText: String {
+        PhaseDatesSummary.text(start: draft.start, startApprox: draft.startApprox, end: draft.end, endApprox: draft.endApprox,
+                               started: isStarted, today: today)
+    }
+
+    private func toggleDates() {
+        NinaMotion.animate(NinaMotion.snappy, reduceMotion: reduceMotion) { showsDates.toggle() }
     }
 
     private var footer: String {
@@ -471,38 +483,47 @@ private struct PhaseSheetBasics: View {
     }
 }
 
-/// The weekly rate range, its label and caution.
+/// The weekly rate: the range slider with both ends as numbers to tap and type under it (the
+/// From / To steppers are gone, P12), a live line with the share of your weight and the projected
+/// end weight, its label and caution.
 private struct PhaseSheetRate: View {
     @Binding var draft: CoachPlan.Phase
     let weightKg: Double
     let isDone: Bool
+    let today: DayKey
 
     var body: some View {
         Section {
             Toggle("Weekly rate", isOn: rateOn)
                 .disabled(isDone)
             if draft.rateMax > 0 {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text(rangeText)
-                        .font(.subheadline.weight(.semibold))
-                        .monospacedDigit()
-                    PhaseRateRangeSlider(low: minBinding, high: maxBinding, bounds: bounds, sign: draft.goal == .lose ? "−" : "+")
+                VStack(alignment: .leading, spacing: NinaSpace.s) {
+                    MetricText(value: rangeValue, unit: "kg a week", font: NinaFont.metricM)
+                        .accessibilityLabel("Weekly rate \(rangeValue) kilograms")
+                    PhaseRateRangeSlider(low: minBinding, high: maxBinding, bounds: bounds, sign: sign)
                         .disabled(isDone)
                     endLabels
                 }
-                .padding(.vertical, 4)
-                Stepper("From \(kgText(draft.rateMin))", value: minBinding, in: fromRange, step: 0.05)
-                    .disabled(isDone)
-                Stepper("To \(kgText(draft.rateMax))", value: maxBinding, in: toRange, step: 0.05)
-                    .disabled(isDone)
+                .padding(.vertical, NinaSpace.xs)
+                Group {
+                    InlineNumberField(label: "From", value: minBinding, unit: "kg", step: 0.05, range: fromRange, decimals: 2)
+                    InlineNumberField(label: "To", value: maxBinding, unit: "kg", step: 0.05, range: toRange, decimals: 2)
+                }
+                .disabled(isDone)
+                if let line = liveLine {
+                    Text(line)
+                        .font(NinaFont.note)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
                 if let label = draft.rateLabel {
                     Label(label, systemImage: "leaf")
-                        .foregroundStyle(Color.green)
+                        .foregroundStyle(NinaColor.accentInk)
                 }
                 if let caution = draft.rateCaution(weightKg: weightKg) {
                     Label(caution, systemImage: "exclamationmark.triangle")
-                        .font(.footnote)
-                        .foregroundStyle(Color.orange)
+                        .font(NinaFont.note)
+                        .foregroundStyle(NinaColor.outsideInk)
                 }
             }
         } header: {
@@ -513,28 +534,46 @@ private struct PhaseSheetRate: View {
         }
     }
 
+    private var sign: String { draft.goal == .lose ? "−" : "+" }
+
     private var footer: String {
         guard draft.rateMax > 0 else {
             return "Without a rate, Calculate works one out from the target weight and end date."
         }
-        return "Drag either end, or use the steppers. Targets use the middle of the range: "
+        return "Drag either end, or tap a number to type it. Targets use the middle of the range: "
             + "\(CheckInSheetText.signedKcal(draft.energyAdjustment)) a day."
     }
 
-    /// "+0.15 to +0.25 kg a week · 0.19–0.31 % of your weight".
-    private var rangeText: String {
-        let sign = draft.goal == .lose ? "−" : "+"
+    /// "+0.15 to +0.25"
+    private var rangeValue: String {
         let range = draft.rateRange
-        var text = "\(sign)\(Fmt.number(range.lowerBound, decimals: 2)) to \(sign)\(Fmt.number(range.upperBound, decimals: 2)) kg a week"
-        if let low = WeightSignal.percent(range.lowerBound, of: weightKg),
-           let high = WeightSignal.percent(range.upperBound, of: weightKg) {
-            text += " · \(Fmt.number(low, decimals: 2))–\(Fmt.number(high, decimals: 2)) % of your weight"
-        }
-        return text
+        return "\(sign)\(Fmt.number(range.lowerBound, decimals: 2)) to \(sign)\(Fmt.number(range.upperBound, decimals: 2))"
     }
 
-    private func kgText(_ value: Double) -> String {
-        "\(Fmt.number(value, decimals: 2)) kg"
+    /// "≈ 0.19–0.31 % of your weight a week · projected end ≈ 68.3 kg" (the end only with an end
+    /// date and a weight).
+    private var liveLine: String? {
+        var parts: [String] = []
+        let range = draft.rateRange
+        if let low = WeightSignal.percent(range.lowerBound, of: weightKg),
+           let high = WeightSignal.percent(range.upperBound, of: weightKg) {
+            parts.append("≈ \(Fmt.number(low, decimals: 2))–\(Fmt.number(high, decimals: 2)) % of your weight a week")
+        }
+        if let projected = projectedEnd {
+            parts.append("projected end ≈ \(Fmt.kilograms(projected))")
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    /// Today's 7-day average moved by the middle of the rate until the end date.
+    private var projectedEnd: Double? {
+        guard weightKg > 0, !isDone, let end = draft.end else { return nil }
+        let from = max(draft.start ?? today, today)
+        guard end > from else { return nil }
+        let weeks = Double(from.days(to: end)) / 7
+        let middle = (draft.rateRange.lowerBound + draft.rateRange.upperBound) / 2
+        let signed = draft.goal == .lose ? -middle : middle
+        return weightKg + signed * weeks
     }
 
     /// The slider's scale for the goal: a gain 0.05–0.5 kg, a loss 0.1–1.0 kg a week, widened to
@@ -558,7 +597,7 @@ private struct PhaseSheetRate: View {
             Spacer()
             Text("\(Fmt.number(bounds.upperBound, decimals: 2)) kg")
         }
-        .font(.caption2)
+        .font(NinaFont.micro)
         .foregroundStyle(.secondary)
         .monospacedDigit()
         .accessibilityHidden(true)
@@ -630,7 +669,7 @@ private struct PhaseRateRangeSlider: View {
                 .frame(width: usable, height: 6)
                 .offset(x: thumb / 2)
             Capsule()
-                .fill(isEnabled ? Brand.accent : Color.secondary)
+                .fill(isEnabled ? NinaColor.accent : Color.secondary)
                 .frame(width: fillWidth, height: 6)
                 .offset(x: fillStart)
             handle(.low)
@@ -805,50 +844,29 @@ private struct PhaseSheetNumberField: View {
     }
 }
 
-/// One day type's targets: "🏋️ Gym  2,600 kcal", "P 150 · C 300 · F 70 g".
+/// One day type's targets: "🏋️ Gym  2,600 kcal" with "P 150 · C 300 · F 70 g" under the number.
 private struct PhaseSheetTargetsLine: View {
     let title: String
     let targets: DailyTargets
 
     var body: some View {
-        LabeledContent(title) {
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(Fmt.energy(targets.energy))
-                    .monospacedDigit()
+        HStack(alignment: .firstTextBaseline, spacing: NinaSpace.m) {
+            Text(title)
+                .font(NinaFont.row)
+            Spacer(minLength: NinaSpace.s)
+            VStack(alignment: .trailing, spacing: NinaSpace.xxs) {
+                MetricText(value: Fmt.energy(targets.energy, showUnit: false), unit: "kcal", font: NinaFont.metricS,
+                           numericValue: targets.energy)
                 Text(macros)
-                    .font(.caption)
+                    .font(NinaFont.metricXS)
                     .foregroundStyle(.secondary)
             }
         }
+        .accessibilityElement(children: .combine)
     }
 
     private var macros: String {
         "P \(Fmt.number(targets.protein)) · C \(Fmt.number(targets.carbs)) · F \(Fmt.number(targets.fat)) g"
-    }
-}
-
-/// One day type before → after: "🏋️ Gym 2,600 → 2,300 kcal", "−75 g carbs".
-private struct PhaseSheetChangeRow: View {
-    let row: PhaseSheetTargetRow
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack {
-                Text(row.title)
-                Spacer()
-                Text(energyText)
-                    .monospacedDigit()
-            }
-            if !row.macroText.isEmpty {
-                Text(row.macroText)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-        }
-    }
-
-    private var energyText: String {
-        "\(Fmt.energy(row.before.energy, showUnit: false)) → \(Fmt.energy(row.after.energy))"
     }
 }
 
@@ -859,7 +877,7 @@ private struct PhaseSheetCalculation: View {
     let rows: [PhaseSheetTargetRow]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: NinaSpace.xs) {
             Text(PhaseSheetPlan.maintenanceLine(proposal))
             Text(PhaseSheetPlan.adjustmentLine(proposal))
                 .foregroundStyle(.secondary)
@@ -868,13 +886,12 @@ private struct PhaseSheetCalculation: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .font(.subheadline)
-        ForEach(rows) { row in
-            PhaseSheetChangeRow(row: row)
-        }
-        ForEach(proposal.notes, id: \.self) { note in
+        .font(NinaFont.rowDetail)
+        CoachChangeTable(rows: rows.map { (row: PhaseSheetTargetRow) -> CoachChangeRow in row.changeRow }, beforeTitle: "Now", afterTitle: "New")
+            .padding(.vertical, NinaSpace.xxs)
+        ForEach(proposal.notes, id: \.self) { (note: String) in
             Label(note, systemImage: "info.circle")
-                .font(.footnote)
+                .font(NinaFont.note)
                 .foregroundStyle(.secondary)
         }
     }
@@ -889,20 +906,23 @@ private struct PhaseSheetCalculation: View {
 // MARK: - Phase review
 
 /// The review of a phase (`AppSheet.phaseReview`), opened at its review checkpoint or a ceiling,
-/// its end date, or when a planned phase is due: where things stand (7-day average, rate, waist,
-/// lean and fat since the start, weeks run, days on plan) and the choices – keep going, hold the
-/// weight at maintenance, start the next phase now (with its targets before → after), or change
-/// the end date. Every choice saves the plan and the decision (`DayMark` phase event) with one
-/// Undo. Owns its NavigationStack and `.sheetFrame`.
+/// its end date, or when a planned phase is due: a hero with the phase and its week, the plan's
+/// phases as a timeline, where things stand (the pace gauge; 7-day average, rate, waist, lean and
+/// fat since the start, weeks run, days on plan) and the choices as selectable options – keep
+/// going, hold the weight at maintenance, start the next phase (its targets before → after), or
+/// change the end date. The chosen option's verb is the primary button ("Hold My Weight from
+/// Tomorrow"); Decide Later sits next to it. Every choice saves the plan and the decision
+/// (`DayMark` phase event) with one Undo. Owns its NavigationStack and `.sheetFrame`.
 struct PhaseReviewSheet: View {
     let phaseID: String
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var context: CoachContext?
     @State private var facts: PhaseReviewFacts?
     @State private var startPreview: PhaseSheetPlan.Start?
     @State private var holdPreview: PhaseSheetPlan.Start?
-    @State private var changingEnd = false
+    @State private var choice: PhaseReviewOption?
     @State private var endDate = Date()
     /// The day a switch (hold, the next phase) takes effect: today once the end date was
     /// reached (as the phase-end card does), else tomorrow.
@@ -914,8 +934,10 @@ struct PhaseReviewSheet: View {
                 .navigationTitle(facts?.mode == .start ? "Next Phase" : "Phase Review")
                 .inlineNavigationTitle()
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Close") { dismiss() }
+                    if showsToolbarClose {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Close") { dismiss() }
+                        }
                     }
                 }
         }
@@ -928,6 +950,9 @@ struct PhaseReviewSheet: View {
         if let facts {
             if facts.mode == .missing {
                 ContentUnavailableView("Phase Not Found", systemImage: "flag.slash", description: Text(facts.message))
+            } else if hasChoices(facts) {
+                form(facts)
+                    .sheetActionBar(primary: primaryAction(facts), secondary: laterAction(facts), cancel: macClose)
             } else {
                 form(facts)
             }
@@ -940,15 +965,19 @@ struct PhaseReviewSheet: View {
     private func form(_ facts: PhaseReviewFacts) -> some View {
         Form {
             Section {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(facts.headline)
-                        .font(.title3.weight(.semibold))
-                    Text(facts.message)
-                        .foregroundStyle(.secondary)
-                }
-                .padding(.vertical, 4)
+                PhaseReviewHero(title: heroTitle(facts), subtitle: heroSubtitle(facts))
+                    .listRowInsets(EdgeInsets(top: 0, leading: NinaSpace.l, bottom: 0, trailing: NinaSpace.l))
+                    .listRowBackground(Color.clear)
             }
-            PhaseReviewStanding(facts: facts)
+            if let timeline {
+                Section {
+                    PhaseTimeline(phases: timeline.phases, today: timeline.today)
+                        .padding(.vertical, NinaSpace.xs)
+                } header: {
+                    Text("Your plan")
+                }
+            }
+            PhaseReviewStanding(facts: facts, tolerance: context?.plan.adjust.tolerance ?? 0)
             if facts.needsFullSet {
                 Section {
                     Text("Measure first: a full set gives this review its waist, arm and chest numbers.")
@@ -968,6 +997,47 @@ struct PhaseReviewSheet: View {
         .formStyle(.grouped)
     }
 
+    // MARK: Hero
+
+    /// "Lean gain · week 4 of 15" when opened any time; the reason otherwise ("Review weight
+    /// reached").
+    private func heroTitle(_ facts: PhaseReviewFacts) -> String {
+        guard facts.mode == .open else { return facts.headline }
+        guard let week = weekText(facts) else { return facts.name }
+        return "\(facts.name) · \(week)"
+    }
+
+    /// The one sentence under it – except when opened any time (the timeline and the numbers say it).
+    private func heroSubtitle(_ facts: PhaseReviewFacts) -> String? {
+        guard facts.mode != .open else { return nil }
+        var parts: [String] = []
+        if facts.mode != .start, let week = weekText(facts) { parts.append("\(facts.name) · \(week).") }
+        parts.append(facts.message)
+        return parts.joined(separator: " ")
+    }
+
+    /// "week 4 of 15" of the running phase (of the phase reviewed).
+    private func weekText(_ facts: PhaseReviewFacts) -> String? {
+        let phase = facts.mode == .start ? facts.active : facts.phase
+        guard let phase, phase.isStarted else { return nil }
+        return phase.weekText(on: facts.today)
+    }
+
+    private var timeline: PlanEditorTimeline.Content? {
+        guard let context else { return nil }
+        return PlanEditorTimeline.content(plan: context.plan, today: context.today, calendar: context.calendar)
+    }
+
+    // MARK: Choices
+
+    private func hasChoices(_ facts: PhaseReviewFacts) -> Bool {
+        switch facts.mode {
+        case .review, .end, .open: return facts.phase != nil
+        case .start: return facts.phase != nil
+        case .done, .missing: return false
+        }
+    }
+
     @ViewBuilder
     private func choices(_ facts: PhaseReviewFacts) -> some View {
         switch facts.mode {
@@ -980,39 +1050,36 @@ struct PhaseReviewSheet: View {
         }
     }
 
-    // MARK: Choices for a running phase
+    private func select(_ option: PhaseReviewOption) {
+        NinaMotion.animate(NinaMotion.snappy, reduceMotion: reduceMotion) { choice = option }
+    }
 
     private func runningChoices(_ facts: PhaseReviewFacts) -> some View {
         Section {
             if facts.mode != .open {
-                PhaseReviewChoice(title: "Keep going", detail: keepDetail(facts), symbol: "arrow.forward.circle") { keep(facts) }
+                PhaseReviewOptionRow(title: "Keep going", detail: keepDetail(facts), isSelected: choice == .keep) { select(.keep) }
             }
-            PhaseReviewChoice(title: "Hold my weight", detail: holdDetail(facts), symbol: "pause.circle") { hold(facts) }
+            PhaseReviewOptionRow(title: "Hold my weight", detail: holdDetail(facts), numbers: holdNumbers,
+                                 isSelected: choice == .hold) { select(.hold) }
             if facts.offersBridge, let next = facts.next {
-                bridgeChoices(next, facts: facts)
+                bridgeChoices(next)
             }
             if let next = facts.next {
-                PhaseReviewChoice(title: "Start \(CheckInSheetText.phaseName(next)) now",
-                                  detail: "From \(switchDayText.lowercased()), with these targets:",
-                                  symbol: "flag.2.crossed") { startNext(next, facts: facts) }
-                ForEach(rows(startPreview)) { row in
-                    PhaseSheetChangeRow(row: row)
+                PhaseReviewOptionRow(title: "Start \(CheckInSheetText.phaseName(next)) \(switchDayText.lowercased())",
+                                     detail: "With its own targets – every day type before → after:",
+                                     isSelected: choice == .startNext, action: { select(.startNext) }) {
+                    previewTable
                 }
             }
-            PhaseReviewChoice(title: "Change the end date", detail: endDetail(facts), symbol: "calendar") {
-                changingEnd.toggle()
-            }
-            if changingEnd {
+            PhaseReviewOptionRow(title: "Change the end date", detail: endDetail(facts), isSelected: choice == .changeEnd,
+                                 action: { select(.changeEnd) }) {
                 DatePicker("New end", selection: $endDate, in: tomorrow.date()..., displayedComponents: .date)
-                Button("Save End Date") { saveEnd(facts) }
-                    .primaryActionStyle()
             }
-            laterButton(facts)
         } header: {
             Text("Your choice")
                 .info(runningInfo(facts).title, runningInfo(facts).text)
         } footer: {
-            Text("Each choice saves right away and can be undone from the message that follows.")
+            Text("Choose one, then confirm it below. It saves right away and can be undone from the message that follows.")
         }
     }
 
@@ -1030,52 +1097,117 @@ struct PhaseReviewSheet: View {
     }
 
     /// "1 week / 2 weeks at maintenance first" before a loss phase, after a long gain phase; the ⓘ
-    /// sits next to the first one (not inside the choice's button).
+    /// sits next to the first one (outside the choice's button).
     @ViewBuilder
-    private func bridgeChoices(_ next: CoachPlan.Phase, facts: PhaseReviewFacts) -> some View {
-        HStack(spacing: 8) {
-            PhaseReviewChoice(title: "1 week at maintenance first", detail: bridgeDetail(next, days: 7),
-                              symbol: "arrow.right.to.line") { bridge(next, days: 7, facts: facts) }
+    private func bridgeChoices(_ next: CoachPlan.Phase) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: NinaSpace.s) {
+            PhaseReviewOptionRow(title: "1 week at maintenance first", detail: bridgeDetail(next, days: 7),
+                                 isSelected: choice == .bridge(7)) { select(.bridge(7)) }
             InfoButton(PhaseSheetInfo.bridge.title, PhaseSheetInfo.bridge.text)
         }
-        PhaseReviewChoice(title: "2 weeks at maintenance first", detail: bridgeDetail(next, days: 14),
-                          symbol: "arrow.right.to.line") { bridge(next, days: 14, facts: facts) }
+        PhaseReviewOptionRow(title: "2 weeks at maintenance first", detail: bridgeDetail(next, days: 14),
+                             isSelected: choice == .bridge(14)) { select(.bridge(14)) }
     }
-
-    // MARK: Choices for a phase that is due to start
 
     private func startChoices(_ facts: PhaseReviewFacts) -> some View {
         Section {
             if let phase = facts.phase {
-                PhaseReviewChoice(title: "Start \(facts.name) now", detail: "From today, with these targets:", symbol: "play.circle") {
-                    app.startPhase(phase.id)
-                    dismiss()
+                PhaseReviewOptionRow(title: "Start \(facts.name) now", detail: "From today, with these targets:",
+                                     isSelected: choice == .startNow, action: { select(.startNow) }) {
+                    previewTable
                 }
-                ForEach(rows(startPreview)) { row in
-                    PhaseSheetChangeRow(row: row)
-                }
-                PhaseReviewChoice(title: "In a week", detail: postponeDetail(phase), symbol: "calendar.badge.clock") {
-                    app.postponePhase(phase.id)
-                    dismiss()
+                PhaseReviewOptionRow(title: "In a week", detail: postponeDetail(phase), isSelected: choice == .postpone) {
+                    select(.postpone)
                 }
             }
-            laterButton(facts)
         } header: {
             Text("Your choice")
                 .info(PhaseSheetInfo.start.title, PhaseSheetInfo.start.text)
         } footer: {
-            Text(facts.active == nil ? "Nothing changes until you tap." : "Until you tap, the running phase keeps its targets.")
+            Text(facts.active == nil ? "Nothing changes until you confirm." : "Until you confirm, the running phase keeps its targets.")
         }
     }
 
+    /// The targets before → after starting the next (or the due) phase.
     @ViewBuilder
-    private func laterButton(_ facts: PhaseReviewFacts) -> some View {
-        if let key = facts.cardKey {
-            Button("Decide Later", systemImage: "clock") {
-                app.dismissCard(key)
-                dismiss()
-            }
+    private var previewTable: some View {
+        let preview = rows(startPreview)
+        if !preview.isEmpty {
+            CoachChangeTable(rows: preview.map { (row: PhaseSheetTargetRow) -> CoachChangeRow in row.changeRow },
+                             beforeTitle: "Now", afterTitle: switchDayText)
         }
+    }
+
+    // MARK: Action bar
+
+    /// The chosen option's verb ("Hold My Weight from Tomorrow"); greyed out until one is chosen.
+    private func primaryAction(_ facts: PhaseReviewFacts) -> SheetAction {
+        guard let choice, let title = verb(choice, facts: facts) else {
+            return SheetAction("Choose an Option", isDisabled: true) {}
+        }
+        return SheetAction(title, symbol: "checkmark") { perform(choice, facts: facts) }
+    }
+
+    private func verb(_ option: PhaseReviewOption, facts: PhaseReviewFacts) -> String? {
+        switch option {
+        case .keep: return facts.mode == .end ? "Keep Going Without an End" : "Keep Going"
+        case .hold: return "Hold My Weight from \(switchDayText)"
+        case .bridge(let days): return days >= 14 ? "Maintain 2 Weeks First" : "Maintain 1 Week First"
+        case .startNext: return facts.next.map { "Start \(CheckInSheetText.phaseName($0)) \(switchDayText)" }
+        case .changeEnd: return "Save End Date"
+        case .startNow: return "Start \(facts.name) Now"
+        case .postpone: return "Start in a Week"
+        }
+    }
+
+    private func perform(_ option: PhaseReviewOption, facts: PhaseReviewFacts) {
+        switch option {
+        case .keep:
+            keep(facts)
+        case .hold:
+            hold(facts)
+        case .bridge(let days):
+            if let next = facts.next { bridge(next, days: days, facts: facts) }
+        case .startNext:
+            if let next = facts.next { startNext(next, facts: facts) }
+        case .changeEnd:
+            saveEnd(facts)
+        case .startNow:
+            guard let phase = facts.phase else { return }
+            app.startPhase(phase.id)
+            dismiss()
+        case .postpone:
+            guard let phase = facts.phase else { return }
+            app.postponePhase(phase.id)
+            dismiss()
+        }
+    }
+
+    /// "Decide Later": hides the coach card this review belongs to.
+    private func laterAction(_ facts: PhaseReviewFacts) -> SheetAction? {
+        guard let key = facts.cardKey else { return nil }
+        return SheetAction("Decide Later", symbol: "clock") {
+            app.dismissCard(key)
+            dismiss()
+        }
+    }
+
+    /// The Mac's Close goes into the footer while the choices show one.
+    private var macClose: SheetAction? {
+        #if os(macOS)
+        return SheetAction("Close") { dismiss() }
+        #else
+        return nil
+        #endif
+    }
+
+    private var showsToolbarClose: Bool {
+        #if os(macOS)
+        guard let facts else { return true }
+        return facts.mode == .missing || !hasChoices(facts)
+        #else
+        return true
+        #endif
     }
 
     // MARK: Texts
@@ -1096,10 +1228,12 @@ struct PhaseReviewSheet: View {
         if let next = facts.next, let start = next.start, start > switchDay {
             text += " until \(CheckInSheetText.phaseName(next)) starts"
         }
-        if let proposal = holdPreview?.proposal {
-            text += ". \(PhaseSheetPlan.maintenanceLine(proposal))"
-        }
         return text + "."
+    }
+
+    /// "Maintenance 2,240 kcal, measured over the last 28 days".
+    private var holdNumbers: String? {
+        holdPreview?.proposal.map { (proposal: PhaseTransition.Proposal) -> String in PhaseSheetPlan.maintenanceLine(proposal) }
     }
 
     /// "Maintenance from tomorrow, then Cut from Mon 12 May. A short break after a long gain."
@@ -1144,7 +1278,7 @@ struct PhaseReviewSheet: View {
             startPreview = nil
             holdPreview = nil
         }
-        if !changingEnd {
+        if choice != .changeEnd {
             let end = facts.phase?.end ?? dayAfter.adding(days: 27, calendar: context.calendar)
             endDate = max(end, dayAfter).date(calendar: context.calendar)
         }
@@ -1207,39 +1341,93 @@ struct PhaseReviewSheet: View {
     }
 }
 
-/// "Where you stand": weeks run, 7-day average, change since the start, rate and status, the
-/// review weight, waist, arm and chest, lean and fat mass, and days on plan.
+/// The review's top (§5.8 `SheetHero`): the phase symbol in the body tint, the title and one line.
+private struct PhaseReviewHero: View {
+    let title: String
+    let subtitle: String?
+
+    var body: some View {
+        SheetHero(title, subtitle: subtitle) {
+            Image(systemName: "flag.pattern.checkered")
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(NinaColor.body)
+                .frame(width: 54, height: 54)
+                .ninaTinted(NinaColor.body, in: Circle())
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+/// "Where you stand": the pace gauge, then weeks run, 7-day average, change since the start, the
+/// rate with its status under it, the review weight, waist, arm and chest, lean and fat mass, and
+/// days on plan.
 private struct PhaseReviewStanding: View {
     let facts: PhaseReviewFacts
+    /// The plan's tolerance around the rate range (kg a week): the gauge's corridor.
+    let tolerance: Double
 
     private var summary: WeightSignal.Summary { facts.summary }
 
     var body: some View {
         Section {
-            if let weekText {
-                LabeledContent("Week", value: weekText)
+            if let range = rateRange {
+                PaceGauge(rate: summary.rate.value, corridor: (range.lowerBound - tolerance)...(range.upperBound + tolerance),
+                          planned: range, tone: gaugeTone)
+                    .padding(.vertical, NinaSpace.xs)
             }
-            LabeledContent("7-day average", value: averageText)
+            if let weekText {
+                ValueRow(label: "Week", value: weekText.number, unit: weekText.unit)
+            }
+            averageRow
             if let since = summary.sinceStart {
-                LabeledContent("Since the start", value: changeText(since))
+                ValueRow(label: "Since the start", value: CheckInSheetText.signedNumber(since.kilograms, decimals: 1),
+                         unit: CheckInSheetText.kgUnit(percent: since.percent))
             }
             if summary.phaseID != nil {
-                LabeledContent("Rate") {
-                    rateView
-                }
+                rateRow
             }
             if let checkpoint = summary.checkpoint {
-                LabeledContent("Review weight", value: Fmt.kilograms(checkpoint))
+                ValueRow(label: "Review weight", value: Fmt.number(checkpoint, decimals: 1), unit: "kg")
             }
             girthRows
             compositionRows
             if facts.checkInDays > 0 {
-                LabeledContent("Days on plan", value: CheckInSheetText.count(facts.onPlanDays, of: facts.checkInDays))
+                ValueRow(label: "Days on plan", value: "\(facts.onPlanDays)", unit: "of \(facts.checkInDays)")
             }
         } header: {
             Text("Where you stand")
         } footer: {
             Text("Changes since the phase start. Tape and body-fat changes within the measuring error read \"no clear change\".")
+        }
+    }
+
+    /// The running phase's rate range (signed), for the gauge.
+    private var rateRange: ClosedRange<Double>? {
+        guard summary.phaseID != nil, let running = facts.active else { return nil }
+        return WeightSignal.range(for: running)
+    }
+
+    private var gaugeTone: NinaTone {
+        guard let status = summary.status else { return .neutral }
+        return CheckInSheetStyle.tone(CheckInVerdict(status))
+    }
+
+    @ViewBuilder
+    private var averageRow: some View {
+        if let value = summary.average.value {
+            ValueRow(label: "7-day average", value: Fmt.number(value, decimals: 1), unit: "kg")
+        } else {
+            LabeledContent("7-day average", value: summary.average.prompt ?? "Not enough weigh-ins yet")
+        }
+    }
+
+    @ViewBuilder
+    private var rateRow: some View {
+        if let value = summary.rate.value {
+            CoachValueRow(label: "Rate", value: CheckInSheetText.signedNumber(value), unit: "kg a week",
+                          pill: CheckInSheetStyle.pill(summary.status))
+        } else {
+            LabeledContent("Rate", value: "Not enough data yet")
         }
     }
 
@@ -1262,35 +1450,20 @@ private struct PhaseReviewStanding: View {
             LabeledContent("Lean mass", value: massText(composition.lean, withinError: composition.isLeanWithinError))
             LabeledContent("Fat mass", value: massText(composition.fat, withinError: composition.isFatWithinError))
             if let share = composition.leanShare {
-                LabeledContent("Lean share of the gain", value: Fmt.percent(share))
+                ValueRow(label: "Lean share of the gain", value: Fmt.number((share * 100).rounded()), unit: "%")
             }
         }
     }
 
-    private var rateView: some View {
-        HStack(spacing: 8) {
-            Text(summary.rate.value.map { CheckInSheetText.rate($0) } ?? "Not enough data yet")
-                .monospacedDigit()
-            if let status = summary.status {
-                Chip(text: status.title, tint: CheckInSheetStyle.tint(CheckInVerdict(status)))
-            }
-        }
-    }
-
-    /// "9 of 19" of the running phase; past its end "21 · 2 weeks past the end".
-    private var weekText: String? {
+    /// "9" "of 19" of the running phase; past its end "21" "· 2 weeks past the end".
+    private var weekText: (number: String, unit: String)? {
         let phase = facts.mode == .start ? facts.active : facts.phase
-        guard let phase, phase.isStarted, let text = phase.weekText(on: facts.today) else { return nil }
-        return text.hasPrefix("week ") ? String(text.dropFirst(5)) : text
-    }
-
-    private var averageText: String {
-        if let value = summary.average.value { return Fmt.kilograms(value) }
-        return summary.average.prompt ?? "Not enough weigh-ins yet"
-    }
-
-    private func changeText(_ change: WeightSignal.Change) -> String {
-        "\(CheckInSheetText.signedKg(change.kilograms)) (\(CheckInSheetText.signedPercent(change.percent)))"
+        guard let phase, phase.isStarted, let week = phase.week(on: facts.today), let text = phase.weekText(on: facts.today) else {
+            return nil
+        }
+        let prefix = "week \(week)"
+        let rest = text.hasPrefix(prefix) ? String(text.dropFirst(prefix.count)).trimmingCharacters(in: .whitespaces) : ""
+        return (number: "\(week)", unit: rest)
     }
 
     private func girthText(_ change: GirthChange) -> String {
@@ -1301,34 +1474,5 @@ private struct PhaseReviewStanding: View {
     private func massText(_ kilograms: Double, withinError: Bool) -> String {
         let value = CheckInSheetText.signedKg(kilograms)
         return withinError ? "\(value) · \(CompositionChange.withinErrorText)" : value
-    }
-}
-
-/// A choice button with a line of detail.
-private struct PhaseReviewChoice: View {
-    let title: String
-    let detail: String
-    let symbol: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: symbol)
-                    .font(.title3)
-                    .foregroundStyle(Brand.accent)
-                    .frame(width: 28)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .foregroundStyle(Color.primary)
-                    Text(detail)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 0)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
     }
 }

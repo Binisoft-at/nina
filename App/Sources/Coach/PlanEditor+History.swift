@@ -62,7 +62,7 @@ struct PlanEditorHistoryView: View {
                 Text("Before \(version.whenText)")
                     .foregroundStyle(.primary)
                 Text(isCurrent ? "Same as your plan now" : version.detail)
-                    .font(.caption)
+                    .font(NinaFont.rowDetail)
                     .foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
