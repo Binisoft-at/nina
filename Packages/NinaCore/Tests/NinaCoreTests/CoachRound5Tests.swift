@@ -24,6 +24,112 @@ private func r5CalendarAdding(_ day: DayKey, _ days: Int, _ calendar: Calendar) 
     return DayKey(date: calendar.date(byAdding: .day, value: days, to: noon)!, calendar: calendar)
 }
 
+/// Daily weigh-ins at `hour` on the clock of `zone` from `start` for `days` days, typed there (with
+/// the zone's marker when `marked`).
+private func r5Typed(from start: String, days: Int, hour: Int = 7, in zone: Calendar, marked: Bool = true,
+                     kilograms: (Int) -> Double = { 76 + Double($0) * 0.03 }) -> [WeightSignal.Reading] {
+    (0..<days).map { offset in
+        let day = r5Day(start).adding(days: offset, calendar: zone)
+        let time = day.date(minutes: hour * 60, calendar: zone)
+        let note = marked ? WeighInZone.stamped("", time: time, timeZone: zone.timeZone) : ""
+        return WeightSignal.Reading(day: day, time: time, kilograms: kilograms(offset), note: note)
+    }
+}
+
+private func r5GainPlan(start: String) -> CoachPlan {
+    CoachPlan(phases: [CoachPlan.Phase(id: "1", goal: .gain, start: r5Day(start), rateMin: 0.15, rateMax: 0.25,
+                                       startedAt: Date(timeIntervalSince1970: 1_900_000_000), status: .active)])
+}
+
+@Suite("Round 5: weigh-ins keep the clock they were typed by")
+struct CoachRound5TimeZoneTests {
+    @Test("The marker: written, read, hidden and kept")
+    func marker() {
+        #expect(WeighInZone.marker(offsetSeconds: 3600) == "#utc+01:00")
+        #expect(WeighInZone.marker(offsetSeconds: -5 * 3600) == "#utc-05:00")
+        #expect(WeighInZone.marker(offsetSeconds: 5 * 3600 + 45 * 60) == "#utc+05:45")
+        #expect(WeighInZone.offset(in: "Hotel scale #travel #UTC-05:00") == -18_000)
+        #expect(WeighInZone.offset(in: "#utc+1:00") == nil)
+        #expect(WeighInZone.offset(in: "#utc+20:00") == nil)
+        #expect(WeighInZone.offset(in: "no marker") == nil)
+        #expect(WeighInZone.visible("Hotel scale #travel #utc-05:00") == "Hotel scale #travel")
+        #expect(WeighInZone.stamped("Hotel scale", offsetSeconds: 9 * 3600) == "Hotel scale #utc+09:00")
+        #expect(WeighInZone.stamped("Hotel scale #utc-05:00", offsetSeconds: 3600) == "Hotel scale #utc+01:00")
+        #expect(WeighInZone.stamped("", offsetSeconds: 0) == "#utc+00:00")
+        // The settings file's weight keeps the note that marks it as history.
+        #expect(WeighInZone.stamped("import", offsetSeconds: 3600) == "import")
+        #expect(HealthWeightSync.isImported(note: WeighInZone.stamped(HealthWeightSync.importedNote("old"), offsetSeconds: 3600)))
+        #expect(WeighInZone.keeping(markerOf: "#salty #utc-05:00", in: "#salty #travel") == "#salty #travel #utc-05:00")
+        #expect(WeighInZone.keeping(markerOf: "#utc-05:00", in: "x #utc+09:00") == "x #utc+09:00")
+        #expect(WeighInZone.keeping(markerOf: "", in: "x") == "x")
+        // The tags sheet and the weigh-in list never show it.
+        #expect(WeightSignal.Tag.note("Hotel #salty #utc-05:00", setting: [.travel]) == "Hotel #travel")
+        #expect(WeightSignal.Tag.parse("#salty #utc-05:00") == [.salty])
+        // The clock where it was typed: 07:00 in New York is 13:00 in Vienna.
+        let day = r5Day("2030-01-14")
+        let time = day.date(minutes: 7 * 60, calendar: r5NewYork)
+        #expect(WeighInZone.clockMinutes(of: time, note: "#utc-05:00", calendar: r5Vienna) == 7 * 60)
+        #expect(WeighInZone.clockMinutes(of: time, note: "", calendar: r5Vienna) == 13 * 60)
+    }
+
+    @Test("A 07:00 weigh-in typed in New York stays a morning weight in Vienna and Tokyo")
+    func typedAbroadStaysMorning() {
+        let readings = r5Typed(from: "2030-01-07", days: 14, in: r5NewYork)
+        for calendar in [r5NewYork, r5Vienna, r5Tokyo] {
+            let signal = WeightSignal(readings, calendar: calendar)
+            #expect(signal.mornings.count == 14, "\(calendar.timeZone.identifier)")
+            #expect(signal.others.isEmpty)
+            #expect(signal.average(on: r5Day("2030-01-20")).isValid)
+        }
+        // A late weigh-in stays late wherever it is read: 13:00 in New York is no morning weight.
+        let late = r5Typed(from: "2030-01-07", days: 3, hour: 13, in: r5NewYork)
+        #expect(WeightSignal(late, calendar: r5Tokyo).mornings.isEmpty)
+        #expect(WeightSignal(late, calendar: r5UTC).mornings.isEmpty)
+    }
+
+    @Test("Weigh-ins from home typed before the marker existed stay morning weights abroad")
+    func olderWeighInsFollowTheUsualZone() {
+        // 60 days of 07:00 weigh-ins at home without a marker, then a week with it.
+        let old = r5Typed(from: "2030-06-01", days: 60, in: r5Vienna, marked: false)
+        let marked = r5Typed(from: "2030-07-31", days: 7, in: r5Vienna, kilograms: { 77.8 + Double($0) * 0.03 })
+        let readings = old + marked
+        let plan = r5GainPlan(start: "2030-06-01")
+        let last = r5Day("2030-08-06")
+        let home = WeightSignal(readings, calendar: r5Vienna)
+        let tokyo = WeightSignal(readings, calendar: r5Tokyo)
+        #expect(home.mornings.count == 67)
+        #expect(tokyo.mornings.count == 67)
+        #expect(tokyo.rate(on: last, plan: plan).value != nil)
+        #expect(abs((tokyo.rate(on: last, plan: plan).value ?? 0) - (home.rate(on: last, plan: plan).value ?? 99)) < 1e-9)
+        // Without any weigh-in that knows its zone nothing changes: the calendar's clock, as before.
+        #expect(WeightSignal(old, calendar: r5Tokyo).mornings.isEmpty)
+        // Close to the usual zone (summer time at home) the calendar's clock stays: an 11:00 weigh-in
+        // in July stays after the cutoff, a winter marker doesn't make it 10:00.
+        let winter = r5Typed(from: "2030-01-07", days: 30, in: r5Vienna)
+        let summerLate = r5Typed(from: "2030-07-01", days: 5, hour: 11, in: r5Vienna, marked: false)
+        let mixed = WeightSignal(winter + summerLate, calendar: r5Vienna)
+        #expect(mixed.mornings.count == 30)
+        #expect(mixed.others.count == 5)
+    }
+
+    @Test("A Health weigh-in that says where it was taken is read on that clock")
+    func healthTimeZone() {
+        let day = r5Day("2030-03-04")
+        let time = day.date(minutes: 7 * 60, calendar: r5Vienna)
+        let plain = WeightSignal.Reading(time: time, kilograms: 76, calendar: r5Tokyo)
+        let zoned = WeightSignal.Reading(time: time, kilograms: 76, calendar: r5Tokyo, timeZone: r5Vienna.timeZone)
+        #expect(plain.minutes(calendar: r5Tokyo) == 15 * 60)
+        #expect(zoned.day == day)
+        #expect(zoned.minutes(calendar: r5Tokyo) == 7 * 60)
+        #expect(zoned.isMorning(calendar: r5Tokyo))
+        // A day that starts at 3:00: 01:30 still counts for the evening before, on the reading's clock.
+        let night = r5Day("2030-03-05").date(minutes: 90, calendar: r5Vienna)
+        let late = WeightSignal.Reading(time: night, kilograms: 76, dayStartHour: 3, calendar: r5Tokyo, timeZone: r5Vienna.timeZone)
+        #expect(late.day == day)
+        #expect(late.minutes(dayStartHour: 3, calendar: r5Tokyo) == 1530)
+    }
+}
+
 @Suite("Round 5: day arithmetic and the weight signal built once")
 struct CoachRound5SpeedTests {
     @Test("Counting days gives what the calendar gives, in every time zone")

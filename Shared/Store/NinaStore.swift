@@ -554,7 +554,9 @@ struct NinaStore {
     func addWeight(_ kilograms: Double, day: DayKey, time: Date = Date(), bodyFat: Double = 0, note: String = "") -> WeightEntry {
         let entry = WeightEntry(day: day, time: time, kilograms: kilograms)
         entry.bodyFat = bodyFat
-        entry.note = note
+        // The time zone it is typed in, as Nina's marker in the note: it stays a morning weight
+        // when the coach reads it in another zone (`WeighInZone`; people never see the marker).
+        entry.note = WeighInZone.stamped(note, time: time, timeZone: calendar.timeZone)
         context.insert(entry)
         save()
         return entry
