@@ -406,18 +406,29 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
     }
 
     /// A meal notification's button, or a tap on it: "Log Now" and a tap on "Lunch logged?" open
-    /// Add for that meal and day; a tap on "Lunch planned" opens that day.
+    /// Add for that meal and day; a tap on "Lunch planned" opens that day. "Eaten" and "Skip" act
+    /// on the meal's live entries (`PlanSchedule.notificationTargets`); with none left – the
+    /// planned copy went to the trash meanwhile – Nina opens the day instead of changing nothing.
     private func handle(action: String, entryIDs: [String], meal: String?, day: String?, category: String) {
         switch action {
         case "eaten":
             let store = NinaStore(context: Persistence.shared.container.mainContext)
-            let entries = Self.entries(entryIDs, store: store)
+            let entries = Self.liveEntries(entryIDs, day: day, store: store)
+            guard !entries.isEmpty else {
+                open(Self.link("today", meal: nil, day: day))
+                return
+            }
             store.confirm(entries)
             AppLog.info("Planned meal confirmed from a notification (\(entries.count) foods)", category: "notifications")
             followUp(store)
         case "skip":
             let store = NinaStore(context: Persistence.shared.container.mainContext)
-            store.setStatus(Self.entries(entryIDs, store: store), .skipped)
+            let entries = Self.liveEntries(entryIDs, day: day, store: store)
+            guard !entries.isEmpty else {
+                open(Self.link("today", meal: nil, day: day))
+                return
+            }
+            store.setStatus(entries, .skipped)
             followUp(store)
         case "log":
             open(Self.link("add", meal: meal, day: day))
@@ -432,11 +443,33 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
+    /// The entries a planned-meal notification names, live and in the trash.
     private static func entries(_ ids: [String], store: NinaStore) -> [LogEntry] {
         let uuids = ids.compactMap(UUID.init(uuidString:))
         guard !uuids.isEmpty else { return [] }
         let descriptor = FetchDescriptor<LogEntry>(predicate: #Predicate<LogEntry> { uuids.contains($0.uuid) })
         return (try? store.context.fetch(descriptor)) ?? []
+    }
+
+    /// What "Eaten" or "Skip" acts on: the named entries still live, and for a named one in the
+    /// trash the live planned entries with its plan key on the notification's day (the copy the
+    /// duplicate clean-up kept). Empty when nothing of the meal is left.
+    private static func liveEntries(_ ids: [String], day: String?, store: NinaStore) -> [LogEntry] {
+        let named = entries(ids, store: store)
+        var pool = named
+        if named.contains(where: { $0.deletedAt != nil }), let key = day.flatMap({ DayKey($0) })?.rawValue ?? named.first?.day {
+            let descriptor = FetchDescriptor<LogEntry>(predicate: #Predicate<LogEntry> { $0.day == key })
+            pool += (try? store.context.fetch(descriptor)) ?? []
+        }
+        let byID = Dictionary(pool.map { ($0.uuid.uuidString, $0) }, uniquingKeysWith: { first, _ in first })
+        let targets = PlanSchedule.notificationTargets(named: named.map(planItem), day: pool.map(planItem))
+        return targets.compactMap { byID[$0] }
+    }
+
+    private static func planItem(_ entry: LogEntry) -> PlanSchedule.Item {
+        PlanSchedule.Item(id: entry.uuid.uuidString, key: entry.planKey, groupID: entry.groupID, status: entry.status,
+                          source: entry.source, createdAt: entry.createdAt, modifiedAt: entry.modifiedAt,
+                          isTrashed: entry.deletedAt != nil)
     }
 
     /// `nina://add?meal=lunch&day=2030-03-14` (AppModel.open checks both).

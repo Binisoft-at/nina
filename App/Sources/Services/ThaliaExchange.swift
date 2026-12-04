@@ -179,6 +179,10 @@ final class ThaliaDelivery {
         observers.append(center.addObserver(forName: .ninaDataChanged, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.passSoon() }
         })
+        // Saves that don't go through NinaStore: ⌘Z and shake to undo work on the main context.
+        observers.append(center.addObserver(forName: ModelContext.didSave, object: container.mainContext, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.passSoon() }
+        })
         observers.append(center.addObserver(forName: .NSCalendarDayChanged, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.passSoon() }
         })

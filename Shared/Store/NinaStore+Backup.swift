@@ -202,10 +202,12 @@ struct NinaBackupWriter {
     /// only reads).
     func profileRecord() -> BackupRecord? {
         let all = (try? context.fetch(FetchDescriptor<NinaProfile>(sortBy: [SortDescriptor(\.createdAt)]))) ?? []
-        guard let first = all.first else { return nil }
+        // The copy the store keeps (`NinaProfile.merge`); the donors are the other profiles.
+        guard let first = NinaProfile.merge(all)?.keep else { return nil }
+        let others = all.filter { $0.uuid != first.uuid }
         var record = first.backupRecord
         if first.coachPlan.isEmpty,
-           let donor = all.dropFirst().filter({ !$0.coachPlan.isEmpty }).max(by: { $0.modifiedAt < $1.modifiedAt }) {
+           let donor = others.filter({ !$0.coachPlan.isEmpty }).max(by: { $0.modifiedAt < $1.modifiedAt }) {
             let fields = donor.backupRecord
             for key in ["coachPlan", "targets", "trainingTargets", "trainingDays", "goal", "ratePerWeek", "targetWeight"] {
                 record[key] = fields[key]
@@ -214,7 +216,7 @@ struct NinaBackupWriter {
         // The settings for every device (Thalia's switch), from a newer duplicate when the oldest
         // has none – as the store merges them.
         if first.syncedSettings.isEmpty,
-           let donor = all.dropFirst().filter({ !$0.syncedSettings.isEmpty }).max(by: { $0.modifiedAt < $1.modifiedAt }) {
+           let donor = others.filter({ !$0.syncedSettings.isEmpty }).max(by: { $0.modifiedAt < $1.modifiedAt }) {
             record.set("syncedSettings", donor.syncedSettings)
         }
         return record

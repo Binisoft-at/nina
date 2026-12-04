@@ -9,14 +9,14 @@
 | Body measurements typed in Nina (tape, body fat), day types picked by hand, check ticks, saved check-ins, phase decisions | SwiftData (`BodyMeasurement`, `DayMark`), synced the same way | Only the user's Apple Account |
 | Progress photos (front, side, back) – Nina's own data, not Health data | SwiftData (`ProgressPhoto`), the photo and its thumbnail as files in Nina's private iCloud database; not in iCloud Photos, not on the watch | Only the user's Apple Account |
 | Built-in food catalog | In the app bundle | Everyone (public data) |
-| Today's numbers for widgets and complications | `group.at.binisoft.shared/Nina/today.json` on each device | Nina's widgets on that device |
+| Today's numbers for widgets and complications | `group.at.binisoft.shared/Nina/today.json` on each device, kept out of device backups (its budget can hold today's active energy from Health) | Nina's widgets on that device |
 | The coach widget's summary (day type, daily checks, 7-day average and rate – which can count Health weigh-ins –, next measurement) | `group.at.binisoft.shared/Nina/coach.json` on that iPhone, never synced and kept out of device backups; the weight is hidden on the locked Lock Screen | Nina's coach widget on that iPhone |
-| Today's numbers handed from the iPhone to its Apple Watch, so the watch face follows what is logged on the iPhone or Mac (activity bonus included), plus what only the iPhone knows from Apple Health: this morning's weigh-in from Health, the 7-day average, rate and status words worked out with Health weigh-ins, and today's active energy | Sent device to device (WatchConnectivity, never iCloud). The numbers go into the watch's `today.json`; the rest goes into the watch's own settings on the watch (UserDefaults), never its synced store | Nina on that watch |
-| Today's active energy for the widget budget (when "Add to my budget" is on) | UserDefaults on that iPhone, with its day | Nina on that device |
+| Today's numbers handed from the iPhone to its Apple Watch, so the watch face follows what is logged on the iPhone or Mac (activity bonus included), plus what only the iPhone knows from Apple Health: this morning's weigh-in from Health, the 7-day average, rate and status words worked out with Health weigh-ins, and today's active energy | Sent device to device (WatchConnectivity, never iCloud). The numbers go into the watch's `today.json`; the rest goes into a device-only file on the watch (Application Support → Nina → Device only), kept out of backups, never its synced store | Nina on that watch |
+| Today's active energy for the widget budget (when "Add to my budget" is on) | A device-only file on that iPhone (Application Support → Nina → Device only), with its day, kept out of device backups | Nina on that device |
 | The day values for Thalia (calories, protein, carbs, fat, water and the morning weight of the last 62 days – from Nina's own diary and weigh-ins, never from Health) | `group.at.binisoft.shared/Nina/exchange/` on each iPhone, iPad and Mac (not the watch), while Settings → Thalia → An Thalia liefern is on (one synced switch for all devices) | Thalia and Nina on that device |
 | Apple Health values (weight, active energy) | Read live from HealthKit on each device, kept in memory only | Never stored or synced by Nina |
 | Apple Health body values (body fat, lean mass, waist, height) and today's workouts | Read live from HealthKit on iPhone and iPad, kept in memory only | Never stored or synced by Nina |
-| What Nina wrote to Health | A device-only ledger file (entry id → version, and the weigh-ins it wrote) in Application Support | Nina on that device |
+| What Nina wrote to Health | A device-only ledger file (entry id → version, the weigh-ins it wrote, and what still has to leave Health when a delete was refused) in Application Support | Nina on that device |
 | Whether background weigh-ins are switched on with HealthKit (it follows the Weight switch; no Health values) | UserDefaults on that iPhone or iPad | Nina on that device |
 | The Body switches (Settings → Apple Health → Body), the "Body fat from" labels, "Not now" on a workout hint | UserDefaults on that device | Nina on that device |
 | Coach settings of one device (coach reminders on or off, "Later" on a card, chart range, tips seen, the tape formula when sex isn't set, "Include Apple Health weights", "Lock Photos with Face ID", "Then add progress photos") | UserDefaults on that device | Nina on that device |
@@ -150,15 +150,23 @@ Settings → Apple Health → turn on what to share:
   not when you edit it, restore it from Recently Deleted or undo either.
 - **Active energy** – read to show "budget incl. activity" when you choose to add half or all of it.
   It counts from the start of your diary day (Settings → Day starts at), so a late night still adds
-  to the day it belongs to. The widget's budget uses the value read for today only (never yesterday's).
+  to the day it belongs to. The widget's budget uses the value read for today only (never yesterday's,
+  also when the iPhone is locked at the day start and Health can't be read yet).
+- **Water amounts** – 1 to 5,000 ml per glass, wherever it comes from (the water sheet, a
+  `nina://water?ml=` link, Siri); anything else is refused, never sent to Health.
 
 The iPhone writes – and an iPad where these switches are on, too –, so entries from the Mac or the
 watch reach Health once one of them has synced them (usually within seconds when Nina is open).
 Every entry, water log and weigh-in carries the same sync identifier on each device, so Health keeps
 it once even when both write it. Settings → Apple Health says which device you are on.
 
-Two safety rules:
+Three safety rules:
 
+- **A delete Health refuses is tried again.** While the iPhone is locked, Health can't be reached:
+  a meal, glass of water or weigh-in deleted on the Mac, iPad or watch meanwhile would otherwise
+  stay in Health. Nina doesn't sync with Health while the iPhone is locked (it does once you unlock
+  it), and a delete Health refuses for any reason waits in the device-only ledger until Health
+  confirms it – it is never forgotten before.
 - **Nothing is written while Nina runs on temporary storage** (Settings → About → Storage says
   "Temporary (not saved)"): what is typed then is lost on quit, so it must not stay in Health.
 - **A store that suddenly looks empty removes nothing.** After signing out of iCloud or switching

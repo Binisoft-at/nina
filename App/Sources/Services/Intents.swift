@@ -5,10 +5,11 @@ import NinaCore
 
 // Siri, Shortcuts, Spotlight and the Action button. Every intent writes through the store with
 // the app's rules: today is the diary day (Settings → Day starts at), a weigh-in passes the same
-// sanity check as the weigh-in sheet, day types and checks come from the plan. Values read from
-// Apple Health are only compared with, never stored. When the app is running its model does the
-// write (a toast with Undo, Apple Health written right away); otherwise the store does, and the
-// app catches up on Apple Health at its next refresh. Energy is always kcal.
+// sanity check as the weigh-in sheet, water is 1–5,000 ml, day types and checks come from the
+// plan. Values read from Apple Health are only compared with, never stored. When the app is
+// running its model does the write (a toast with Undo, Apple Health written right away; Log Food
+// matches with the app's food library); otherwise the store does, and the app catches up on Apple
+// Health at its next refresh. The coach widget follows right away. Energy is always kcal.
 
 /// "Log food in Nina" – Siri, Shortcuts, the Action button. Understands the same text as quick add.
 struct LogFoodIntent: AppIntent {
@@ -20,12 +21,9 @@ struct LogFoodIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let context = Persistence.shared.container.mainContext
-        let store = NinaStore(context: context)
+        let store = NinaIntentContext.store
         let settings = store.settings
-        let library = FoodLibrary()
-        library.rebuild(context: context, language: settings.language)
-        let all = library.quickMatches(text)
+        let all = await NinaIntentContext.quickMatches(text, store: store, language: settings.language)
         let matches = all.filter(\.isResolved)
         // What wasn't found is said, not dropped: the diary would be short without a word.
         let missing = all.filter { !$0.isResolved }.map(\.item.query).filter { !$0.isEmpty }
@@ -34,33 +32,43 @@ struct LogFoodIntent: AppIntent {
         }
         let day = settings.today()
         let meal = settings.suggestedMeal().id
-        var names: [String] = []
-        var energy = 0.0
-        for match in matches {
-            if match.item.isEnergyOnly {
-                let entry = store.logQuick(name: match.item.query.isEmpty ? "Quick entry" : match.item.query, nutrients: match.nutrients,
-                                           day: day, meal: meal, source: "shortcut")
-                names.append(entry.displayName)
-                energy += entry.energy
-            } else if let food = match.food, let amount = match.amountText {
-                // A saved meal: its foods, as one tap logs them (NinaStore+MealAdjust).
-                if let foods = store.logSavedMeal(food, servings: amount.total, day: day, meal: meal, source: "shortcut", saveNow: false) {
-                    names.append(food.displayName(settings.language))
-                    energy += foods.map(\.energy).reduce(0, +)
-                    continue
-                }
-                let entry = store.log(food, amount: amount, day: day, meal: meal, source: "shortcut", language: settings.language, saveNow: false)
-                names.append(entry.displayName)
-                energy += entry.energy
-            }
+        let logged: [LogEntry]
+        if let app = NinaIntentContext.app {
+            // The running app logs it: its toast with Undo, as for quick add.
+            logged = app.logMatches(matches, day: day, meal: meal, source: "shortcut")
+        } else {
+            logged = Self.log(matches, store: store, day: day, meal: meal, language: settings.language)
         }
-        store.save()
+        NinaIntentContext.refreshWidgets(store)
+        let names = logged.map(\.displayName)
+        let energy = logged.map(\.energy).reduce(0, +)
         var answer = "Logged \(names.joined(separator: ", ")) to \(settings.meal(meal).name.lowercased()) – \(NinaIntentContext.kcal(energy))."
         if !missing.isEmpty {
             let quoted = missing.map { "\u{201C}\($0)\u{201D}" }.joined(separator: ", ")
             answer += " Couldn't find \(quoted) – open Nina to add it."
         }
         return .result(dialog: "\(answer)")
+    }
+
+    /// Without the app running: straight into the store (one save).
+    @MainActor
+    private static func log(_ matches: [QuickMatch], store: NinaStore, day: DayKey, meal: String, language: FoodLanguage) -> [LogEntry] {
+        var logged: [LogEntry] = []
+        for match in matches {
+            if match.item.isEnergyOnly {
+                logged.append(store.logQuick(name: match.item.query.isEmpty ? "Quick entry" : match.item.query, nutrients: match.nutrients,
+                                             day: day, meal: meal, source: "shortcut"))
+            } else if let food = match.food, let amount = match.amountText {
+                // A saved meal: its foods, as one tap logs them (NinaStore+MealAdjust).
+                if let foods = store.logSavedMeal(food, servings: amount.total, day: day, meal: meal, source: "shortcut", saveNow: false) {
+                    logged += foods
+                    continue
+                }
+                logged.append(store.log(food, amount: amount, day: day, meal: meal, source: "shortcut", language: language, saveNow: false))
+            }
+        }
+        store.save()
+        return logged
     }
 }
 
@@ -74,11 +82,22 @@ struct LogWaterIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let store = NinaStore(context: Persistence.shared.container.mainContext)
+        let store = NinaIntentContext.store
         let settings = store.settings
         let today = settings.today()
         let amount: Double = milliliters.map { Double($0) } ?? settings.waterGlass
-        store.addWater(amount, day: today)
+        // 1–5,000 ml (`WaterAmount`): "-250" never subtracts water.
+        guard WaterAmount.isValid(amount) else {
+            let said = milliliters.map { "\($0) ml" } ?? "Your glass size"
+            return .result(dialog: "\(said) isn't an amount of water Nina can add – anything from \(WaterAmount.rangeText) works. Nothing was added.")
+        }
+        if let app = NinaIntentContext.app {
+            // The running app adds it: its toast with Undo.
+            app.addWater(amount, day: today)
+        } else {
+            store.addWater(amount, day: today)
+        }
+        NinaIntentContext.refreshWidgets(store)
         let total = store.water(on: today).map(\.amount).reduce(0, +)
         return .result(dialog: "Added \(Fmt.milliliters(amount)) – \(Fmt.volume(total)) today.")
     }
@@ -385,6 +404,20 @@ enum NinaIntentContext {
     /// this launch read.
     static var healthReadings: [WeightSignal.Reading] {
         app?.healthWeightReadings ?? CoachContext.latestHealthReadings
+    }
+
+    /// "2 eggs and a toast" → matches, from the running app's food library (built off the main
+    /// thread, waited for), else from one built now for this request.
+    static func quickMatches(_ text: String, store: NinaStore, language: FoodLanguage) async -> [QuickMatch] {
+        if let library = app?.library {
+            await library.ready()
+            // Right after a launch the first build may not have started yet.
+            if library.records.isEmpty { library.rebuild(context: store.context, language: language) }
+            return library.quickMatches(text)
+        }
+        let library = FoodLibrary()
+        library.rebuild(context: store.context, language: language)
+        return library.quickMatches(text)
     }
 
     /// Writes the coach widget's snapshot right away (a Siri request can end before the app's own

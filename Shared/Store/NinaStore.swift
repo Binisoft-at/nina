@@ -54,37 +54,42 @@ struct NinaStore {
 
     // MARK: Profile
 
-    /// The oldest profile wins: a fresh device's default never overrides the synced one. A coach
-    /// plan only a newer copy has (set up on a device before its first sync) is carried over first,
-    /// with the goals it mirrors, so it isn't lost on every device.
+    /// The oldest profile wins: a fresh device's default never overrides the synced one. Copies of
+    /// one profile (a restored backup next to the synced original) keep the newest change, so a
+    /// restored copy never wins over a profile changed after the backup; every device decides the
+    /// same way (`ProfileMerge`). A coach plan only a newer, different profile has (set up on a
+    /// device before its first sync) is carried over first, with the goals it mirrors, so it
+    /// isn't lost on every device.
     func profile() -> NinaProfile? {
         let all = (try? context.fetch(FetchDescriptor<NinaProfile>(sortBy: [SortDescriptor(\.createdAt)]))) ?? []
         guard let first = all.first else { return nil }
-        if all.count > 1 {
-            let duplicates = all.dropFirst()
-            if first.coachPlan.isEmpty,
-               let donor = duplicates.filter({ !$0.coachPlan.isEmpty }).max(by: { $0.modifiedAt < $1.modifiedAt }) {
-                first.coachPlan = donor.coachPlan
-                first.targets = donor.targets
-                first.trainingTargets = donor.trainingTargets
-                first.trainingDays = donor.trainingDays
-                first.goal = donor.goal
-                first.ratePerWeek = donor.ratePerWeek
-                first.targetWeight = donor.targetWeight
-                first.modifiedAt = Date()
-                AppLog.notice("Kept the coach plan of a newer duplicate profile", category: "store")
-            }
-            // Synced settings set on a device before its first sync (Thalia off) aren't lost either.
-            if first.syncedSettings.isEmpty,
-               let donor = duplicates.filter({ !$0.syncedSettings.isEmpty }).max(by: { $0.modifiedAt < $1.modifiedAt }) {
-                first.syncedSettings = donor.syncedSettings
-                first.modifiedAt = Date()
-            }
-            for duplicate in duplicates { context.delete(duplicate) }
-            AppLog.notice("Removed \(all.count - 1) duplicate profile(s)", category: "store")
-            try? context.save()
+        guard all.count > 1, let merge = NinaProfile.merge(all) else { return first }
+        let kept = merge.keep
+        guard !merge.removed.isEmpty else { return kept }
+        // Only another profile hands its plan on – an older copy of this one was replaced on purpose.
+        let others = merge.removed.filter { $0.uuid != kept.uuid }
+        if kept.coachPlan.isEmpty,
+           let donor = others.filter({ !$0.coachPlan.isEmpty }).max(by: { $0.modifiedAt < $1.modifiedAt }) {
+            kept.coachPlan = donor.coachPlan
+            kept.targets = donor.targets
+            kept.trainingTargets = donor.trainingTargets
+            kept.trainingDays = donor.trainingDays
+            kept.goal = donor.goal
+            kept.ratePerWeek = donor.ratePerWeek
+            kept.targetWeight = donor.targetWeight
+            kept.modifiedAt = Date()
+            AppLog.notice("Kept the coach plan of a newer duplicate profile", category: "store")
         }
-        return first
+        // Synced settings set on a device before its first sync (Thalia off) aren't lost either.
+        if kept.syncedSettings.isEmpty,
+           let donor = others.filter({ !$0.syncedSettings.isEmpty }).max(by: { $0.modifiedAt < $1.modifiedAt }) {
+            kept.syncedSettings = donor.syncedSettings
+            kept.modifiedAt = Date()
+        }
+        for duplicate in merge.removed { context.delete(duplicate) }
+        AppLog.notice("Removed \(merge.removed.count) duplicate profile(s)", category: "store")
+        try? context.save()
+        return kept
     }
 
     /// The profile's settings with the live day-type marks, so every day's targets follow the plan.
@@ -102,7 +107,8 @@ struct NinaStore {
         state.plan = previous.plan
         updateProfile { profile in profile.apply(state, previous: previous) }
         if planChanged {
-            _ = updatePlan(plan, on: day)
+            // The plan version it keeps (and one it trashes beyond 30) go back with the Undo.
+            undo.coach = updatePlan(plan, on: day)
         }
         for record in result.bodyRecords {
             let key = record.importKey
@@ -121,9 +127,11 @@ struct NinaStore {
         return undo
     }
 
-    /// Puts back what a settings import changed: every profile field (the plan included), the body
+    /// Puts back what a settings import changed: every profile field (the plan included), the
+    /// plan's history (the version the import kept goes, one it trashed comes back), the body
     /// records as they were (added ones go to the trash) and the logged weight.
     func undo(_ change: SettingsImportUndo) {
+        undo(change.coach)
         let now = Date()
         if let profile = profile() {
             change.profile.write(to: profile)
@@ -1032,4 +1040,26 @@ struct SettingsImportUndo {
     var added: [BodyMeasurement] = []
     var edited: [Edit] = []
     var weight: WeightEntry?
+    /// The plan change's version marks (`updatePlan`); empty when the plan stayed.
+    var coach = CoachUndo()
+}
+
+extension NinaProfile {
+    /// Which of several profiles a store keeps (`ProfileMerge`): `keep`, and the copies to delete
+    /// (twins – the same profile, changed at the same time, with the same values – are neither).
+    /// nil without profiles. Reads only; usable off the main actor (the backup writer).
+    static func merge(_ all: [NinaProfile]) -> (keep: NinaProfile, removed: [NinaProfile])? {
+        guard let result = ProfileMerge.resolve(all.map(\.mergeCopy)) else { return nil }
+        return (all[result.keep], result.remove.map { all[$0] })
+    }
+
+    /// The profile as the merge compares it: its identity, dates and every value.
+    var mergeCopy: ProfileMerge.Copy {
+        let numbers: [Double] = [Double(birthYear), heightCm, ratePerWeek, targetWeight, Double(dayStartHour), activityBonusShare,
+                                 waterGlass]
+        let texts: [String] = [targets, trainingTargets, trainingDays, meals, sex, activity, goal, macroSplit, foodLanguage, energyUnit,
+                               focusNutrients, coachPlan, syncedSettings]
+        let content = (texts + numbers.map { NumberText.plain($0) }).joined(separator: "\u{1F}")
+        return ProfileMerge.Copy(uuid: uuid, createdAt: createdAt, modifiedAt: modifiedAt, content: content)
+    }
 }
