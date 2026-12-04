@@ -291,7 +291,11 @@ struct FoodSearchView: View {
         }
         .padding(.horizontal, NinaSpace.m)
         .padding(.vertical, NinaSpace.s + 2)
-        .background(NinaColor.inner, in: .rect(cornerRadius: NinaRadius.inner, style: .continuous))
+        .background(NinaColor.card, in: .rect(cornerRadius: NinaRadius.inner, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: NinaRadius.inner, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
+        }
         .padding(.horizontal, NinaSpace.l)
         .padding(.top, NinaSpace.s)
     }
@@ -806,6 +810,10 @@ struct FoodSearchView: View {
             app.demoPortion = nil
             path = [.portion(demo, created: false)]
             return
+        }
+        // `-DemoScreen add-quick` (screenshots): a typed meal, so the quick-add card and its bar show.
+        if app.launch.isDemo, app.launch.screen == "add-quick", text.isEmpty, added == 0 {
+            text = "2 eggs, 1 toast and 200 ml milk"
         }
         searchFocused = true
     }

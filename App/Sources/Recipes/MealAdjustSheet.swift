@@ -81,8 +81,8 @@ struct MealAdjustSheet: View {
         Section {
             SheetHero(session.title, subtitle: headerSubtitle, alignment: .leading)
         }
+        // On the screen, not a card; the rows' own insets keep it in line with the foods.
         .listRowBackground(Color.clear)
-        .listRowInsets(EdgeInsets(top: 0, leading: NinaSpace.xs, bottom: 0, trailing: NinaSpace.xs))
     }
 
     /// "3 foods · today", "4 foods · yesterday".
