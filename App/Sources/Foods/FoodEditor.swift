@@ -201,7 +201,7 @@ struct FoodEditor: View {
         } footer: {
             if let atwaterWarning {
                 Label(atwaterWarning, systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(NinaColor.outsideInk)
             } else {
                 Text("Copy the values from the label. Empty fields count as unknown, not zero.")
             }

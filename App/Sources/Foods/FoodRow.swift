@@ -2,117 +2,66 @@ import SwiftUI
 import BinisoftKit
 import NinaCore
 
-/// A food in lists: category, name (and the other language's), brand, energy per portion or 100 g.
-/// The portion is always readable: the name wraps to its second line before the portion is cut,
-/// and at accessibility text sizes the energy and portion go under the name.
+/// A food in lists (round 6, §5.7): the badge, then "name … kcal" on the first line and
+/// "alias · portion" under it – no two right-aligned columns fighting the name, so neither is cut.
+/// At the accessibility sizes the kcal moves under the name (`NinaFoodRow`). How often it was
+/// logged ("70×") is in the row's context menu and its VoiceOver text, not on the row.
 struct FoodRow: View {
     let record: FoodRecord
     let language: FoodLanguage
+    /// How often it was logged: read by VoiceOver ("logged 70 times"); the context menu shows it.
     var usage: FoodUsage?
     var showsHighlights = false
     var onQuickAdd: (() -> Void)?
-
-    @Environment(\.dynamicTypeSize) private var typeSize
+    /// iPhone: the badge is where the zoom into Food detail starts (Foods library).
+    var transition: Namespace.ID? = nil
 
     var body: some View {
-        HStack(spacing: 12) {
-            leadingIcon
-            if typeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: 4) {
-                    nameColumn
-                    stackedAmount
+        HStack(spacing: NinaSpace.s) {
+            VStack(alignment: .leading, spacing: NinaSpace.xs) {
+                NinaFoodRow(record.displayName(language), detail: detail, value: Fmt.energy(portionEnergy, showUnit: false)) {
+                    badge
                 }
-                Spacer(minLength: 0)
-            } else {
-                // The portion takes the room it needs first, then the name (which keeps room for a
-                // few words and wraps to its second line), then the gap.
-                nameColumn
-                    .frame(minWidth: 96, alignment: .leading)
-                    .layoutPriority(0.5)
-                Spacer(minLength: 6)
-                amountColumn
-                    .layoutPriority(1)
+                .accessibilityElement(children: .combine)
+                .accessibilityValue(usageText)
+                if showsHighlights, !record.highlights.isEmpty {
+                    HighlightBadges(highlights: record.highlights)
+                        .padding(.leading, 40 + NinaSpace.m)
+                }
             }
             if let onQuickAdd {
-                Button(action: onQuickAdd) {
-                    Image(systemName: "plus.circle.fill")
-                        .font(.title2)
-                        .symbolRenderingMode(.hierarchical)
-                        .foregroundStyle(Brand.accent)
-                }
-                .buttonStyle(.borderless)
-                .accessibilityLabel("Add \(record.displayName(language))")
+                RowAddButton("Add \(record.displayName(language))", action: onQuickAdd)
             }
         }
         .contentShape(.rect)
     }
 
     @ViewBuilder
-    private var leadingIcon: some View {
-        if record.ref.kind == .recipe {
-            Text(record.source == .recipe && record.unit == .serving && record.servings.isEmpty ? "🍱" : "🍲")
-                .font(.system(size: 20))
-                .frame(width: 36, height: 36)
-                .background(Color.teal.opacity(0.16), in: .rect(cornerRadius: 11, style: .continuous))
+    private var badge: some View {
+        #if os(iOS)
+        if let transition {
+            FoodBadge(record: record, size: 40)
+                .matchedTransitionSource(id: record.ref, in: transition)
         } else {
-            CategoryBadge(category: record.category, emoji: record.emoji, size: 36)
+            FoodBadge(record: record, size: 40)
         }
+        #else
+        FoodBadge(record: record, size: 40)
+        #endif
     }
 
-    private var nameColumn: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                // Two lines: "Apple sauce, sweetened" and "…, unsweetened" must not look the same.
-                Text(record.displayName(language))
-                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
-                    .fixedSize(horizontal: false, vertical: true)
-                if record.isFavorite {
-                    Image(systemName: "star.fill")
-                        .font(.caption2)
-                        .foregroundStyle(.yellow)
-                }
-            }
-            Text(subtitle)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
-            if showsHighlights {
-                HighlightBadges(highlights: record.highlights)
-            }
-        }
-    }
-
-    /// The energy over the portion, right-aligned. Neither breaks: the name wraps instead.
-    private var amountColumn: some View {
-        VStack(alignment: .trailing, spacing: 1) {
-            Text(Fmt.energy(portionEnergy, showUnit: false))
-                .font(.subheadline.monospacedDigit())
-                .lineLimit(1)
-                .fixedSize()
-            // Only a very long own portion label is cut, in the middle.
-            Text(portionLabel)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .truncationMode(.middle)
-        }
-    }
-
-    /// Accessibility sizes: "105 kcal · 1 medium (118 g)" under the name, wrapping if it must.
-    private var stackedAmount: some View {
-        Text("\(Fmt.energy(portionEnergy)) · \(portionLabel)")
-            .font(.subheadline.monospacedDigit())
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private var subtitle: String {
+    /// "Brand · Olivenöl · 3 × tsp (14 g)"; a meal or recipe counted in servings: "per serving".
+    private var detail: String {
         var parts: [String] = []
         if !record.brand.isEmpty { parts.append(record.brand) }
         if let other = record.secondaryName(language) { parts.append(other) }
-        if let usage, usage.count > 0 { parts.append("\(usage.count)×") }
-        if parts.isEmpty { parts.append(record.category.title) }
+        parts.append(portionLabel)
         return parts.joined(separator: " · ")
+    }
+
+    private var usageText: String {
+        guard let count = usage?.count, count > 0 else { return "" }
+        return count == 1 ? "logged once" : "logged \(count) times"
     }
 
     private var defaultAmount: AmountText { record.initialAmount(language: language) }
@@ -124,6 +73,44 @@ struct FoodRow: View {
     private var portionLabel: String {
         if record.ref.kind == .recipe, record.unit == .serving { return "per serving" }
         return Fmt.amount(defaultAmount)
+    }
+}
+
+/// A food's badge: the category tile with the food's emoji, or a saved meal's / recipe's symbol on
+/// the inner surface; a small star when it is a favorite.
+struct FoodBadge: View {
+    let record: FoodRecord
+    var size: CGFloat = 40
+    /// A saved meal's own emoji (`Recipe.symbol`) when the caller knows it.
+    var symbol: String? = nil
+
+    var body: some View {
+        content
+            .overlay(alignment: .topTrailing) {
+                if record.isFavorite {
+                    Image(systemName: "star.fill")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(.yellow)
+                        .padding(2)
+                        .background(NinaColor.card, in: .circle)
+                        .offset(x: 5, y: -5)
+                        .accessibilityLabel("Favorite")
+                }
+            }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if record.ref.kind == .recipe {
+            Text(symbol ?? (record.unit == .serving && record.servings.isEmpty ? "🍱" : "🍲"))
+                .font(.system(size: size * 0.5))
+                .frame(width: size, height: size)
+                .background(NinaColor.inner, in: .rect(cornerRadius: NinaRadius.badge(size), style: .continuous))
+                .accessibilityHidden(true)
+        } else {
+            CategoryBadge(category: record.category, emoji: record.emoji, size: size)
+                .accessibilityHidden(true)
+        }
     }
 }
 

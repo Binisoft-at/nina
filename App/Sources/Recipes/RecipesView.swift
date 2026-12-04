@@ -3,7 +3,10 @@ import SwiftData
 import BinisoftKit
 import NinaCore
 
-/// Saved meals (logged as their foods in one tap) and recipes (logged by portion).
+/// Saved meals (logged as their foods in one tap) and recipes (logged by portion). Round 6: each is
+/// a card – the foods' badges, the name, what is in it and its kcal; a saved meal has its own Log
+/// button (Undo in the toast), touch and hold for Adjust & Log and the rest. With only a few, a tip
+/// says how to save a meal from Today.
 struct RecipesView: View {
     @Environment(AppModel.self) private var app
     @Query(RecipesView.listed) private var recipes: [Recipe]
@@ -29,6 +32,9 @@ struct RecipesView: View {
 
     var body: some View {
         List {
+            if !recipes.isEmpty, recipes.count < 4, query.isEmpty {
+                tipCard
+            }
             let favorites = filtered.filter(\.isFavorite)
             if !favorites.isEmpty {
                 Section("Favorites") { ForEach(favorites) { row($0) } }
@@ -78,34 +84,141 @@ struct RecipesView: View {
         }
     }
 
+    /// With fewer than four, how to make more: save a meal straight from Today.
+    private var tipCard: some View {
+        HStack(alignment: .top, spacing: NinaSpace.m) {
+            Image(systemName: "lightbulb.fill")
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(NinaColor.accent)
+                .font(.title3)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: NinaSpace.xs) {
+                Text("Save meals from Today")
+                    .font(NinaFont.cardTitle)
+                Text(tipText)
+                    .font(NinaFont.rowDetail)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .ninaCard()
+        .accessibilityElement(children: .combine)
+        .macCardMargin()
+        .ninaListCard(vertical: NinaSpace.s)
+    }
+
+    private var tipText: String {
+        #if os(macOS)
+        "Save any meal from Today: select its entries, then Save as Meal in the menu."
+        #else
+        "Save any meal from Today: select the entries → Save as Meal."
+        #endif
+    }
+
+    /// A card: a tap opens the meal or recipe; Log logs a saved meal (swipe right logs either);
+    /// touch and hold for Adjust & Log, Plan as Routine and the rest.
     private func row(_ recipe: Recipe) -> some View {
-        let record = recipe.record
-        let perServing = record.nutrients(forAmount: record.initialAmount(language: app.language).total).energy
-        return Button {
-            app.sheet = .recipe(recipe, kind: recipe.recipeKind)
-        } label: {
-            HStack(spacing: 12) {
-                Text(recipe.symbol)
-                    .font(.system(size: 22))
-                    .frame(width: 40, height: 40)
-                    .background(Color.teal.opacity(0.15), in: .rect(cornerRadius: 12, style: .continuous))
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 4) {
-                        Text(recipe.displayName)
-                        if recipe.isFavorite { Image(systemName: "star.fill").font(.caption2).foregroundStyle(.yellow) }
-                    }
-                    Text(recipe.sortedItems.map(\.name).joined(separator: ", "))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+        SavedMealCard(recipe: recipe, language: app.language,
+                      onOpen: { app.sheet = .recipe(recipe, kind: recipe.recipeKind) },
+                      onLog: { logNow(recipe) })
+            .macCardMargin()
+            .ninaListCard(vertical: NinaSpace.xs + 2)
+            .swipeActions(edge: .leading) {
+                Button("Log", systemImage: "plus") { logNow(recipe) }
+                    .tint(NinaColor.actionFill)
+                if recipe.recipeKind == .meal {
+                    Button("Adjust", systemImage: "slider.horizontal.3") { app.adjustAndLog(recipe) }
+                        .tint(NinaColor.tileApp)
                 }
-                Spacer()
-                VStack(alignment: .trailing, spacing: 1) {
-                    Text(Fmt.energy(recipe.recipeKind == .meal ? recipe.totals.energy : perServing))
-                        .font(.subheadline.monospacedDigit())
-                    Text(recipe.recipeKind == .meal ? Self.foodCount(recipe.sortedItems.count) : "per serving")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+            }
+            .swipeActions(edge: .trailing) {
+                Button("Delete", systemImage: "trash", role: .destructive) { app.trash(recipe) }
+            }
+            .contextMenu {
+                Menu("Log to", systemImage: "plus") {
+                    ForEach(app.settings.meals) { slot in
+                        Button("\(slot.emoji) \(slot.name)") { app.logRecipe(recipe, day: app.selectedDay, meal: slot.id) }
+                    }
+                }
+                if recipe.recipeKind == .meal {
+                    Button("Adjust & Log…", systemImage: "slider.horizontal.3") { app.adjustAndLog(recipe) }
+                }
+                Button("Plan as Routine…", systemImage: "calendar.badge.clock") { app.sheet = .planRule(nil, recipe: recipe) }
+                Button(recipe.isFavorite ? "Remove from Favorites" : "Add to Favorites", systemImage: "star") {
+                    app.store.setFavorite(recipe.record, !recipe.isFavorite)
+                }
+                Button("Duplicate", systemImage: "plus.square.on.square") {
+                    app.store.saveRecipe(nil, name: recipe.displayName + " (copy)", kind: recipe.recipeKind, emoji: recipe.emoji,
+                                         servings: recipe.servings, totalWeight: recipe.totalWeight, notes: recipe.notes,
+                                         defaultMeal: recipe.defaultMeal, lines: recipe.sortedItems.map(RecipeLine.init(item:)))
+                }
+                Divider()
+                Button("Delete", systemImage: "trash", role: .destructive) { app.trash(recipe) }
+            }
+    }
+
+    private func logNow(_ recipe: Recipe) {
+        let meal = recipe.defaultMeal.isEmpty ? app.suggestedMeal().id : recipe.defaultMeal
+        app.logRecipe(recipe, day: app.selectedDay, meal: meal)
+    }
+}
+
+private extension View {
+    /// The Mac's list has no section margins of its own: the cards keep off its edges.
+    @ViewBuilder
+    func macCardMargin() -> some View {
+        #if os(macOS)
+        self.padding(.horizontal, NinaSpace.l)
+        #else
+        self
+        #endif
+    }
+}
+
+/// A saved meal or recipe as a card: up to four of its foods' badges overlapping (a recipe: its
+/// symbol), the name, its foods, "456 kcal · 3 foods" (a recipe: "315 kcal per serving"), and for
+/// a saved meal a Log button. At the accessibility sizes the parts stack.
+private struct SavedMealCard: View {
+    let recipe: Recipe
+    let language: FoodLanguage
+    let onOpen: () -> Void
+    let onLog: () -> Void
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// Bumped by Log: a success tap (the toast has the Undo).
+    @State private var logged = 0
+
+    private var isMeal: Bool { recipe.recipeKind == .meal }
+
+    var body: some View {
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: NinaSpace.m) {
+                    openButton
+                    if isMeal { logButton }
+                }
+            } else {
+                HStack(spacing: NinaSpace.m) {
+                    openButton
+                    if isMeal { logButton }
+                }
+            }
+        }
+        .ninaCard()
+    }
+
+    private var openButton: some View {
+        Button(action: onOpen) {
+            HStack(spacing: NinaSpace.m) {
+                badges
+                texts
+                Spacer(minLength: 0)
+                if !isMeal {
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
                 }
             }
             .contentShape(.rect)
@@ -114,48 +227,79 @@ struct RecipesView: View {
         #if os(macOS)
         .pointerStyle(.link)
         #endif
-        .swipeActions(edge: .leading) {
-            Button("Log", systemImage: "plus") { logNow(recipe) }
-                .tint(Brand.accent)
-            if recipe.recipeKind == .meal {
-                Button("Adjust", systemImage: "slider.horizontal.3") { app.adjustAndLog(recipe) }
-                    .tint(.indigo)
-            }
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(isMeal ? "Opens the meal" : "Opens the recipe")
+    }
+
+    private var logButton: some View {
+        Button {
+            onLog()
+            logged += 1
+        } label: {
+            Label("Log", systemImage: "plus")
         }
-        .swipeActions(edge: .trailing) {
-            Button("Delete", systemImage: "trash", role: .destructive) { app.trash(recipe) }
-        }
-        .contextMenu {
-            Menu("Log to", systemImage: "plus") {
-                ForEach(app.settings.meals) { slot in
-                    Button("\(slot.emoji) \(slot.name)") { app.logRecipe(recipe, day: app.selectedDay, meal: slot.id) }
+        .ninaCardAction()
+        .sensoryFeedback(NinaHaptic.success, trigger: logged)
+        .accessibilityLabel("Log \(recipe.displayName)")
+    }
+
+    /// Up to four of a saved meal's foods, overlapping; a recipe (or an empty meal) shows its symbol.
+    @ViewBuilder
+    private var badges: some View {
+        let items = Array(recipe.sortedItems.prefix(4))
+        if isMeal, !items.isEmpty {
+            HStack(spacing: -12) {
+                ForEach(items) { (item: RecipeItem) in
+                    // On an opaque card-coloured ring: the badges' tints don't show through each other.
+                    CategoryBadge(category: item.foodCategory, emoji: FoodEmoji.emoji(for: [item.name], category: item.foodCategory), size: 36)
+                        .padding(2)
+                        .background(NinaColor.card, in: .rect(cornerRadius: NinaRadius.badge(40), style: .continuous))
                 }
             }
-            if recipe.recipeKind == .meal {
-                Button("Adjust & Log…", systemImage: "slider.horizontal.3") { app.adjustAndLog(recipe) }
-            }
-            Button("Plan as Routine…", systemImage: "calendar.badge.clock") { app.sheet = .planRule(nil, recipe: recipe) }
-            Button(recipe.isFavorite ? "Remove from Favorites" : "Add to Favorites", systemImage: "star") {
-                app.store.setFavorite(recipe.record, !recipe.isFavorite)
-            }
-            Button("Duplicate", systemImage: "plus.square.on.square") {
-                app.store.saveRecipe(nil, name: recipe.displayName + " (copy)", kind: recipe.recipeKind, emoji: recipe.emoji,
-                                     servings: recipe.servings, totalWeight: recipe.totalWeight, notes: recipe.notes,
-                                     defaultMeal: recipe.defaultMeal, lines: recipe.sortedItems.map(RecipeLine.init(item:)))
-            }
-            Divider()
-            Button("Delete", systemImage: "trash", role: .destructive) { app.trash(recipe) }
+            .accessibilityHidden(true)
+        } else {
+            Text(recipe.symbol)
+                .font(.title3)
+                .frame(width: 44, height: 44)
+                .background(NinaColor.inner, in: .rect(cornerRadius: NinaRadius.badge(44), style: .continuous))
+                .accessibilityHidden(true)
         }
     }
 
-    /// "1 food", "3 foods"
-    private static func foodCount(_ count: Int) -> String {
-        count == 1 ? "1 food" : "\(count) foods"
+    private var texts: some View {
+        VStack(alignment: .leading, spacing: NinaSpace.xxs) {
+            HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs) {
+                Text(recipe.displayName)
+                    .font(NinaFont.cardTitle)
+                    .fixedSize(horizontal: false, vertical: true)
+                if recipe.isFavorite {
+                    Image(systemName: "star.fill")
+                        .font(.caption)
+                        .foregroundStyle(.yellow)
+                        .accessibilityLabel("Favorite")
+                }
+            }
+            if !recipe.sortedItems.isEmpty {
+                Text(recipe.sortedItems.map(\.name).joined(separator: ", "))
+                    .font(NinaFont.rowDetail)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(typeSize.isAccessibilitySize ? 6 : 2)
+            }
+            Text(energyLine)
+                .font(NinaFont.metricXS)
+                .foregroundStyle(.secondary)
+        }
     }
 
-    private func logNow(_ recipe: Recipe) {
-        let meal = recipe.defaultMeal.isEmpty ? app.suggestedMeal().id : recipe.defaultMeal
-        app.logRecipe(recipe, day: app.selectedDay, meal: meal)
+    /// "456 kcal · 3 foods"; a recipe: "315 kcal per serving".
+    private var energyLine: String {
+        if isMeal {
+            let count = recipe.sortedItems.count
+            return "\(Fmt.energy(recipe.totals.energy)) · \(count == 1 ? "1 food" : "\(count) foods")"
+        }
+        let record = recipe.record
+        let perServing = record.nutrients(forAmount: record.initialAmount(language: language).total).energy
+        return "\(Fmt.energy(perServing)) per serving"
     }
 }
 
@@ -252,7 +396,7 @@ struct RecipeEditor: View {
                                 CategoryBadge(category: line.category, emoji: FoodEmoji.emoji(for: [line.name], category: line.category), size: 30)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(line.name).foregroundStyle(.primary)
-                                    Text(Fmt.amount(line.amount)).font(.caption).foregroundStyle(.secondary)
+                                    Text(Fmt.amount(line.amount)).font(NinaFont.rowDetail).foregroundStyle(.secondary)
                                 }
                                 Spacer()
                                 Text(Fmt.energy(line.nutrients.energy))
@@ -302,7 +446,7 @@ struct RecipeEditor: View {
                     HStack {
                         ForEach(Nutrient.macros, id: \.self) { nutrient in
                             VStack(alignment: .leading) {
-                                Text(nutrient.shortTitle).font(.caption).foregroundStyle(.secondary)
+                                Text(nutrient.shortTitle).font(NinaFont.label).foregroundStyle(.secondary)
                                 Text(Fmt.nutrient(kind == .recipe ? totals.value(nutrient) / max(servings, 1) : totals.value(nutrient), nutrient))
                                     .font(.subheadline.monospacedDigit())
                             }
@@ -437,7 +581,8 @@ struct LineAmountEditor: View {
         NavigationStack {
             Form {
                 Section(line.name) {
-                    AmountPicker(record: record, language: app.language, amount: $amount)
+                    AmountEntry(record: record, language: app.language, amount: $amount)
+                        .padding(.vertical, NinaSpace.xs)
                 }
                 Section {
                     NutritionPreview(values: record.nutrients(forAmount: amount.total), targets: app.settings.targets)
