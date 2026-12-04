@@ -5,10 +5,12 @@ import SwiftUI
 import BinisoftKit
 import NinaCore
 
-// Nina in the Mac's menu bar: the icon with "1,234 left" next to it, and a menu with today's
-// calories, protein and water, a glass of water, Log Food…, Weigh In…, Open Nina and Settings… –
-// also while Nina is in the background. Settings → Menu Bar turns it off (this Mac only, on by
-// default); ⌘-dragging it out of the menu bar turns the switch off too.
+// Nina in the Mac's menu bar: a ring that fills as the day's calories are eaten (round 6; the
+// fork and knife without a calorie target) with "1,234 left" next to it, and a menu with today's
+// calories, protein and water, Today's Checks (a click ticks one off or opens it again, with Undo),
+// a glass of water, Log Food…, Weigh In…, Open Nina and Settings… – also while Nina is in the
+// background. Settings → Menu Bar turns it off (this Mac only, on by default); ⌘-dragging it out
+// of the menu bar turns the switch off too.
 //
 // An AppKit status item (`NinaMenuBarController`), not a SwiftUI `MenuBarExtra` scene: with that
 // scene in the app, macOS finished launching without the main window (and the reopen event of
@@ -40,6 +42,59 @@ enum NinaMenuBar {
         let bonus: Double = app.health.activeEnergyToday * settings.activityBonusShare
         let progress = DayProgress(totals: totals, targets: settings.targets(for: day), activityBonus: bonus)
         return NinaMenuBarSummary(progress: progress, emoji: settings.todayCoachEmoji(for: day))
+    }
+
+    /// Today's daily checks of the plan (NinaCore `NinaMenuBarChecks`): open, done and skipped.
+    @MainActor
+    static func checks(_ app: AppModel) -> [NinaMenuBarCheck] {
+        let day = app.today
+        let settings = app.settings
+        return NinaMenuBarChecks.items(plan: settings.plan, day: day, dayTypeMarks: settings.dayTypeMarks,
+                                       states: app.store.checkStates(on: day), mealSlots: settings.meals)
+    }
+}
+
+/// The menu bar's ring: a 16 pt template image – the track at 30 % alpha, the arc for the share of
+/// today's calories eaten at full alpha, so macOS tints it like any menu bar icon (light, dark,
+/// selected). Drawn once per step of `NinaMenuBarSummary.ringSteps`.
+@MainActor
+enum NinaMenuBarRing {
+    private static var images: [Int: NSImage] = [:]
+
+    static func image(step: Int) -> NSImage {
+        if let made = images[step] { return made }
+        let fraction = Double(min(max(step, 0), NinaMenuBarSummary.ringSteps)) / Double(NinaMenuBarSummary.ringSteps)
+        let image = NSImage(size: NSSize(width: 16, height: 16), flipped: false) { rect in
+            NinaMenuBarRing.draw(fraction: fraction, in: rect)
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = AppInfo.name
+        images[step] = image
+        return image
+    }
+
+    /// The track, then the arc clockwise from 12 o'clock with round ends (a full ring when done).
+    nonisolated static func draw(fraction: Double, in rect: NSRect) {
+        let lineWidth: CGFloat = 2.5
+        let ring = rect.insetBy(dx: lineWidth / 2 + 0.75, dy: lineWidth / 2 + 0.75)
+        let track = NSBezierPath(ovalIn: ring)
+        track.lineWidth = lineWidth
+        NSColor.black.withAlphaComponent(0.3).setStroke()
+        track.stroke()
+        guard fraction > 0 else { return }
+        let arc = NSBezierPath()
+        if fraction >= 1 {
+            arc.appendOval(in: ring)
+        } else {
+            let center = NSPoint(x: ring.midX, y: ring.midY)
+            arc.appendArc(withCenter: center, radius: ring.width / 2, startAngle: 90,
+                          endAngle: 90 - 360 * CGFloat(fraction), clockwise: true)
+        }
+        arc.lineWidth = lineWidth
+        arc.lineCapStyle = .round
+        NSColor.black.setStroke()
+        arc.stroke()
     }
 }
 
@@ -169,9 +224,12 @@ final class NinaMenuBarController: NSObject, NSMenuDelegate {
         showTitle(summary, on: item)
     }
 
-    /// The calories left next to the icon (unless that switch is off).
+    /// The ring (the fork and knife without a calorie target) and the calories left next to it
+    /// (unless that switch is off).
     private func showTitle(_ summary: NinaMenuBarSummary, on item: NSStatusItem) {
         guard let button = item.button else { return }
+        let image = summary.hasEnergyTarget ? NinaMenuBarRing.image(step: summary.ringStep) : Self.symbolImage
+        if button.image !== image { button.image = image }
         let title = switches.showsTitle ? summary.title : ""
         if button.title != title { button.title = title }
         button.imagePosition = title.isEmpty ? .imageOnly : .imageLeading
@@ -186,9 +244,7 @@ final class NinaMenuBarController: NSObject, NSMenuDelegate {
         // Switched on again after a ⌘-drag: macOS remembers the item as hidden under its name.
         if !item.isVisible { item.isVisible = true }
         if let button = item.button {
-            let image = NSImage(systemSymbolName: NinaMenuBar.symbol, accessibilityDescription: AppInfo.name)
-            image?.isTemplate = true
-            button.image = image
+            button.image = Self.symbolImage
             button.imagePosition = .imageLeading
         }
         let menu = NSMenu()
@@ -202,6 +258,13 @@ final class NinaMenuBarController: NSObject, NSMenuDelegate {
         self.item = item
         return item
     }
+
+    /// The fork and knife, without a calorie target to fill a ring with.
+    private static let symbolImage: NSImage? = {
+        let image = NSImage(systemSymbolName: NinaMenuBar.symbol, accessibilityDescription: AppInfo.name)
+        image?.isTemplate = true
+        return image
+    }()
 
     private func removeItem() {
         visibility?.invalidate()
@@ -234,7 +297,7 @@ final class NinaMenuBarController: NSObject, NSMenuDelegate {
         if let item { showTitle(summary, on: item) }
     }
 
-    /// Today's numbers (grey, not clickable), then the actions.
+    /// Today's numbers (grey, not clickable), Today's Checks, then the actions.
     private func fill(_ menu: NSMenu, summary: NinaMenuBarSummary, app: AppModel) {
         menu.removeAllItems()
         for line in [summary.energyLine, summary.proteinLine, summary.waterLine] {
@@ -243,6 +306,7 @@ final class NinaMenuBarController: NSObject, NSMenuDelegate {
             menu.addItem(row)
         }
         menu.addItem(NSMenuItem.separator())
+        addChecks(NinaMenuBar.checks(app), to: menu)
         menu.addItem(actionItem("Add a Glass of Water (\(Fmt.milliliters(app.settings.waterGlass)))", #selector(addGlassOfWater)))
         menu.addItem(actionItem("Log Food…", #selector(logFood)))
         menu.addItem(actionItem("Weigh In…", #selector(weighIn)))
@@ -256,6 +320,42 @@ final class NinaMenuBarController: NSObject, NSMenuDelegate {
         menuItem.target = self
         menuItem.isEnabled = true
         return menuItem
+    }
+
+    /// "Today's Checks": one item per daily check due today – ✓ when done, – when skipped – and
+    /// "All done today" once none is open. Nothing without a plan.
+    private func addChecks(_ checks: [NinaMenuBarCheck], to menu: NSMenu) {
+        guard !checks.isEmpty else { return }
+        let header = NSMenuItem(title: "Today's Checks", action: nil, keyEquivalent: "")
+        header.isEnabled = false
+        menu.addItem(header)
+        for check in checks {
+            let row = NSMenuItem(title: check.title, action: #selector(toggleCheck(_:)), keyEquivalent: "")
+            row.target = self
+            row.representedObject = check.id
+            row.isEnabled = true
+            row.indentationLevel = 1
+            switch check.state {
+            case .done: row.state = .on
+            case .skipped: row.state = .mixed
+            case .open: row.state = .off
+            }
+            menu.addItem(row)
+        }
+        if let done = NinaMenuBarChecks.allDoneText(checks) {
+            let row = NSMenuItem(title: done, action: nil, keyEquivalent: "")
+            row.isEnabled = false
+            row.indentationLevel = 1
+            menu.addItem(row)
+        }
+        menu.addItem(NSMenuItem.separator())
+    }
+
+    /// A check clicked: open or skipped → done, done → open again – the same as its pill on Today,
+    /// with the toast and its Undo in the main window. Nina stays in the background.
+    @objc private func toggleCheck(_ sender: NSMenuItem) {
+        guard let app, let id = sender.representedObject as? String else { return }
+        app.toggleCheck(id, on: app.today)
     }
 
     /// One glass on today, with the usual toast (and its Undo) in the main window.
@@ -337,7 +437,7 @@ struct NinaMenuBarSettingsSection: View {
     }
 
     private var footer: String {
-        "Calories, protein and water today, a glass of water, Log Food… and Weigh In… right from the menu bar – also while \(AppInfo.name) is in the background. This Mac only."
+        "A ring that fills as you eat, calories, protein and water today, Today's Checks, a glass of water, Log Food… and Weigh In… right from the menu bar – also while \(AppInfo.name) is in the background. This Mac only."
     }
 }
 #endif
