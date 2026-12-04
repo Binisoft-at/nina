@@ -92,8 +92,10 @@ public enum ImportBundle {
     }
 
     /// A line that is surely a header: `setting,value`, or a header line with at least four of its
-    /// format's columns. It starts a new part even without an empty line before it; a row that
-    /// only shares a word or two with a header ("Recipe" as a food's name) never does.
+    /// format's columns, most of its cells columns and no number in it. It starts a new part even
+    /// without an empty line before it; a row of data never does – not one that only shares a word
+    /// or two with a header ("Recipe" as a food's name), nor a meal's row whose words happen to be
+    /// column names ("Item,meal,,,Date,1,g,30" – food, meal, date, grams – has numbers).
     static func strongHeader(_ line: String) -> ImportKind? {
         // Cheap first: a header starts with one of these (a data row almost never does).
         let first = line.split(whereSeparator: { $0 == "," || $0 == ";" || $0 == "\t" }).first
@@ -102,6 +104,8 @@ public enum ImportBundle {
         let raw = CSV.parse(line).first ?? []
         let cells = raw.map(ImportColumns.canonical)
         if cells.count == 2, SettingsCSV.isHeader(raw), cells[1] == "value" { return .settings }
+        // Every row of data has a number (kcal, grams, an amount, a weight); a header has none.
+        guard !raw.contains(where: isNumber) else { return nil }
         guard let kind = ImportKind.detectHeader(line), kind != .settings else { return nil }
         let columns: [String]
         switch kind {
@@ -111,7 +115,15 @@ public enum ImportBundle {
         case .diary: columns = DiaryCSV.header
         case .measurements: columns = BodyHistoryCSV.header
         }
-        return Set(cells).intersection(columns.map(ImportColumns.canonical)).count >= 4 ? kind : nil
+        let named = Set(cells.filter { !$0.isEmpty })
+        let known = named.intersection(columns.map(ImportColumns.canonical))
+        return known.count >= 4 && known.count * 2 >= named.count ? kind : nil
+    }
+
+    /// "30", "4.5", "1,5", "-2": a cell with a number.
+    static func isNumber(_ cell: String) -> Bool {
+        let text = cell.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
+        return !text.isEmpty && Double(text) != nil
     }
 
     /// The first column of Nina's formats (and the names other files use for it).

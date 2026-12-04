@@ -8,6 +8,9 @@ import NinaCore
 // import matches), the built-in foods from the bundled catalog, then everything is streamed into
 // "Nina AI Package 2030-01-07.zip" in a new temporary folder, off the main thread. The share
 // sheet gets the zip only when the person picks where it goes; the Mac's save panel gets a copy.
+// The zips live in tmp/AI Package Zips: one is removed once it is ten minutes old (or right after
+// the Mac's save panel has its bytes); what an earlier launch left there goes when the screen
+// first opens.
 
 @MainActor
 enum AIPackageExport {
@@ -20,9 +23,16 @@ enum AIPackageExport {
     /// The folders of the zips made since launch, removed once they are ten minutes old (the share
     /// sheet may still be reading a newer one).
     private static var madeFolders: [(url: URL, made: Date)] = []
+    /// The zips of an earlier launch are gone (`clearEarlierZips`).
+    private static var clearedEarlier = false
 
-    /// Writes the zip and marks its items as sent; returns its URL.
-    static func write(app: AppModel, store: AIPackageStore) async throws -> URL {
+    /// Where the zips are made (each in a folder of its own, so it keeps its file name).
+    static var zipsFolder: URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("AI Package Zips", isDirectory: true)
+    }
+
+    /// Writes the zip and, with `marksSent`, marks its items as sent; returns its URL.
+    static func write(app: AppModel, store: AIPackageStore, marksSent: Bool = true) async throws -> URL {
         store.flush()
         let items = store.items
         guard !items.isEmpty else { throw Failure.empty }
@@ -38,12 +48,13 @@ enum AIPackageExport {
         let name = AIPackage.fileName(appName: AppInfo.name, day: app.today)
         let appName = AppInfo.name
         let created = Date()
+        clearEarlierZips()
         for old in madeFolders where created.timeIntervalSince(old.made) > 600 {
             try? FileManager.default.removeItem(at: old.url)
         }
         madeFolders.removeAll { created.timeIntervalSince($0.made) > 600 }
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        madeFolders.append((folder, created))
+        let folder = zipsFolder.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        madeFolders.append((url: folder, made: created))
         let url = try await Task.detached(priority: .userInitiated) { () throws -> URL in
             let inventory = AIPackage.Inventory(myFoods: myFoods, mealsAndRecipes: meals,
                                                 builtInFoods: AIPackage.catalogCSV(FoodCatalog.bundled.foods, hidden: hidden),
@@ -51,9 +62,24 @@ enum AIPackageExport {
             let entries = AIPackage.entries(items: items, inventory: inventory, appName: appName, created: created)
             return try AIPackageZipFile.write(entries, photos: photos, to: folder.appendingPathComponent(name), created: created)
         }.value
-        store.markSent(items.map(\.id), at: created)
+        if marksSent { store.markSent(items.map(\.id), at: created) }
         AppLog.info("AI package made: \(items.count) items", category: "import")
         return url
+    }
+
+    /// Removes what an earlier launch left in tmp/AI Package Zips (once a launch, before its first zip).
+    static func clearEarlierZips() {
+        guard !clearedEarlier else { return }
+        clearedEarlier = true
+        try? FileManager.default.removeItem(at: zipsFolder)
+    }
+
+    /// Removes a zip made by `write` (and its folder) once nothing reads it any more.
+    static func discard(_ url: URL) {
+        let folder = url.deletingLastPathComponent()
+        guard madeFolders.contains(where: { $0.url.standardizedFileURL == folder.standardizedFileURL }) else { return }
+        try? FileManager.default.removeItem(at: folder)
+        madeFolders.removeAll { $0.url.standardizedFileURL == folder.standardizedFileURL }
     }
 }
 
@@ -115,10 +141,27 @@ struct AIPackageZipDocument: FileDocument {
     }
 }
 
-/// What can be dropped on the AI package: images (a new photo each) or the AI's answer.
+/// What can be dropped on the AI package: images (a new photo each) or the AI's answer. An image
+/// file is copied to tmp/AI Package Drops while the system still holds it, so a big drop is read
+/// and downscaled one photo at a time (`AIPackageView` removes each copy once it is added).
 enum AIPackageDropped: Transferable {
     case image(Data)
+    case imageFile(URL)
     case answer(ImportDroppedText)
+
+    static var dropsFolder: URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("AI Package Drops", isDirectory: true)
+    }
+
+    /// A copy of a dropped file that outlives the drop.
+    static func copy(_ file: URL) throws -> URL {
+        let folder = dropsFolder
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = file.pathExtension.isEmpty ? UUID().uuidString : UUID().uuidString + "." + file.pathExtension
+        let copy = folder.appendingPathComponent(name)
+        try FileManager.default.copyItem(at: file, to: copy)
+        return copy
+    }
 
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(importedContentType: .commaSeparatedText) { (received: ReceivedTransferredFile) in
@@ -129,7 +172,7 @@ enum AIPackageDropped: Transferable {
         }
         // Files (Finder, Files, Photos on the Mac) – read while the system still holds the file.
         FileRepresentation(importedContentType: .image) { (received: ReceivedTransferredFile) in
-            AIPackageDropped.image(try Data(contentsOf: received.file))
+            AIPackageDropped.imageFile(try AIPackageDropped.copy(received.file))
         }
         // Image data without a file (an image dragged out of another app).
         DataRepresentation(importedContentType: .image) { (data: Data) in

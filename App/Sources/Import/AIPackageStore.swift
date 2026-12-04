@@ -74,11 +74,15 @@ final class AIPackageStore {
 
     // MARK: Loading and saving
 
-    /// Reads the list once per launch and removes the files of items removed last time. The demo
-    /// starts again with its made-up items on every launch.
+    /// Reads the list once per launch and removes the files of items removed last time (and what
+    /// an earlier launch's zips and drops left in tmp). The demo starts again with its made-up
+    /// items on every launch.
     func prepare() {
         guard !isLoaded else { return }
         isLoaded = true
+        // Zips and copies of dropped images an earlier launch left in tmp.
+        AIPackageExport.clearEarlierZips()
+        try? FileManager.default.removeItem(at: AIPackageDropped.dropsFolder)
         if isDemo {
             if let folder { try? FileManager.default.removeItem(at: folder) }
             guard let folder = madeFolder() else { return }

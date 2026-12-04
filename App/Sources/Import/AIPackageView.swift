@@ -23,6 +23,8 @@ struct AIPackageView: View {
     @State private var isBuilding = false
     @State private var zipDocument: AIPackageZipDocument?
     @State private var zipName = ""
+    /// The items in the zip the Mac's save panel has: sent once it is saved.
+    @State private var savingIDs: [UUID] = []
     /// The AI's answer, open in the import preview.
     @State private var answer: AIPackageAnswer?
     /// The answer was imported (set by the preview), so closing it offers to remove what was sent.
@@ -264,12 +266,24 @@ struct AIPackageView: View {
         }
     }
 
-    /// Downscales and adds photos one after the other.
-    private func add(_ photos: [Data]) {
+    /// Downscales and adds photos one after the other: images in hand, then files, each read only
+    /// when its turn comes (so a big pick never sits in memory at once). `removingFiles`: the files
+    /// are Nina's own copies of a drop, removed once read.
+    private func add(_ photos: [Data], files: [URL] = [], removingFiles: Bool = false) {
         let store = self.store
         Task {
             var unread = 0
             for data in photos {
+                let added = await store.addPhoto(data)
+                if !added { unread += 1 }
+            }
+            for url in files {
+                let data = await BodyPhotoImages.read(url)
+                if removingFiles { try? FileManager.default.removeItem(at: url) }
+                guard let data else {
+                    unread += 1
+                    continue
+                }
                 let added = await store.addPhoto(data)
                 if !added { unread += 1 }
             }
@@ -294,13 +308,7 @@ struct AIPackageView: View {
         case .success(let urls):
             switch filePick {
             case .images:
-                Task {
-                    var photos: [Data] = []
-                    for url in urls {
-                        if let data = await BodyPhotoImages.read(url) { photos.append(data) }
-                    }
-                    add(photos)
-                }
+                add([], files: urls)
             case .answer:
                 if let url = urls.first { loadAnswer(url, received: false) }
             }
@@ -310,20 +318,23 @@ struct AIPackageView: View {
     /// Images dropped: each one a photo. The AI's answer dropped: the import preview.
     private func dropped(_ items: [AIPackageDropped]) -> Bool {
         var photos: [Data] = []
+        var files: [URL] = []
         var answers: [ImportDroppedText] = []
         for item in items {
             switch item {
             case .image(let data): photos.append(data)
+            case .imageFile(let url): files.append(url)
             case .answer(let text): answers.append(text)
             }
         }
         if let first = answers.first(where: { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) {
+            for url in files { try? FileManager.default.removeItem(at: url) }
             showAnswer(ImportLoadedFile(name: first.name, text: first.text))
             return true
         }
-        guard !photos.isEmpty else { return false }
+        guard !photos.isEmpty || !files.isEmpty else { return false }
         problem = nil
-        add(photos)
+        add(photos, files: files, removingFiles: true)
         return true
     }
 
@@ -357,16 +368,21 @@ struct AIPackageView: View {
 
     // MARK: Download
 
-    /// The Mac: the zip is made, then the save panel opens.
+    /// The Mac: the zip is made, then the save panel opens; its items count as sent once it is saved.
     private func saveZip() {
         problem = nil
         isBuilding = true
         let store = self.store
         Task {
             do {
-                let url = try await AIPackageExport.write(app: app, store: store)
-                let data = try await Task.detached(priority: .userInitiated) { try Data(contentsOf: url) }.value
+                // The items `write` takes (nothing runs in between on the main actor).
+                let ids = store.items.map(\.id)
+                let url = try await AIPackageExport.write(app: app, store: store, marksSent: false)
+                // Mapped, not read into memory: the temporary file can go right away.
+                let data = try await Task.detached(priority: .userInitiated) { try Data(contentsOf: url, options: .alwaysMapped) }.value
+                AIPackageExport.discard(url)
                 zipName = url.deletingPathExtension().lastPathComponent
+                savingIDs = ids
                 zipDocument = AIPackageZipDocument(data: data)
             } catch {
                 problem = "The AI package couldn't be made: \(error.localizedDescription)"
@@ -378,6 +394,8 @@ struct AIPackageView: View {
     private func zipSaved(_ result: Result<URL, Error>) {
         switch result {
         case .success(let url):
+            store.markSent(savingIDs, at: Date())
+            savingIDs = []
             app.toasts.show("Saved: \(url.lastPathComponent)", symbol: "arrow.down.circle.fill")
         case .failure(let error):
             if (error as? CocoaError)?.code != .userCancelled { problem = "The AI package wasn't saved: \(error.localizedDescription)" }

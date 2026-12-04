@@ -306,5 +306,52 @@ import BinisoftKitCore
         #expect(ImportBundle.parts(twice).map(\.kind) == [.foods])
         #expect(ImportBundle.strongHeader("setting,value") == .settings)
         #expect(ImportBundle.strongHeader("goal,lose") == nil)
+        #expect(ImportBundle.strongHeader(RecipeCSV.header.joined(separator: ",")) == .recipes)
+        #expect(ImportBundle.strongHeader(FoodCSV.header.joined(separator: ";")) == .foods)
+        // A meal's row whose words are column names (food, meal, date, grams) has numbers.
+        #expect(ImportBundle.strongHeader("Item,meal,,,Date,1,g,30,,,,,,,,,") == nil)
+    }
+
+    /// The splitter's new rules (CR LF, a header without an empty line) never cut an export of
+    /// one format in two – also with names that read like a column ("Date", "Recipe", "Item",
+    /// "Day"), with Windows line ends, a byte order mark or in a code block.
+    @Test func singleFormatFilesStayOnePart() throws {
+        let day = try #require(DayKey("2030-01-07"))
+        let names = ["Date", "Recipe", "Item", "Name", "Food", "Day", "Product", "Title", "Key", "Ingredient"]
+        let values = NutrientValues([.energy: 100, .protein: 5, .carbs: 10, .fat: 2])
+        let foods = FoodCSV.export(names.map { name in
+            (ImportColumns.idKey(UUID()), FoodDraft(name: name, nameDE: "Meal", brand: "Food", category: .other, nutrients: values,
+                                                    servings: [Serving(en: "slice", amount: 30)]))
+        })
+        let recipes = RecipeCSV.exportWithAllNutrients(names.map { name in
+            RecipeDraft(name: name, kind: name.count % 2 == 0 ? .meal : .recipe, items: [
+                RecipeItemDraft(name: "Date", quantity: 1, unitLabel: "g", amount: 30, nutrients: values),
+                RecipeItemDraft(name: "Name", quantity: 2, unitLabel: "ml", amount: 200, unit: .milliliter, nutrients: values),
+            ])
+        })
+        let diary = DiaryCSV.export(names.map { name in
+            (ImportColumns.idKey(UUID()), DiaryDraft(day: day, minutes: 480, meal: "Recipe", name: name, quantity: 1, unitLabel: "g",
+                                                     amount: 100, unit: .gram, nutrients: values))
+        })
+        let body = BodyHistoryCSV.export((0..<10).map { BodyHistoryRecord.weight(day: day.adding(days: -$0), minutes: 420, kilograms: 80, note: "Date") })
+        let settings = SettingsCSV.export(SettingsState(), today: day)
+        let files: [(kind: ImportKind, text: String, rows: (String) -> Int)] = [
+            (.foods, foods, { FoodCSV.parse($0).rows.count }),
+            (.recipes, recipes, { RecipeCSV.parse($0).rows.count }),
+            (.diary, diary, { DiaryCSV.parse($0).rows.count }),
+            (.measurements, body, { BodyHistoryCSV.parse($0, today: day).records.count }),
+            (.settings, settings, { SettingsCSV.parse($0).skipped.isEmpty ? 1 : 0 }),
+        ]
+        for file in files {
+            let expected = file.rows(file.text)
+            #expect(expected > 0, "\(file.kind)")
+            for (variant, text) in [("plain", file.text), ("CR LF", file.text.replacingOccurrences(of: "\n", with: "\r\n")),
+                                    ("byte order mark", "\u{FEFF}" + file.text), ("in a code block", "```csv\n" + file.text + "```\n")] {
+                let split = ImportBundle.split(text)
+                #expect(split.parts.map(\.kind) == [file.kind], "\(file.kind), \(variant)")
+                #expect(split.unrecognised.isEmpty, "\(file.kind), \(variant)")
+                #expect(split.parts.first.map { file.rows($0.text) } == expected, "\(file.kind), \(variant)")
+            }
+        }
     }
 }
