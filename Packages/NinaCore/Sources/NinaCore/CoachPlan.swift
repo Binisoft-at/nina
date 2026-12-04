@@ -794,6 +794,22 @@ extension CoachPlan {
             self.checkInWeekday = checkInWeekday
         }
 
+        /// The weigh-in reminder comes at or after the morning cutoff, so the weigh-ins it asks for
+        /// never count as morning weights: "Weigh-ins at 11:30 come after your morning cutoff
+        /// (11:00) and don't count as morning weights." nil when it comes before.
+        public var weighInWarning: String? {
+            guard weighInMinutes >= morningCutoffMinutes else { return nil }
+            return "Weigh-ins at \(ClockTime.text(weighInMinutes)) come after your morning cutoff "
+                + "(\(ClockTime.text(morningCutoffMinutes))) and don't count as morning weights."
+        }
+
+        /// A cutoff that lets the reminded weigh-ins count: an hour after the reminder, on the half
+        /// hour, at most 23:30 (11:30 → 12:30); nil when the reminder already comes before the cutoff.
+        public var suggestedCutoff: Int? {
+            guard weighInMinutes >= morningCutoffMinutes else { return nil }
+            return min(23 * 60 + 30, (weighInMinutes + 60 + 29) / 30 * 30)
+        }
+
         /// The defaults, with the narrow waist instead of the navel waist for women (US Navy sites).
         public static func defaults(for sex: Sex) -> Routine {
             guard sex == .female else { return Routine() }
@@ -870,6 +886,22 @@ extension CoachPlan {
             self.confirmChecks = confirmChecks
             self.tolerance = tolerance
             self.gainCapOverMaintenance = gainCapOverMaintenance
+        }
+
+        /// The days the pace's weigh-ins must span, as the pace uses it: 7–35.
+        public var effectiveMinDays: Int { min(max(windowMinDays, 7), 35) }
+        /// How far the pace looks back, as it uses it: at least a week more than the span it needs
+        /// (else it only counts when the first and the last day were both weighed, and flickers),
+        /// and at least 14 days, so 10 morning weigh-ins fit. A plan saved as "7 to 7 days" or
+        /// "28 to 21" never gets a pace otherwise.
+        public var effectiveMaxDays: Int { max(windowMaxDays, effectiveMinDays + 7, 14) }
+
+        /// The rules with the window as the pace uses it (`effectiveMinDays`, `effectiveMaxDays`).
+        public var normalizingWindow: Adjust {
+            var copy = self
+            copy.windowMinDays = effectiveMinDays
+            copy.windowMaxDays = effectiveMaxDays
+            return copy
         }
 
         enum CodingKeys: String, CodingKey, CaseIterable {

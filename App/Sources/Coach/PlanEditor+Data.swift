@@ -137,9 +137,8 @@ enum PlanEditorData {
 
     static func saveAdjust(_ adjust: CoachPlan.Adjust, app: AppModel) {
         var plan = storedPlan(app)
-        var cleaned = adjust
+        var cleaned = adjust.normalizingWindow
         cleaned.stepMax = max(adjust.stepMin, adjust.stepMax)
-        cleaned.windowMaxDays = max(adjust.windowMinDays, adjust.windowMaxDays)
         plan.adjust = cleaned
         save(plan, app: app, message: "Adjustments saved")
     }

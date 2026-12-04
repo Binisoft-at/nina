@@ -206,7 +206,8 @@ public struct CheckInResult: Equatable, Sendable {
 
 /// The weekly adjustment rules (F11), as pure functions.
 ///
-/// 1. Window: at least `windowMinDays` days and 10 morning weigh-ins, else "gathering".
+/// 1. Window: at least `windowMinDays` days and 10 morning weigh-ins, else "gathering"
+///    (`Adjust.effectiveMinDays`/`effectiveMaxDays`: a window too short for 10 weigh-ins is widened).
 /// 2. Adherence gate: logged on at least 80 % of the window's days and the average intake
 ///    within ±`intakeTolerance` of the average resolved target, else no change.
 /// 3. Inside the range (± `tolerance`): keep.
@@ -291,7 +292,7 @@ public enum CheckInEngine {
         // Rule 1: a rate from a window that is too short (or has too few weigh-ins) is noise. It
         // never gives a side, so a check-in saved while gathering (or at the checkpoint) doesn't
         // count as "outside" at the next one.
-        let windowValid = input.rate != nil && input.windowDays >= adjust.windowMinDays && input.weighIns >= minimumWeighIns
+        let windowValid = input.rate != nil && input.windowDays >= adjust.effectiveMinDays && input.weighIns >= minimumWeighIns
         let deviation = windowValid ? input.rate.flatMap { CheckInEngine.deviation(rate: $0, phase: phase, tolerance: adjust.tolerance) } : nil
 
         if input.checkpointReached {
@@ -329,6 +330,11 @@ public enum CheckInEngine {
             }
             if let phaseChangeReason {
                 return CheckInResult(verdict: .gathering, status: weekStatus, rule: .phaseChange, reason: phaseChangeReason)
+            }
+            // The weigh-ins span the days, but even the full window won't hold 10 at this rhythm
+            // (Mon/Wed/Fri): no date that would only move on every week – say how often instead.
+            if let advice = weighInAdvice(input, calendar: calendar) {
+                return CheckInResult(verdict: .gathering, status: weekStatus, rule: .gathering, reason: "Gathering data – " + advice)
             }
             let first = firstAdjustmentCheck(plan: plan, on: day, windowStart: input.windowStart, lastApplied: lastApplied, calendar: calendar)
             return CheckInResult(verdict: .gathering, status: weekStatus, rule: .gathering,
@@ -458,6 +464,27 @@ public enum CheckInEngine {
 
     // MARK: Pieces
 
+    /// Morning weigh-ins a week the pace needs at least: 10 in a look-back of `windowDays`
+    /// (4 a week in 21 days, 3 in 28).
+    public static func weighInsPerWeek(windowDays: Int) -> Int {
+        let weeks = Double(max(7, windowDays)) / 7
+        return max(1, Int((Double(minimumWeighIns) / weeks - 1e-9).rounded(.up)))
+    }
+
+    /// "the pace needs 10 morning weigh-ins in the last 3 weeks (9 so far) – weigh in on at least 4
+    /// mornings a week." when the weigh-ins already span the days the pace needs but too few of
+    /// them, and even the full look-back won't hold 10 at this rhythm. nil otherwise (a short
+    /// window since a phase start or a calorie change still grows).
+    static func weighInAdvice(_ input: CheckInInput, calendar: Calendar) -> String? {
+        let adjust = input.plan.adjust
+        guard input.windowDays >= adjust.effectiveMinDays, input.weighIns < minimumWeighIns else { return nil }
+        let start = input.windowStart ?? windowStart(plan: input.plan, on: input.day, lastApplied: input.lastApplied, calendar: calendar)
+        let length = max(1, start.days(to: input.day, calendar: calendar) + 1)
+        let projected = Double(input.weighIns) * Double(adjust.effectiveMaxDays) / Double(length)
+        guard projected < Double(minimumWeighIns) - 1e-9 else { return nil }
+        return WeightSignal.Rate.weighInAdvice(weighIns: input.weighIns, windowDays: adjust.effectiveMaxDays)
+    }
+
     /// "Fat loss starts Tue 3 Dec with its own targets – nothing to change here." when another
     /// phase runs on `applyDay` than the one the check-in judges, "… has ended …" when none does;
     /// nil when the same phase goes on.
@@ -503,7 +530,7 @@ public enum CheckInEngine {
     /// The first day of the decision window ending on `day`: the last `windowMaxDays` days, never
     /// before the active phase's start, the last calorie change or the day after a pause.
     public static func windowStart(plan: CoachPlan, on day: DayKey, lastApplied: DayKey? = nil, calendar: Calendar = .current) -> DayKey {
-        var start = day.adding(days: -(max(1, plan.adjust.windowMaxDays) - 1), calendar: calendar)
+        var start = day.adding(days: -(plan.adjust.effectiveMaxDays - 1), calendar: calendar)
         if let phaseStart = plan.activePhase(on: day)?.start { start = max(start, phaseStart) }
         if let applied = lastApplied ?? lastAdjustment(in: plan, on: day) { start = max(start, min(applied, day)) }
         for pause in plan.pauses where pause.start <= day {
@@ -547,7 +574,7 @@ public enum CheckInEngine {
     public static func firstAdjustmentCheck(plan: CoachPlan, on day: DayKey, windowStart start: DayKey? = nil, lastApplied: DayKey? = nil,
                                             calendar: Calendar = .current) -> DayKey {
         let start = start ?? windowStart(plan: plan, on: day, lastApplied: lastApplied, calendar: calendar)
-        let valid = WeightSignal.firstRateDay(from: start, minimumDays: plan.adjust.windowMinDays, calendar: calendar)
+        let valid = WeightSignal.firstRateDay(from: start, minimumDays: plan.adjust.effectiveMinDays, calendar: calendar)
         let earliest = max(valid, day.adding(days: 1, calendar: calendar))
         return nextCheckIn(onOrAfter: earliest, weekday: plan.routine.checkInWeekday, calendar: calendar)
     }

@@ -725,13 +725,15 @@ struct CheckInEngineTests {
         #expect(result.delta == 0)
         #expect(result.firstAdjustmentCheck == checkInDay("2030-01-28"))
         #expect(result.reason == "Gathering data – first adjustment check on Mon 28 Jan.")
-        // Long enough but too few weigh-ins: the next check-in after the window.
+        // Long enough but too few weigh-ins for the whole look-back: how often to weigh in, and no
+        // date (round 5: the date moved on every week for someone weighing in three times a week).
         var sparse = f.input(rate: 0.3)
         sparse.weighIns = 9
         sparse.windowStart = checkInDay("2030-01-15")
         let next = CheckInEngine.evaluate(sparse, calendar: checkInUTC)
         #expect(next.rule == .gathering)
-        #expect(next.firstAdjustmentCheck == checkInDay("2030-02-11"))
+        #expect(next.firstAdjustmentCheck == nil)
+        #expect(next.reason.hasPrefix("Gathering data – the pace needs 10 morning weigh-ins in the last 3 weeks (9 so far)"))
         // No rate at all.
         #expect(CheckInEngine.evaluate(f.input(rate: nil), calendar: checkInUTC).verdict == .gathering)
         // A check-in weekday other than Monday.

@@ -585,7 +585,8 @@ extension BodyPageData {
                 rateNote = line.text(date: { Fmt.shortDay($0, calendar: calendar) }, calendar: calendar)
                     + ". The pace starts again after every calorie change (\(summary.rate.weighIns) morning weigh-ins so far)."
             } else {
-                rateNote = "The rate needs \(summary.rate.minimumWeighIns) morning weigh-ins over \(summary.rate.minimumDays / 7) weeks (\(summary.rate.weighIns) so far)."
+                // Too few weigh-ins for the look-back: how often to weigh in, not "N more".
+                rateNote = summary.rate.missingText(windowDays: context.plan.adjust.effectiveMaxDays)
             }
         }
         let goalText = phase.flatMap { rateText($0) }
@@ -606,7 +607,7 @@ extension BodyPageData {
             charts: charts,
             summaryText: weightSummary(context, events: events),
             hasWeighIns: hasWeighIns,
-            rateInfo: BodyPageInfo.rate(summary.rate, maxDays: context.plan.adjust.windowMaxDays, inPhase: phase != nil))
+            rateInfo: BodyPageInfo.rate(summary.rate, maxDays: context.plan.adjust.effectiveMaxDays, inPhase: phase != nil))
     }
 
     /// "This week +0.20 kg, inside your goal of +0.15 to +0.25 kg a week. 7-day average 76.4 kg.

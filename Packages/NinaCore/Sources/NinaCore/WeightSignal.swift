@@ -540,7 +540,7 @@ public struct WeightSignal: Equatable, Sendable {
         limits.append(plan.pauses.compactMap { pause in
             pause.end.flatMap { $0 < day ? $0.adding(days: 1, calendar: calendar) : nil }
         }.max())
-        return rateWindow(on: day, maxDays: plan.adjust.windowMaxDays, notBefore: limits, calendar: calendar)
+        return rateWindow(on: day, maxDays: plan.adjust.effectiveMaxDays, notBefore: limits, calendar: calendar)
     }
 
     /// The first day a rate from a window starting on `start` can be valid (two weeks of daily
@@ -591,6 +591,33 @@ public struct WeightSignal: Equatable, Sendable {
 
         /// Spans at least 14 days with at least 10 untagged morning weigh-ins.
         public var isValid: Bool { kilogramsPerWeek != nil && spanDays >= minimumDays && weighIns >= minimumWeighIns }
+
+        /// Why there is no rate yet (nil when valid). The weigh-ins span the days but are too few:
+        /// "The pace needs 10 morning weigh-ins in the last 3 weeks (9 so far) – weigh in on at least
+        /// 4 mornings a week." (`windowDays`: how far the pace looks back, `Adjust.effectiveMaxDays`).
+        /// Else "The rate needs 10 morning weigh-ins over 2 weeks (6 so far)."
+        public func missingText(windowDays: Int) -> String? {
+            guard !isValid else { return nil }
+            if spanDays >= minimumDays, weighIns < minimumWeighIns {
+                let advice = Rate.weighInAdvice(weighIns: weighIns, windowDays: windowDays, minimum: minimumWeighIns)
+                return advice.prefix(1).uppercased() + advice.dropFirst()
+            }
+            return "The rate needs \(minimumWeighIns) morning weigh-ins over \(Rate.span(days: minimumDays)) (\(weighIns) so far)."
+        }
+
+        /// "the pace needs 10 morning weigh-ins in the last 3 weeks (9 so far) – weigh in on at least 4 mornings a week."
+        static func weighInAdvice(weighIns: Int, windowDays: Int, minimum: Int = WeightSignal.rateMinimumWeighIns) -> String {
+            let perWeek = CheckInEngine.weighInsPerWeek(windowDays: windowDays)
+            return "the pace needs \(minimum) morning weigh-ins in the last \(span(days: windowDays)) (\(weighIns) so far) – "
+                + "weigh in on at least \(perWeek) mornings a week."
+        }
+
+        /// "3 weeks", "20 days".
+        static func span(days: Int) -> String {
+            if days % 7 == 0, days >= 14 { return "\(days / 7) weeks" }
+            if days == 7 { return "1 week" }
+            return "\(days) days"
+        }
         /// The rate when valid.
         public var value: Double? { isValid ? kilogramsPerWeek : nil }
     }
@@ -610,7 +637,7 @@ public struct WeightSignal: Equatable, Sendable {
     /// The decision rate on a day with the plan's window rules; paused days are left out.
     public func rate(on day: DayKey, plan: CoachPlan) -> Rate {
         let window = WeightSignal.rateWindow(on: day, plan: plan, calendar: calendar)
-        return rate(in: window, minimumDays: plan.adjust.windowMinDays, excluding: { plan.isPaused(on: $0) })
+        return rate(in: window, minimumDays: plan.adjust.effectiveMinDays, excluding: { plan.isPaused(on: $0) })
     }
 
     /// Least-squares slope (y per x); nil with fewer than two different x.

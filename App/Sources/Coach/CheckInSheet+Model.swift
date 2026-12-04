@@ -98,7 +98,7 @@ struct CheckInSheetFacts {
     /// and iPad read – the check-in belongs there.
     var missesWeighIns: Bool {
         let rate = summary.rate
-        return result.rule == .gathering && rate.window.days() >= plan.adjust.windowMinDays && rate.weighIns < rate.minimumWeighIns
+        return result.rule == .gathering && rate.window.days() >= plan.adjust.effectiveMinDays && rate.weighIns < rate.minimumWeighIns
     }
 
     /// The Mac can't see the Apple Health weigh-ins this check-in is missing: it asks for the
@@ -111,9 +111,12 @@ struct CheckInSheetFacts {
         #endif
     }
 
-    /// "Gathering data – first adjustment check on Mon 21 Jan" while the rate window is too short.
+    /// "Gathering data – first adjustment check on Mon 21 Jan" while the rate window is too short;
+    /// "Gathering data – the pace needs 10 morning weigh-ins in the last 3 weeks (9 so far) – weigh
+    /// in on at least 4 mornings a week." when the weigh-ins are too few for any date.
     var gatheringLine: String? {
-        guard result.rule == .gathering, let first = result.firstAdjustmentCheck else { return nil }
+        guard result.rule == .gathering else { return nil }
+        guard let first = result.firstAdjustmentCheck else { return result.reason }
         return "Gathering data – first adjustment check on \(CheckInSheetText.day(first))"
     }
 

@@ -242,7 +242,7 @@ public enum CoachCopy {
         lines.append("- Measuring: \(routineText(plan.routine))")
         let adjust = plan.adjust
         lines.append("- Weekly check-in on \(weekdayName(plan.routine.checkInWeekday)); calories are adjusted after "
-                     + "\(adjust.windowMinDays)–\(adjust.windowMaxDays) days of weigh-ins, by \(fixed(adjust.stepMin, 0))–"
+                     + "\(adjust.effectiveMinDays)–\(adjust.effectiveMaxDays) days of weigh-ins, by \(fixed(adjust.stepMin, 0))–"
                      + "\(fixed(adjust.stepMax, 0)) kcal a day, at most once in \(adjust.lockDays) days")
         let goal = plan.longTerm
         if goal.isSet || !goal.note.isEmpty {
@@ -331,7 +331,7 @@ public enum CoachCopy {
         if let value = rate.value {
             lines.append("- Rate: \(signed(value, 2)) kg/week (\(rate.weighIns) weigh-ins over \(rate.spanDays) days)")
         } else if average.mean != nil {
-            lines.append("- Rate: not enough weigh-ins yet (it needs \(plan.adjust.windowMinDays) days and "
+            lines.append("- Rate: not enough weigh-ins yet (it needs \(plan.adjust.effectiveMinDays) days and "
                          + "\(WeightSignal.rateMinimumWeighIns) morning weigh-ins)")
         }
 

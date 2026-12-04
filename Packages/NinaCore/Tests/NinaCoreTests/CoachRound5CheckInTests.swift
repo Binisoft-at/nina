@@ -37,6 +37,128 @@ private func r5cInput(day: DayKey, plan: CoachPlan) -> CheckInInput {
                         countedDays: 21, loggedDays: 21, averageIntake: 2600, averageTarget: 2600, history: [earlier])
 }
 
+/// Morning weigh-ins at 07:00 on the given ISO weekdays from `start` through `end`, slowly going down.
+private func r5cWeighIns(from start: String, through end: String, weekdays: Set<Int>) -> [WeightSignal.Reading] {
+    DayKey.range(r5cDay(start), through: r5cDay(end), calendar: r5cUTC).enumerated().compactMap { offset, day in
+        guard weekdays.contains(day.weekday(calendar: r5cUTC)) else { return nil }
+        return WeightSignal.Reading(day: day, time: day.date(minutes: 7 * 60, calendar: r5cUTC), kilograms: 80 - Double(offset) * 0.06)
+    }
+}
+
+private func r5cCut(start: String) -> CoachPlan {
+    CoachPlan(phases: [CoachPlan.Phase(id: "1", name: "Fat loss", goal: .lose, start: r5cDay(start), rateMin: 0.3, rateMax: 0.5,
+                                       startedAt: Date(timeIntervalSince1970: 1_900_000_000), status: .active)])
+}
+
+@Suite("Round 5: weighing in three times a week")
+struct CoachRound5WeighInRhythmTests {
+    @Test("Mon/Wed/Fri never gives a pace: the check-in says how often to weigh in, not a date")
+    func threeTimesAWeek() {
+        let plan = r5cCut(start: "2030-09-02")
+        let readings = r5cWeighIns(from: "2030-09-02", through: "2030-11-30", weekdays: [1, 3, 5])
+        let signal = WeightSignal(readings, calendar: r5cUTC)
+        for monday in ["2030-09-23", "2030-09-30", "2030-10-14", "2030-11-11"] {
+            var input = CheckInInput(day: r5cDay(monday), plan: plan)
+            input.use(signal: signal)
+            #expect(input.weighIns == 9)
+            let result = CheckInEngine.evaluate(input, calendar: r5cUTC)
+            #expect(result.rule == .gathering)
+            #expect(result.firstAdjustmentCheck == nil)
+            #expect(result.reason == "Gathering data – the pace needs 10 morning weigh-ins in the last 3 weeks (9 so far) – "
+                    + "weigh in on at least 4 mornings a week.")
+            #expect(signal.rate(on: r5cDay(monday), plan: plan).missingText(windowDays: 21)
+                == "The pace needs 10 morning weigh-ins in the last 3 weeks (9 so far) – weigh in on at least 4 mornings a week.")
+        }
+        #expect(CheckInEngine.weighInsPerWeek(windowDays: 21) == 4)
+        #expect(CheckInEngine.weighInsPerWeek(windowDays: 28) == 3)
+        #expect(CheckInEngine.weighInsPerWeek(windowDays: 14) == 5)
+    }
+
+    @Test("A window that still grows keeps its date; too few days says how many weeks")
+    func growingWindowKeepsTheDate() {
+        // Two weeks into the phase, 8 of 14 mornings: next week's window holds more.
+        let plan = r5cCut(start: "2030-09-02")
+        let readings = r5cWeighIns(from: "2030-09-02", through: "2030-09-15", weekdays: [1, 3, 5, 7])
+        var input = CheckInInput(day: r5cDay("2030-09-16"), plan: plan)
+        input.use(signal: WeightSignal(readings, calendar: r5cUTC))
+        #expect(input.weighIns < 10)
+        let result = CheckInEngine.evaluate(input, calendar: r5cUTC)
+        #expect(result.firstAdjustmentCheck == r5cDay("2030-09-23"))
+        #expect(result.reason == "Gathering data – first adjustment check on Mon 23 Sep.")
+        let short = WeightSignal(r5cWeighIns(from: "2030-09-02", through: "2030-09-08", weekdays: Set(1...7)), calendar: r5cUTC)
+        #expect(short.rate(on: r5cDay("2030-09-08"), plan: plan).missingText(windowDays: 21)
+            == "The rate needs 10 morning weigh-ins over 2 weeks (7 so far).")
+    }
+}
+
+@Suite("Round 5: the pace's window always fits 10 weigh-ins")
+struct CoachRound5WindowTests {
+    @Test("Window settings that could never give a pace are widened")
+    func effectiveWindow() {
+        func adjust(_ low: Int, _ high: Int) -> CoachPlan.Adjust { CoachPlan.Adjust(windowMinDays: low, windowMaxDays: high) }
+        #expect(adjust(14, 21).effectiveMinDays == 14 && adjust(14, 21).effectiveMaxDays == 21)
+        #expect(adjust(7, 7).effectiveMaxDays == 14)
+        #expect(adjust(28, 21).effectiveMinDays == 28 && adjust(28, 21).effectiveMaxDays == 35)
+        #expect(adjust(14, 14).effectiveMaxDays == 21)
+        #expect(adjust(7, 42).effectiveMaxDays == 42)
+        #expect(adjust(1, 1).normalizingWindow == adjust(7, 14))
+        #expect(adjust(14, 21).normalizingWindow == adjust(14, 21))
+    }
+
+    @Test("Daily weigh-ins give a pace with every window setting, and it doesn't flicker")
+    func paceWithOddWindows() {
+        let readings = r5cWeighIns(from: "2030-09-02", through: "2030-11-30", weekdays: Set(1...7))
+        let signal = WeightSignal(readings, calendar: r5cUTC)
+        for (low, high) in [(14, 21), (7, 7), (28, 21), (14, 14)] {
+            var plan = r5cCut(start: "2030-09-02")
+            plan.adjust.windowMinDays = low
+            plan.adjust.windowMaxDays = high
+            let days = DayKey.range(r5cDay("2030-10-15"), through: r5cDay("2030-11-25"), calendar: r5cUTC)
+            #expect(days.allSatisfy { signal.rate(on: $0, plan: plan).isValid }, "\(low)–\(high)")
+        }
+        // Every 5th morning missed with "14 to 14 days": no flicker any more.
+        let gappy = WeightSignal(readings.enumerated().filter { $0.offset % 5 != 4 }.map(\.element), calendar: r5cUTC)
+        var plan = r5cCut(start: "2030-09-02")
+        plan.adjust.windowMinDays = 14
+        plan.adjust.windowMaxDays = 14
+        let days = DayKey.range(r5cDay("2030-10-15"), through: r5cDay("2030-11-25"), calendar: r5cUTC)
+        #expect(days.allSatisfy { gappy.rate(on: $0, plan: plan).isValid })
+    }
+
+    @Test("A settings file with a one-week window is widened and says so")
+    func importWidensTheWindow() throws {
+        let csv = "setting,value\nphase.1.goal,lose\nphase.1.start,2030-01-07\ncheckin.adjust_after_weeks,1\n"
+            + "measure.weigh_in,daily 11:30\nmeasure.morning_until,11:00\n"
+        let result = SettingsCSV.apply(SettingsCSV.parse(csv), to: SettingsState(sex: .male), year: 2030, today: r5cDay("2030-01-07"),
+                                       now: Date(timeIntervalSince1970: 1_894_003_200), calendar: r5cUTC)
+        let plan = try #require(result.plan)
+        #expect(plan.adjust.windowMinDays == 7 && plan.adjust.windowMaxDays == 14)
+        #expect(result.notes.contains("checkin.adjust_after_weeks: the pace needs room for 10 morning weigh-ins – now 1–2 weeks"))
+        #expect(result.notes.contains("measure.weigh_in: Weigh-ins at 11:30 come after your morning cutoff (11:00) and don't count as morning weights."))
+    }
+}
+
+@Suite("Round 5: a weigh-in reminder after the morning cutoff")
+struct CoachRound5ReminderCutoffTests {
+    @Test("The warning and the cutoff that fixes it")
+    func warning() {
+        var routine = CoachPlan.Routine()
+        routine.weighInMinutes = 7 * 60
+        routine.morningCutoffMinutes = 11 * 60
+        #expect(routine.weighInWarning == nil && routine.suggestedCutoff == nil)
+        routine.weighInMinutes = 11 * 60 + 30
+        #expect(routine.weighInWarning == "Weigh-ins at 11:30 come after your morning cutoff (11:00) and don't count as morning weights.")
+        #expect(routine.suggestedCutoff == 12 * 60 + 30)
+        routine.weighInMinutes = 7 * 60
+        routine.morningCutoffMinutes = 6 * 60
+        #expect(routine.suggestedCutoff == 8 * 60)
+        routine.weighInMinutes = 23 * 60
+        #expect(routine.suggestedCutoff == 23 * 60 + 30)
+        routine.weighInMinutes = 6 * 60
+        #expect(routine.weighInWarning != nil) // equal: a weigh-in right at the cutoff doesn't count either
+    }
+}
+
 @Suite("Round 5: a new phase never takes a deleted phase's id")
 struct CoachRound5PhaseIDTests {
     @Test("Ids are never reused, also of phases only the records remember")
