@@ -230,6 +230,8 @@ public struct FoodSearchIndex: Sendable {
         let tags: [Token]
         let category: [Token]
         let primaryJoined: Token
+        /// The other language's whole name ("cinnamon" for Zimt while the foods are in German).
+        let secondaryJoined: Token
         /// `primaryJoined` in characters: shorter names win ties.
         let length: Int
         /// Each alias as one normalised phrase ("milch", "whole milk").
@@ -292,6 +294,7 @@ public struct FoodSearchIndex: Sendable {
             tags: scalars(record.tags.flatMap { SearchText.tokens($0) }),
             category: scalars(SearchText.tokens(record.category.title)),
             primaryJoined: SearchText.scalars(joined),
+            secondaryJoined: SearchText.scalars(SearchText.tokens(otherName).joined(separator: " ")),
             length: joined.count,
             aliasPhrases: Set(record.aliases.map { SearchText.tokens($0).joined(separator: " ") }),
             nameWords: (head + details).filter { $0.contains(where: \.isLetter) }.count,
@@ -379,6 +382,10 @@ public struct FoodSearchIndex: Sendable {
             score += 1.0
         } else if !entry.aliasPhrases.isEmpty, entry.aliasPhrases.contains(query.joinedText) {
             // A curated synonym typed exactly ("Milch" → whole milk, "Paradeiser" → tomato).
+            score += 1.0
+        } else if !entry.secondaryJoined.isEmpty, entry.secondaryJoined == query.joined {
+            // The other language's whole name ("Cinnamon" for Zimt): that food, not one whose
+            // alias only has the word in it (an AI's answer names foods in English).
             score += 1.0
         } else if hasPrefix(entry.primaryJoined, query.joined),
                   !(words.count == 1 && isCompoundStart(words[0].scalars, of: entry.primary.first)) {

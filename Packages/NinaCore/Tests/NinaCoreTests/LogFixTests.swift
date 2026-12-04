@@ -410,6 +410,8 @@ struct LegacySearchIndex {
             score += 1.0
         } else if entry.aliasPhrases.contains(joined) {
             score += 1.0
+        } else if !entry.secondary.isEmpty, entry.secondary.joined(separator: " ") == joined {
+            score += 1.0
         } else if entry.primaryJoined.hasPrefix(joined), !(words.count == 1 && FoodSearchIndex.isCompoundStart(words[0], of: entry.primary.first)) {
             score += 0.5
         }
