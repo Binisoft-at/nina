@@ -58,6 +58,28 @@ public enum DiaryEntryEdits {
         return values
     }
 
+    // MARK: Copying and saving entries
+
+    /// The day "Copy to Another Day…" starts on: the day after the entries' day when that is today
+    /// or later (a copy forward – the same day would only double them), else today.
+    public static func copyStartDay(from day: DayKey, today: DayKey, calendar: Calendar = .current) -> DayKey {
+        day >= today ? day.adding(days: 1, calendar: calendar) : today
+    }
+
+    /// How a copy lands on `day`: planned on a day still ahead (food not eaten yet must not count
+    /// there, nor reach the week's average or Apple Health), eaten up to today. The same rule as
+    /// pasting and "Copy from Yesterday".
+    public static func copyStatus(to day: DayKey, today: DayKey) -> EntryStatus {
+        day > today ? .planned : .eaten
+    }
+
+    /// The entries "Save as Meal…" takes (`statuses` in diary order, their indexes back): the eaten
+    /// ones; with nothing eaten (a day or meal still ahead) the planned ones. Skipped food never.
+    public static func mealParts(_ statuses: [EntryStatus]) -> [Int] {
+        let eaten = statuses.indices.filter { statuses[$0] == .eaten }
+        return eaten.isEmpty ? statuses.indices.filter { statuses[$0] == .planned } : eaten
+    }
+
     // MARK: Searching the diary
 
     /// What a diary search looks for: "#" dropped and folded like every search ("Café-Latte" →

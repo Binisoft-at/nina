@@ -257,6 +257,23 @@ public enum MealAdjust {
         }
     }
 
+    /// "Edit Meal…" from an entry's menu on Today: the chosen entries (`chosen`, indexes into a day's
+    /// entries with their `groupIDs` and `meals`) all belong to one meal logged together (the same
+    /// group id, in the same diary meal) – that whole group when it has at least two entries, else
+    /// nothing. Entries of a group moved to another meal don't count.
+    public static func loggedTogether(chosen: [Int], groupIDs: [String], meals: [String]) -> [Int] {
+        guard let first = chosen.first, groupIDs.indices.contains(first), meals.indices.contains(first) else { return [] }
+        let id = groupIDs[first]
+        let meal = meals[first]
+        guard !id.isEmpty else { return [] }
+        let member: (Int) -> Bool = { index in
+            groupIDs.indices.contains(index) && meals.indices.contains(index) && groupIDs[index] == id && meals[index] == meal
+        }
+        guard chosen.allSatisfy(member) else { return [] }
+        let group = groupIDs.indices.filter(member)
+        return group.count >= 2 ? group : []
+    }
+
     /// A logged meal named by its foods: "Oats, Milk, Banana", "Oats, Milk, Banana +2".
     public static func groupTitle(_ names: [String]) -> String {
         let shown = names.prefix(3).joined(separator: ", ")
