@@ -91,9 +91,17 @@ struct NinaCard<Content: View>: View {
     @ViewBuilder
     private func header(showsInfo: Bool) -> some View {
         if typeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: NinaSpace.xs) {
-                titleLine(showsInfo: showsInfo)
-                trailing
+            // Still on one line when it fits ("Due today  2"); stacked only when it doesn't.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: NinaSpace.s) {
+                    titleLine(showsInfo: showsInfo)
+                    Spacer(minLength: NinaSpace.s)
+                    trailing
+                }
+                VStack(alignment: .leading, spacing: NinaSpace.xs) {
+                    titleLine(showsInfo: showsInfo)
+                    trailing
+                }
             }
         } else {
             HStack(alignment: .firstTextBaseline, spacing: NinaSpace.s) {

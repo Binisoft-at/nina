@@ -86,16 +86,30 @@ struct SheetActionBar: View {
         .background(.bar)
     }
     #else
+    /// Side by side; where both don't fit on one line (the large text sizes), stacked full width
+    /// with the primary on top, so neither title is cut ("Keep a…" / "Apply…").
     private var phoneBar: some View {
         GlassEffectContainer(spacing: NinaSpace.m) {
-            HStack(spacing: NinaSpace.m) {
-                if let secondary {
-                    button(secondary, wide: primary == nil)
-                        .ninaSecondaryAction()
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: NinaSpace.m) {
+                    if let secondary {
+                        button(secondary, wide: primary == nil)
+                            .ninaSecondaryAction()
+                    }
+                    if let primary {
+                        button(primary, wide: true)
+                            .ninaPrimaryAction()
+                    }
                 }
-                if let primary {
-                    button(primary, wide: true)
-                        .ninaPrimaryAction()
+                VStack(spacing: NinaSpace.s) {
+                    if let primary {
+                        button(primary, wide: true)
+                            .ninaPrimaryAction()
+                    }
+                    if let secondary {
+                        button(secondary, wide: true)
+                            .ninaSecondaryAction()
+                    }
                 }
             }
         }

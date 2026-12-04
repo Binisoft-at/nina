@@ -57,10 +57,14 @@ enum NinaChart {
 typealias NinaChartStyle = NinaChart
 
 /// Horizontal gridlines only, the y axis trailing with `yValues` values, x labels without grid.
+/// At the accessibility sizes at most three x labels, so the large dates don't run into each other.
 struct NinaChartAxes: ViewModifier {
     let yValues: Int
     let xValues: Int
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var xCount: Int { typeSize.isAccessibilitySize ? min(xValues, 3) : xValues }
 
     func body(content: Content) -> some View {
         content
@@ -73,7 +77,7 @@ struct NinaChartAxes: ViewModifier {
                 }
             }
             .chartXAxis {
-                AxisMarks(values: .automatic(desiredCount: xValues)) { _ in
+                AxisMarks(values: .automatic(desiredCount: xCount)) { _ in
                     AxisValueLabel()
                         .font(NinaFont.micro)
                 }
@@ -133,11 +137,15 @@ struct NinaChartPlaceholder: View {
             GeometryReader { (proxy: GeometryProxy) in
                 placeholderLine(size: proxy.size)
             }
+            // On the card's colour: the dotted ghost line passes behind the words, not through them.
             Text(text)
                 .font(NinaFont.note)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-                .padding(.horizontal, NinaSpace.l)
+                .padding(.horizontal, NinaSpace.s)
+                .padding(.vertical, NinaSpace.xxs)
+                .background(NinaColor.card, in: .rect(cornerRadius: NinaRadius.callout, style: .continuous))
+                .padding(.horizontal, NinaSpace.s)
         }
         .frame(height: height)
         .accessibilityElement(children: .ignore)

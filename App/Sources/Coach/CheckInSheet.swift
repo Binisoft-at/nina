@@ -927,14 +927,31 @@ private struct CheckInNextWeek: View {
         CheckInCopySection(onCopy: onCopy)
     }
 
+    /// The verdict's pill and the week's status ("In range" · "On track"); the status only when it
+    /// says something else ("Off track" once is enough), under the pill where both don't fit.
+    @ViewBuilder
     private var verdictRow: some View {
-        HStack(alignment: .firstTextBaseline, spacing: NinaSpace.s) {
+        if result.status.title == result.verdict.title {
             CheckInSheetStyle.pill(result.verdict)
-            Spacer(minLength: NinaSpace.s)
-            Text(result.status.title)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(CheckInSheetStyle.tone(result.status).ink)
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: NinaSpace.s) {
+                    CheckInSheetStyle.pill(result.verdict)
+                    Spacer(minLength: NinaSpace.s)
+                    statusText
+                }
+                VStack(alignment: .leading, spacing: NinaSpace.xs) {
+                    CheckInSheetStyle.pill(result.verdict)
+                    statusText
+                }
+            }
         }
+    }
+
+    private var statusText: some View {
+        Text(result.status.title)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(CheckInSheetStyle.tone(result.status).ink)
     }
 
     /// The measurements due in the coming week.

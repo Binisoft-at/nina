@@ -151,9 +151,21 @@ private struct PhaseTimelineLine: View {
         }
     }
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     private var tone: NinaTone {
         if case .running = phase.stage { return .body }
         return .neutral
+    }
+
+    /// Done ✓ and Planned 📅 as in My Plan's phase list (the neutral tone's own symbol is the
+    /// hourglass of "still learning"); Running keeps the body tone's figure.
+    private var symbol: String? {
+        switch phase.stage {
+        case .done: "checkmark"
+        case .running: nil
+        case .planned: "calendar"
+        }
     }
 
     var body: some View {
@@ -169,24 +181,41 @@ private struct PhaseTimelineLine: View {
         }
     }
 
+    /// The pill sits next to the name; at the accessibility sizes under it ("Running" would break).
     private var line: some View {
         HStack(alignment: .firstTextBaseline, spacing: NinaSpace.s) {
             PhaseTimelineSegment(phase: phase, height: 8)
                 .frame(width: 18, height: 8)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(phase.title)
-                    .font(.subheadline.weight(.semibold))
-                if let detail = phase.detail {
-                    Text(detail)
-                        .font(NinaFont.note)
-                        .foregroundStyle(.secondary)
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: NinaSpace.xs) {
+                    names
+                    pill
                 }
+                Spacer(minLength: 0)
+            } else {
+                names
+                Spacer(minLength: NinaSpace.s)
+                pill
             }
-            Spacer(minLength: NinaSpace.s)
-            StatusPill(tone: tone, text: PhaseTimelineLine.stageText(phase.stage))
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+
+    private var names: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(phase.title)
+                .font(.subheadline.weight(.semibold))
+            if let detail = phase.detail {
+                Text(detail)
+                    .font(NinaFont.note)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var pill: some View {
+        StatusPill(tone: tone, text: PhaseTimelineLine.stageText(phase.stage), symbol: symbol)
     }
 }

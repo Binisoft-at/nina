@@ -83,9 +83,7 @@ private struct StorageBannerRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(notice.title)
                     .font(.subheadline.weight(.semibold))
-                Text(notice.message)
-                    .font(NinaFont.note)
-                    .fixedSize(horizontal: false, vertical: true)
+                message
                 Button(action: showSettings) {
                     Text("Open Settings")
                         .font(NinaFont.label)
@@ -102,6 +100,22 @@ private struct StorageBannerRow: View {
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background { bannerFill }
+    }
+
+    /// iPhone and iPad: always whole. The Mac: at most four lines – the window takes its smallest
+    /// size from the content, and a text that must stay whole at any width asked for a window
+    /// taller than the screen (the page slid up under the toolbar, the sidebar looked empty).
+    @ViewBuilder
+    private var message: some View {
+        #if os(macOS)
+        Text(notice.message)
+            .font(NinaFont.note)
+            .lineLimit(4)
+        #else
+        Text(notice.message)
+            .font(NinaFont.note)
+            .fixedSize(horizontal: false, vertical: true)
+        #endif
     }
 
     @ViewBuilder

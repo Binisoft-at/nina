@@ -216,12 +216,21 @@ struct SettingsHelpSection: View {
         }
     }
 
-    /// iPhone and iPad: a row that opens the chapters; the Mac: a pop-up button.
+    /// A row that opens the chapters; on the Mac drawn like the Show Hints Again row under it
+    /// (a bare pop-up button sat indented, without its tile).
     @ViewBuilder
     private var tourMenu: some View {
         #if os(macOS)
-        Menu("Replay the Tour") { chapterItems }
-            .fixedSize()
+        Menu {
+            chapterItems
+        } label: {
+            SettingsTileRow("Replay the Tour", symbol: "graduationcap.fill", hue: .app, trailing: .menu)
+                .contentShape(Rectangle())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .accessibilityHint("Choose a chapter")
         #else
         Menu {
             chapterItems

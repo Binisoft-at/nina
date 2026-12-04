@@ -53,6 +53,8 @@ struct NinaButtonLabel: View {
     let symbol: String?
     let isWorking: Bool
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     init(_ title: String, symbol: String? = nil, isWorking: Bool = false) {
         self.title = title
         self.symbol = symbol
@@ -67,8 +69,10 @@ struct NinaButtonLabel: View {
             } else if let symbol {
                 Image(systemName: symbol)
             }
+            // Two centred lines at the accessibility sizes rather than a cut title.
             Text(title)
-                .lineLimit(1)
+                .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+                .multilineTextAlignment(.center)
         }
         .accessibilityElement(children: .combine)
     }
