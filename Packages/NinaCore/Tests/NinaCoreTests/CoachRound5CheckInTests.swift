@@ -290,6 +290,10 @@ struct CoachRound5PhaseSwitchTests {
         #expect(result.reason == "Fat loss starts Tue 5 Mar with its own targets – nothing to change here.")
         // The verdict on the gain still stands.
         #expect(result.verdict == .offTarget)
+        // The same week looked at later, when the cut has started already.
+        var later = r5cInput(day: day, plan: plan)
+        later.applyFrom = r5cDay("2030-03-07")
+        #expect(CheckInEngine.evaluate(later, calendar: r5cUTC).reason == "Fat loss has started with its own targets – nothing to change here.")
 
         // Apply (or Apply Again) with the judged phase leaves the cut's starting targets alone.
         let applied = CheckInEngine.applying(100, to: plan, from: tomorrow, weightKg: 76, fallback: r5cGain, phaseID: "1")

@@ -495,7 +495,11 @@ public enum CheckInEngine {
         let next = plan.activePhase(on: applyDay)
         guard next?.id != phase.id else { return nil }
         guard let next else { return "\(CoachBoard.name(of: phase)) has ended – nothing to change here." }
-        return "\(CoachBoard.name(of: next)) starts \(CheckInFormat.day(applyDay, calendar: calendar)) with its own targets – nothing to change here."
+        // A check-in looked at later: the next phase may have started already.
+        guard let start = next.start, start >= applyDay else {
+            return "\(CoachBoard.name(of: next)) has started with its own targets – nothing to change here."
+        }
+        return "\(CoachBoard.name(of: next)) starts \(CheckInFormat.day(start, calendar: calendar)) with its own targets – nothing to change here."
     }
 
     /// Which side of the phase's range (± tolerance) a rate is on; nil inside it, or when the
