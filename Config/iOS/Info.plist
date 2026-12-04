@@ -49,7 +49,7 @@
 		</dict>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Nina uses the camera to scan the barcode of a food package and to take your progress photos.</string>
+	<string>Nina uses the camera to scan the barcode of a food package, to take your progress photos and to photograph labels, foods and recipes for your AI package.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Nina uses Face ID to unlock your progress photos when you lock them.</string>
 	<key>NSHealthShareUsageDescription</key>

@@ -50,6 +50,13 @@ click below and the occasional account step you ask for.
   `com.apple.developer.healthkit.background-delivery`), the Mac Settings tabs in
   `App/Sources/Settings/SettingsMacTabs.swift`, drags in `App/Sources/Today/TodayEntryDrag.swift` and
   `App/Sources/Coach/BodyPhotosDrop.swift`. `LARGE_TEXT_SCREENS` in `Config/ci.env`: large-text shots.
+- Round 5: the AI Package – NinaCore `ZipWriter`, `AIPackage` (+README: the instructions for the AI)
+  with `App/Sources/Import/AIPackage*.swift` (device-only photos, the zip, ImportView's answer mode);
+  Adjust & Log – NinaCore `MealAdjust`, `SavedMealUse` (a logged meal's group id is
+  `recipe:<meal uuid>#<uuid>`) with `Shared/Store/NinaStore+MealAdjust.swift` and
+  `App/Sources/Recipes/MealAdjust*.swift`; NinaCore `GoalsForm`, `NumberStep` (Goals writes only what
+  changed), `HealthCleanup`, `ProfileMerge`, `TrashSweepTiming`, `WaterAmount`; `DeviceOnlyFile` in
+  `Shared/Store/WidgetBridge.swift` (Health-derived values kept out of iCloud device backups).
 - `project.yml` (XcodeGen) generates the Xcode project; never committed. All identifiers live in
   `Config/Base.xcconfig`; entitlements use its variables.
 - `cloudkit/schema.ckdb` is generated from the models: `python3 tools/cloudkit-schema.py`

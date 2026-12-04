@@ -78,6 +78,10 @@ itself stays in your training app.
   phases, day types, daily checks, measuring, adjustments, protein per meal, long-term goal, notes,
   pause. Every number can be typed (or nudged with − and +); Save, Done or simply leaving the page
   writes only what you changed, with Undo. On the Mac it is a tab of the Settings window.
+- **AI Package** – no typing: photos of labels, foods, recipes and your usual meals plus a few notes
+  (Create → AI Package; on the Mac File → AI Package… or drag photos in) → one zip for ChatGPT or any
+  AI, with what Nina already knows and exact instructions → its one CSV answer imports foods, saved
+  meals and recipes at once (preview, one Undo). The photos stay on the device.
 - **Import from anywhere** – one setup prompt for your AI that writes your goals, the whole coach
   plan, your foods, your meals and your weight history in one go, plus five CSV formats (goals &
   settings, foods, diary, meals & recipes, weight & body history) with their own prompts. Paste,
