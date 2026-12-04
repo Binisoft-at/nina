@@ -364,6 +364,16 @@ extension NinaStore {
             context.insert(entry)
             change.added.append(entry.uuid)
         }
+        // A routine's planned meal edited as a whole is acted on as a whole: its other planned
+        // foods count as changed too (`PlanSchedule.isUntouched`), so a routine change doesn't take
+        // them away and leave the edit (an added food) behind on its own. Undo gives their dates back.
+        if !change.isEmpty, !group.groupID.isEmpty {
+            for entry in byID.values where entry.groupID == group.groupID && entry.meal == group.meal && entry.deletedAt == nil
+                && entry.isPlanned && !entry.planKey.isEmpty && change.modified[entry.uuid] == nil {
+                change.noteChange(entry)
+                entry.touch(now: now)
+            }
+        }
         if !change.isEmpty { save() }
         return change
     }
@@ -392,7 +402,10 @@ extension NinaStore {
             if let entry = byID[id.uuidString] { context.delete(entry) }
         }
         for (id, date) in change.modified {
-            byID[id.uuidString]?.modifiedAt = date
+            guard let entry = byID[id.uuidString] else { continue }
+            // An entry eaten again keeps the new date, so Apple Health takes the amounts put back.
+            entry.modifiedAt = HealthMapping.changeDateAfterUndo(previous: date, isEaten: entry.isEaten,
+                                                                 isTrashed: entry.deletedAt != nil, now: now)
         }
         save()
     }

@@ -6,8 +6,9 @@ import NinaCore
 // Logging every meal every day: the meal to log to now, quick add (the log sheet, Siri, the
 // watch's dictation) with one Undo for all it did, and Undos that put entries back exactly as they
 // were – status, time, trash and change date, so a routine's planned entry stays untouched
-// (`PlanSchedule.isUntouched`) and the usual amount of a food comes back too. Compiled into the
-// app and the watch, so Foundation and SwiftData only.
+// (`PlanSchedule.isUntouched`) and the usual amount of a food comes back too. An entry eaten after
+// an Undo gets a new change date instead, so Apple Health takes it (`HealthMapping.changeDateAfterUndo`).
+// Compiled into the app and the watch, so Foundation and SwiftData only.
 
 /// Entries' status, time, trash state and change date as they were: the Undo of "Eaten",
 /// "Mark as Planned" and Delete puts each back exactly. Works from ids, so an entry gone meanwhile
@@ -99,19 +100,23 @@ extension NinaStore {
         return before
     }
 
-    /// Puts entries back as they were: status, time, trash state and change date.
+    /// Puts entries back as they were: status, time, trash state and change date (an entry eaten
+    /// again gets a new one, so Apple Health takes it: `HealthMapping.changeDateAfterUndo`).
     func undo(_ change: EntryStateUndo) {
         guard !change.isEmpty else { return }
         let ids = change.states.map(\.id)
         let descriptor = FetchDescriptor<LogEntry>(predicate: #Predicate<LogEntry> { ids.contains($0.uuid) })
         let found = (try? context.fetch(descriptor)) ?? []
         let byID = Dictionary(found.map { ($0.uuid, $0) }, uniquingKeysWith: { first, _ in first })
+        let now = Date()
         for state in change.states {
             guard let entry = byID[state.id] else { continue }
             entry.status = state.status
             entry.time = state.time
             entry.deletedAt = state.deletedAt
-            entry.modifiedAt = state.modifiedAt
+            entry.modifiedAt = HealthMapping.changeDateAfterUndo(previous: state.modifiedAt,
+                                                                 isEaten: state.status == EntryStatus.eaten.rawValue,
+                                                                 isTrashed: state.deletedAt != nil, now: now)
         }
         save()
     }
@@ -186,7 +191,20 @@ extension NinaStore {
         for index in parts.indices { parts[index].scale(by: servings) }
         var group = MealEditGroup(entries: planned)
         group.addedStatus = .eaten
-        let change = applyMealEdit(parts, group: group, source: source, confirming: Set(planned.map(\.uuid.uuidString)))
+        var change = applyMealEdit(parts, group: group, source: source, confirming: Set(planned.map(\.uuid.uuidString)))
+        // A food without an amount to scale (a quick entry) takes `servings` times its values, as
+        // `logSavedMeal` logs it – the amounts above only cover foods with an amount.
+        if abs(servings - 1) > 1e-9, servings.isFinite, servings > 0 {
+            let now = Date()
+            let fixed = planned.filter { $0.deletedAt == nil && $0.totalAmount <= 0 }
+            for entry in fixed {
+                change.noteChange(entry)
+                change.previous.append(MealAdjustAmount(entry: entry))
+                entry.nutrients = entry.values.scaled(by: servings).encoded
+                entry.touch(now: now)
+            }
+            if !fixed.isEmpty { save() }
+        }
         return (change, MealAdjust.totals(parts).energy)
     }
 }

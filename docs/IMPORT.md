@@ -374,8 +374,9 @@ number is how many there will be).
 - **A corrected food reaches your meals**: when an import (or an AI Package answer) updates one of
   your foods, the saved meals and recipes that use it get its new values for their amounts – the
   message says so ("Imported: 0 new, 1 updated · also in 2 meals") and the same Undo puts them
-  back. The food editor does the same ("Updated “Greek yogurt” · also in 2 meals", with Undo).
-  Diary entries you already logged keep their values.
+  back. The food editor does the same ("Updated “Greek yogurt” · also in 2 meals", with Undo), and
+  so does **Reset to Built-in Values** on a built-in food you changed: your meals get the built-in
+  values back. Diary entries you already logged keep their values.
 - **Diary rows and Apple Health**: when this device writes your meals to Apple Health and the file
   has rows from the last 14 days, the preview asks **Also write these to Apple Health** – off by
   default, because rows from another app (Yazio, MyFitnessPal …) are usually in Health already.

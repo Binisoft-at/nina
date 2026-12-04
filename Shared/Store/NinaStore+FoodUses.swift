@@ -35,8 +35,15 @@ extension NinaStore {
     /// them. Meals and recipes in Recently Deleted stay as they are.
     @discardableResult
     func updateUses(of foods: [Food], saveNow: Bool = true) -> FoodUseUpdate {
+        updateUses(records: foods.filter { $0.deletedAt == nil }.map(\.record), saveNow: saveNow)
+    }
+
+    /// The same for foods as the library has them: a built-in food reset to its built-in values
+    /// (its own version gone) gives those values back to the parts that use it.
+    @discardableResult
+    func updateUses(records list: [FoodRecord], saveNow: Bool = true) -> FoodUseUpdate {
         var records: [String: FoodRecord] = [:]
-        for food in foods where food.deletedAt == nil { records[food.ref.rawValue] = food.record }
+        for record in list { records[record.ref.rawValue] = record }
         guard !records.isEmpty else { return FoodUseUpdate() }
         let refs = Array(records.keys)
         let descriptor = FetchDescriptor<RecipeItem>(predicate: #Predicate<RecipeItem> { refs.contains($0.foodRef) })

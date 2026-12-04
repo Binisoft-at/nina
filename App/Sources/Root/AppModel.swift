@@ -525,14 +525,16 @@ final class AppModel {
     }
 
     func move(_ entries: [LogEntry], to meal: String) {
-        // Undo puts the meal and the change date back (a routine's planned entry stays untouched).
+        // Undo puts the meal and a planned entry's change date back (a routine's plan stays untouched).
         let previous = entries.map { ($0, $0.meal, $0.modifiedAt) }
         store.move(entries, to: meal)
         toasts.show("Moved to \(settings.meal(meal).name)", symbol: "arrow.left.arrow.right") { [weak self] in
             guard let self else { return }
+            let now = Date()
             for (entry, meal, modified) in previous {
                 entry.meal = meal
-                entry.modifiedAt = modified
+                entry.modifiedAt = HealthMapping.changeDateAfterUndo(previous: modified, isEaten: entry.isEaten,
+                                                                     isTrashed: entry.deletedAt != nil, now: now)
             }
             self.store.save()
         }

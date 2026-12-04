@@ -378,4 +378,14 @@ public enum HealthMapping {
     public static func syncVersion(modifiedAt: Date) -> Int {
         max(1, Int(modifiedAt.timeIntervalSinceReferenceDate))
     }
+
+    /// The change date an Undo gives a diary entry. One that is not eaten afterwards (planned
+    /// again, skipped, in the trash) gets the date it had, so a routine's plan the person hadn't
+    /// acted on is untouched again (`PlanSchedule.isUntouched`). One that is eaten and live
+    /// afterwards gets `now`: Apple Health may hold the version the undone change wrote, and a
+    /// sample with a lower version than Health's is refused there – Health would keep the undone
+    /// amounts. So its version only grows (`syncVersion`), and the next sync writes it again.
+    public static func changeDateAfterUndo(previous: Date, isEaten: Bool, isTrashed: Bool, now: Date = Date()) -> Date {
+        isEaten && !isTrashed ? max(previous, now) : previous
+    }
 }

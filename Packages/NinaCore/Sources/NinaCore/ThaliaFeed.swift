@@ -98,9 +98,12 @@ public enum ThaliaFeed {
         public var isImported: Bool
         /// A weight from Apple Health – never counts. Nina stores none.
         public var isFromHealth: Bool
+        /// Seconds from UTC of the clock it was typed by (the note's marker, `WeighInZone`); nil =
+        /// the time zone the facts are written in. The morning rule reads its clock like the coach.
+        public var utcOffset: Int?
 
         public init(id: String, day: String, time: Date, kilograms: Double, isDeleted: Bool = false,
-                    isImported: Bool = false, isFromHealth: Bool = false) {
+                    isImported: Bool = false, isFromHealth: Bool = false, utcOffset: Int? = nil) {
             self.id = id
             self.day = day
             self.time = time
@@ -108,6 +111,7 @@ public enum ThaliaFeed {
             self.isDeleted = isDeleted
             self.isImported = isImported
             self.isFromHealth = isFromHealth
+            self.utcOffset = utcOffset
         }
     }
 
@@ -218,8 +222,10 @@ public enum ThaliaFeed {
             guard let diaryDay = DayKey(key) else { continue }
             let sorted = list.sorted { (wholeSecond($0.time), $0.id) < (wholeSecond($1.time), $1.id) }
             let morning = sorted.first { record in
-                WeightSignal.Reading(day: diaryDay, time: wholeSecond(record.time), kilograms: record.kilograms)
-                    .isMorning(cutoffMinutes: rule.cutoffMinutes, dayStartHour: rule.dayStartHour, calendar: calendar)
+                // On the clock it was typed by (`WeighInZone`), as the coach reads it.
+                var reading = WeightSignal.Reading(day: diaryDay, time: wholeSecond(record.time), kilograms: record.kilograms)
+                reading.utcOffset = record.utcOffset
+                return reading.isMorning(cutoffMinutes: rule.cutoffMinutes, dayStartHour: rule.dayStartHour, calendar: calendar)
             }
             if let chosen = morning ?? sorted.first { result[key] = chosen }
         }
