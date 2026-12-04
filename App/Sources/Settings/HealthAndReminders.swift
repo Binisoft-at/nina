@@ -59,12 +59,20 @@ struct HealthSettingsView: View {
                         }
                     }
                 } footer: {
-                    Text("Only this iPhone writes to Health, so entries logged on your Mac or watch appear in Health once this iPhone has synced them. Health data is never stored in Nina's iCloud.")
+                    Text(writerFooter)
                 }
             }
         }
         .formStyle(.grouped)
         .navigationTitle("Apple Health")
+    }
+
+    /// Which devices write: every iPhone or iPad with these switches on, each also what reached it
+    /// from the other devices. Entries carry the same identifier everywhere, so Health keeps one.
+    private var writerFooter: String {
+        let device = PlatformInfo.isPhone ? "iPhone" : "iPad"
+        let others = PlatformInfo.isPhone ? "Mac, iPad or watch" : "iPhone, Mac or watch"
+        return "This \(device) writes to Health – also what you log on your \(others), once it has synced here. If your iPhone and iPad both write, Health still keeps each entry once. Health data is never stored in Nina's iCloud."
     }
 }
 #endif

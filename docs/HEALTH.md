@@ -152,8 +152,10 @@ Settings → Apple Health → turn on what to share:
   It counts from the start of your diary day (Settings → Day starts at), so a late night still adds
   to the day it belongs to. The widget's budget uses the value read for today only (never yesterday's).
 
-Only the iPhone writes, so entries from the Mac or the watch reach Health once the iPhone has synced
-them (usually within seconds when Nina is open).
+The iPhone writes – and an iPad where these switches are on, too –, so entries from the Mac or the
+watch reach Health once one of them has synced them (usually within seconds when Nina is open).
+Every entry, water log and weigh-in carries the same sync identifier on each device, so Health keeps
+it once even when both write it. Settings → Apple Health says which device you are on.
 
 Two safety rules:
 
