@@ -97,7 +97,7 @@ private struct HealthBodySourceLabel: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(source.name)
             Text(detail)
-                .font(.caption)
+                .font(NinaFont.rowDetail)
                 .foregroundStyle(.secondary)
         }
     }

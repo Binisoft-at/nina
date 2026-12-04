@@ -50,7 +50,7 @@ struct HealthSettingsView: View {
                         LabeledContent("Last sync", value: last.formatted(.relative(presentation: .named)))
                     }
                     if let error = app.health.lastError {
-                        Text(error).font(.caption).foregroundStyle(.orange)
+                        Label(error, systemImage: NinaTone.alert.symbol).font(NinaFont.note).foregroundStyle(NinaColor.alertInk)
                     }
                     Button("Sync Now", systemImage: "arrow.triangle.2.circlepath") {
                         Task {
@@ -261,7 +261,7 @@ private struct ReminderCoachRow: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
             Text(detail)
-                .font(.caption)
+                .font(NinaFont.rowDetail)
                 .foregroundStyle(.secondary)
         }
     }
