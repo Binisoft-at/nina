@@ -1113,7 +1113,8 @@ extension WeightSignal {
         // The saved check-ins that judged the targets in force, newest first, on the live side.
         let counted = checkIns
             .filter { snapshot in
-                snapshot.phaseID == phase.id && snapshot.day <= day && (change.map { $0.covers(checkInOn: snapshot.day) } ?? true)
+                snapshot.phaseID == phase.id && snapshot.day <= day && (phase.start.map { snapshot.day >= $0 } ?? true)
+                    && (change.map { $0.covers(checkInOn: snapshot.day) } ?? true)
             }
             .sorted { $0.day > $1.day }
         var inARow = 0

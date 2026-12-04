@@ -1196,10 +1196,13 @@ extension CoachPlan {
     /// The plan with every day type of the active phase moved by the same `kcal` from `day` on, so
     /// the differences between day types stay (+100: Gym 2600 → 2700, Rest 2400 → 2500). Adds a
     /// revision; without a revision so far the change starts from `fallback` (the profile's
-    /// targets). No active phase on `day`: unchanged.
+    /// targets). No active phase on `day`, or another one than `phaseID` (the phase a check-in
+    /// judged, when a phase switch from tomorrow was decided since): unchanged – a change for the
+    /// old phase never lands on the next one's starting targets.
     public func applyingDelta(_ kcal: Double, macros rule: MacroRule? = nil, from day: DayKey, weightKg: Double = 0,
-                              fallback: DailyTargets = .standard, reason: String? = nil) -> CoachPlan {
+                              fallback: DailyTargets = .standard, reason: String? = nil, phaseID: String? = nil) -> CoachPlan {
         guard let phase = activePhase(on: day) else { return self }
+        if let phaseID, phase.id != phaseID { return self }
         let rule = rule ?? MacroRule(goal: phase.goal)
         let current = phase.revision(on: day)
         let baseline = CoachPlan.shifted(current?.baseline ?? fallback, by: kcal, macros: rule, weightKg: weightKg)

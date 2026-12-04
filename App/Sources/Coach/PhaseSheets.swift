@@ -258,7 +258,8 @@ struct PhaseSheet: View {
             original = stored
             phase = stored
         } else {
-            phase = PhaseSheetPlan.newPhase(in: context.plan, today: context.today, calendar: context.calendar)
+            phase = PhaseSheetPlan.newPhase(in: context.plan, today: context.today, used: context.usedPhaseIDs,
+                                            calendar: context.calendar)
         }
         let texts = [phase.reviewMin, phase.reviewMax, phase.targetWeight, phase.targetBodyFat, phase.bodyFatCeiling]
             .map { PhaseSheetFormat.text($0) }

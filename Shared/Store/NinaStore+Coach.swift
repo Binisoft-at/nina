@@ -411,7 +411,8 @@ extension NinaStore {
             return (phaseID: mark.key, event: event, day: mark.dayKey,
                     ceilings: PhaseReviews.ceilings(fromMeta: mark.metaText[PhaseReviews.ceilingsKey]))
         }
-        return PhaseReviews(decisions: decisions)
+        // A decision from before its phase started belongs to an older phase with that id.
+        return PhaseReviews(decisions: decisions, plan: CoachPlan(encoded: profile()?.coachPlan ?? ""))
     }
 
     /// Days from `start` through `end` marked "Log Is Incomplete" on Today: left out of logged
@@ -684,10 +685,13 @@ extension NinaStore {
     /// "Apply from tomorrow" (or an edited Δ) on a check-in: the active phase moves by `delta`
     /// kcal a day from `day` on (`CheckInEngine.applying`), and the check-in is saved with the
     /// decision and Δ. Undo: `undo(result)` restores the plan and the check-in as it was.
+    /// A change for the phase the check-in judged (`snapshot.phaseID`) never lands on another
+    /// phase that runs from `day` (a review switched to it from tomorrow).
     @discardableResult
     func applyCheckIn(_ snapshot: CheckInSnapshot, delta: Double, from day: DayKey, weightKg: Double,
                       decision: CheckInDecision = .applied) -> CoachUndo {
-        var undo = writeCheckInChange(delta, from: day, weightKg: weightKg)
+        let phaseID = snapshot.phaseID.isEmpty ? nil : snapshot.phaseID
+        var undo = writeCheckInChange(delta, from: day, weightKg: weightKg, phaseID: phaseID)
         var decided = snapshot
         decided.decision = decision
         decided.deltaKcal = delta
@@ -731,9 +735,10 @@ extension NinaStore {
 
     /// A check-in's change on the plan as stored now: the active phase moves by `delta` kcal a day
     /// from `day` on (`CheckInEngine.applying`), kept as an earlier version with reason "checkIn".
-    private func writeCheckInChange(_ delta: Double, from day: DayKey, weightKg: Double) -> CoachUndo {
+    private func writeCheckInChange(_ delta: Double, from day: DayKey, weightKg: Double, phaseID: String? = nil) -> CoachUndo {
         let settings = self.settings
-        let plan = CheckInEngine.applying(delta, to: settings.plan, from: day, weightKg: weightKg, fallback: settings.targets)
+        let plan = CheckInEngine.applying(delta, to: settings.plan, from: day, weightKg: weightKg, fallback: settings.targets,
+                                          phaseID: phaseID)
         // The mirror follows the revision just added (it starts tomorrow): nothing re-mirrors on
         // the day it takes effect, and older builds would stay one step behind.
         return writePlan(plan, on: max(day, settings.today(calendar: calendar)), reason: "checkIn")

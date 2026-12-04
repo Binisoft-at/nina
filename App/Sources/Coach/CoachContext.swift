@@ -82,6 +82,11 @@ struct CoachContext {
     /// The next full set ("Next full measurement 11 Jan"); on or before today = due.
     var nextFull: BodySchedule.Due? { schedule.nextFull(today: today, calendar: calendar) }
     var nextAssessment: BodySchedule.Due? { schedule.nextAssessment(today: today, calendar: calendar) }
+    /// Every phase id the plan or a saved record used (check-ins, phase decisions): a new phase
+    /// never takes one again (`PlanEdits.newPhaseID`).
+    var usedPhaseIDs: [String] {
+        plan.phases.map(\.id) + checkIns.map(\.phaseID) + store.phaseMarks().map(\.key)
+    }
     /// The Monday of the latest check-in week: this week from the check-in weekday on, else last week.
     var currentCheckInWeek: DayKey {
         BodySchedule.onOrBefore(weekday: plan.routine.checkInWeekday, today, calendar: calendar).startOfWeek(calendar: calendar)
@@ -244,9 +249,11 @@ struct CheckInEvaluation {
     /// The first day a change applies: tomorrow ("Apply from tomorrow").
     var applyFrom: DayKey { today.adding(days: 1) }
 
-    /// Every day type before and after a change of `delta` kcal a day from tomorrow.
+    /// Every day type before and after a change of `delta` kcal a day from tomorrow (none when
+    /// another phase runs from tomorrow).
     func preview(_ delta: Double) -> [CheckInEngine.TypeChange] {
-        CheckInEngine.preview(delta, plan: input.plan, from: applyFrom, weightKg: input.weightKg, fallback: input.fallback)
+        CheckInEngine.preview(delta, plan: input.plan, from: applyFrom, weightKg: input.weightKg, fallback: input.fallback,
+                              phaseID: phase?.id)
     }
 
     static func evaluate(store: NinaStore, settings: NinaSettings, signal: WeightSignal, week: DayKey, today: DayKey,
@@ -264,6 +271,8 @@ struct CheckInEvaluation {
                                  weightCheck: CheckInEngine.weightCheck(in: plan, ticks: store.checkTicks()),
                                  bmr: GoalCalculator.bmr(settings.body), sex: settings.body.sex)
         input.use(signal: signal, reviews: reviews)
+        // A change applies from tomorrow: none when another phase starts then.
+        input.applyFrom = today.adding(days: 1, calendar: calendar)
 
         // Diary totals for the decision window, the week and the 28-day maintenance window (the
         // days before the check-in day: it is still being logged, like the adherence window).

@@ -77,6 +77,17 @@ public enum PlanEdits {
         return "\(base)\(number)"
     }
 
+    /// A new phase id: the next number after every numeric id the plan has and the records ever
+    /// used (`used`: the phase ids of saved check-ins and phase decisions), so a phase added after
+    /// one was deleted never takes its id – and with it its check-ins, review answers and reminders.
+    public static func newPhaseID(in plan: CoachPlan, used: [String] = []) -> String {
+        let ids = plan.phases.map(\.id) + used
+        let taken = Set(ids)
+        var next = (ids.compactMap { Int($0) }.max() ?? 0) + 1
+        while taken.contains(String(next)) { next += 1 }
+        return String(next)
+    }
+
     // MARK: Day types
 
     /// The plan with a new day type: a rest day ("Rest", "Off", "Ruhetag" …) becomes the default

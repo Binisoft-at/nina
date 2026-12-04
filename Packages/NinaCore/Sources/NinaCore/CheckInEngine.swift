@@ -117,6 +117,8 @@ public struct CheckInInput: Equatable, Sendable {
     /// Basal metabolic rate (kcal, 0 = unknown) and sex for the energy floor.
     public var bmr: Double
     public var sex: Sex
+    /// The first day a change would apply ("Apply from tomorrow"); nil = the day after `day`.
+    public var applyFrom: DayKey?
 
     public init(day: DayKey, plan: CoachPlan, fallback: DailyTargets = .standard, rate: Double? = nil, windowDays: Int = 0,
                 weighIns: Int = 0, windowStart: DayKey? = nil, weightKg: Double = 0, countedDays: Int = 0, loggedDays: Int = 0,
@@ -255,6 +257,8 @@ public enum CheckInEngine {
         case weightCheckHold
         /// The targets already reach measured maintenance + 500.
         case gainCap
+        /// Another phase (or none) runs from the day a change would apply: its own targets start then.
+        case phaseChange
         /// The targets are already at the safe minimum.
         case energyFloor
         case proposal
@@ -313,10 +317,18 @@ public enum CheckInEngine {
         let inForce = pendingChange == nil ? newest : plan.lastCalorieChange(on: day, inForce: true)
         let lastApplied = inForce?.from
 
+        // A review decided a switch from tomorrow (or the phase ends): a change would land on the
+        // next phase's starting targets, so there is none.
+        let applyDay = input.applyFrom ?? day.adding(days: 1, calendar: calendar)
+        let phaseChangeReason = CheckInEngine.phaseChangeReason(plan: plan, phase: phase, applyDay: applyDay, calendar: calendar)
+
         // 1. Window.
         guard windowValid, let rate = input.rate else {
             if let pendingReason {
                 return CheckInResult(verdict: .gathering, status: weekStatus, rule: .locked, reason: pendingReason)
+            }
+            if let phaseChangeReason {
+                return CheckInResult(verdict: .gathering, status: weekStatus, rule: .phaseChange, reason: phaseChangeReason)
             }
             let first = firstAdjustmentCheck(plan: plan, on: day, windowStart: input.windowStart, lastApplied: lastApplied, calendar: calendar)
             return CheckInResult(verdict: .gathering, status: weekStatus, rule: .gathering,
@@ -342,7 +354,8 @@ public enum CheckInEngine {
             inARow = 1
             let earlier = input.history
                 .filter { snapshot in
-                    snapshot.day < day && snapshot.phaseID == phase.id && (inForce.map { $0.covers(checkInOn: snapshot.day) } ?? true)
+                    snapshot.day < day && snapshot.phaseID == phase.id && (phase.start.map { snapshot.day >= $0 } ?? true)
+                        && (inForce.map { $0.covers(checkInOn: snapshot.day) } ?? true)
                 }
                 .sorted { $0.day > $1.day }
             for snapshot in earlier {
@@ -380,6 +393,7 @@ public enum CheckInEngine {
         }
 
         if let pendingReason { return result(.locked, pendingReason) }
+        if let phaseChangeReason { return result(.phaseChange, phaseChangeReason) }
 
         // 2. Adherence gate.
         let needed = Int((minimumLoggedShare * Double(input.countedDays) - 1e-9).rounded(.up))
@@ -443,6 +457,16 @@ public enum CheckInEngine {
     }
 
     // MARK: Pieces
+
+    /// "Fat loss starts Tue 3 Dec with its own targets – nothing to change here." when another
+    /// phase runs on `applyDay` than the one the check-in judges, "… has ended …" when none does;
+    /// nil when the same phase goes on.
+    static func phaseChangeReason(plan: CoachPlan, phase: CoachPlan.Phase, applyDay: DayKey, calendar: Calendar) -> String? {
+        let next = plan.activePhase(on: applyDay)
+        guard next?.id != phase.id else { return nil }
+        guard let next else { return "\(CoachBoard.name(of: phase)) has ended – nothing to change here." }
+        return "\(CoachBoard.name(of: next)) starts \(CheckInFormat.day(applyDay, calendar: calendar)) with its own targets – nothing to change here."
+    }
 
     /// Which side of the phase's range (± tolerance) a rate is on; nil inside it, or when the
     /// phase has no range. The range is `WeightSignal.range(for:)` (a maintain phase without a
@@ -553,16 +577,18 @@ public enum CheckInEngine {
 
     /// The plan with the change applied from `day` on ("Apply from tomorrow": a new revision of
     /// the active phase, the same Δ for every day type; the macro rule follows the phase goal).
+    /// `phaseID`: the phase the check-in judged – when another phase runs from `day` (a review
+    /// switched to it from tomorrow), nothing changes.
     public static func applying(_ delta: Double, to plan: CoachPlan, from day: DayKey, weightKg: Double = 0,
-                                fallback: DailyTargets = .standard) -> CoachPlan {
+                                fallback: DailyTargets = .standard, phaseID: String? = nil) -> CoachPlan {
         guard delta != 0 else { return plan }
-        return plan.applyingDelta(delta, from: day, weightKg: weightKg, fallback: fallback)
+        return plan.applyingDelta(delta, from: day, weightKg: weightKg, fallback: fallback, phaseID: phaseID)
     }
 
     /// Every day type before and after `delta` from `day` on, in plan order.
     public static func preview(_ delta: Double, plan: CoachPlan, from day: DayKey, weightKg: Double = 0,
-                               fallback: DailyTargets = .standard) -> [TypeChange] {
-        let changed = applying(delta, to: plan, from: day, weightKg: weightKg, fallback: fallback)
+                               fallback: DailyTargets = .standard, phaseID: String? = nil) -> [TypeChange] {
+        let changed = applying(delta, to: plan, from: day, weightKg: weightKg, fallback: fallback, phaseID: phaseID)
         let before = plan.revision(on: day), after = changed.revision(on: day)
         guard !plan.dayTypes.isEmpty else {
             return [TypeChange(typeID: "", before: before?.baseline ?? fallback, after: after?.baseline ?? fallback)]
