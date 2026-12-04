@@ -33,10 +33,13 @@ struct InfoButton: View {
         Button {
             isShown = true
         } label: {
-            // A 44×44 tap area that takes only the icon's room in the layout (headers stay low).
+            // A tap area of at least 44×44 around the icon that takes only the icon's room in the
+            // layout (headers stay low). The room grows with the icon at larger text sizes, so the
+            // ⓘ never covers the words before it.
             Image(systemName: "info.circle")
                 .foregroundStyle(.secondary)
-                .frame(width: 44, height: 44)
+                .padding(12)
+                .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
                 .padding(-12)
         }
