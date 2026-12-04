@@ -65,7 +65,7 @@ struct AIPackageView: View {
             pickUpPendingImport()
         }
         .onDisappear { store.flush() }
-        .sheetFrame(minWidth: 620, minHeight: 620)
+        .sheetFrame(minWidth: 600, minHeight: 560)
     }
 
     private var form: some View {

@@ -17,8 +17,9 @@ enum AIPackageExport {
         var errorDescription: String? { "There is nothing in the package yet." }
     }
 
-    /// The folder of the last zip, removed when the next one is made.
-    private static var lastFolder: URL?
+    /// The folders of the zips made since launch, removed once they are ten minutes old (the share
+    /// sheet may still be reading a newer one).
+    private static var madeFolders: [(url: URL, made: Date)] = []
 
     /// Writes the zip and marks its items as sent; returns its URL.
     static func write(app: AppModel, store: AIPackageStore) async throws -> URL {
@@ -37,9 +38,12 @@ enum AIPackageExport {
         let name = AIPackage.fileName(appName: AppInfo.name, day: app.today)
         let appName = AppInfo.name
         let created = Date()
-        if let lastFolder { try? FileManager.default.removeItem(at: lastFolder) }
+        for old in madeFolders where created.timeIntervalSince(old.made) > 600 {
+            try? FileManager.default.removeItem(at: old.url)
+        }
+        madeFolders.removeAll { created.timeIntervalSince($0.made) > 600 }
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        lastFolder = folder
+        madeFolders.append((folder, created))
         let url = try await Task.detached(priority: .userInitiated) { () throws -> URL in
             let inventory = AIPackage.Inventory(myFoods: myFoods, mealsAndRecipes: meals,
                                                 builtInFoods: AIPackage.catalogCSV(FoodCatalog.bundled.foods, hidden: hidden),
