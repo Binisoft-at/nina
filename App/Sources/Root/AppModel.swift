@@ -421,6 +421,8 @@ final class AppModel {
     /// A saved meal (all its foods) or a recipe portion; `time` nil: the meal's usual time (now on today).
     func logRecipe(_ recipe: Recipe, amount: AmountText? = nil, day: DayKey, meal: String, time: Date? = nil,
                    status: EntryStatus = .eaten) {
+        // Planned there already (a routine): eaten as planned, not logged twice (AppModel+MealAdjust).
+        if status == .eaten, confirmPlannedMeal(recipe, day: day, meal: meal) { return }
         let entries = store.logRecipe(recipe, amount: amount, day: day, meal: meal, time: time, status: status,
                                       source: "recipe", language: language)
         let energy = entries.map(\.energy).reduce(0, +)
@@ -457,6 +459,12 @@ final class AppModel {
                 let name = match.item.query.isEmpty ? "Quick entry" : match.item.query
                 created.append(store.logQuick(name: name, nutrients: match.nutrients, day: day, meal: meal))
             } else if let food = match.food, let amount = match.amountText {
+                // A saved meal: its foods, as one tap logs them (NinaStore+MealAdjust).
+                if let foods = store.logSavedMeal(food, servings: amount.total, day: day, meal: meal, status: status,
+                                                    source: "quick", saveNow: false) {
+                    created += foods
+                    continue
+                }
                 created.append(store.log(food, amount: amount, day: day, meal: meal, status: status, source: "quick",
                                          language: language, groupID: group, saveNow: false))
             }

@@ -218,6 +218,11 @@ final class WatchModel {
                 created.append(store.logQuick(name: match.item.query.isEmpty ? "Quick entry" : match.item.query, nutrients: match.nutrients,
                                               day: day, meal: meal, source: "watch"))
             } else if let food = match.food, let amount = match.amountText {
+                // A saved meal: its foods, as one tap logs them (NinaStore+MealAdjust).
+                if let foods = store.logSavedMeal(food, servings: amount.total, day: day, meal: meal, source: "watch", saveNow: false) {
+                    created += foods
+                    continue
+                }
                 created.append(store.log(food, amount: amount, day: day, meal: meal, source: "watch", language: settings.language,
                                          groupID: group, saveNow: false))
             }
@@ -229,6 +234,13 @@ final class WatchModel {
     }
 
     func logRecipe(_ recipe: Recipe, meal: String) {
+        // Planned there already (a routine): eaten as planned, not logged twice.
+        let planned = recipe.recipeKind == .meal ? store.plannedCopy(of: recipe.uuid, on: today, meal: meal) : []
+        guard planned.isEmpty else {
+            recipe.lastUsedAt = Date()
+            confirm(planned)
+            return
+        }
         let entries = store.logRecipe(recipe, day: today, meal: meal, source: "watch", language: settings.language)
         WKHaptics.success()
         offerAdded(entries, name: recipe.displayName)
