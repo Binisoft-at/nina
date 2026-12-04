@@ -755,6 +755,13 @@ private struct QuickMatchRow: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                // Nina guessed the amount (one portion): say so before it is added.
+                if match.amountIsGuess {
+                    Text("Amount guessed – tap to check, or type it")
+                        .font(.caption)
+                        .foregroundStyle(Color.orange)
+                        .lineLimit(2)
+                }
             }
             Spacer()
             if match.isResolved {
