@@ -278,6 +278,24 @@ public enum NinaTour {
                 goal: .none
             ),
             TourStep(
+                id: "checkinFast", since: 9, symbol: "forward.end", title: "Skip to Next Week",
+                body: "Your weekly check-in opens with Nina's verdict. Tap Skip to Next Week to decide right away – every step stays one tap away.",
+                macBody: "Your weekly check-in opens with Nina's verdict. Click Skip to Next Week to decide straight away – every step stays one click away.",
+                goal: .none
+            ),
+            TourStep(
+                id: "chartScrub", since: 9, symbol: "hand.point.up.left", title: "Read any day on a chart",
+                body: "Touch and slide along the weight or calories chart. That day's numbers show at the top.",
+                macBody: "Click and drag across the weight or calories chart: that day's numbers show at the top.",
+                goal: .none
+            ),
+            TourStep(
+                id: "watchPages", since: 9, symbol: "applewatch", title: "Three pages on your watch",
+                body: "On your Apple Watch, turn the Digital Crown: Today, Coach and Log. On Coach, tap a check's tile when it's done – Undo sits at the bottom.",
+                macBody: "On your Apple Watch, turn the Digital Crown: Today, Coach and Log. Your checks are big tiles there – one tap when done.",
+                goal: .none
+            ),
+            TourStep(
                 id: "everywhere", symbol: "applewatch", title: "Everywhere you are",
                 body: "Nina syncs through your iCloud with your Mac and Apple Watch. Log from the watch, see what's left in widgets, and send everything to Apple Health in Settings.",
                 macBody: "Nina syncs through your iCloud with your iPhone and Apple Watch. Settings (⌘,) has a tab for each topic: General, Goals, My Plan, Meals, Reminders, Data and About.",

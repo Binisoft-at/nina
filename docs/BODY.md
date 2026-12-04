@@ -185,7 +185,7 @@ Today's strip shows what is due, so you never have to remember it:
 - **Changing a day type's weekdays** (Gym from Mon/Wed/Fri to Tue/Thu/Sat) works from today: the
   past days keep the type they had (they show as picked by hand), so last week's targets,
   adherence and check-ins stay as they were. Undo takes both back.
-- **Back to Schedule**, opening a check again and **Log Is Complete** count as your newest
+- **Back to Schedule**, opening a check again and switching **Not Everything Is Logged** off count as your newest
   decision, also against an older mark from a device that was offline. Nina keeps that decision
   while it is in the trash and hands it on when the trash is emptied, so the day stays as you left
   it.
@@ -200,8 +200,10 @@ Today's strip shows what is due, so you never have to remember it:
   the morning cutoff) and stays for 3 days. File → Weekly Check-in… on the Mac, ⋯ → Create… → Check-in
   on iPhone and iPad, any time.
 - **Four short steps** (about two minutes):
-  1. **Your week**: your 7-day average and its change and the mornings weighed. The pace is a bar:
-     the shaded band is your phase's range, the dot is your pace this week.
+  1. **Your week**: the verdict first, with what Nina suggests, and **Skip to Next Week** straight to
+     the decision. Then the pace as a gauge (the darker band is your phase's range, the lighter one
+     the slack the check-in allows, the dot is your pace) and your 7-day average, its change and the
+     mornings weighed.
   2. **Waist**: type it right there (Nina asks for a second reading when it moved more than 1 cm).
      Measured this morning already? Then the step is done. When a full set is due, **Full
      Measurement** takes your waist along with the other sites; your answers so far are kept.
@@ -237,7 +239,8 @@ Today's strip shows what is due, so you never have to remember it:
      more than 28 days; a gain never goes more than 500 kcal above your measured maintenance; a cut
      never goes below a safe floor. When the next phase starts tomorrow (you decided it in the
      review), there is no proposal: it starts with its own targets.
-- **Your choice**: **Apply from Tomorrow** (one message with Undo), **Not Now**, or **Edit Step**.
+- **Your choice**: **Apply from Tomorrow** (one message with Undo), **Keep as Is**, or **Edit Step**.
+  After saving, a small "Week 4 done" card shows what changes tomorrow (once a day).
   Past days keep the targets they had, so your history stays right.
 - **Measured maintenance** (what you really burn: your logged intake against your weight trend over
   4 weeks) never spans a pause: what you ate on holiday isn't logged, so the weight it put on

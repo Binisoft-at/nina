@@ -62,6 +62,18 @@ click below and the occasional account step you ask for.
   `RecentFoods.keptOrder` with `Shared/Store/NinaStore+Diary.swift` and `App/Sources/Root/AppModel+Diary.swift`;
   coach – `WeighInZone` (a typed weigh-in's note carries `#utc±hh:mm`, hidden everywhere),
   `PlanEdits.pinnedPastDays`, `WeightSignal.memoized`.
+- Round 6 (design "Calm precision", `scratchpad`-free summary in README → Design): tokens in
+  `Shared/UI/NinaTheme.swift` (NinaColor, NinaFont, NinaSpace, NinaRadius, NinaMotion, NinaHaptic –
+  no hex or .orange/.green in views), gauges in `Shared/UI/NinaGauges.swift`, widget faces in
+  `Shared/UI/WidgetFaces*.swift`, components in `App/Sources/Components/` (NinaCard, NinaPills,
+  NinaRows, NumberEntry, SheetScaffold, NinaButtons, NinaChartStyle, PhaseTimeline, Celebration,
+  ComponentGallery – `-DemoScreen gallery`). Today: `TodayHero`, `MealSuggestionRow` (NinaCore
+  `MealSuggestions`), `WaterMeter`, `TodayDayTools`; log sheet parts in `Add/LogSheetParts.swift`;
+  tour chapters in NinaCore `NinaTour+Chapters` and `App/Sources/Tour/TourChapters.swift`; Settings
+  rows in `Settings/SettingsRows.swift`; `Import/ImportHub.swift`, `Import/AIPackageTimeline.swift`;
+  the watch's three pages (`WatchPage`), NinaCore `PlanTimeline`, `ConsistencyGrid`, `DayTypeSymbol`,
+  `MenuBarRing`. Colours: white text only on `actionFill`/`forest`; accent text on an accent tint is
+  `accentInk`.
 - `project.yml` (XcodeGen) generates the Xcode project; never committed. All identifiers live in
   `Config/Base.xcconfig`; entitlements use its variables.
 - `cloudkit/schema.ckdb` is generated from the models: `python3 tools/cloudkit-schema.py`

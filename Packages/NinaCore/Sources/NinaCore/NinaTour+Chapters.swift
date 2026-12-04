@@ -62,7 +62,7 @@ extension NinaTour {
     /// The coach: checks, weigh-in, tape, protein, Progress, the check-in, photos, day types ahead.
     public static let coach = NinaTourChapter(
         id: "coach", title: "The Coach", summary: "Checks, weigh-ins, measuring and the weekly check-in", symbol: "figure",
-        stepIDs: ["checks", "allChecked", "weigh-in", "measure", "protein", "progress", "checkin", "photos",
+        stepIDs: ["checks", "allChecked", "weigh-in", "measure", "protein", "progress", "chartScrub", "checkin", "checkinFast", "photos",
                   "plan-ahead", "planDayTypes"]
     )
 
@@ -72,7 +72,7 @@ extension NinaTour {
         id: "everywhere", title: "Everywhere", summary: "Import, the AI Package, watch, widgets, Siri and backups",
         symbol: "sparkles",
         stepIDs: ["create", "setup-ai", "aiPackage", "usualMeal", "adjustMeal", "quickAddSmarter", "recentsPerMeal",
-                  "undoBar", "dragdrop", "watchCoach", "watchHealth", "coachWidget", "siri", "menubar", "menubarChecks",
+                  "undoBar", "dragdrop", "watchCoach", "watchPages", "watchHealth", "coachWidget", "siri", "menubar", "menubarChecks",
                   "healthBody", "history", "backup", "autobackup", "backupList", "thalia", "backgroundWeighIns",
                   "everywhere"]
     )

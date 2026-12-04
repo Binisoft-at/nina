@@ -19,7 +19,7 @@ struct CoachTourTests {
     static let versionFiveSteps: [String] = []
     static let versionSevenSteps = ["dragdrop", "backgroundWeighIns", "backupList"]
     static let versionEightSteps = ["aiPackage", "quickAddSmarter", "adjustMeal"]
-    static let versionNineSteps = ["usualMeal", "undoBar", "allChecked", "menubarChecks"]
+    static let versionNineSteps = ["usualMeal", "undoBar", "allChecked", "menubarChecks", "checkinFast", "chartScrub", "watchPages"]
     /// The steps after version 6, in tour order.
     static var laterSteps: [String] { versionSevenSteps + versionEightSteps + versionNineSteps }
     static let versionSixSteps = ["recentsPerMeal", "planDayTypes", "watchHealth", "thalia", "backup", "autobackup",
