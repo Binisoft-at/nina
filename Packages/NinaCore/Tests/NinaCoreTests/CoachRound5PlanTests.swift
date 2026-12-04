@@ -82,6 +82,60 @@ struct CoachRound5PinTests {
     }
 }
 
+@Suite("Round 5: a smart scale's body fat counts for the schedule")
+struct CoachRound5ScaleBodyFatTests {
+    private func plan(method: BodyMethod?) -> CoachPlan {
+        var plan = CoachPlan(phases: [CoachPlan.Phase(id: "1", goal: .lose, start: r5pDay("2030-01-03"), rateMin: 0.3, rateMax: 0.5,
+                                                      startedAt: r5pDay("2030-01-03").date(minutes: 8 * 60, calendar: r5pUTC),
+                                                      status: .active)])
+        plan.routine.bodyFatMethod = method
+        return plan
+    }
+
+    private func schedule(_ plan: CoachPlan, weighInFat: [DayKey]) -> BodySchedule {
+        let full: [BodySite: Double] = [.neck: 38, .chest: 100, .arm: 34, .waist: 82, .hip: 96, .thigh: 56]
+        let tape = [BodyTapeRecord(day: r5pDay("2030-01-03"), values: BodyValues(full), conditions: "morning,fasted")]
+        let days = BodySchedule.assessmentDays(records: [], weighInBodyFat: weighInFat, method: plan.routine.bodyFatMethod)
+        return BodySchedule(plan: plan, start: BodySchedule.setUpDay(of: plan, calendar: r5pUTC), tape: tape, assessmentDays: days)
+    }
+
+    @Test("Body fat typed with the weigh-in is the baseline with a smart scale or Automatic, not with DEXA")
+    func weighInBodyFatCounts() {
+        let fat = [r5pDay("2030-01-03")]
+        for method in [BodyMethod.scale, nil] {
+            let schedule = schedule(plan(method: method), weighInFat: fat)
+            for day in ["2030-01-03", "2030-01-04", "2030-01-08", "2030-01-13"].map(r5pDay) {
+                let items = CoachBoard.bodyItems(schedule, on: day, today: day, now: day.date(minutes: 12 * 60, calendar: r5pUTC),
+                                                 hasMorningWeighIn: true, calendar: r5pUTC)
+                #expect(!items.contains { $0.kind == .assessment }, "\(String(describing: method)) \(day)")
+                #expect(!items.contains { $0.includesAssessment })
+            }
+        }
+        let dexa = schedule(plan(method: .dexa), weighInFat: fat)
+        #expect(dexa.nextAssessment(today: r5pDay("2030-01-04"), calendar: r5pUTC)?.reason == .baseline)
+        #expect(BodySchedule.assessmentDays(records: [r5pDay("2030-01-05")], weighInBodyFat: fat + fat, method: .scale)
+            == [r5pDay("2030-01-03"), r5pDay("2030-01-05")])
+        #expect(BodySchedule.assessmentDays(records: [], weighInBodyFat: fat, method: .biaPro).isEmpty)
+    }
+
+    @Test("Later on the baseline card puts it off for a week")
+    func baselineLater() {
+        let plan = plan(method: .dexa)
+        let card = CoachBoard.Card(key: "baseline.2030-01-03", kind: .baseline, title: "Baseline measurement", message: "",
+                                   primary: CoachBoard.Card.Choice(title: "Measure", action: .editPlan), secondary: nil, more: [],
+                                   phaseID: nil)
+        func hidden(on raw: String) -> Bool {
+            let day = r5pDay(raw)
+            let input = CoachBoard.Input(plan: plan, day: day, today: day, now: day.date(minutes: 9 * 60, calendar: r5pUTC),
+                                         dismissed: ["baseline.2030-01-03": r5pDay("2030-01-04")], calendar: r5pUTC)
+            return CoachBoard.isDismissed(card, input)
+        }
+        #expect(hidden(on: "2030-01-04"))
+        #expect(hidden(on: "2030-01-10"))
+        #expect(!hidden(on: "2030-01-11"))
+    }
+}
+
 @Suite("Round 5: measured maintenance around a pause")
 struct CoachRound5MaintenanceTests {
     /// 2,500 kcal a day at 80 kg from `start` for `days` days; a holiday pause on `pause` (not

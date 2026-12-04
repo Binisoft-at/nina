@@ -143,6 +143,20 @@ public struct BodySchedule: Equatable, Sendable {
     /// tape estimate (that one comes from the full set's tape values).
     public var needsAssessments: Bool { routine.bodyFatEveryWeeks > 0 && routine.bodyFatMethod != .navy }
 
+    /// The body fat typed with a weigh-in (a smart scale's reading, the "Weigh-in body fat"
+    /// series) counts as the schedule's assessment while the method is a smart scale or Automatic.
+    public static func countsWeighInBodyFat(method: BodyMethod?) -> Bool {
+        method == nil || method == .scale
+    }
+
+    /// The days that count as a body-fat assessment for the schedule: the assessment records',
+    /// and the days body fat was typed with a weigh-in when the method lets it count
+    /// (`countsWeighInBodyFat`), oldest first, each once.
+    public static func assessmentDays(records: [DayKey], weighInBodyFat: [DayKey], method: BodyMethod?) -> [DayKey] {
+        let days = countsWeighInBodyFat(method: method) ? records + weighInBodyFat : records
+        return Array(Set(days)).sorted()
+    }
+
     /// The weekly sites with their side keys.
     public var weeklySites: [BodySite] { BodySchedule.expanded(routine.weeklySites, side: routine.side) }
     /// The full-set sites with their side keys.

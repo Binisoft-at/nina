@@ -427,9 +427,15 @@ extension NinaStore {
         measurements(kind: .tape).compactMap(\.tapeRecord)
     }
 
-    /// Days with a body-fat assessment, oldest first.
-    func assessmentDays() -> [DayKey] {
-        Array(Set(measurements(kind: .assessment).map(\.dayKey))).sorted()
+    /// Days with a body-fat assessment, oldest first. With `method` a smart scale or Automatic,
+    /// the days body fat was typed with a weigh-in count too (`BodySchedule.assessmentDays`).
+    func assessmentDays(method: BodyMethod?) -> [DayKey] {
+        let records = measurements(kind: .assessment).map(\.dayKey)
+        guard BodySchedule.countsWeighInBodyFat(method: method) else { return Array(Set(records)).sorted() }
+        let none = 0.0
+        let descriptor = FetchDescriptor<WeightEntry>(predicate: #Predicate<WeightEntry> { $0.deletedAt == nil && $0.bodyFat > none })
+        let weighIns = ((try? context.fetch(descriptor)) ?? []).map(\.dayKey)
+        return BodySchedule.assessmentDays(records: records, weighInBodyFat: weighIns, method: method)
     }
 
     /// Every body-fat value: assessments, and the body fat typed with weigh-ins.
@@ -464,7 +470,7 @@ extension NinaStore {
     /// The same with the checkpoint crossing already worked out.
     func bodySchedule(plan: CoachPlan, checkpoint: DayKey?) -> BodySchedule {
         BodySchedule(plan: plan, start: BodySchedule.measuringStart(of: plan, calendar: calendar), tape: tapeRecords(),
-                     assessmentDays: assessmentDays(), checkpoint: checkpoint)
+                     assessmentDays: assessmentDays(method: plan.routine.bodyFatMethod), checkpoint: checkpoint)
     }
 
     /// The tape-estimate formula people with sex "Prefer not to say" picked (device-only).
