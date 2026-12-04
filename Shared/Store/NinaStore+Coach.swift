@@ -448,8 +448,9 @@ extension NinaStore {
     /// plan's morning cutoff.
     func weightSignal(adding health: [WeightSignal.Reading] = [], settings: NinaSettings? = nil) -> WeightSignal {
         let resolved = settings ?? self.settings
-        return WeightSignal(weightReadings(adding: health), cutoffMinutes: resolved.plan.routine.morningCutoffMinutes,
-                            dayStartHour: resolved.dayStartHour, calendar: calendar)
+        // Built once per set of readings: a refresh asks for it from several places.
+        return WeightSignal.memoized(weightReadings(adding: health), cutoffMinutes: resolved.plan.routine.morningCutoffMinutes,
+                                     dayStartHour: resolved.dayStartHour, calendar: calendar)
     }
 
     /// The measuring schedule of the plan: tape and assessment days, and the review checkpoint

@@ -1072,3 +1072,64 @@ extension WeightSignal {
         return StatusLine(state: inARow >= confirm ? .offTrack : .status(status), day: day)
     }
 }
+
+// MARK: - Built once
+
+extension WeightSignal {
+    /// The signal of `readings` with these rules, built once: the last signal built here is kept,
+    /// and asking again with equal readings, cutoff, day start and calendar returns it. One refresh
+    /// asks for the same signal several times (the app's settings and reminders, the widget, the
+    /// watch, Today, the sidebar badge), and building it from years of weigh-ins takes tens of
+    /// milliseconds. Different readings (a new weigh-in, a new read of Apple Health) build a new one.
+    public static func memoized(_ readings: [Reading], cutoffMinutes: Int = 660, dayStartHour: Int = 0,
+                                calendar: Calendar = .current) -> WeightSignal {
+        memoized(readings, cutoffMinutes: cutoffMinutes, dayStartHour: dayStartHour, calendar: calendar, in: .shared)
+    }
+
+    static func memoized(_ readings: [Reading], cutoffMinutes: Int, dayStartHour: Int, calendar: Calendar,
+                         in memo: WeightSignalMemo) -> WeightSignal {
+        let key = WeightSignalMemo.Key(readings: readings, cutoffMinutes: cutoffMinutes, dayStartHour: dayStartHour,
+                                       calendar: calendar)
+        if let known = memo.signal(for: key) { return known }
+        let signal = WeightSignal(readings, cutoffMinutes: cutoffMinutes, dayStartHour: dayStartHour, calendar: calendar)
+        memo.keep(signal, for: key)
+        return signal
+    }
+}
+
+/// The last signal `WeightSignal.memoized` built, with what it was built from.
+final class WeightSignalMemo: @unchecked Sendable {
+    struct Key: Equatable {
+        var readings: [WeightSignal.Reading]
+        var cutoffMinutes: Int
+        var dayStartHour: Int
+        var calendar: Calendar
+    }
+
+    static let shared = WeightSignalMemo()
+
+    private let lock = NSLock()
+    private var last: (key: Key, signal: WeightSignal)?
+    private var builds = 0
+
+    func signal(for key: Key) -> WeightSignal? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let last, last.key == key else { return nil }
+        return last.signal
+    }
+
+    func keep(_ signal: WeightSignal, for key: Key) {
+        lock.lock()
+        defer { lock.unlock() }
+        last = (key, signal)
+        builds += 1
+    }
+
+    /// Signals built so far (for tests).
+    var buildCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return builds
+    }
+}

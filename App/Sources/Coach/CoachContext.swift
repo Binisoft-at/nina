@@ -98,8 +98,9 @@ struct CoachContext {
         var settings = base
         let today = settings.today(now: now, calendar: calendar)
         let weights = store.weights()
-        let signal = WeightSignal(weights.map(\.reading) + health, cutoffMinutes: settings.plan.routine.morningCutoffMinutes,
-                                  dayStartHour: settings.dayStartHour, calendar: calendar)
+        // The same signal the app's refresh built (`WeightSignal.memoized`), unless a weigh-in came since.
+        let signal = WeightSignal.memoized(weights.map(\.reading) + health, cutoffMinutes: settings.plan.routine.morningCutoffMinutes,
+                                           dayStartHour: settings.dayStartHour, calendar: calendar)
         settings.bodyWeightKg = signal.bodyWeight(on: today)?.kilograms
         let plan = settings.plan
         let phase = plan.activePhase(on: day)
@@ -318,5 +319,22 @@ extension CoachContext {
     static func load(app: AppModel, day: DayKey? = nil, checkIn: Bool = false, now: Date = Date()) -> CoachContext {
         load(store: app.store, settings: app.settings, health: app.healthWeightReadings, dismissed: app.coachDismissals,
              day: day ?? app.selectedDay, checkIn: checkIn, now: now)
+    }
+
+    /// How many body items are due today – the Body badge in the Mac and iPad sidebar – without
+    /// building a whole context: the measuring schedule and this morning's weigh-in only (the
+    /// `dueItems` of a context loaded for today). 0 without a plan.
+    static func dueCount(app: AppModel, now: Date = Date()) -> Int {
+        let settings = app.settings
+        let plan = settings.plan
+        guard plan.isSetUp else { return 0 }
+        let store = app.store
+        let calendar = store.calendar
+        let today = settings.today(now: now, calendar: calendar)
+        let signal = store.weightSignal(adding: app.healthWeightReadings, settings: settings)
+        let schedule = store.bodySchedule(plan: plan, checkpoint: signal.checkpointCrossing(in: plan, through: today))
+        let items = CoachBoard.bodyItems(schedule, on: today, today: today, now: now,
+                                         hasMorningWeighIn: signal.morning(on: today) != nil, calendar: calendar)
+        return items.count
     }
 }

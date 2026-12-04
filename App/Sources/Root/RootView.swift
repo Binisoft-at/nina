@@ -257,7 +257,8 @@ private struct MacSidebar: View {
     }
 
     private func countBadges() {
-        dueCount = app.settings.plan.isSetUp ? CoachContext.load(app: app, day: app.today).dueItems.count : 0
+        // The schedule and this morning's weigh-in only, not a whole coach context (Today builds that).
+        dueCount = CoachContext.dueCount(app: app)
         let context = app.container.mainContext
         var trashed = 0
         trashed += (try? context.fetchCount(FetchDescriptor<LogEntry>(predicate: #Predicate<LogEntry> { $0.deletedAt != nil }))) ?? 0
