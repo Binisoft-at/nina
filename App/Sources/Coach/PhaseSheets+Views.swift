@@ -15,6 +15,8 @@ struct PhaseGoalCards: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Taps only: loading the phase sets the goal too, and that plays no haptic.
+    @State private var taps = 0
 
     private static let order: [WeightGoal] = [.gain, .maintain, .lose]
 
@@ -28,13 +30,14 @@ struct PhaseGoalCards: View {
             }
         }
         .padding(.vertical, NinaSpace.xs)
-        .sensoryFeedback(NinaHaptic.selection, trigger: goal)
+        .sensoryFeedback(NinaHaptic.selection, trigger: taps)
     }
 
     private func card(_ option: WeightGoal) -> some View {
         let isOn = goal == option
         let shape = RoundedRectangle(cornerRadius: NinaRadius.inner, style: .continuous)
         return Button {
+            taps += 1
             NinaMotion.animate(NinaMotion.snappy, reduceMotion: reduceMotion) { goal = option }
         } label: {
             VStack(spacing: NinaSpace.xs) {
@@ -93,23 +96,47 @@ struct PhaseDatesSummary: View {
     let isOpen: Bool
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: NinaSpace.s) {
-            Label("Dates", systemImage: "calendar")
-                .foregroundStyle(Color.primary)
-            Spacer(minLength: NinaSpace.s)
-            Text(text)
-                .font(NinaFont.metricXS)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.trailing)
-            Image(systemName: "chevron.down")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(.tertiary)
-                .rotationEffect(.degrees(isOpen ? 180 : 0))
-                .accessibilityHidden(true)
+        // The dates beside the label, or under it when they don't fit (large text).
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: NinaSpace.s) {
+                label
+                Spacer(minLength: NinaSpace.s)
+                dates
+                    .fixedSize()
+                chevron
+            }
+            HStack(alignment: .firstTextBaseline, spacing: NinaSpace.s) {
+                VStack(alignment: .leading, spacing: NinaSpace.xxs) {
+                    label
+                    dates
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: NinaSpace.s)
+                chevron
+            }
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityHint(isOpen ? "Hides the date pickers" : "Shows the date pickers")
+    }
+
+    private var label: some View {
+        Label("Dates", systemImage: "calendar")
+            .foregroundStyle(Color.primary)
+    }
+
+    private var dates: some View {
+        Text(text)
+            .font(NinaFont.metricXS)
+            .foregroundStyle(.secondary)
+    }
+
+    private var chevron: some View {
+        Image(systemName: "chevron.down")
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(.tertiary)
+            .rotationEffect(.degrees(isOpen ? 180 : 0))
+            .accessibilityHidden(true)
     }
 
     /// "10 Nov → ~16 Feb 2031", "From ~10 Nov", "Started 3 Mar → 30 Jun"; a year only where it

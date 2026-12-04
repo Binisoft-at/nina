@@ -995,6 +995,7 @@ struct PhaseReviewSheet: View {
             }
         }
         .formStyle(.grouped)
+        .sensoryFeedback(NinaHaptic.selection, trigger: choice)
     }
 
     // MARK: Hero
