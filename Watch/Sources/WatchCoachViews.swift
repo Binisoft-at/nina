@@ -150,9 +150,9 @@ private struct WatchCoachPill: View {
     private var face: some View {
         switch item.state {
         case .done:
-            compact(symbol: "checkmark", tint: Color.accentColor)
+            compact(badge: "checkmark", tint: Color.accentColor)
         case .skipped:
-            compact(symbol: "minus", tint: Color.gray)
+            compact(badge: "minus", tint: Color.gray)
         case .open:
             openFace
         }
@@ -180,12 +180,24 @@ private struct WatchCoachPill: View {
         }
     }
 
-    private func compact(symbol: String, tint: Color) -> some View {
-        Image(systemName: symbol)
-            .font(.caption2.weight(.bold))
-            .foregroundStyle(Color.white)
-            .frame(width: 26, height: 26)
-            .background(tint, in: Circle())
+    /// A done or skipped check keeps its emoji or symbol in a 32 pt circle with a small ✓ or –
+    /// badge (two done checks can be told apart); a 44 pt tap area without widening the row.
+    private func compact(badge: String, tint: Color) -> some View {
+        icon
+            .font(.caption.weight(.semibold))
+            .frame(width: 32, height: 32)
+            .background(tint.opacity(0.3), in: Circle())
+            .overlay(alignment: .bottomTrailing) {
+                Image(systemName: badge)
+                    .font(.system(size: 8, weight: .heavy))
+                    .foregroundStyle(Color.white)
+                    .frame(width: 14, height: 14)
+                    .background(tint, in: Circle())
+                    .offset(x: 2, y: 2)
+            }
+            .padding(6)
+            .contentShape(Rectangle())
+            .padding(-6)
     }
 }
 
