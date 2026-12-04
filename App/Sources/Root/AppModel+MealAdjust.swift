@@ -7,7 +7,7 @@ extension AppModel {
     /// "Adjust & Log…" on a saved meal: its foods at their saved amounts, for `day` (the selected
     /// day) and `meal` (else the meal's usual one, else the meal of the hour).
     func adjustAndLog(_ recipe: Recipe, day: DayKey? = nil, meal: String? = nil) {
-        let target = meal ?? (recipe.defaultMeal.isEmpty ? settings.suggestedMeal().id : recipe.defaultMeal)
+        let target = meal ?? (recipe.defaultMeal.isEmpty ? suggestedMeal().id : recipe.defaultMeal)
         present(.mealAdjust(MealAdjustSession(recipe: recipe, day: day ?? selectedDay, meal: target)))
     }
 

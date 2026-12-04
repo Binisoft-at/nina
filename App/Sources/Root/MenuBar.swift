@@ -266,7 +266,7 @@ final class NinaMenuBarController: NSObject, NSMenuDelegate {
 
     @objc private func logFood() {
         guard let app else { return }
-        present(.addFood(day: app.today, meal: app.settings.suggestedMeal().id), in: app)
+        present(.addFood(day: app.today, meal: app.suggestedMeal().id), in: app)
     }
 
     @objc private func weighIn() {

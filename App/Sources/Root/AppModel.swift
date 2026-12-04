@@ -409,12 +409,16 @@ final class AppModel {
             logRecipe(recipe, amount: amount, day: day, meal: meal, time: time, status: status)
             return nil
         }
-        if record.recordID != nil, record.ref.kind != .recipe { store.rememberAmount(amount.total, for: record) }
+        // An own food remembers the amount as its usual one; Undo puts the old one back too.
+        let usual = store.remember(usualAmount: amount.total, for: record)
         let entry = store.log(record, amount: amount, day: day, meal: meal, time: time, status: status, source: source, language: language)
         let verb = status == .planned ? "Planned" : "Added"
-        let undo = undoAdding([entry])
+        let undoLog = undoAdding([entry])
         toasts.show("\(verb) \(entry.displayName) \(destination(day, meal, status)) · \(Fmt.energy(entry.energy))",
-                    symbol: "checkmark.circle.fill", undo: undo)
+                    symbol: "checkmark.circle.fill") { [weak self] in
+            undoLog()
+            if let usual { self?.store.undo(usual) }
+        }
         return entry
     }
 
@@ -450,33 +454,25 @@ final class AppModel {
         abs(today.days(to: day)) <= 1 ? Fmt.dayTitle(day, today: today).lowercased() : Fmt.dayTitle(day, today: today)
     }
 
-    /// Logs every resolved line of a quick-add preview.
-    func logMatches(_ matches: [QuickMatch], day: DayKey, meal: String, status: EntryStatus = .eaten) {
-        var created: [LogEntry] = []
-        let group = matches.count > 1 ? UUID().uuidString : ""
-        for match in matches {
-            if match.item.isEnergyOnly {
-                let name = match.item.query.isEmpty ? "Quick entry" : match.item.query
-                created.append(store.logQuick(name: name, nutrients: match.nutrients, day: day, meal: meal))
-            } else if let food = match.food, let amount = match.amountText {
-                // A saved meal: its foods, as one tap logs them (NinaStore+MealAdjust).
-                if let foods = store.logSavedMeal(food, servings: amount.total, day: day, meal: meal, status: status,
-                                                    source: "quick", saveNow: false) {
-                    created += foods
-                    continue
-                }
-                created.append(store.log(food, amount: amount, day: day, meal: meal, status: status, source: "quick",
-                                         language: language, groupID: group, saveNow: false))
-            }
+    /// Logs every resolved line of a quick-add preview (NinaStore+Diary: a saved meal still planned
+    /// there is eaten as planned) with one toast and one Undo for all of it. `missing`: the lines
+    /// that found nothing, named in the toast. Returns what was logged.
+    @discardableResult
+    func logMatches(_ matches: [QuickMatch], day: DayKey, meal: String, status: EntryStatus = .eaten,
+                    source: String = "quick", missing: [String] = []) -> QuickLogResult {
+        let logged = store.logQuickMatches(matches, day: day, meal: meal, status: status, source: source, language: language)
+        guard !logged.isEmpty else { return logged }
+        let message = QuickAddOutcome.message(names: logged.names, plansEaten: logged.plans.count,
+                                              verb: status == .planned ? "Planned" : "Added",
+                                              destination: destination(day, meal, status), energy: Fmt.energy(logged.energy),
+                                              missing: missing)
+        let undoLog = undoAdding(logged.created)
+        let plans = logged.plans
+        toasts.show(message, symbol: "checkmark.circle.fill") { [weak self] in
+            for plan in plans.reversed() { self?.store.undo(plan) }
+            undoLog()
         }
-        store.save()
-        guard !created.isEmpty else { return }
-        let energy = created.map(\.energy).reduce(0, +)
-        let label = created.count == 1 ? created[0].displayName : "\(created.count) foods"
-        let verb = status == .planned ? "Planned" : "Added"
-        let undo = undoAdding(created)
-        toasts.show("\(verb) \(label) \(destination(day, meal, status)) · \(Fmt.energy(energy))",
-                    symbol: "checkmark.circle.fill", undo: undo)
+        return logged
     }
 
     func logQuick(name: String, nutrients: NutrientValues, day: DayKey, meal: String) {
@@ -488,7 +484,7 @@ final class AppModel {
 
     func logAgain(_ entries: [LogEntry]) {
         guard !entries.isEmpty else { return }
-        let meal = entries.count == 1 ? settings.suggestedMeal().id : nil
+        let meal = entries.count == 1 ? store.suggestedMeal().id : nil
         let copies = store.copy(entries, to: today, meal: meal)
         let energy = copies.map(\.energy).reduce(0, +)
         toasts.show("Logged again · \(Fmt.energy(energy))", symbol: "arrow.clockwise.circle.fill",
@@ -497,19 +493,24 @@ final class AppModel {
 
     func trash(_ entries: [LogEntry]) {
         guard !entries.isEmpty else { return }
-        let trashed = store.trash(entries)
-        let label = trashed.count == 1 ? "Deleted \u{201C}\(trashed[0].displayName)\u{201D}" : "Deleted \(trashed.count) entries"
+        let label = entries.count == 1 ? "Deleted \u{201C}\(entries[0].displayName)\u{201D}" : "Deleted \(entries.count) entries"
+        // Undo puts them back exactly (a routine's planned entry stays untouched).
+        let change = store.trashEntries(entries)
         toasts.show(label, symbol: "trash.fill") { [weak self] in
-            self?.store.restore(trashed)
+            self?.store.undo(change)
         }
     }
 
     func move(_ entries: [LogEntry], to meal: String) {
-        let previous = entries.map { ($0, $0.meal) }
+        // Undo puts the meal and the change date back (a routine's planned entry stays untouched).
+        let previous = entries.map { ($0, $0.meal, $0.modifiedAt) }
         store.move(entries, to: meal)
         toasts.show("Moved to \(settings.meal(meal).name)", symbol: "arrow.left.arrow.right") { [weak self] in
             guard let self else { return }
-            for (entry, meal) in previous { entry.meal = meal }
+            for (entry, meal, modified) in previous {
+                entry.meal = meal
+                entry.modifiedAt = modified
+            }
             self.store.save()
         }
     }
@@ -551,22 +552,24 @@ final class AppModel {
     func confirm(_ entries: [LogEntry], name: String? = nil) {
         let planned = entries.filter { !$0.isEaten }
         guard !planned.isEmpty else { return }
-        let times = planned.map { ($0, $0.time, $0.status) }
-        store.confirm(planned)
         let energy = planned.map(\.energy).reduce(0, +)
+        // Undo puts status, time and change date back: a routine's planned entry stays untouched.
+        let change = store.eat(planned)
         let message = name.map { "\($0) eaten as planned · \(Fmt.energy(energy))" } ?? "Eaten · \(Fmt.energy(energy))"
         toasts.show(message, symbol: "checkmark.circle.fill") { [weak self] in
-            guard let self else { return }
-            for (entry, time, status) in times {
-                entry.time = time
-                entry.status = status
-            }
-            self.store.save()
+            self?.store.undo(change)
         }
     }
 
+    /// "Mark as Planned" (or another status), with Undo.
     func setStatus(_ entries: [LogEntry], _ status: EntryStatus) {
-        store.setStatus(entries, status)
+        let changing = entries.filter { $0.entryStatus != status }
+        guard !changing.isEmpty else { return }
+        let change = store.mark(changing, status)
+        let what = changing.count == 1 ? changing[0].displayName : "\(changing.count) entries"
+        toasts.show("Marked \(what) as \(status.rawValue)", symbol: status == .planned ? "circle.dashed" : "checkmark.circle") { [weak self] in
+            self?.store.undo(change)
+        }
     }
 
     /// The Undo of entries just added: they go for good, and what the Apple Health pass wrote of

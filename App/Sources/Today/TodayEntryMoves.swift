@@ -13,12 +13,14 @@ enum TodayEntrySheetMode {
     static var opensToMove = false
 }
 
-/// An entry's place before a move, for the toast's Undo.
+/// An entry's place before a move, for the toast's Undo (its change date too: a routine's planned
+/// entry is untouched again after Undo).
 private struct TodayMovedEntry {
     let entry: LogEntry
     let day: DayKey
     let time: Date
     let meal: String
+    let modifiedAt: Date
 }
 
 extension AppModel {
@@ -37,7 +39,7 @@ extension AppModel {
         guard !moving.isEmpty else { return }
         let store = self.store
         let dayStartHour = settings.dayStartHour
-        let before = moving.map { TodayMovedEntry(entry: $0, day: $0.dayKey, time: $0.time, meal: $0.meal) }
+        let before = moving.map { TodayMovedEntry(entry: $0, day: $0.dayKey, time: $0.time, meal: $0.meal, modifiedAt: $0.modifiedAt) }
         let changesDay = moving.contains { $0.dayKey != day }
         for entry in moving {
             let time = DiaryEntryEdits.movedTime(entry.time, from: entry.dayKey, to: day, dayStartHour: dayStartHour)
@@ -48,10 +50,13 @@ extension AppModel {
         toasts.show(message, symbol: "arrow.left.arrow.right") { [weak self] in
             guard let self else { return }
             let store = self.store
-            for old in before where old.entry.modelContext != nil {
+            let restored = before.filter { $0.entry.modelContext != nil }
+            for old in restored {
                 store.update(old.entry, name: old.entry.name, meal: old.meal, day: old.day, time: old.time,
                              note: old.entry.note, status: old.entry.entryStatus)
             }
+            for old in restored { old.entry.modifiedAt = old.modifiedAt }
+            store.save()
         }
     }
 

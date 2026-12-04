@@ -154,7 +154,7 @@ struct RecipesView: View {
     }
 
     private func logNow(_ recipe: Recipe) {
-        let meal = recipe.defaultMeal.isEmpty ? app.settings.suggestedMeal().id : recipe.defaultMeal
+        let meal = recipe.defaultMeal.isEmpty ? app.suggestedMeal().id : recipe.defaultMeal
         app.logRecipe(recipe, day: app.selectedDay, meal: meal)
     }
 }
@@ -324,7 +324,7 @@ struct RecipeEditor: View {
                     Section {
                         Button("Log Now", systemImage: "plus.circle") {
                             save(close: false)
-                            app.logRecipe(recipe, day: app.selectedDay, meal: defaultMeal.isEmpty ? app.settings.suggestedMeal().id : defaultMeal)
+                            app.logRecipe(recipe, day: app.selectedDay, meal: defaultMeal.isEmpty ? app.suggestedMeal().id : defaultMeal)
                             dismiss()
                         }
                         Button("Plan as Routine…", systemImage: "calendar.badge.clock") {
