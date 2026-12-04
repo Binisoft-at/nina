@@ -56,7 +56,12 @@ click below and the occasional account step you ask for.
   `recipe:<meal uuid>#<uuid>`) with `Shared/Store/NinaStore+MealAdjust.swift` and
   `App/Sources/Recipes/MealAdjust*.swift`; NinaCore `GoalsForm`, `NumberStep` (Goals writes only what
   changed), `HealthCleanup`, `ProfileMerge`, `TrashSweepTiming`, `WaterAmount`; `DeviceOnlyFile` in
-  `Shared/Store/WidgetBridge.swift` (Health-derived values kept out of iCloud device backups).
+  `Shared/Store/WidgetBridge.swift` (Health-derived values kept out of iCloud device backups);
+  quick add – NinaCore `QuickChoice`, `QuickAddOutcome`, `QuickParser.guessLimit` (a guessed amount
+  logs one portion, marked), `FoodCustomization`, `MealSlot.suggested(atMinutes:in:logged:)`,
+  `RecentFoods.keptOrder` with `Shared/Store/NinaStore+Diary.swift` and `App/Sources/Root/AppModel+Diary.swift`;
+  coach – `WeighInZone` (a typed weigh-in's note carries `#utc±hh:mm`, hidden everywhere),
+  `PlanEdits.pinnedPastDays`, `WeightSignal.memoized`.
 - `project.yml` (XcodeGen) generates the Xcode project; never committed. All identifiers live in
   `Config/Base.xcconfig`; entitlements use its variables.
 - `cloudkit/schema.ckdb` is generated from the models: `python3 tools/cloudkit-schema.py`

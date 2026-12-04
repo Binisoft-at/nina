@@ -16,7 +16,7 @@ struct CoachTourTests {
     /// Version 5's only step (Thalia) moved to version 6 with its new texts.
     static let versionFiveSteps: [String] = []
     static let versionSevenSteps = ["dragdrop", "backgroundWeighIns", "backupList"]
-    static let versionEightSteps = ["aiPackage", "adjustMeal"]
+    static let versionEightSteps = ["aiPackage", "quickAddSmarter", "adjustMeal"]
     /// The steps after version 6, in tour order.
     static var laterSteps: [String] { versionSevenSteps + versionEightSteps }
     static let versionSixSteps = ["recentsPerMeal", "planDayTypes", "watchHealth", "thalia", "backup", "autobackup",

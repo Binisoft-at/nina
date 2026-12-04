@@ -238,6 +238,12 @@ public enum NinaTour {
                 goal: .none
             ),
             TourStep(
+                id: "quickAddSmarter", since: 8, symbol: "text.bubble", title: "Quick add, smarter",
+                body: "Type a whole meal: \u{201C}ein Viertel Wein\u{201D}, \u{201C}ein Krügerl\u{201D}, \u{201C}1 Pizza\u{201D} (the whole one) and \u{201C}250 ml milk\u{201D} now land on the right food and amount. A line Nina doesn't know stays in the search field after you add the rest, and an amount Nina had to guess says so.",
+                macBody: "Type a whole meal and press Return: \u{201C}ein Viertel Wein\u{201D}, \u{201C}ein Krügerl\u{201D}, \u{201C}1 Pizza\u{201D} (the whole one) and \u{201C}250 ml milk\u{201D} now land on the right food and amount. A line Nina doesn't know stays in the search field, and an amount Nina had to guess says so.",
+                goal: .none
+            ),
+            TourStep(
                 id: "adjustMeal", since: 8, symbol: "slider.horizontal.3", title: "Your usual meal, adjusted",
                 body: "Touch and hold one of Your meals when logging – or tap a meal's + on Today → Adjust & Log – to see its foods with their usual amounts. Tap − or + (or the number to type one), untick what you skip, add a food, then Log. Remember these amounts keeps them. A meal your routine planned is now ticked off instead of logged twice.",
                 macBody: "Right-click one of Your meals when logging – or click a meal's + on Today → Adjust & Log – to see its foods with their usual amounts. Click − or + or type a number, untick what you skip, add a food, then press Return to log. Remember these amounts keeps them; Edit Meal… in the meal's + menu changes a meal you logged already.",
