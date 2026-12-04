@@ -73,7 +73,7 @@ Mac also File → AI Package…, or the top of Import & Export). One screen, thr
    - `items.csv` – one row per photo or note: file, kind, note, when you added it;
    - `photos/01.jpg` …;
    - `inventory/` – what Nina already has: `my-foods.csv` and `meals-and-recipes.csv` (the same as
-     the exports), `built-in-foods.csv` (Nina's 1,079 basic foods with their English and German
+     the exports), `built-in-foods.csv` (Nina's 1,081 basic foods with their English and German
      names, aliases, values per 100 g or 100 ml and portions) and `settings.csv` (goals, meals and
      meal times, for context).
 3. **Import the answer.** The AI answers with one file, `nina-import.csv`: your new foods, one
