@@ -175,6 +175,34 @@ struct MealAdjustTests {
         #expect(!cinnamon.canDecrease)
     }
 
+    @Test func twoServingsOfAMealAreTwiceItsTotals() {
+        // "2 usual breakfast": every part twice, a quick entry and a zero amount too.
+        let quick = AmountText(quantity: 1, unitLabel: "serving", unitAmount: 0, baseUnit: .serving)
+        var parts = Self.breakfast + [
+            MealAdjust.Part(id: "q", name: "Coffee", ref: FoodRef(""), category: .other, amount: quick,
+                            nutrients: NutrientValues([.energy: 20])),
+            MealAdjust.Part(id: "z", name: "Honey", ref: FoodRef("usda:5"), category: .other, amount: Self.grams(0),
+                            nutrients: NutrientValues([.energy: 30])),
+        ]
+        let once = MealAdjust.totals(parts).energy
+        for index in parts.indices { parts[index].scale(by: 2) }
+        #expect(abs(MealAdjust.totals(parts).energy - 2 * once) < 0.0001)
+        #expect(parts[0].amount.quantity == 100)
+        #expect(parts[2].amount.quantity == 2)
+        #expect(parts[4].amount == quick)
+        #expect(parts[5].amount.quantity == 0)
+        // Half, and nonsense factors change nothing.
+        var banana = Self.breakfast[2]
+        banana.scale(by: 0.5)
+        #expect(banana.amount.quantity == 0.5)
+        #expect(abs(banana.nutrients.energy - 54) < 0.0001)
+        for factor in [0, -1, 1, Double.nan] {
+            var oats = Self.breakfast[0]
+            oats.scale(by: factor)
+            #expect(oats == Self.breakfast[0])
+        }
+    }
+
     // MARK: Changes
 
     @Test func nothingChangedLogsAsSaved() {

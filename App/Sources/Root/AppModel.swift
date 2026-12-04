@@ -546,13 +546,16 @@ final class AppModel {
         toasts.show("Planned \(what) like last week", symbol: "calendar.badge.plus", undo: undoAdding(created))
     }
 
-    func confirm(_ entries: [LogEntry]) {
+    /// Planned entries eaten, with Undo. `name`: a saved meal eaten as planned ("Usual breakfast
+    /// eaten as planned · 512 kcal").
+    func confirm(_ entries: [LogEntry], name: String? = nil) {
         let planned = entries.filter { !$0.isEaten }
         guard !planned.isEmpty else { return }
         let times = planned.map { ($0, $0.time, $0.status) }
         store.confirm(planned)
         let energy = planned.map(\.energy).reduce(0, +)
-        toasts.show("Eaten · \(Fmt.energy(energy))", symbol: "checkmark.circle.fill") { [weak self] in
+        let message = name.map { "\($0) eaten as planned · \(Fmt.energy(energy))" } ?? "Eaten · \(Fmt.energy(energy))"
+        toasts.show(message, symbol: "checkmark.circle.fill") { [weak self] in
             guard let self else { return }
             for (entry, time, status) in times {
                 entry.time = time

@@ -150,6 +150,19 @@ public enum MealAdjust {
             amount.quantity = value
             return true
         }
+
+        /// `factor` times the part ("2 usual breakfast", "½ usual breakfast"): the amount times
+        /// `factor`, the nutrients following it; a part without an amount to scale (a quick entry,
+        /// a zero amount) keeps its amount and takes `factor` times its values, so the whole meal
+        /// is `factor` times its totals. A factor that isn't a positive number changes nothing.
+        public mutating func scale(by factor: Double) {
+            guard factor.isFinite, factor > 0, abs(factor - 1) > 1e-9 else { return }
+            if isScalable {
+                amount.quantity *= factor
+            } else {
+                usualNutrients = usualNutrients.scaled(by: factor)
+            }
+        }
     }
 
     /// The totals of the ticked parts.

@@ -201,24 +201,13 @@ final class FoodLibrary {
             var use = counts[entry.ref] ?? FoodUsage()
             use.record(meal: entry.meal, at: entry.time, amount: entry.totalAmount)
             counts[entry.ref] = use
+            // A saved meal's own use (`SavedMealUse`): once per eaten meal, from the group id its
+            // foods share. Planned meals (a routine's) don't count until they are eaten.
             if entry.groupID.hasPrefix("recipe:") {
                 meals.append(SavedMealUse.Logged(groupID: entry.groupID, meal: entry.meal, time: entry.time))
             }
         }
-        return Self.addingSavedMeals(meals, to: counts, context: context, since: since)
-    }
-
-    /// A saved meal's own use (`SavedMealUse`): once per logged meal, from the group id its foods
-    /// share; a meal logged before that counts once from its last use.
-    private static func addingSavedMeals(_ logged: [SavedMealUse.Logged], to usage: [FoodRef: FoodUsage],
-                                         context: ModelContext, since: String) -> [FoodRef: FoodUsage] {
-        let start = DayKey(since)?.date(minutes: 0) ?? .distantPast
-        let recipes = (try? context.fetch(FetchDescriptor<Recipe>(predicate: #Predicate<Recipe> { $0.deletedAt == nil }))) ?? []
-        var lastUsed: [FoodRef: Date] = [:]
-        for recipe in recipes where recipe.recipeKind == .meal {
-            if let date = recipe.lastUsedAt { lastUsed[FoodRef.recipe(recipe.uuid)] = date }
-        }
-        return SavedMealUse.adding(logged, lastUsed: lastUsed, since: start, to: usage)
+        return SavedMealUse.adding(meals, to: counts)
     }
 
     func record(_ ref: FoodRef) -> FoodRecord? { byRef[ref] }

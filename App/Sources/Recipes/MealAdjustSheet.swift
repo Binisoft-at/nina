@@ -101,7 +101,7 @@ struct MealAdjustSheet: View {
         guard changes.changesMeal else { return "Change an amount or add a food to save it in \(name)." }
         return remember
             ? "\(name) keeps the new amounts and added foods – one tap logs them from now on."
-            : "Only today changes; \(name) stays as it is."
+            : "Only this log changes; \(name) stays as it is."
     }
 
     // MARK: Toolbar and button
@@ -282,6 +282,10 @@ private struct MealAdjustAmountControl: View {
         .onChange(of: part.amount.quantity) { _, newValue in
             if NumberText.parse(text) != newValue { text = Fmt.amountField(newValue) }
         }
+        .onChange(of: focused) { _, isFocused in
+            // Left empty, 0 or not a number: the field shows the amount that is logged again.
+            if !isFocused, NumberText.parse(text) != part.amount.quantity { text = Fmt.amountField(part.amount.quantity) }
+        }
         .sensoryFeedback(.selection, trigger: ticks)
     }
 
@@ -311,6 +315,7 @@ private struct MealAdjustAmountControl: View {
 
     private func stepButton(up: Bool) -> some View {
         let enabled = up || part.canDecrease
+        let label: String = up ? "More \(part.name)" : "Less \(part.name)"
         return Button {
             part.step(up: up)
             text = Fmt.amountField(part.amount.quantity)
@@ -325,7 +330,7 @@ private struct MealAdjustAmountControl: View {
         }
         .buttonStyle(.borderless)
         .disabled(!enabled)
-        .accessibilityLabel(up ? "More \(part.name)" : "Less \(part.name)")
+        .accessibilityLabel(label)
     }
 
     /// A typed amount. The text the field shows for the current amount never writes back, so an
@@ -347,7 +352,7 @@ enum MealAdjustInfo {
 
     static let remember: (title: String, text: String) = (
         "Remember these amounts",
-        "Saves today's amounts and added foods in the saved meal, so one tap logs them from now on. A food you leave out "
-            + "today stays in the meal. Undo in the message afterwards takes back both."
+        "Saves these amounts and added foods in the saved meal, so one tap logs them from now on. A food you leave out "
+            + "stays in the meal. Undo in the message afterwards takes back both."
     )
 }

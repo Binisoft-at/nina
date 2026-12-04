@@ -81,7 +81,7 @@ extension AppModel {
         let planned = store.plannedCopy(of: recipe.uuid, on: day, meal: meal)
         guard !planned.isEmpty else { return false }
         recipe.lastUsedAt = Date()
-        confirm(planned)
+        confirm(planned, name: recipe.displayName)
         return true
     }
 

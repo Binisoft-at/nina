@@ -3,7 +3,7 @@ import Testing
 @testable import NinaCore
 
 /// A saved meal's own use (round 5, DIARY-05): the group id that names the meal, one use per
-/// logged meal, the fallback from its last use, and the "Your meals" order. Made-up ids and dates.
+/// eaten meal, the planned copy one log eats, and the "Your meals" order. Made-up ids and dates.
 @Suite("Saved meal use")
 struct SavedMealUseTests {
     static let breakfast = UUID(uuidString: "00000000-0000-0000-0000-00000000B001")!
@@ -32,7 +32,7 @@ struct SavedMealUseTests {
     @Test func aLoggedMealCountsOnceWhateverItsFoods() {
         let group = SavedMealUse.groupID(meal: Self.breakfast)
         let logged = (0..<5).map { SavedMealUse.Logged(groupID: group, meal: "breakfast", time: Self.day(0).addingTimeInterval(Double($0))) }
-        let usage = SavedMealUse.adding(logged, since: Self.start, to: [:])
+        let usage = SavedMealUse.adding(logged, to: [:])
         let use = usage[FoodRef.recipe(Self.breakfast)]
         #expect(use?.count == 1)
         #expect(use?.meals["breakfast"]?.count == 1)
@@ -47,7 +47,7 @@ struct SavedMealUseTests {
             logged.append(.init(groupID: group, meal: "breakfast", time: Self.day(offset)))
         }
         logged.append(.init(groupID: "plain-quick-add", meal: "lunch", time: Self.day(1, hour: 12)))
-        let usage = SavedMealUse.adding(logged, since: Self.start, to: [:])
+        let usage = SavedMealUse.adding(logged, to: [:])
         let ref = FoodRef.recipe(Self.breakfast)
         #expect(usage[ref]?.count == 3)
         #expect(usage.count == 1)
@@ -63,27 +63,17 @@ struct SavedMealUseTests {
         let oats = FoodRef("usda:08120")
         var oatsUse = FoodUsage()
         oatsUse.record(meal: "breakfast", at: Self.day(1), amount: 60)
-        let usage = SavedMealUse.adding(logged, since: Self.start, to: [ref: earlier, oats: oatsUse])
+        let usage = SavedMealUse.adding(logged, to: [ref: earlier, oats: oatsUse])
         #expect(usage[ref]?.count == 2)
         #expect(usage[ref]?.lastUsed == Self.day(1))
         #expect(usage[oats] == oatsUse)
     }
 
-    @Test func lastUseCountsForMealsLoggedBefore() {
-        let old = FoodRef.recipe(Self.lunch)
-        let usage = SavedMealUse.adding([], lastUsed: [old: Self.day(2)], since: Self.start, to: [:])
-        #expect(usage[old]?.count == 1)
-        #expect(usage[old]?.lastUsed == Self.day(2))
-        #expect(usage[old]?.meals.isEmpty == true)
-        // Too long ago: nothing.
-        let stale = SavedMealUse.adding([], lastUsed: [old: Self.day(-1)], since: Self.start, to: [:])
-        #expect(stale[old] == nil)
-        // A meal with logs counts its logs, not its last use on top.
-        let group = SavedMealUse.groupID(meal: Self.lunch)
-        let both = SavedMealUse.adding([.init(groupID: group, meal: "lunch", time: Self.day(1, hour: 12))],
-                                       lastUsed: [old: Self.day(2)], since: Self.start, to: [:])
-        #expect(both[old]?.count == 1)
-        #expect(both[old]?.lastUsed == Self.day(1, hour: 12))
+    @Test func oneLogEatsTheFirstPlannedCopy() {
+        // A routine's copy (group g1) and the same meal planned by hand (g2): only g1 is eaten.
+        #expect(SavedMealUse.firstCopy(["g1", "g1", "g2", "g1", "g2"]) == [0, 1, 3])
+        #expect(SavedMealUse.firstCopy(["rule:x:2031-02-07", "rule:x:2031-02-07"]) == [0, 1])
+        #expect(SavedMealUse.firstCopy([]) == [])
     }
 
     @Test func rowOrderPutsTheUsualMealFirst() {
@@ -95,7 +85,7 @@ struct SavedMealUseTests {
             logged.append(.init(groupID: SavedMealUse.groupID(meal: Self.breakfast), meal: "breakfast", time: Self.day(offset)))
         }
         logged.append(.init(groupID: SavedMealUse.groupID(meal: Self.lunch), meal: "lunch", time: Self.day(3, hour: 12)))
-        let usage = SavedMealUse.adding(logged, since: Self.start, to: [:])
+        let usage = SavedMealUse.adding(logged, to: [:])
         let refs = [favourite, lunch, breakfast]
         #expect(SavedMealUse.rowOrder(refs, usage: usage, meal: "breakfast", now: Self.day(3, hour: 13)) == [breakfast, lunch, favourite])
         // At lunch (one log there isn't a habit yet): the most recent first.

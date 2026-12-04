@@ -142,7 +142,7 @@ extension NinaStore {
     func logAdjusted(_ parts: [MealAdjust.Part], recipeID: UUID?, day: DayKey, meal: String, time: Date? = nil,
                      status: EntryStatus = .eaten, source: String = "recipe", saveNow: Bool = true) -> [LogEntry] {
         let saved: Recipe? = recipeID.flatMap { self.recipe($0) }
-        saved?.lastUsedAt = Date()
+        if status == .eaten { saved?.lastUsedAt = Date() }
         let items = Dictionary((saved?.items ?? []).map { ($0.uuid.uuidString, $0) }, uniquingKeysWith: { first, _ in first })
         let group = recipeID.map { SavedMealUse.groupID(meal: $0) } ?? UUID().uuidString
         let when = time ?? defaultTime(on: day, meal: meal)
@@ -156,7 +156,8 @@ extension NinaStore {
             entry.unitLabel = part.amount.unitLabel
             entry.unitAmount = part.amount.unitAmount
             entry.baseUnit = part.amount.baseUnit.rawValue
-            if part.origin == .saved, !part.isResized, let item = items[part.id], item.amount == part.amount {
+            if part.origin == .saved, !part.isResized, let item = items[part.id], item.amount == part.amount,
+               part.usualNutrients == item.values {
                 entry.nutrients = item.nutrients
             } else {
                 entry.nutrients = part.nutrients.encoded
@@ -234,35 +235,36 @@ extension NinaStore {
     }
 
     /// A saved meal found by quick add, Siri or the watch ("usual breakfast", "2 usual
-    /// breakfast"): its foods, as one tap logs them, `servings` times (a food without an amount,
-    /// like a quick entry, keeps its values). Nil when `record` isn't a saved meal.
+    /// breakfast"): its foods, as one tap logs them, `servings` times (`MealAdjust.Part.scale`: a
+    /// food without an amount, like a quick entry, takes `servings` times its values). Nil when
+    /// `record` isn't a saved meal.
     func logSavedMeal(_ record: FoodRecord, servings: Double, day: DayKey, meal: String, status: EntryStatus = .eaten,
                       source: String, saveNow: Bool = true) -> [LogEntry]? {
         guard record.ref.kind == .recipe, let id = record.ref.uuid ?? record.recordID, let saved = recipe(id),
               saved.deletedAt == nil, saved.recipeKind == .meal else { return nil }
         var parts = saved.sortedItems.map { MealAdjust.Part(item: $0) }
-        if servings > 0, servings.isFinite, abs(servings - 1) > 0.0001 {
-            for index in parts.indices {
-                let quantity = parts[index].amount.quantity * servings
-                parts[index].setQuantity(quantity)
-            }
-        }
+        for index in parts.indices { parts[index].scale(by: servings) }
         return logAdjusted(parts, recipeID: saved.uuid, day: day, meal: meal, status: status, source: source, saveNow: saveNow)
     }
 
     // MARK: A meal already planned
 
     /// The entries of the saved meal `recipeID` still planned for `day` at `meal`: those its
-    /// routines planned (plan key) and those logged from it as planned (group id). Logging the
-    /// meal there confirms them instead of adding it a second time.
+    /// routines planned (plan key) and those logged from it as planned (group id) – one copy of it
+    /// (`SavedMealUse.firstCopy`: planned there twice, the first). Logging the meal there confirms
+    /// them instead of adding it a second time. Only that day and meal: never another day's plan.
     func plannedCopy(of recipeID: UUID, on day: DayKey, meal: String) -> [LogEntry] {
         let ref = FoodRef.recipe(recipeID)
         let prefixes = planRules().filter { $0.recipeUUID == recipeID }.map { PlanSchedule.keyPrefix(rule: $0.uuid) }
-        return entries(on: day).filter { entry in
+        let planned = entries(on: day).filter { entry in
             guard entry.meal == meal, entry.isPlanned else { return false }
             if SavedMealUse.mealRef(groupID: entry.groupID) == ref { return true }
             return !entry.planKey.isEmpty && prefixes.contains { entry.planKey.hasPrefix($0) }
         }
+        let copies = planned.map { entry in
+            !entry.groupID.isEmpty ? entry.groupID : (!entry.planKey.isEmpty ? entry.planKey : entry.uuid.uuidString)
+        }
+        return SavedMealUse.firstCopy(copies).map { planned[$0] }
     }
 
     /// Logs an adjusted saved meal onto its plan of that day and meal (`plannedCopy`): each food
