@@ -1,0 +1,2788 @@
+Building for debugging...
+[0/17] Write sources
+[3/17] Copying foods.json
+[4/17] Copying Fixtures
+[5/17] Write swift-version-24593BA9C3E375BF.txt
+[7/23] Compiling BinisoftKitCore Import.swift
+[8/23] Compiling BinisoftKitCore Records.swift
+[9/23] Compiling BinisoftKitCore AppEnvironment.swift
+[10/23] Compiling BinisoftKitCore AppLog.swift
+[11/23] Emitting module BinisoftKitCore
+[12/23] Compiling BinisoftKitCore SyncStatus.swift
+[13/24] Compiling BinisoftKitCore Tour.swift
+[14/25] Wrapping AST for BinisoftKitCore for debugging
+[16/101] Emitting module NinaCore
+[17/125] Compiling NinaCore MealPromptRules.swift
+[18/125] Compiling NinaCore MealRemoval.swift
+[19/125] Compiling NinaCore MealSuggestions.swift
+[20/125] Compiling NinaCore MenuBarRing.swift
+[21/125] Compiling NinaCore MenuBarSummary.swift
+[22/125] Compiling NinaCore NinaTour+Chapters.swift
+[23/125] Compiling NinaCore NinaTour.swift
+[24/125] Compiling NinaCore NumberStep.swift
+[25/125] Compiling NinaCore NumberText.swift
+[26/125] Compiling NinaCore Nutrients.swift
+[27/125] Compiling NinaCore OpenFoodFacts.swift
+[28/125] Compiling NinaCore PhaseReviews.swift
+[29/125] Compiling NinaCore PhaseSheetEdits.swift
+[30/125] Compiling NinaCore PhotoLockGrace.swift
+[31/125] Compiling NinaCore Plan.swift
+[32/125] Compiling NinaCore PlanEdits.swift
+[33/125] Compiling NinaCore PlanSchedule+Notification.swift
+[34/125] Compiling NinaCore PlanTimeline.swift
+[35/125] Compiling NinaCore ProfileMerge.swift
+[36/125] Compiling NinaCore ProgressCoach.swift
+[37/125] Compiling NinaCore ProgressPhotos.swift
+[38/125] Compiling NinaCore ProteinMeals.swift
+[39/125] Compiling NinaCore QuickAddOutcome.swift
+[40/125] Compiling NinaCore QuickChoice.swift
+[41/125] Compiling NinaCore QuickParser.swift
+[42/125] Compiling NinaCore Diary.swift
+[43/125] Compiling NinaCore DiaryCSV.swift
+[44/125] Compiling NinaCore DiaryEntryEdits.swift
+[45/125] Compiling NinaCore DisplayNumber.swift
+[46/125] Compiling NinaCore ExchangeFormat.swift
+[47/125] Compiling NinaCore FoodCSV.swift
+[48/125] Compiling NinaCore FoodCategory.swift
+[49/125] Compiling NinaCore FoodCustomization.swift
+[50/125] Compiling NinaCore FoodEmoji.swift
+[51/125] Compiling NinaCore FoodUses.swift
+[52/125] Compiling NinaCore Foods.swift
+[53/125] Compiling NinaCore GoalSetupPrompt.swift
+[54/125] Compiling NinaCore Goals.swift
+[55/125] Compiling NinaCore GoalsForm.swift
+[56/125] Compiling NinaCore HealthBody.swift
+[57/125] Compiling NinaCore HealthCleanup.swift
+[58/125] Compiling NinaCore HealthWeightSync.swift
+[59/125] Compiling NinaCore HealthWorkouts.swift
+[60/125] Compiling NinaCore ImportColumns+Thousands.swift
+[61/125] Compiling NinaCore ImportColumns.swift
+[62/125] Compiling NinaCore Insights.swift
+[63/125] Compiling NinaCore InsightsCalendar.swift
+[64/125] Compiling NinaCore LibraryBuild.swift
+[65/125] Compiling NinaCore LogText.swift
+[66/125] Compiling NinaCore MealAdjust.swift
+[67/125] Compiling NinaCore AIPackage+README.swift
+[68/125] Compiling NinaCore AIPackage+Steps.swift
+[69/125] Compiling NinaCore AIPackage.swift
+[70/125] Compiling NinaCore Adherence.swift
+[71/125] Compiling NinaCore Amounts.swift
+[72/125] Compiling NinaCore Backup.swift
+[73/125] Compiling NinaCore BackupRestore+Run.swift
+[74/125] Compiling NinaCore BackupRestore.swift
+[75/125] Compiling NinaCore BackupSchedule+List.swift
+[76/125] Compiling NinaCore BackupSchedule.swift
+[77/125] Compiling NinaCore Body.swift
+[78/125] Compiling NinaCore BodyComposition.swift
+[79/125] Compiling NinaCore BodyHistoryCSV.swift
+[80/125] Compiling NinaCore BodySchedule.swift
+[81/125] Compiling NinaCore Catalog.swift
+[82/125] Compiling NinaCore CheckInEngine+MissingChange.swift
+[83/125] Compiling NinaCore CheckInEngine.swift
+[84/125] Compiling NinaCore CoachBoard.swift
+[85/125] Compiling NinaCore CoachCopy.swift
+[86/125] Compiling NinaCore CoachGlue.swift
+[87/125] Compiling NinaCore CoachPlan.swift
+[88/125] Compiling NinaCore CoachReminders.swift
+[89/125] Compiling NinaCore CoachSnapshot.swift
+[90/125] Compiling NinaCore DayTypeSymbol.swift
+[91/125] Compiling NinaCore Days.swift
+[92/125] Compiling NinaCore RecentFoods.swift
+[93/125] Compiling NinaCore RecipeCSV+Liquids.swift
+[94/125] Compiling NinaCore RecipeCSV+RoundTrip.swift
+[95/125] Compiling NinaCore Recipes.swift
+[96/125] Compiling NinaCore SavedMealUse.swift
+[97/125] Compiling NinaCore Search.swift
+[98/125] Compiling NinaCore SettingsCSV+Plan.swift
+[99/125] Compiling NinaCore SettingsCSV.swift
+[100/125] Compiling NinaCore SetupPrompt.swift
+[101/125] Compiling NinaCore Snapshot.swift
+[102/125] Compiling NinaCore StorageNotice.swift
+[103/125] Compiling NinaCore StoreHistoryCheck.swift
+[104/125] Compiling NinaCore SyncedSettings.swift
+[105/125] Compiling NinaCore ThaliaExchangeWriter.swift
+[106/125] Compiling NinaCore ThaliaFeed.swift
+[107/125] Compiling NinaCore TrashSweepTiming.swift
+[108/125] Compiling NinaCore WatchCoach.swift
+[109/125] Compiling NinaCore WatchSnapshotRelay.swift
+[110/125] Compiling NinaCore WaterAmount.swift
+[111/125] Compiling NinaCore WeighInRules.swift
+[112/125] Compiling NinaCore WeighInZone.swift
+[113/125] Compiling NinaCore WeightSignal.swift
+[114/125] Compiling NinaCore ZipWriter.swift
+[115/125] Compiling NinaCore resource_bundle_accessor.swift
+[116/126] Wrapping AST for NinaCore for debugging
+[118/185] Emitting module NinaCoreTests
+[119/204] Compiling NinaCoreTests MealAdjustTests.swift
+[120/204] Compiling NinaCoreTests MealPromptRulesTests.swift
+[121/204] Compiling NinaCoreTests MealRemovalTests.swift
+[122/204] Compiling NinaCoreTests MealSuggestionsTests.swift
+[123/204] Compiling NinaCoreTests MenuBarRingTests.swift
+[124/204] Compiling NinaCoreTests MenuBarSummaryTests.swift
+[125/204] Compiling NinaCoreTests MissingCheckInChangeTests.swift
+[126/204] Compiling NinaCoreTests NinaTourChapterTests.swift
+[127/204] Compiling NinaCoreTests NinaTourTests.swift
+[128/204] Compiling NinaCoreTests NutritionTests.swift
+[129/204] Compiling NinaCoreTests PhotoLockGraceTests.swift
+[130/204] Compiling NinaCoreTests PlanEditsTests.swift
+[131/204] Compiling NinaCoreTests PlanMovedEntryTests.swift
+[132/204] Compiling NinaCoreTests PlanTimelineTests.swift
+[133/204] Compiling NinaCoreTests ProfileMergeTests.swift
+[134/204] Compiling NinaCoreTests ProgressCoachTests.swift
+[135/204] Compiling NinaCoreTests ProgressFixTests.swift
+[136/204] Compiling NinaCoreTests ProgressPhotosTests.swift
+[137/204] Compiling NinaCoreTests ProteinMealsTests.swift
+[138/204] Compiling NinaCoreTests CoachSnapshotTests.swift
+[139/204] Compiling NinaCoreTests CrossGroupRound5Tests.swift
+[140/204] Compiling NinaCoreTests DayMarkSweepTests.swift
+[141/204] Compiling NinaCoreTests DiaryFixTests.swift
+[142/204] Compiling NinaCoreTests DiaryTests.swift
+[143/204] Compiling NinaCoreTests DisplayNumberTests.swift
+[144/204] Compiling NinaCoreTests FlowFixTests.swift
+[145/204] Compiling NinaCoreTests FoodEmojiTests.swift
+[146/204] Compiling NinaCoreTests GoalSetupPromptTests.swift
+[147/204] Compiling NinaCoreTests GoalsFormTests.swift
+[148/204] Compiling NinaCoreTests HealthBodyTests.swift
+[149/204] Compiling NinaCoreTests HealthCleanupTests.swift
+[150/204] Compiling NinaCoreTests HealthWeightSyncTests.swift
+[151/204] Compiling NinaCoreTests ImportFixTests.swift
+[152/204] Compiling NinaCoreTests ImportRoundTripTests.swift
+[153/204] Compiling NinaCoreTests ImportTests.swift
+[154/204] Compiling NinaCoreTests InsightsCalendarTests.swift
+[155/204] Compiling NinaCoreTests LibraryBuildTests.swift
+[156/204] Compiling NinaCoreTests LogFixTests.swift
+[157/204] Compiling NinaCoreTests QuickAddRegressionTests.swift
+[158/204] Compiling NinaCoreTests RecentFoodsTests.swift
+[159/204] Compiling NinaCoreTests RecipeLiquidTests.swift
+[160/204] Compiling NinaCoreTests SavedMealUseTests.swift
+[161/204] Compiling NinaCoreTests SettingsImportPreviewTests.swift
+[162/204] Compiling NinaCoreTests SettingsImportTests.swift
+[163/204] Compiling NinaCoreTests SettingsPlanImportTests.swift
+[164/204] Compiling NinaCoreTests StorageNoticeTests.swift
+[165/204] Compiling NinaCoreTests StoreHistoryCheckTests.swift
+[166/204] Compiling NinaCoreTests SyncedSettingsTests.swift
+[167/204] Compiling NinaCoreTests ThaliaExchangeTests.swift
+[168/204] Compiling NinaCoreTests TodayFixTests.swift
+[169/204] Compiling NinaCoreTests WatchCoachTests.swift
+[170/204] Compiling NinaCoreTests WatchSnapshotRelayTests.swift
+[171/204] Compiling NinaCoreTests WatchWidgetFacesTests.swift
+[172/204] Compiling NinaCoreTests WeightSignalTests.swift
+[173/204] Compiling NinaCoreTests WidgetFocusTests.swift
+[174/204] Compiling NinaCoreTests ZipWriterTests.swift
+[175/204] Compiling NinaCoreTests resource_bundle_accessor.swift
+[176/204] Compiling NinaCoreTests AIPackageAnswerTests.swift
+/__w/nina/nina/Packages/NinaCore/Tests/NinaCoreTests/CoachScenarioTests.swift:454:13: warning: variable 'expected' was never mutated; consider changing to 'let' constant
+452 |         var crossing: DayKey?
+453 |         var transitioned = false
+454 |         var expected: [DayKey: String] = [
+    |             `- warning: variable 'expected' was never mutated; consider changing to 'let' constant
+455 |             d("2030-01-07"): "gathering(first: 2030-01-21)",
+456 |             d("2030-01-14"): "gathering(first: 2030-01-21)",
+[177/204] Compiling NinaCoreTests AIPackageStepsTests.swift
+/__w/nina/nina/Packages/NinaCore/Tests/NinaCoreTests/CoachScenarioTests.swift:454:13: warning: variable 'expected' was never mutated; consider changing to 'let' constant
+452 |         var crossing: DayKey?
+453 |         var transitioned = false
+454 |         var expected: [DayKey: String] = [
+    |             `- warning: variable 'expected' was never mutated; consider changing to 'let' constant
+455 |             d("2030-01-07"): "gathering(first: 2030-01-21)",
+456 |             d("2030-01-14"): "gathering(first: 2030-01-21)",
+[178/204] Compiling NinaCoreTests AIPackageTests.swift
+/__w/nina/nina/Packages/NinaCore/Tests/NinaCoreTests/CoachScenarioTests.swift:454:13: warning: variable 'expected' was never mutated; consider changing to 'let' constant
+452 |         var crossing: DayKey?
+453 |         var transitioned = false
+454 |         var expected: [DayKey: String] = [
+    |             `- warning: variable 'expected' was never mutated; consider changing to 'let' constant
+455 |             d("2030-01-07"): "gathering(first: 2030-01-21)",
+456 |             d("2030-01-14"): "gathering(first: 2030-01-21)",
+[179/204] Compiling NinaCoreTests BackupScheduleListTests.swift
+/__w/nina/nina/Packages/NinaCore/Tests/NinaCoreTests/CoachScenarioTests.swift:454:13: warning: variable 'expected' was never mutated; consider changing to 'let' constant
+452 |         var crossing: DayKey?
+453 |         var transitioned = false
+454 |         var expected: [DayKey: String] = [
+    |             `- warning: variable 'expected' was never mutated; consider changing to 'let' constant
+455 |             d("2030-01-07"): "gathering(first: 2030-01-21)",
+456 |             d("2030-01-14"): "gathering(first: 2030-01-21)",
+[180/204] Compiling NinaCoreTests BackupScheduleTests.swift
+/__w/nina/nina/Packages/NinaCore/Tests/NinaCoreTests/CoachScenarioTests.swift:454:13: warning: variable 'expected' was never mutated; consider changing to 'let' constant
+452 |         var crossing: DayKey?
+453 |         var transitioned = false
+454 |         var expected: [DayKey: String] = [
+    |             `- warning: variable 'expected' was never mutated; consider changing to 'let' constant
+455 |             d("2030-01-07"): "gathering(first: 2030-01-21)",
+456 |             d("2030-01-14"): "gathering(first: 2030-01-21)",
+[181/204] Compiling NinaCoreTests BackupTests.swift
+/__w/nina/nina/Packages/NinaCore/Tests/NinaCoreTests/CoachScenarioTests.swift:454:13: warning: variable 'expected' was never mutated; consider changing to 'let' constant
+452 |         var crossing: DayKey?
+453 |         var transitioned = false
+454 |         var expected: [DayKey: String] = [
+    |             `- warning: variable 'expected' was never mutated; consider changing to 'let' constant
+455 |             d("2030-01-07"): "gathering(first: 2030-01-21)",
+456 |             d("2030-01-14"): "gathering(first: 2030-01-21)",
+[182/204] Compiling NinaCoreTests BodyCompositionTests.swift
+/__w/nina/nina/Packages/NinaCore/Tests/NinaCoreTests/CoachScenarioTests.swift:454:13: warning: variable 'expected' was never mutated; consider changing to 'let' constant
+452 |         var crossing: DayKey?
+453 |         var transitioned = false
+454 |         var expected: [DayKey: String] = [
+    |             `- warning: variable 'expected' was never mutated; consider changing to 'let' constant
+455 |             d("2030-01-07"): "gathering(first: 2030-01-21)",
+456 |             d("2030-01-14"): "gathering(first: 2030-01-21)",
+[183/204] Compiling NinaCoreTests BodyHistoryTests.swift
+/__w/nina/nina/Packages/NinaCore/Tests/NinaCoreTests/CoachScenarioTests.swift:454:13: warning: variable 'expected' was never mutated; consider changing to 'let' constant
+452 |         var crossing: DayKey?
+453 |         var transitioned = false
+454 |         var expected: [DayKey: String] = [
+    |             `- warning: variable 'expected' was never mutated; consider changing to 'let' constant
+455 |             d("2030-01-07"): "gathering(first: 2030-01-21)",
+456 |             d("2030-01-14"): "gathering(first: 2030-01-21)",
+[184/204] Compiling NinaCoreTests BodyScheduleTests.swift
+/__w/nina/nina/Packages/NinaCore/Tests/NinaCoreTests/CoachScenarioTests.swift:454:13: warning: variable 'expected' was never mutated; consider changing to 'let' constant
+452 |         var crossing: DayKey?
+453 |         var transitioned = false
+454 |         var expected: [DayKey: String] = [
+    |             `- warning: variable 'expected' was never mutated; consider changing to 'let' constant
+455 |             d("2030-01-07"): "gathering(first: 2030-01-21)",
+456 |             d("2030-01-14"): "gathering(first: 2030-01-21)",
+[185/204] Compiling NinaCoreTests BodyTests.swift
+/__w/nina/nina/Packages/NinaCore/Tests/NinaCoreTests/CoachScenarioTests.swift:454:13: warning: variable 'expected' was never mutated; consider changing to 'let' constant
+452 |         var crossing: DayKey?
+453 |         var transitioned = false
+454 |         var expected: [DayKey: String] = [
+    |             `- warning: variable 'expected' was never mutated; consider changing to 'let' constant
+455 |             d("2030-01-07"): "gathering(first: 2030-01-21)",
+456 |             d("2030-01-14"): "gathering(first: 2030-01-21)",
+[186/204] Compiling NinaCoreTests CheckInTests.swift
+/__w/nina/nina/Packages/NinaCore/Tests/NinaCoreTests/CoachScenarioTests.swift:454:13: warning: variable 'expected' was never mutated; consider changing to 'let' constant
+452 |         var crossing: DayKey?
+453 |         var transitioned = false
+454 |         var expected: [DayKey: String] = [
+    |             `- warning: variable 'expected' was never mutated; consider changing to 'let' constant
+455 |             d("2030-01-07"): "gathering(first: 2030-01-21)",
+456 |             d("2030-01-14"): "gathering(first: 2030-01-21)",
+[187/204] Compiling NinaCoreTests CoachBoardTests.swift
+/__w/nina/nina/Packages/NinaCore/Tests/NinaCoreTests/CoachScenarioTests.swift:454:13: warning: variable 'expected' was never mutated; consider changing to 'let' constant
+452 |         var crossing: DayKey?
+453 |         var transitioned = false
+454 |         var expected: [DayKey: String] = [
+    |             `- warning: variable 'expected' was never mutated; consider changing to 'let' constant
+455 |             d("2030-01-07"): "gathering(first: 2030-01-21)",
+456 |             d("2030-01-14"): "gathering(first: 2030-01-21)",
+[188/204] Compiling NinaCoreTests CoachCopyTests.swift
+/__w/nina/nina/Packages/NinaCore/Tests/NinaCoreTests/CoachScenarioTests.swift:454:13: warning: variable 'expected' was never mutated; consider changing to 'let' constant
+452 |         var crossing: DayKey?
+453 |         var transitioned = false
+454 |         var expected: [DayKey: String] = [
+    |             `- warning: variable 'expected' was never mutated; consider changing to 'let' constant
+455 |             d("2030-01-07"): "gathering(first: 2030-01-21)",
+456 |             d("2030-01-14"): "gathering(first: 2030-01-21)",
+[189/204] Compiling NinaCoreTests CoachGlueTests.swift
+/__w/nina/nina/Packages/NinaCore/Tests/NinaCoreTests/CoachScenarioTests.swift:454:13: warning: variable 'expected' was never mutated; consider changing to 'let' constant
+452 |         var crossing: DayKey?
+453 |         var transitioned = false
+454 |         var expected: [DayKey: String] = [
+    |             `- warning: variable 'expected' was never mutated; consider changing to 'let' constant
+455 |             d("2030-01-07"): "gathering(first: 2030-01-21)",
+456 |             d("2030-01-14"): "gathering(first: 2030-01-21)",
+[190/204] Compiling NinaCoreTests CoachPlanTests.swift
+/__w/nina/nina/Packages/NinaCore/Tests/NinaCoreTests/CoachScenarioTests.swift:454:13: warning: variable 'expected' was never mutated; consider changing to 'let' constant
+452 |         var crossing: DayKey?
+453 |         var transitioned = false
+454 |         var expected: [DayKey: String] = [
+    |             `- warning: variable 'expected' was never mutated; consider changing to 'let' constant
+455 |             d("2030-01-07"): "gathering(first: 2030-01-21)",
+456 |             d("2030-01-14"): "gathering(first: 2030-01-21)",
+[191/204] Compiling NinaCoreTests CoachRemindersTests.swift
+/__w/nina/nina/Packages/NinaCore/Tests/NinaCoreTests/CoachScenarioTests.swift:454:13: warning: variable 'expected' was never mutated; consider changing to 'let' constant
+452 |         var crossing: DayKey?
+453 |         var transitioned = false
+454 |         var expected: [DayKey: String] = [
+    |             `- warning: variable 'expected' was never mutated; consider changing to 'let' constant
+455 |             d("2030-01-07"): "gathering(first: 2030-01-21)",
+456 |             d("2030-01-14"): "gathering(first: 2030-01-21)",
+[192/204] Compiling NinaCoreTests CoachRound5CheckInTests.swift
+/__w/nina/nina/Packages/NinaCore/Tests/NinaCoreTests/CoachScenarioTests.swift:454:13: warning: variable 'expected' was never mutated; consider changing to 'let' constant
+452 |         var crossing: DayKey?
+453 |         var transitioned = false
+454 |         var expected: [DayKey: String] = [
+    |             `- warning: variable 'expected' was never mutated; consider changing to 'let' constant
+455 |             d("2030-01-07"): "gathering(first: 2030-01-21)",
+456 |             d("2030-01-14"): "gathering(first: 2030-01-21)",
+[193/204] Compiling NinaCoreTests CoachRound5PlanTests.swift
+/__w/nina/nina/Packages/NinaCore/Tests/NinaCoreTests/CoachScenarioTests.swift:454:13: warning: variable 'expected' was never mutated; consider changing to 'let' constant
+452 |         var crossing: DayKey?
+453 |         var transitioned = false
+454 |         var expected: [DayKey: String] = [
+    |             `- warning: variable 'expected' was never mutated; consider changing to 'let' constant
+455 |             d("2030-01-07"): "gathering(first: 2030-01-21)",
+456 |             d("2030-01-14"): "gathering(first: 2030-01-21)",
+[194/204] Compiling NinaCoreTests CoachRound5Tests.swift
+/__w/nina/nina/Packages/NinaCore/Tests/NinaCoreTests/CoachScenarioTests.swift:454:13: warning: variable 'expected' was never mutated; consider changing to 'let' constant
+452 |         var crossing: DayKey?
+453 |         var transitioned = false
+454 |         var expected: [DayKey: String] = [
+    |             `- warning: variable 'expected' was never mutated; consider changing to 'let' constant
+455 |             d("2030-01-07"): "gathering(first: 2030-01-21)",
+456 |             d("2030-01-14"): "gathering(first: 2030-01-21)",
+[195/204] Compiling NinaCoreTests CoachScenarioTests.swift
+/__w/nina/nina/Packages/NinaCore/Tests/NinaCoreTests/CoachScenarioTests.swift:454:13: warning: variable 'expected' was never mutated; consider changing to 'let' constant
+452 |         var crossing: DayKey?
+453 |         var transitioned = false
+454 |         var expected: [DayKey: String] = [
+    |             `- warning: variable 'expected' was never mutated; consider changing to 'let' constant
+455 |             d("2030-01-07"): "gathering(first: 2030-01-21)",
+456 |             d("2030-01-14"): "gathering(first: 2030-01-21)",
+[196/205] Wrapping AST for NinaCoreTests for debugging
+[197/205] /__w/nina/nina/Packages/NinaCore/.build/x86_64-unknown-linux-gnu/debug/NinaCorePackageDiscoveredTests.derived/all-discovered-tests.swift
+[198/205] Write sources
+[200/208] Compiling NinaCorePackageDiscoveredTests all-discovered-tests.swift
+[201/208] Emitting module NinaCorePackageDiscoveredTests
+[202/208] Compiling NinaCorePackageDiscoveredTests NinaCoreTests.swift
+[203/209] /__w/nina/nina/Packages/NinaCore/.build/x86_64-unknown-linux-gnu/debug/NinaCorePackageTests.derived/runner.swift
+[204/209] Write sources
+[205/209] Wrapping AST for NinaCorePackageDiscoveredTests for debugging
+[207/211] Compiling NinaCorePackageTests runner.swift
+[208/211] Emitting module NinaCorePackageTests
+[209/212] Wrapping AST for NinaCorePackageTests for debugging
+[210/212] Write Objects.LinkFileList
+[211/212] Linking NinaCorePackageTests.xctest
+Build complete! (72.15s)
+Test Suite 'All tests' started at 2026-12-04 23:39:29.417
+Test Suite 'debug.xctest' started at 2026-12-04 23:39:29.418
+Test Suite 'debug.xctest' passed at 2026-12-04 23:39:29.418
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.0 (0.0) seconds
+Test Suite 'All tests' passed at 2026-12-04 23:39:29.418
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.0 (0.0) seconds
+◇ Test run started.
+↳ Testing Library Version: 6.2.4 (5ee435b15ad40ec)
+↳ Target Platform: x86_64-unknown-linux-gnu
+◇ Suite "Goals" started.
+◇ Suite "Storage notice" started.
+◇ Suite "Check-in snapshot" started.
+◇ Suite "Weigh-in rules" started.
+◇ Suite DayTypeSymbolTests started.
+◇ Suite "Number steps" started.
+◇ Suite "Coach glue" started.
+◇ Suite "Backup: restore" started.
+◇ Suite ZipWriterTests started.
+◇ Suite "Coach widget snapshot" started.
+◇ Suite WatchCoachChipTests started.
+◇ Suite "Settings import: coach plan" started.
+◇ Suite "Insights" started.
+◇ Suite "Food search speed and ranking" started.
+◇ Suite "Water amounts are bounded" started.
+◇ Suite "Weight & body history CSV" started.
+◇ Suite "Portion texts" started.
+◇ Suite "Settings import: the preview of a whole plan" started.
+◇ Suite CoachPaceTests started.
+◇ Suite "Thousands in energy and gram columns" started.
+◇ Suite "Backup: automatic schedule" started.
+◇ Suite "Apple Health clean-up survives a failed delete" started.
+◇ Suite "Check-in engine" started.
+◇ Suite "Nutrient text fast path" started.
+◇ Suite "What only the iPhone knows from Apple Health, on the watch" started.
+◇ Suite AIPackageTests started.
+◇ Suite "Phase sheet edits" started.
+◇ Suite "Round 5: a smart scale's body fat counts for the schedule" started.
+◇ Suite "Coach tour" started.
+◇ Suite "Round 5: day arithmetic and the weight signal built once" started.
+◇ Suite "Consistency grid" started.
+◇ Suite "Import round trip: diary" started.
+◇ Suite "Thalia exchange" started.
+◇ Suite "Meal notifications" started.
+◇ Suite "Import round trip: meals & recipes" started.
+◇ Suite WatchCoachStatusTests started.
+◇ Suite "Tour chapters" started.
+◇ Suite "Goals page" started.
+◇ Suite "Quick add regression" started.
+◇ Suite "AI package steps" started.
+◇ Suite "Own versions of built-in foods" started.
+◇ Suite "Recipe import: drinks stay in ml" started.
+◇ Suite "Menu bar ring and checks" started.
+◇ Suite "Round 5: past days keep their day type when the schedule changes" started.
+◇ Suite "Apple Health workouts" started.
+◇ Suite "Recipe CSV" started.
+◇ Suite "Round 5: weighing in three times a week" started.
+◇ Suite "Nutrients" started.
+◇ Suite "Meal suggestions" started.
+◇ Suite "Backup" started.
+◇ Suite "Menu bar summary" started.
+◇ Suite "Import: cells and shapes" started.
+◇ Suite "Food CSV" started.
+◇ Suite "Set your goal card" started.
+◇ Suite "Meal adjust" started.
+◇ Suite "Planned-meal notification actions confirm the live entries" started.
+◇ Suite "Weight signal" started.
+◇ Suite "Day start" started.
+◇ Suite "Photo lock grace" started.
+◇ Suite "Copy for my AI" started.
+◇ Suite "Input fields" started.
+◇ Suite "Own saves vs. changes from elsewhere" started.
+◇ Suite "Edit Meal from an entry's menu" started.
+◇ Suite "Body" started.
+◇ Suite "Meal removal" started.
+◇ Suite "Photo compare weight" started.
+◇ Suite "Food library built off the main thread" started.
+◇ Suite "Saved meal use" started.
+◇ Suite SettingsImportTests started.
+◇ Suite "Round 5: weigh-ins keep the clock they were typed by" started.
+◇ Suite "Prompts for the docs" started.
+◇ Suite "Display numbers" started.
+◇ Suite "Coach plan" started.
+◇ Suite FoodEmojiTests started.
+◇ Suite "Apple Health body data" started.
+◇ Suite "Round 5: a check-in's change never lands on the next phase" started.
+◇ Suite "Quick add" started.
+◇ Suite "The trash waits for iCloud" started.
+◇ Suite "Log lines without names" started.
+◇ Suite "Diary" started.
+◇ Suite "Diary rows an import reads" started.
+◇ Suite "Quick add rules" started.
+◇ Suite "Restore batches and message" started.
+◇ Suite "Round 5: creatine started again gets its hold again" started.
+◇ Suite WatchCoachTapeFlowTests started.
+◇ Suite "Today snapshot: day types" started.
+◇ Suite WatchCoachTileTests started.
+◇ Suite "Recent list keeps its order while adding" started.
+◇ Suite "When a restore may run" started.
+◇ Suite "Widget timeline" started.
+◇ Suite "Cleared day marks survive the trash" started.
+◇ Suite "Quick add: decimals and phrasings" started.
+◇ Suite "Catalog and search" started.
+◇ Suite "Round 5: texts – the week past a soft end, the watch chip for VoiceOver" started.
+◇ Suite "Duplicate profiles: every device keeps the same one" started.
+◇ Suite "Round 5: measured maintenance around a pause" started.
+◇ Suite "Progress: checks, events and check-in history" started.
+◇ Suite "Import round trip: foods" started.
+◇ Suite "Macros per week" started.
+◇ Suite "Copies of routine meals" started.
+◇ Suite "Progress photos" started.
+◇ Suite "Plan timeline" started.
+◇ Suite "Round 5: the pace's window always fits 10 weigh-ins" started.
+◇ Suite "Phase transition" started.
+◇ Suite "Round 5: a new phase never takes a deleted phase's id" started.
+◇ Suite WatchCoachCrownTests started.
+◇ Suite "Open Food Facts" started.
+◇ Suite "3D body scan" started.
+◇ Suite "Body schedule" started.
+◇ Suite "Protein meals" started.
+◇ Suite "Coach board" started.
+◇ Suite "Diary CSV" started.
+◇ Suite "A corrected food in meals and recipes" started.
+◇ Suite "Recent foods per meal" started.
+◇ Suite "Plan: moved entries" started.
+◇ Suite "Plan editor changes" started.
+◇ Suite "Weigh-ins to Apple Health" started.
+◇ Suite "Tour" started.
+◇ Suite "Diary entry edits" started.
+◇ Suite "Plans" started.
+◇ Suite "Suggested meal knows what today has" started.
+◇ Suite "Days" started.
+◇ Suite WatchCoachPillTests started.
+◇ Suite "A check-in change that didn't stick" started.
+◇ Suite "Round 5 across groups" started.
+◇ Suite "Coach scenario (made-up numbers)" started.
+◇ Suite "Body composition" started.
+◇ Suite "Copying entries and saving them as a meal" started.
+◇ Suite "Backup: the list of automatic backups" started.
+◇ Suite "Insights: finished days only" started.
+◇ Suite "Widget priorities" started.
+◇ Suite "Snapshot" started.
+◇ Suite "Synced settings" started.
+◇ Suite "iPhone to Apple Watch snapshot" started.
+◇ Suite "Round 5: a weigh-in reminder after the morning cutoff" started.
+◇ Suite "Adherence" started.
+◇ Suite "Coach reminders" started.
+◇ Suite AIPackageAnswerTests started.
+◇ Suite "Quick add says what it didn't find" started.
+◇ Suite "Plan clean-up" started.
+◇ Test mifflinStJeor() started.
+◇ Test deficitIsSevenSevenHundredPerKilo() started.
+◇ Test healthWeightsAreNeverStored() started.
+◇ Test readsLeniently() started.
+◇ Test losingRespectsTheFloor() started.
+◇ Test targetsEncodeAndScale() started.
+◇ Test roundTripsThroughDayMarkText() started.
+◇ Test aHealthCopyOfTheSameWeighInIsNotEarlier() started.
+◇ Test recordsTheWeekAndTheResult() started.
+◇ Test afterTheCutoff() started.
+◇ Test editingTheMorningWeightLater() started.
+◇ Test fromTheEmoji() started.
+◇ Test fromTheName() started.
+◇ Test noDayType() started.
+◇ Test memoryIsRedAndSaysNothingIsSaved() started.
+◇ Test dayStartAfterMidnight() started.
+◇ Test aSecondMorningWeighInIsExtra() started.
+◇ Test otherErrorsWaitADay() started.
+◇ Test demoAndHealthySyncShowNothing() started.
+◇ Test stepsStayInTheRange() started.
+◇ Test throttleAllowsOneToastAMinute() started.
+◇ Test noAccountAndRestrictedAreOrange() started.
+◇ Test sidebarLine() started.
+◇ Test localIsOrange() started.
+◇ Test stepsGoToTheNextMultiple() started.
+◇ Test anEmptyFieldStartsAtItsStart() started.
+◇ Test fullICloudShowsAtOnce() started.
+◇ Test tooFewWeighInsKeepGathering() started.
+◇ Test newErrorAfterASuccessfulSyncStartsAgain() started.
+◇ Test errorClockStartsKeepsAndClears() started.
+◇ Test statusAndVerdictUseTheSameWords() started.
+◇ Test measuredMaintenanceCountsOnlyFinishedCompleteDays() started.
+◇ Test compositionWeighsWithTheMorningWeights() started.
+◇ Test aPhaseWithoutARateGetsNoProposal() started.
+◇ Test howItWentStartsWhenThePlanWasSetUp() started.
+◇ Test checkpointStopsTheCheckInUntilReviewed() started.
+◇ Test proteinMealsCountAsThePillShowsThem() started.
+◇ Test weightSignalFeedsTheCheckIn() started.
+◇ Test emptyArchiveIsJustTheEndRecord() started.
+◇ Test snapshotTakesTheWeightNumbers() started.
+◇ Test crcOfTheCheckString() started.
+◇ Test everyTypeHasATitle() started.
+◇ Test syncedSettingsTravelWithTheGoals() started.
+◇ Test sameInputSameBytes() started.
+◇ Test badNamesAndMisuseAreRefused() started.
+◇ Test roundTripThroughATinyReader() started.
+◇ Test typesFromANewerVersionAreLeftOut() started.
+◇ Test aBackupOfTheSameDataChangesNothing() started.
+◇ Test goalsAndPlan() started.
+◇ Test dayTypeChoicesShowKcalAndTheFlexibleCount() started.
+◇ Test chipFromTheBoardCountsTheWeek() started.
+◇ Test addsOnlyWhatIsMissing() started.
+◇ Test chipSaysTheDaysTarget() started.
+◇ Test fileRoundTrip() started.
+◇ Test todayAndTomorrow() started.
+◇ Test weighInFollowsTheMorning() started.
+◇ Test timelinePoints() started.
+◇ Test beforeThePlanWasSetUp() started.
+◇ Test dayStartHourMovesTheDay() started.
+◇ Test weightStatus() started.
+◇ Test pausedDay() started.
+◇ Test todayWidgetIsAlwaysKcal() started.
+◇ Test checksText() started.
+◇ Test shownThroughTheDay() started.
+◇ Test withoutAPlan() started.
+◇ Test siriNames() started.
+◇ Test numbers() started.
+◇ Test nextMeasurement() started.
+◇ Test notesAreNotWishesAnyMore() started.
+◇ Test links() started.
+◇ Test datesWithMonthsAndApproximations() started.
+◇ Test trainingExtraWithAPlanSaysWhy() started.
+◇ Test bodyFatCeilingIsOptional() started.
+◇ Test flatRateAndGoalMoveTheActivePhase() started.
+◇ Test checkTimesAreOnlyRealTimes() started.
+◇ Test legacyTrainingDaysBecomeADayType() started.
+◇ Test withoutAPlanTheRangeMidpointGoesToTheProfile() started.
+◇ Test numbersReadBackExactly() started.
+◇ Test everyFormerWishHasAKey() started.
+◇ Test importedTapeIsAStandardBaseline() started.
+◇ Test previewLinesHaveUniqueIDs() started.
+◇ Test approximateNumbersAndUnitsInBrackets() started.
+◇ Test promptsExplainThePlan() started.
+◇ Test groupsReplaceAndListRemovals() started.
+◇ Test importSetsUpThePlan() started.
+◇ Test aRemoveRowDeletesAStartedPhase() started.
+◇ Test importedTargetsReplaceAChangePlannedForLater() started.
+◇ Test validationNotes() started.
+◇ Test aProfileWithTrainingDaysIsMigrated() started.
+◇ Test keysAreForgiving() started.
+◇ Test aStartedPhaseTheFileLeavesOutStays() started.
+◇ Test exportReadsBackWithAPlan() started.
+◇ Test flatTargetsGoToTheActivePhaseFromToday() started.
+◇ Test importedChecksRemindByDefault() started.
+◇ Test bodyRowsAreTodaysBaseline() started.
+◇ Test aBackDatedStartKeepsThePastTargets() started.
+◇ Test aMaintainPhaseReadsBack() started.
+◇ Test maintenanceFromIntakeAndWeight() started.
+◇ Test weightTrendSmoothsNoise() started.
+◇ Test percentRatesUseTheWeight() started.
+◇ Test streaks() started.
+◇ Test topFoods() started.
+◇ Test oneEditCheckMatchesTheDistance() started.
+◇ Test emojiIsTheSameFromTheCache() started.
+◇ Test rankingIsUnchanged() started.
+◇ Test periodStats() started.
+◇ Test reusedEntriesGiveTheSameResults() started.
+◇ Test umlautFoldMatchesTheThreeReplacements() started.
+◇ Test prompts() started.
+◇ Test headerProblems() started.
+◇ Test onlyARealAmountOfWaterCounts() started.
+◇ Test searchIsFast() started.
+◇ Test aLinkOrShortcutAmountIsParsedAndChecked() started.
+◇ Test detectedBeforeTheDiary() started.
+◇ Test germanHeadersAndDecimalCommas() started.
+◇ Test dates() started.
+◇ Test sameValuesOnTheSameDayAreDuplicates() started.
+◇ Test dexaReportInGrams() started.
+◇ Test conditions() started.
+◇ Test importKeysAreStable() started.
+◇ Test mixedRowsAndNotes() started.
+◇ Test exportOfWhatNinaHasReadsBack() started.
+◇ Test setupAnswerWithFourBlocks() started.
+◇ Test oneRowBecomesUpToThreeRecords() started.
+◇ Test exportReadsBackWithoutChanges() started.
+◇ Test readsTheOwnFormat() started.
+◇ Test importingAgainAddsNothing() started.
+◇ Test aSetupAnswerCountsTheWeightItsSettingsPartSaved() started.
+◇ Test otherUnitsAndAppExports() started.
+◇ Test bracketedAmountsAreNotShownTwice() started.
+◇ Test oneServingOrLessIsSingular() started.
+◇ Test gramsOfADrinkReadAsGrams() started.
+◇ Test appFormattingKeepsTheShape() started.
+◇ Test portionLabelDisplay() started.
+◇ Test datesBefore1980AreTheFirstDosDay() started.
+◇ Test everyPlanRowHasAHome() started.
+◇ Test importingAgainChangesNothing() started.
+◇ Test groupsInPreviewOrder() started.
+◇ Test theSnapshotCarriesIt() started.
+◇ Test bodyRecordsCanBeUnticked() started.
+◇ Test sides() started.
+◇ Test fromThePlan() started.
+◇ Test gramsFollowTheirEnergy() started.
+◇ Test gainLossAndMaintain() started.
+◇ Test olderFilesStillRead() started.
+◇ Test candidatesReadBothWays() started.
+◇ Test aRecipesCookedWeightIsNeverAFewGrams() started.
+◇ Test otherwiseTheMacrosDecide() started.
+◇ Test oneNumberSaysHowAFileWritesDecimals() started.
+◇ Test manyRowsGiveAShortList() started.
+◇ Test aCommaFileReadsDotsAsThousands() started.
+◇ Test aMuchFullerBackupIsKeptWhenDataWentMissing() started.
+◇ Test onlyTheBackupItselfIsRemovedNotAnotherFolderOfThatName() started.
+◇ Test oneCalmNoticePerRunOfFailures() started.
+◇ Test aDotFileReadsCommasAsThousands() started.
+◇ Test ninaExportRowsAreReadAsWritten() started.
+◇ Test energyWithoutMacrosUnderTenIsThousands() started.
+◇ Test dueTheFirstTimeAndThenEverySevenDays() started.
+◇ Test choosingAFolderForgetsOtherPlaces() started.
+◇ Test statusLines() started.
+◇ Test keepsTheLastFour() started.
+◇ Test daysUntilTheNextOne() started.
+◇ Test stateRecordsWhatHappened() started.
+◇ Test theQueueIsTriedAgainAtTheNextPassUntilHealthConfirms() started.
+◇ Test anEditDeletesTheOldVersionAndWritesTheNewOneEvenWhenTheDeleteFails() started.
+◇ Test onlyRemovesBackupsOfTheSamePlace() started.
+◇ Test folderNamesNeverClash() started.
+◇ Test stateSurvivesStorageAndBrokenData() started.
+◇ Test placeTitles() started.
+◇ Test onByDefaultOnlyOnIPhone() started.
+◇ Test onlyABackupWithDataIsWritten() started.
+◇ Test anEntryDeletedForGoodLeavesHealthAndIsQueuedOnFailure() started.
+◇ Test aDeletedMealIsQueuedWhenHealthIsLocked() started.
+◇ Test aFailedReadNeverCarriesYesterdaysActiveEnergyIntoToday() started.
+◇ Test aFailedTryWaitsSixHours() started.
+◇ Test theQueueKeepsEachItemOnceAndAtMostTheLimit() started.
+◇ Test aClockSetBackDoesntStopTheBackups() started.
+◇ Test eachIdIsDeletedOnce() started.
+◇ Test aFailedReadKeepsTheSameDaysValue() started.
+◇ Test anEntryRestoredWhileQueuedLeavesTheQueueAndIsWrittenAgain() started.
+◇ Test aNewEntryIsWrittenWithoutDeleting() started.
+◇ Test lockAfterAnAppliedChange() started.
+◇ Test crossCheckFlagsIncompleteLogging() started.
+◇ Test maintainPhase() started.
+◇ Test theQueueOutlivesAnOlderLedgerFile() started.
+◇ Test inRangeKeepsIt() started.
+◇ Test aShortWindowNeverCountsAsOutside() started.
+◇ Test statusLineAgreesWithTheCheckIn() started.
+◇ Test adherenceGate() started.
+◇ Test fasterTwiceInARowProposesLess() started.
+◇ Test slowerTwiceInARowProposesMoreCarbs() started.
+◇ Test outsideOnlyCountsWhenThePreviousCheckInWasOutsideOnTheSameSide() started.
+◇ Test statusLineNamesNewTargetsAndPauses() started.
+◇ Test aQueuedWeighInSampleThatIsWantedAgainIsNotDeleted() started.
+◇ Test redoAfterApplyingSaysTheTargetsAlreadyChanged() started.
+◇ Test everyCalorieChangeRestartsTheCheckIn() started.
+◇ Test creatineHoldsFasterFor28Days() started.
+◇ Test noPhasePausedAndCheckpoint() started.
+◇ Test gatheringNamesTheFirstAdjustmentCheck() started.
+◇ Test windowStartAndNextCheckIn() started.
+◇ Test gainCapAndEnergyFloor() started.
+◇ Test anImportOnTheCheckInDayAfterApplyKeepsTheLock() started.
+◇ Test roundTrip() started.
+◇ Test fastEqualsSlowOnOddText() started.
+◇ Test fastEqualsSlowOnTheCatalog() started.
+◇ Test theWatchsOwnNumbersAfterAWeighInOnTheWatch() started.
+◇ Test theActivityBonusIsTheIPhonesReadingOfToday() started.
+◇ Test withoutWordFromTheIPhoneTheNoteFollowsTheTypedMornings() started.
+◇ Test thePackageLayout() started.
+◇ Test stepFromTheRate() started.
+◇ Test firstAdjustmentCheckCountsTheFirstAndLastDay() started.
+◇ Test theIPhoneSendsItsHealthMorningAndItsNumbers() started.
+◇ Test yesterdaysWordFromTheIPhoneOnlyKeepsTheNote() started.
+◇ Test kindsReadPlainly() started.
+◇ Test theListSurvivesDamage() started.
+◇ Test removeAndUndoKeepTheOrder() started.
+◇ Test builtInFoodsListEveryCatalogFoodOnce() started.
+◇ Test aMorningTypedInNinaIsNotSentAsHealth() started.
+◇ Test removedPhotosAreSweptOnlyWhenNothingUsesThem() started.
+◇ Test itemsCSVHasARowPerItem() started.
+◇ Test wordsForTheScreen() started.
+◇ Test photosAreNumberedInTheListsOrder() started.
+◇ Test theIPhonesStatusLineAndHealthMorningWhenFresh() started.
+◇ Test theIPhonesNumbersCountOnceTheyHaveEverythingTheWatchHas() started.
+◇ Test storedOnTheWatchAsJSON() started.
+◇ Test theCoachPartTravelsWithTheSnapshot() started.
+◇ Test theReadmeIsTheWholeTask() started.
+◇ Test oldHealthWeighInsAndNoPlan() started.
+◇ Test "Body fat typed with the weigh-in is the baseline with a smart scale or Automatic, not with DEXA" started.
+◇ Test aFreshIPhoneDecidesEvenWithNothingToShow() started.
+◇ Test aMessageWithoutACoachPartStillCounts() started.
+◇ Test onlyTheEditedFieldsMove() started.
+◇ Test "Later on the baseline card puts it off for a week" started.
+◇ Test theReviewMovesAsAPair() started.
+◇ Test anotherDevicesEditOfAnUntouchedFieldStays() started.
+◇ Test anUntouchedSheetChangesNothing() started.
+◇ Test firstRunHasEverythingInOrder() started.
+◇ Test readOnlyStepsSayContinue() started.
+◇ Test versionSixAddsBackupMoveAndFind() started.
+◇ Test peopleWhoTookVersionEightSeeTheRedesign() started.
+◇ Test peopleWhoTookVersionSixSeeTheVersionSevenSteps() started.
+◇ Test iPhoneTextsUseTheMoreMenuForCreate() started.
+◇ Test coachStepsTickOff() started.
+◇ Test theWatchKeepsTheLastCoachPartItGot() started.
+◇ Test peopleWhoTookVersionFourSeeTheVersionSixSteps() started.
+◇ Test versionFourAddsPhotosWatchHealthAndHistory() started.
+◇ Test versionSevenAddsDragBackgroundWeighInsAndTheBackupList() started.
+◇ Test peopleWhoTookVersionThreeSeeTheVersionFourFiveAndSixSteps() started.
+◇ Test "Counting days gives what the calendar gives, in every time zone" started.
+◇ Test peopleWhoTookVersionTwoSeeTheCoachAndTheNewerSteps() started.
+◇ Test thaliaComesBackWithTheWeightAndOneSwitch() started.
+◇ Test peopleWhoTookVersionSevenSeeTheVersionEightSteps() started.
+◇ Test versionSixTextsNameThePathsThatExist() started.
+◇ Test "The same readings give the same signal without building it again" started.
+◇ Test peopleWhoTookVersionFiveSeeTheVersionSixSteps() started.
+◇ Test versionThreeAddsTheCoachSteps() started.
+◇ Test "A week that starts on a Monday fills one row; an empty period has none" started.
+◇ Test ownMealIDsMatch() started.
+◇ Test "The latest weeks only" started.
+◇ Test twoIdenticalRowsAreTwoEntries() started.
+◇ Test aChangedKcalKeepsThePortion() started.
+◇ Test "Each day sits under its weekday, Monday first; the slots outside the period are empty" started.
+◇ Test aRowWithoutAMealGoesToTheMealOfItsTime() started.
+◇ Test aChangedAmountScalesTheTotals() started.
+◇ Test anExportIntoAnEmptyDiaryComesBackWhole() started.
+◇ Test entriesAnEarlierVersionImportedWithAnAIsNumberAreFound() started.
+◇ Test twoAIFilesInARowAreBothNew() started.
+◇ Test anUntouchedExportChangesNothing() started.
+◇ Test theMorningRuleWinsOverTheEarliestTime() started.
+◇ Test amountsWithTheirUnitGluedOn() started.
+◇ Test threeMealsGiveOneSumPerMetric() started.
+◇ Test factsOutsideTheWindowAreIgnored() started.
+◇ Test writtenFilesReadBack() started.
+◇ Test howImportedAmountsAreStored() started.
+◇ Test aRemovedFactIsGoneFromTheFile() started.
+◇ Test factsAreStableOnEveryDevice() started.
+◇ Test aWeighInWithoutADiaryDayCountsOnTheDayOfItsTime() started.
+◇ Test thaliasFixturesRead() started.
+◇ Test daysWithoutFactsOrFileGetNoFile() started.
+◇ Test onlyMetricsOfTheTable() started.
+◇ Test factsHaveTheExchangeShape() started.
+◇ Test expiredDayFilesAreDeleted() started.
+◇ Test theFilesAreTheseBytes() started.
+◇ Test daysAfterTodayAndBeforeTheWindowAreLeftOut() started.
+◇ Test unchangedFactsLeaveTheFileAlone() started.
+◇ Test theStatusLineIsGerman() started.
+◇ Test aDeletedWeighInLeavesItsDayFile() started.
+◇ Test withoutAMorningWeighInTheDaysEarliestCounts() started.
+◇ Test eachMetricNeedsItsOwnRecords() started.
+◇ Test aDayThatCantBeWrittenDoesntStopTheOthers() started.
+◇ Test bodyWeightIsRoundedToATenth() started.
+◇ Test fnv1aHashes() started.
+◇ Test aNightWeighInBelongsToTheEveningBefore() started.
+◇ Test aMovedMealRewritesBothDays() started.
+◇ Test ninasFilesHaveTheShapeOfTheFixtures() started.
+◇ Test atIsCutToTheWholeSecond() started.
+◇ Test bodyWeightNeverFromHealthAndImportedCounts() started.
+◇ Test sourceIsWrittenOnChangesAndOnceADay() started.
+◇ Test aDayThatLostItsFactsGetsAnEmptyList() started.
+◇ Test healthRecordsGiveNoFacts() started.
+◇ Test sourceRefsAreTheSixMetrics() started.
+◇ Test theDayFollowsTheTimeZone() started.
+◇ Test entriesWithAValueAreSummed() started.
+◇ Test valuesAreRoundedTheSameEverywhere() started.
+◇ Test aMetricIsLeftOutPerDay() started.
+◇ Test sourceIsRewrittenAtOnceWhenTheRefsChange() started.
+◇ Test aMetricNoEntryHasIsLeftOut() started.
+◇ Test bodyWeightIsTheMorningWeighIn() started.
+◇ Test aPlannedOrEatenMealGetsNoReminder() started.
+◇ Test theRoutineIsReadFromThePlanKey() started.
+◇ Test unchangedIngredientsAreKept() started.
+◇ Test onlyActiveRoutinesThatAskPrompt() started.
+◇ Test anIngredientWithoutValuesIsTheStoredOne() started.
+◇ Test aStartingStepOpensItsChapter() started.
+◇ Test anUntouchedExportChangesNothing() started.
+◇ Test aPickedChapterOpensIt() started.
+◇ Test chaptersHaveWordsForTheChooser() started.
+◇ Test atIsTheLatestRecordOfTheMetric() started.
+◇ Test onlyEatenEntriesCount() started.
+◇ Test firstRunIsBasicsInNineSteps() started.
+◇ Test bodyWeightIsStableAndSortedWithTheRest() started.
+◇ Test introAndEndStepsAreReadOnlyWithMacTexts() started.
+◇ Test eachChapterEndOffersTheNext() started.
+◇ Test everyStepIsInExactlyOneChapter() started.
+◇ Test sentenceCounting() started.
+◇ Test iPhoneTextsHaveAtMostTwoSentences() started.
+◇ Test theIPhonesStatusTravelsAsJSON() started.
+◇ Test whatsNewStaysAsItWas() started.
+◇ Test fromTheWeightSignal() started.
+◇ Test offTrackOnlyAfterTwoCheckInsOnTheSameSide() started.
+◇ Test inRangeLine() started.
+◇ Test theMorningWeighInFromHealth() started.
+◇ Test everydayWordsFindThePlainFood() started.
+◇ Test numbersInThePersonsFormat() started.
+◇ Test lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test withoutAPhaseOnlyTheNumbers() started.
+◇ Test anUntouchedPageWritesNothing() started.
+◇ Test onlyTheChangedFieldsAreWritten() started.
+◇ Test gatheringDataWithoutAValidRate() started.
+◇ Test trainingDaysThatAreOffCompareEqual() started.
+◇ Test aRunningPhaseKeepsItsFields() started.
+◇ Test storedValuesReadBackTheSame() started.
+◇ Test newTargetsRewriteTheTrainingDays() started.
+◇ Test aRunningPhaseGivesGoalPaceAndTargetWeight() started.
+◇ Test readsTheStoredProfile() started.
+◇ Test unsetValuesAndDefaults() started.
+◇ Test untouchedFieldsFollowChangesFromElsewhere() started.
+◇ Test undoRestoresExactlyWhatWasStored() started.
+◇ Test aNewPhotoAfterSendingGoesBackToDownload() started.
+◇ Test emptyStartsAtStepOne() started.
+◇ Test somethingInThePackageMovesOnToDownload() started.
+◇ Test newValuesPortionsOrNamesAre() started.
+◇ Test allSentMovesOnToTheAnswer() started.
+◇ Test aFavouriteOrTagsAloneIsNoCustomization() started.
+◇ Test theEditorsRoundingIsNoCustomization() started.
+◇ Test aPortionWordFollowsALibraryDrinkOfThatName() started.
+◇ Test gramWordsAndMissingAmountsNeverAskTheLibrary() started.
+◇ Test aPortionWordFollowsTheStoredIngredient() started.
+◇ Test liquidUnitsBecomeMillilitres() started.
+◇ Test unitsTheReaderKnowsStayAsTheyAre() started.
+◇ Test doneAndSkippedStayInTheMenu() started.
+◇ Test theRingFillsWithWhatWasEaten() started.
+◇ Test noChecksWithoutAPlanWhilePausedOrBeforeTheStart() started.
+◇ Test aTennisDayAddsItsCheck() started.
+◇ Test todaysChecksInTheStripsOrder() started.
+◇ Test "Nothing to pin when the schedule stays, before the plan, or for a type that is gone" started.
+◇ Test normalizesLikeTheImport() started.
+◇ Test "Gym moves from Mon/Wed/Fri to Tue/Thu/Sat: last weeks' days keep their targets" started.
+◇ Test dayNames() started.
+◇ Test offersTheMatchingTypeOnADefaultDay() started.
+◇ Test nothingOtherwise() started.
+◇ Test aLateWorkoutBelongsToTheDayBefore() started.
+◇ Test matching() started.
+◇ Test groupsIngredients() started.
+◇ Test severalFitThePlanThenTheHigherOneWins() started.
+◇ Test exportParsesBack() started.
+◇ Test recipeAsFood() started.
+◇ Test "A window that still grows keeps its date; too few days says how many weeks" started.
+◇ Test "Mon/Wed/Fri never gives a pace: the check-in says how often to weigh in, not a date" started.
+◇ Test highlightsFollowClaimThresholds() started.
+◇ Test amountTexts() started.
+◇ Test scalingAndSalt() started.
+◇ Test kilojoulesComeInAsKilocalories() started.
+◇ Test encodingRoundTripsAndIgnoresUnknownKeys() started.
+◇ Test sumKeepsUnknownAsUnknown() started.
+◇ Test kindsAndTitles() started.
+◇ Test servingsEncodeAndParse() started.
+◇ Test numbersPeopleType() started.
+◇ Test macroShares() started.
+◇ Test categoriesFromText() started.
+◇ Test byMealLeavesOutMealsWithoutSuggestions() started.
+◇ Test aSavedMealLeadsAndItsFoodsDontCountOnTheirOwn() started.
+◇ Test threeDaysMakeAHabitTwoDontCount() started.
+◇ Test theUsualAmountIsTheMostCommonThenTheLatest() started.
+◇ Test onEqualDaysTheLatestLeads() started.
+◇ Test onlyTheLast28DaysCountAndTodayIsLeftOut() started.
+◇ Test quickEntriesNeverCount() started.
+◇ Test notTodayHidesAMealUntilTheDayIsOver() started.
+◇ Test atMostTwoTheMostDaysFirst() started.
+◇ Test onlyTheMealItWasLoggedAtCounts() started.
+◇ Test twiceOnOneDayIsOneDay() started.
+◇ Test recordsComeBackExactly() started.
+◇ Test datesKeepTheirMilliseconds() started.
+◇ Test goneFoodsAndMealsAreLeftOut() started.
+◇ Test manifestChecksFormatAndVersion() started.
+◇ Test aBrokenLineIsCountedNotFatal() started.
+◇ Test aNumberJSONCantHoldDoesntLoseTheRecord() started.
+◇ Test plannedAndSkippedFoodDoNotCount() started.
+◇ Test activityBonusRaisesTheBudget() started.
+◇ Test unreadableStoredTextHidesNothing() started.
+◇ Test withoutTargetsItSaysWhatWasEaten() started.
+◇ Test dayTypeEmojiGoesInFrontOfTheMenuLineOnly() started.
+◇ Test overTheTarget() started.
+◇ Test brokenNumbersShowNothingStrange() started.
+◇ Test blocksThatArentRecognisedAreListed() started.
+◇ Test namesAndPaths() started.
+◇ Test settingsWithoutAHeader() started.
+◇ Test leftWithProteinAndWater() started.
+◇ Test aFoodRowWithAnApproximateKcalIsRead() started.
+◇ Test exportReimportsWithoutChanges() started.
+◇ Test aFractionOverIsStillZeroLeft() started.
+◇ Test understandsGermanHeadersAndCommas() started.
+◇ Test germanNameColumns() started.
+◇ Test oneFenceWithTwoFiles() started.
+◇ Test promptListsTheColumns() started.
+◇ Test parsesRowsAndSkipsBadOnes() started.
+◇ Test numbersPeopleAndAIsWrite() started.
+◇ Test titledAndCopiedBlocksAreFound() started.
+◇ Test ownTargetsWithoutBodyDataStillAsk() started.
+◇ Test onlyCaloriesAndMacrosDecideWhatIsStandard() started.
+◇ Test aSetUpPlanNeverShowsIt() started.
+◇ Test newPeopleSeeItWithTheStartingTargets() started.
+◇ Test dontShowAgainIsForGood() started.
+◇ Test itShowsOnlyWhenItApplies() started.
+◇ Test notNowHidesItForSevenDays() started.
+◇ Test storedTextRoundTrips() started.
+◇ Test oddAmountsSnapToTheNextStep() started.
+◇ Test kilojoulesBecomeKilocalories() started.
+◇ Test trainingDayTargetsAreAGoal() started.
+◇ Test millilitreUnits() started.
+◇ Test pluralSummary() started.
+◇ Test aSettingsCommentColumnIsLeftOut() started.
+◇ Test addedStatusFollowsTheMeal() started.
+◇ Test groupsNeedTwoEntries() started.
+◇ Test nothingLiveLeftMeansNothingToConfirm() started.
+◇ Test aTrashedCopyIsReplacedByTheLiveCopyWithItsPlanKey() started.
+◇ Test unscalableAmountsKeepTheirValues() started.
+◇ Test twoServingsOfAMealAreTwiceItsTotals() started.
+◇ Test eachEntryOnce() started.
+◇ Test leavingOutAloneChangesNothingToRemember() started.
+◇ Test groupTitles() started.
+◇ Test typedAmounts() started.
+◇ Test measuresStepBySize() started.
+◇ Test goingDownABoundaryTakesTheSmallerStep() started.
+◇ Test stepKindFollowsTheUnit() started.
+◇ Test nutrientsScaleLikeAnEditedEntry() started.
+◇ Test nothingChangedLogsAsSaved() started.
+◇ Test rememberedKeepsLeftOutFoodsAtTheirUsualAmount() started.
+◇ Test typoSuggestions() started.
+◇ Test theStartMatchesTheDayChangeOnClockChangeNights() started.
+◇ Test trendAndBodyWeight() started.
+◇ Test slotsSortFromTheDayStart() started.
+◇ Test changesListResizedLeftOutAndAdded() started.
+◇ Test timesBeforeTheStartBelongToTheNight() started.
+◇ Test precomputedAveragesMatchTheDayByDayOnes() started.
+◇ Test totalsCountTickedPartsOnly() started.
+◇ Test theDayStartsAtItsHour() started.
+◇ Test healthCopiesOfTypedWeightsCountOnce() started.
+◇ Test stepsOnAPart() started.
+◇ Test decisionRateNeedsFourteenDaysAndTenWeighIns() started.
+◇ Test anUnchangedPartKeepsItsSavedValuesExactly() started.
+◇ Test morningWeightIsTheEarliestBeforeTheCutoff() started.
+◇ Test rateOnADayLeavesPausedDaysOut() started.
+◇ Test sevenDayAverageNeedsFourMornings() started.
+◇ Test checkpointProjection() started.
+◇ Test noiseBandIsTheSpreadAroundTheCentredAverage() started.
+◇ Test statusComparesWithTheRangeAndTolerance() started.
+◇ Test phaseStartWeightRule() started.
+◇ Test rateWindowFollowsThePlan() started.
+◇ Test projectedEndWeight() started.
+◇ Test checkpointAfterThePlannedEnd() started.
+◇ Test unusualReadingsAndTypos() started.
+◇ Test decisionRateIsTheLeastSquaresSlope() started.
+◇ Test comingBackWithoutLeavingOnlyStopsTheTimer() started.
+◇ Test corridorFromTheStartWeight() started.
+◇ Test checkpointCrossingUsesTheSevenDayAverage() started.
+◇ Test summaryForTheWeightCard() started.
+◇ Test lateTimerStillLocksWhenComingBack() started.
+◇ Test earlyTimerWaitsForTheRest() started.
+◇ Test timerAfterComingBackDoesNothing() started.
+◇ Test weeklyChangeAndCrossCheck() started.
+◇ Test dayStartHourAndBackFilledWeighIns() started.
+◇ Test clockSetBackCountsFromNow() started.
+◇ Test quickSwitchDoesNotLock() started.
+◇ Test tagsAreReadFromTheNote() started.
+◇ Test backgroundStartsTheTimerForTheWholeGrace() started.
+◇ Test zeroGraceLocksRightAway() started.
+◇ Test fiveMinutesAwayLocksOnTheTimer() started.
+◇ Test leavingTheMacLocksAtOnce() started.
+◇ Test hidingAfterSwitchingKeepsTheFirstTime() started.
+◇ Test withoutAPlan() started.
+◇ Test graceIsFiveMinutes() started.
+◇ Test bodyFatErrorAndTheDevicesTapeFormula() started.
+◇ Test weeksAreSevenWholeDaysEndingYesterday() started.
+◇ Test summarizesThePlan() started.
+◇ Test lastFourWeeks() started.
+◇ Test bodyNumbers() started.
+◇ Test appleHealthWeightsOnlyWhenAllowed() started.
+◇ Test endsWithTheAnswerRulesAndTheKeyTable() started.
+◇ Test numbersUseADecimalPoint() started.
+◇ Test showingAValueNeverRoundsIt() started.
+◇ Test energyFieldIsWholeKilocalories() started.
+◇ Test nothingNewNeedsNoRefresh() started.
+◇ Test theFirstLookRefreshesAndSetsTheBookmark() started.
+◇ Test cloudKitBookkeepingAloneNeedsNoRefresh() started.
+◇ Test aHistoryThatDoesNotAddUpRefreshes() started.
+◇ Test anyOtherAuthorOrNoneCountsAsElsewhere() started.
+◇ Test otherAuthorsAreNamedOnceForTheLog() started.
+◇ Test cloudKitSendingOrSettingUpWithoutChangesNeedsNoRefresh() started.
+◇ Test oneEntryOpensItsWholeGroupInItsMeal() started.
+◇ Test anImportFromAnotherDeviceRefreshes() started.
+◇ Test aRemoteChangeIsNeverSkippedOverManyLooks() started.
+◇ Test ownSavesAloneNeedNoRefresh() started.
+◇ Test protocolAndStandardReadings() started.
+◇ Test aTransactionAfterTheNewestReadIsIncluded() started.
+◇ Test methods() started.
+◇ Test valuesEncodeAndDecode() started.
+◇ Test nothingForSingleOrMixedEntries() started.
+◇ Test minusStopsAtTheMinimum() started.
+◇ Test theLiveNamedEntriesCount() started.
+◇ Test countsStepByHalves() started.
+◇ Test sites() started.
+◇ Test emptyNameReadsMeal() started.
+◇ Test readingMerge() started.
+◇ Test movesToSnacksUnderItsOwnName() started.
+◇ Test unusedMealGoesWithoutAQuestion() started.
+◇ Test countsEntriesAndRoutines() started.
+◇ Test firstPhotoDayUsesTheNearestAverage() started.
+◇ Test aBuildOffTheMainThreadGivesTheSame() started.
+◇ Test sameFoodsOrderAndRankingAsOnTheMainThread() started.
+◇ Test unchangedRecordsKeepTheIndex() started.
+◇ Test rowOrderPutsTheUsualMealFirst() started.
+◇ Test hiddenFoodsLeaveAndServingRecipesKeepNoUsualAmount() started.
+◇ Test groupIDNamesTheMeal() started.
+◇ Test singularTexts() started.
+◇ Test oneLogEatsTheFirstPlannedCopy() started.
+◇ Test aGivenCatalogIsUsedInsteadOfTheBundledOne() started.
+◇ Test aLoggedMealCountsOnceWhateverItsFoods() started.
+◇ Test repeatedTargetsFollowANewGoal() started.
+◇ Test addsToTheFoodsUse() started.
+◇ Test otherGroupIDsNameNoMeal() started.
+◇ Test promptsListEverySetting() started.
+◇ Test aDailyBreakfastIsMostlyAtBreakfast() started.
+◇ Test promptsSayTheTargetsAreCalculated() started.
+◇ Test repeatedGramsFollowANewMacroSplit() started.
+◇ Test exportReadsBack() started.
+◇ Test detectsAndSplitsWhatAnAIWrote() started.
+◇ Test energyUnitRowOfAnOlderFileIsReadSilently() started.
+◇ Test percentSplitAndAge() started.
+◇ Test fixedNumbersWin() started.
+◇ Test readsEverySetting() started.
+◇ Test badValuesAreSkippedWithAReason() started.
+◇ Test "The marker: written, read, hidden and kept" started.
+◇ Test "A Health weigh-in that says where it was taken is read on that clock" started.
+➜ Test writePrompts() skipped.
+◇ Test planHistoryKeepsOneVersionPerTenMinutes() started.
+◇ Test bodyDataRecalculatesTheGoal() started.
+◇ Test "A 07:00 weigh-in typed in New York stays a morning weight in Vienna and Tokyo" started.
+◇ Test missingBodyDataIsExplained() started.
+◇ Test mirrorWritesTheLegacyValues() started.
+◇ Test emptyAndBrokenTextIsAnEmptyPlan() started.
+◇ Test roundTripsThroughJSON() started.
+◇ Test applyingDeltaKeepsTheCycling() started.
+◇ Test "Weigh-ins from home typed before the marker existed stay morning weights abroad" started.
+◇ Test rateLabelsAndCautions() started.
+◇ Test migrationFromTheProfile() started.
+◇ Test signedChangesShareOneZeroStyle() started.
+◇ Test targetsPrecedence() started.
+◇ Test startingAPhase() started.
+◇ Test checkTimingAndDaysText() started.
+◇ Test goalSetDateAndBodyFatCeilingRoundTrip() started.
+◇ Test dayTypePrecedence() started.
+◇ Test lossDeltaUsesCarbsAndFatWithAFatFloor() started.
+◇ Test dayMarksNewestWins() started.
+◇ Test weekHelpers() started.
+◇ Test activePhaseNeedsAConfirmedStart() started.
+◇ Test savingKeepsWhatANewerBuildAdded() started.
+◇ Test aNewerClearBeatsAnOlderOfflineMark() started.
+◇ Test planEditorWarnings() started.
+◇ Test pauses() started.
+◇ Test plainFormatsOffApplePlatforms() started.
+◇ Test decodingIsLenient() started.
+◇ Test mostCatalogFoodsHaveTheirOwnEmoji() started.
+◇ Test knownFoods() started.
+◇ Test fallsBackToTheCategory() started.
+◇ Test sourcesNewestFirst() started.
+◇ Test implausibleValuesAndEmptySourcesAreDropped() started.
+◇ Test bodyFatSeriesPerSource() started.
+◇ Test dayStartHourKeepsANightValueOnTheDayBefore() started.
+◇ Test neverMergedWithNinasSeries() started.
+◇ Test waistIsItsOwnSeries() started.
+◇ Test relabelChoices() started.
+◇ Test relabelledSourcesSortByAccuracy() started.
+◇ Test heightHint() started.
+◇ Test "A gathering check-in on the old phase's last day doesn't promise a first adjustment check" started.
+◇ Test "A cut started from tomorrow by the review: no proposal, and Apply changes nothing" started.
+◇ Test revisionByDate() started.
+◇ Test keyValueText() started.
+◇ Test trailingAmounts() started.
+◇ Test splitsAListIntoItems() started.
+◇ Test austrianMeasures() started.
+◇ Test gluedUnitsFractionsAndWords() started.
+◇ Test caloriesOnly() started.
+◇ Test amountsForFoods() started.
+◇ Test withoutAnICloudAccountNothingCanComeBackFromElsewhere() started.
+◇ Test aSyncedStoreWaitsForASuccessfulImport() started.
+◇ Test aStoreOnThisDeviceOnlyEmptiesTheTrashAtOnce() started.
+◇ Test errorsByDomainAndCode() started.
+◇ Test filesByKindAndSize() started.
+◇ Test mealSlots() started.
+◇ Test statuses() started.
+◇ Test totalsAndProgress() started.
+◇ Test quartersAndEighthsOfADrinkAreLitres() started.
+◇ Test onlyWhatTheFileCanMatch() started.
+◇ Test pairsHandfulsAndMugs() started.
+◇ Test aWordThatOnlyStartsALongerNameIsAModifier() started.
+◇ Test whatWasTypedIsNeverCapped() started.
+◇ Test austrianMeasuresNameTheirDrink() started.
+◇ Test gramsOfAPerServingRecipeAreOneServingAndAGuess() started.
+◇ Test aGuessNeverLogsMoreThanTheLimit() started.
+◇ Test aMealIsNeverTakenForOneOfItsFoods() started.
+◇ Test aCountOfAFoodThatComesInSlicesIsTheWholeOne() started.
+◇ Test aMealsFoodsAreNotItsAliases() started.
+◇ Test theOtherLanguagesNameFindsTheFood() started.
+◇ Test aDrinkMeasureTakesTheDrink() started.
+◇ Test aMuchBetterMatchKeepsItsPlace() started.
+◇ Test aVariantComesFirstOnlyWhenAskedFor() started.
+◇ Test "A break of more than 28 days makes the next tick a new start" started.
+◇ Test theMessageSaysWhatHappened() started.
+◇ Test photosGoInSmallBatchesInOrder() started.
+◇ Test savedValuesStayPlausible() started.
+◇ Test savedSitesReadAsAList() started.
+◇ Test oneSiteAtATime() started.
+◇ Test olderFilesStillRead() started.
+◇ Test theWeighInTileGoesAfterAHealthWeighIn() started.
+◇ Test dayTypeAndTomorrowRoundTrip() started.
+◇ Test doneChecksKeepTheirTiles() started.
+◇ Test allDone() started.
+◇ Test aFoodGoneDropsOutAndTheLeadShrinks() started.
+◇ Test theOrderShownStays() started.
+◇ Test withoutICloudAtOnce() started.
+◇ Test aNewFoodJoinsAtTheEnd() started.
+◇ Test aRoutineSyncDoesntBlockButCatchingUpDoes() started.
+◇ Test problemsSaySo() started.
+◇ Test waitsForTheFirstSync() started.
+◇ Test olderFilesMeanMidnight() started.
+◇ Test thePlannedLineMovesOn() started.
+◇ Test theDayStartAndPlannedMealsReachTheWidget() started.
+◇ Test aLateSnackStillCountsForTheAppsDay() started.
+◇ Test theTimelineChangesDayAtTheDayStart() started.
+◇ Test aDeviceOfflineForWeeks() started.
+◇ Test checksAndEventsGoByDayAndKey() started.
+◇ Test aPickOverAHiddenMarkStartsAFreshOne() started.
+◇ Test aMarkMadeAfterTheClearStillWins() started.
+◇ Test tiesAndOlderClearsAreLeftAlone() started.
+◇ Test newLinesAndOtherSeparators() started.
+◇ Test theSweepIsIdempotent() started.
+◇ Test aClearSurvivesThePurge() started.
+◇ Test amountsInsideANameStayTogether() started.
+◇ Test germanDecimalCommasStayNumbers() started.
+◇ Test halvesAfterANumberWord() started.
+◇ Test joinersSplitOnSecondTry() started.
+◇ Test twoAmountsWithoutASeparatorSplit() started.
+◇ Test aHalfOfAFoodWithAHalfPortionIsThatPortion() started.
+◇ Test germanNamesComeFirstInGerman() started.
+◇ Test typos() started.
+◇ Test "Past its end a phase says how far past, not 'week 18 of 16'" started.
+◇ Test rankingFindsWhatPeopleMean() started.
+◇ Test "The watch chip says the day's calories and the weekly count" started.
+◇ Test normalisation() started.
+◇ Test usageAndFavoritesLiftResults() started.
+◇ Test catalogIsConsistent() started.
+◇ Test bundledCatalogLoads() started.
+◇ Test oneDamagedFoodDoesNotCostTheCatalog() started.
+◇ Test twinsAreKeptUntilTheNextChange() started.
+◇ Test aRestoredCopyNeverWinsOverTheNewerSyncedProfile() started.
+◇ Test theOldestProfileWinsOverANewDevicesDefault() started.
+◇ Test millisecondsDecideNotTheirFractions() started.
+◇ Test aTieInTimeIsBrokenTheSameWayEverywhere() started.
+◇ Test everyCopyOfALosingProfileGoes() started.
+◇ Test windowStart() started.
+◇ Test "Back from a holiday: the weight it put on doesn't count against the logged days" started.
+◇ Test "A pause that is still on: the window ends the day before it" started.
+◇ Test adherenceShortWindowAndPauses() started.
+◇ Test keepsDishNamesTogether() started.
+◇ Test applyingDeltaWithoutRevisionStartsFromTheProfile() started.
+◇ Test "Without a switch the check-in proposes its change for the running phase" started.
+◇ Test weightEvents() started.
+◇ Test checkInHistoryWeights() started.
+◇ Test columnsTheFileDoesntHaveKeepTheStoredValues() started.
+◇ Test adherenceOverTwentyEightDays() started.
+◇ Test anUntouchedExportChangesNothing() started.
+◇ Test oneEditedValueChangesOnlyThatValue() started.
+◇ Test aBarcodeASpreadsheetShortenedIsLeftOut() started.
+◇ Test emptyCellsOfAnAIRowKeepWhatIHave() started.
+◇ Test promptListsMyFoodsAndAsksForEmptyIDs() started.
+◇ Test twoAIFilesInARowDontOverwriteEachOther() started.
+◇ Test aPlannedCopyLeavesOutWhatTheRoutineAlreadyPlans() started.
+◇ Test aDeletedPlanGetsAnOrdinaryCopy() started.
+◇ Test aFoodIAlreadyHaveIsMatchedByNameAndBrand() started.
+◇ Test otherEntriesAreOrdinaryCopies() started.
+◇ Test aDayTheRoutineHasNotReachedTakesItsKey() started.
+◇ Test everyNutrientComesBackAtFullPrecision() started.
+◇ Test "Logged days are averaged per week, Monday first; unlogged and excluded days don't count" started.
+◇ Test comparison() started.
+◇ Test spanText() started.
+◇ Test "Per day on the Week page, oldest first" started.
+◇ Test session() started.
+◇ Test fittedSize() started.
+◇ Test latestAndDays() started.
+◇ Test comparePairs() started.
+◇ Test exifDates() started.
+◇ Test todayBeforeThePlanStaysOnTheBar() started.
+◇ Test nearest() started.
+◇ Test doneRunningAndPlannedInOrder() started.
+◇ Test noPhasesNoBar() started.
+◇ Test poses() started.
+◇ Test aRunningOpenPhaseReachesPastToday() started.
+◇ Test aPhaseWithoutStartFollowsTheOneBefore() started.
+◇ Test startedForTomorrowIsStillPlanned() started.
+◇ Test "Window settings that could never give a pace are widened" started.
+◇ Test "A settings file with a one-week window is widened and says so" started.
+◇ Test atMostSixPhasesOldestFinishedFirst() started.
+◇ Test openEndsFillInFromTheNextPhase() started.
+◇ Test "Daily weigh-ins give a pace with every window setting, and it doesn't flicker" started.
+◇ Test cutNeverGoesBelowTheSafeMinimum() started.
+◇ Test macrosAndBridge() started.
+◇ Test cutTargetsFromMeasuredMaintenance() started.
+◇ Test proposalAfterStartKeepsTheCycling() started.
+◇ Test rateIsClampedToBodyWeight() started.
+◇ Test ownRateMaintainAndNoTargetsSoFar() started.
+◇ Test calculatedMaintenanceWhenNotConfident() started.
+◇ Test "Ids are never reused, also of phases only the records remember" started.
+◇ Test previousReadingOfASite() started.
+◇ Test "Check-ins and review decisions from before a phase started don't count for it" started.
+◇ Test "The review reminder planned for an older phase with the same id doesn't swallow this one" started.
+◇ Test tapeStartsFromTheSitesLastReading() started.
+◇ Test valuesStayOnTheGrid() started.
+◇ Test notesUnderATapeValue() started.
+◇ Test drinksAreMillilitres() started.
+◇ Test weighInStartsFromTheLastTypedWeight() started.
+◇ Test missingProducts() started.
+◇ Test volumes() started.
+◇ Test theMethod() started.
+◇ Test names() started.
+◇ Test ownSeries() started.
+◇ Test parsesAProduct() started.
+◇ Test settingsImportTakesIt() started.
+◇ Test nothingIsDueBeforeThePlannedFirstPhase() started.
+◇ Test weekdays() started.
+◇ Test weighInPausesAndOptions() started.
+◇ Test dueFromAPlan() started.
+◇ Test aFullSetCountsForItsWholeWeek() started.
+◇ Test checkpointCrossing() started.
+◇ Test weeklyRhythm() started.
+◇ Test phaseEventsAndCheckpoint() started.
+◇ Test phaseStartTargetChanges() started.
+◇ Test setUpDayIsTheConfirmationDay() started.
+◇ Test weekAverageCountsFinishedCompleteDays() started.
+◇ Test ceilingsOpenTheReview() started.
+◇ Test fullSetRhythm() started.
+◇ Test phaseStartCardComesFirst() started.
+◇ Test whatCountsAsAFullSet() started.
+◇ Test nothingWithoutAPlan() started.
+◇ Test checkInCardTiming() started.
+◇ Test pastDaysShowOnlyWhatIsMissing() started.
+◇ Test welcomeBackAfterAPause() started.
+◇ Test weekAverage() started.
+◇ Test overdueNoticeShowsOnceThenWaitsForTheCheckIn() started.
+◇ Test stripHidesWhenEverythingIsDone() started.
+◇ Test stripOrder() started.
+◇ Test dayTypeChip() started.
+◇ Test baselineCard() started.
+◇ Test postponingAPhase() started.
+◇ Test laterSkipsToTheNextCard() started.
+◇ Test aPassedEndWaitsBehindTheCheckIn() started.
+◇ Test aCeilingReviewDoesNotUseUpTheCheckpoint() started.
+◇ Test parsesDatesUnitsAndLookups() started.
+◇ Test stillOnABreak() started.
+◇ Test exportRoundTrips() started.
+◇ Test phaseEndCard() started.
+◇ Test nothingWhilePaused() started.
+◇ Test overdueBodyItemSaysSo() started.
+◇ Test aDecisionAnswersOnlyTheCeilingsReachedThen() started.
+◇ Test gramsPerKilogram() started.
+◇ Test phaseReviewsCountEachTrigger() started.
+◇ Test ruleFromThePlan() started.
+◇ Test dates() started.
+◇ Test weekCountAndAdherence() started.
+◇ Test pillAndHint() started.
+◇ Test limitsHoldAndOverflowGoesToTheRest() started.
+◇ Test mealsFromEntries() started.
+◇ Test savedMealsMoveToTheFrontForTheirMeal() started.
+◇ Test unavailableFoodsStayOut() started.
+◇ Test freshnessCountsTheMealNotTheFood() started.
+◇ Test aMealNobodyLogsToLeavesTheOrderAlone() started.
+◇ Test sixtyDaysIsStillFresh() started.
+◇ Test recordingCountsPerMealInAnyOrder() started.
+◇ Test hintReadsNaturally() started.
+◇ Test aPartGetsTheFoodsValuesForItsAmount() started.
+◇ Test withoutAMealItIsTheOldRecencyOrder() started.
+◇ Test unchangedOrOtherUnitsStay() started.
+◇ Test mostlyAtNeedsTwoFreshLogsAndAFairShare() started.
+◇ Test theMessageCountsMealsAndRecipes() started.
+◇ Test hintLooksTheMealUp() started.
+◇ Test entriesWithoutAMealCountOnlyOverall() started.
+◇ Test equalCountsGoByTheLatestAtTheMeal() started.
+◇ Test entriesWithoutAMealStillCountInTheShare() started.
+◇ Test "The keys of a rule follow its weekdays and its first and last day" started.
+◇ Test breakfastFoodsLeadThenTheRestByRecency() started.
+◇ Test equalTimesLetTheLastCountedWin() started.
+◇ Test laterRevisionsFollowAndSameDayRevisionsKeepTheirReason() started.
+◇ Test "Wednesday's lunch moved to Saturday keeps Wednesday from being planned again" started.
+◇ Test onlyOneDefaultDayType() started.
+◇ Test "A planned meal a routine change took out doesn't keep its day, wherever it is" started.
+◇ Test settingUpKeepsWhatThePlanHolds() started.
+◇ Test calculatedTargetsMoveEveryDayTypeTheSame() started.
+◇ Test newDayTypesAreFlexibleAndRestIsTheDefault() started.
+◇ Test anAdjustmentFromTomorrowSurvivesAnEditToday() started.
+◇ Test idsAreLowercaseLettersAndDigitsAndUnique() started.
+◇ Test checksAreAddedAndChanged() started.
+◇ Test typeTargetsChangeFromTheDayOn() started.
+◇ Test deletingADayTypeFreesItsChecks() started.
+◇ Test pausingAndResuming() started.
+◇ Test firstPhaseAddedBeforeSetUpKeepsTrainingDays() started.
+◇ Test importedHistoryIsNeverWritten() started.
+◇ Test importedWeighInsCarryATag() started.
+◇ Test aNoteOnlyEditKeepsTheSample() started.
+◇ Test aDiaryEntryDeletedForGoodLeavesHealth() started.
+◇ Test aDeletedWeighInLeavesHealth() started.
+◇ Test theSheetHidesTheImportTagAndKeepsIt() started.
+◇ Test anUntrustedStoreOnlyForgets() started.
+◇ Test anEmptiedStoreIsNotTrusted() started.
+◇ Test aNewWeighInIsWrittenOnceAndThenRemembered() started.
+◇ Test anEmptiedDiaryOnlyForgets() started.
+◇ Test anEditRemovesTheOldSampleFirst() started.
+◇ Test theLimitsAreInclusive() started.
+◇ Test onlyLiveTypedPlausibleWeighInsAreWritten() started.
+◇ Test removalsComeBeforeWrites() started.
+◇ Test aWeighInGoneFromTheWindowTakesItsSampleAlong() started.
+◇ Test catalogHasNoProblems() started.
+◇ Test weightSamplesHaveASyncIdentifier() started.
+◇ Test movingWithinTheSameDayKeepsTheTime() started.
+◇ Test aMovedEntryBelongsToTheTargetDayEvenIfItsTimeWasOff() started.
+◇ Test aNewDateCountsForItsOwnDay() started.
+◇ Test searchNeedlesFoldLikeEverySearch() started.
+◇ Test anUntouchedDateKeepsTheStoredDay() started.
+◇ Test movedTimesStayOnTheWallClockAcrossDaylightSaving() started.
+◇ Test moveKeepsTheClockTime() started.
+◇ Test entriesMatchOnNameNoteTagsAndBrand() started.
+◇ Test quickNumbersNeverTurnTypingMistakesIntoZero() started.
+◇ Test aLateSnackKeepsItsDayWhenOnlyTheAmountChanges() started.
+◇ Test weekdays() started.
+◇ Test duplicateGroupsConverge() started.
+◇ Test scheduleDays() started.
+◇ Test beforeAMealTheClockRuleStays() started.
+◇ Test aLateBreakfastIsStillBreakfast() started.
+◇ Test aMealWithSomethingLoggedLeavesTheClockToDecide() started.
+◇ Test noMealsMeansTheStandardOnes() started.
+◇ Test anOwnMealInBetween() started.
+◇ Test lateLunchAndDinnerUntilTheNextMealOrFourHours() started.
+◇ Test clockTimes() started.
+◇ Test daylightSavingDoesNotSkipDays() started.
+◇ Test keysAndArithmetic() started.
+◇ Test timesOnADayStayOnTheWallClock() started.
+◇ Test lateSnacksCanCountForYesterday() started.
+◇ Test fullSetsAndAssessmentsStayOnThePhone() started.
+◇ Test theWeighInGoesWhenTheIPhoneSawAHealthWeighIn() started.
+◇ Test pillsFromTheSameBoardThePhoneUses() started.
+◇ Test pillTitlesLeaveTheDoseOut() started.
+◇ Test aReplacedApplyIsFound() started.
+◇ Test onlyWhenItIsCertain() started.
+◇ Test onlyTheLatestCheckInOfTheRunningPhase() started.
+◇ Test theWatchDoesWeighInsWeeklyTapeAndChecks() started.
+◇ Test nothingIsMissingWhenThePlanHasTheChange() started.
+◇ Test "An Undo that leaves a routine's entry planned keeps it untouched" started.
+◇ Test aChangeTakenOutOnPurposeIsNotMissing() started.
+◇ Test stepsTickOff() started.
+◇ Test aLateSnackStaysAtTheEndOfTheTargetDay() started.
+◇ Test untouchedQuickFieldsKeepTheStoredValues() started.
+◇ Test "Two devices' plans of a routine's saved meal are told apart by their group ids" started.
+◇ Test "Reset to built-in values gives the meals that use the food the built-in values back" started.
+◇ Test "The time-zone marker never shows, never makes a weigh-in history and survives an edit" started.
+◇ Test "A saved meal's quick-add amount is how often its foods are logged, as the preview shows" started.
+◇ Test "An Undo that leaves an entry eaten gives Apple Health a higher version, not the old one" started.
+◇ Test scenarioEndToEnd() started.
+◇ Test "Thalia's day weight reads each weigh-in on the clock it was typed by, like the coach" started.
+◇ Test "A saved meal's group id works for every reader of group ids" started.
+◇ Test waistRatiosPairTheLatestHip() started.
+◇ Test waistGuardAndNote() started.
+◇ Test goalValidation() started.
+◇ Test ceilingsFromTheRecords() started.
+◇ Test compositionPoints() started.
+◇ Test leanGainRealism() started.
+◇ Test ceilingsFromWaistReadings() started.
+◇ Test girthChangesAreJudgedAsShown() started.
+◇ Test navyVectors() started.
+◇ Test longTermGoalGap() started.
+◇ Test weightAroundAnAssessment() started.
+◇ Test girthTrends() started.
+◇ Test navyAvailability() started.
+◇ Test seriesPerMethodAndDevice() started.
+◇ Test bodyGoalCard() started.
+◇ Test ratiosAndCeilings() started.
+◇ Test changesWithinASeries() started.
+◇ Test aCopyStartsOnTheNextDayGoingForward() started.
+◇ Test aCopyToADayAheadIsPlanned() started.
+◇ Test saveAsMealTakesEatenFood() started.
+◇ Test emptyList() started.
+◇ Test listedNames() started.
+◇ Test goneUnknownAndNotDownloaded() started.
+◇ Test removingOneOfAnotherPlaceKeepsTheRest() started.
+◇ Test sameTimeIsSortedByName() started.
+◇ Test fatAndLeanMass() started.
+◇ Test deletingTheLatestMovesTheLastBackupBack() started.
+◇ Test newestFirstWithTheirPlaces() started.
+◇ Test todayAndIncompleteDaysDontCount() started.
+◇ Test deletingTodaysOnlyBackupWaitsSixHours() started.
+◇ Test placeTitles() started.
+◇ Test energyAndWaterStayOnTheRingAndTheWaterLine() started.
+◇ Test nothingFinishedYet() started.
+◇ Test averageTargetsFollowEachDaysType() started.
+◇ Test anUnknownNutrientIsSkippedNotAFailedRead() started.
+◇ Test aFileOfAnOlderBuildShowsTheMacros() started.
+◇ Test emptiesOnANewDay() started.
+◇ Test maintenanceLeavesOutPartialAndIncompleteDays() started.
+◇ Test aNewDayStartsEmptyWithItsOwnGoals() started.
+◇ Test anOlderOrMissingVersionIsWrittenAsTheCurrentOne() started.
+◇ Test withoutAProfileTheDeviceValueWaits() started.
+◇ Test thePrioritiesReachTheWidget() started.
+◇ Test aSyncedValueWinsEverywhere() started.
+◇ Test theOldDeviceOffMovesIntoTheSyncedSettingsOnce() started.
+◇ Test theOldDeviceOnIsTheDefault() started.
+◇ Test aBrokenSyncedTextDoesntLoseTheOldOff() started.
+◇ Test healthMappingIsUnique() started.
+◇ Test emptyTextHasTheDefaults() started.
+◇ Test roundTrip() started.
+◇ Test unknownKeysAreKept() started.
+◇ Test lenientValues() started.
+◇ Test freshnessIsTheNewestChange() started.
+◇ Test olderOrRepeatedMessagesAreIgnored() started.
+◇ Test aWatchRefreshNeverOverwritesFresherIPhoneNumbers() started.
+◇ Test theMessageRoundTrips() started.
+◇ Test thePhoneMarkIsStoredAsJSON() started.
+◇ Test theWatchTakesTheIPhonesNumbersUnlessItHasNewerOnes() started.
+◇ Test brokenTextReadsAsNoSettings() started.
+◇ Test grades() started.
+◇ Test dayRules() started.
+◇ Test "The warning and the cutoff that fixes it" started.
+◇ Test diaryDayResolvedThroughThePlan() started.
+◇ Test proteinMealsAreCountedPerMeal() started.
+◇ Test doneTasksTakeTheirNotificationAway() started.
+◇ Test eveningBeforeAFullSet() started.
+◇ Test typedTapeValues() started.
+◇ Test typedWeights() started.
+◇ Test nothingWithoutAPlan() started.
+◇ Test waistRightInTheMorningBanner() started.
+◇ Test theSamplePackage() started.
+◇ Test anEnglishNameFindsItsFoodInGerman() started.
+◇ Test checksFollowTheirTimeWhenTheMorningIsOff() started.
+◇ Test aDueMeasurementOutlastsTheWeighIn() started.
+◇ Test everyIngredientFindsItsFood() started.
+◇ Test everyWayTheAnswerArrivesIsSplitTheSame() started.
+◇ Test singleFormatFilesStayOnePart() started.
+◇ Test aPauseSilencesEverything() started.
+◇ Test weekSummary() started.
+◇ Test remindersKeepTheirClockTimeOnDaylightSavingDays() started.
+◇ Test aHeaderOfAnotherFormatStartsAPartWithoutAnEmptyLine() started.
+◇ Test reviewComesOnce() started.
+◇ Test morningWeighInWithFoldedChecks() started.
+◇ Test theFoodsComeInAsIntended() started.
+◇ Test actionCommands() started.
+◇ Test theReadmeExampleImports() started.
+◇ Test theMealsAndTheRecipeComeInAsIntended() started.
+◇ Test phaseEndOnItsDate() started.
+◇ Test weeklyCheckInUntilSaved() started.
+◇ Test quietHours() started.
+◇ Test atMostOneBeforeTen() started.
+◇ Test onlyBodyFatDueOpensTheBodyFatSheet() started.
+◇ Test atMostFourActions() started.
+◇ Test pendingLeavesPastOnesOut() started.
+◇ Test flexibleTypeOfferedOnARestDay() started.
+◇ Test theFooterSaysWhatReturnDoes() started.
+◇ Test theButtonCountsTheLinesItAdds() started.
+◇ Test theToastNamesWhatWasNotFound() started.
+◇ Test aPlannedSavedMealIsEatenAsPlanned() started.
+◇ Test whatIsLeftStaysInTheSearchField() started.
+◇ Test case passing 1 argument line → en: oats to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 60 g oats to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: rolled oats to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: milk to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 250 ml milk to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 150 g greek yogurt to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 300 g chili to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 1 chili to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: a bowl of chili to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 1 slice of pizza to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: half a pizza to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 200 grams of rice to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 1 cup of rice to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 2 cups coffee to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 3 eggs 2 toast to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: a banana to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: an apple to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: two eggs to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 1 large egg to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 3 medium eggs to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 2 big apples to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: coffee with milk to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: toast with butter and jam to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 2 slices of bread with butter to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 1 tbsp olive oil to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: a handful of almonds to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 1.5 cups of milk to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 8 oz steak to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 1 can of coke to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: a glass of wine to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 1 beer to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 2 beers to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: pizza 800 kcal to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: snack 350 kcal to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 350 kcal to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 1 apple, 1 banana to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 100 g chicken, 200 g rice and salad to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: Kaffee mit Milch to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1/2 Avocado to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: ein Viertel Wein to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1/4 Wein to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 200ml Cola to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 3 EL Olivenöl to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 2 TL Zucker to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1 Becher Joghurt to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 2,5 dag Butter to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 100g Topfen to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: eine Handvoll Nüsse to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 2 Stück Pizza to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: ein Achtel Rotwein to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1 Krügerl Bier to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1 Seidl Bier to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: Wurstsemmel to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1 Leberkässemmel to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: Käsekrainer to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: Schnitzel mit Pommes to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: Wiener Schnitzel mit Erdäpfelsalat to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: Spaghetti Bolognese 400 g to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: Müsli mit Milch to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1 kleiner Apfel to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 200 g Hühnerbrust to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: Hendlbrust 200g to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: Erdäpfel 300g to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: Paradeiser 2 to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: Semmel x2 to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 2x Semmel to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1½ Semmel to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1 1/2 Semmeln to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: ½ l Milch to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1/2 l Milch to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 0,33 l Cola to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1 Dose Cola to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1 Flasche Wasser to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1 Glas Orangensaft to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1 Glas Wein to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1 G'spritzter to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1 Spritzer to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1 Melange to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1 Verlängerter to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 2 Kaffee to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1 Espresso to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1 Cappuccino to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 2 Eier und ein Toast to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 2 Eier und 1 Semmel mit Butter to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: Haferflocken 60g, Milch 200ml to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 60g Haferflocken mit 200 ml Milch to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1 Banane, 1 Apfel to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: eine halbe Semmel to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: ein halbes Hendl to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1 Joghurt to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: Joghurt to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: Milch to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: Brot to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 2 Scheiben Brot to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1 Scheibe Schwarzbrot to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1 Stk Kuchen to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: Topfengolatsche to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: Apfelstrudel to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: Sachertorte to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1 Stück Sachertorte to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1 Kugel Eis to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 2 Kugeln Eis to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: Gulasch to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1 Portion Gulasch to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: Kaiserschmarrn to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1 Bier to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1 Radler to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1 Cola Zero to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: Mineralwasser to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1 Liter Wasser to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: Fleischlaberl to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 2 Frankfurter to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: Leberkäse 150 g to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: Extrawurst 10 dag to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1 Butterbrot to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: Butterbrot to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 300 g Linsencurry to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1 Linsencurry to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1/8 Rotwein to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1/4 Weißwein to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1/2 Bier to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1/4 l Wein to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1 Pizza Margherita to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 2 Pizza Salami to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: eine halbe Pizza Margherita to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1 Tiefkühlpizza to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1 Pizza to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: Wiener Schnitzel to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1 Schnitzel to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1 Gulaschsuppe to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 2 Spiegeleier to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 3 Scheiben Toast to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1 Becher Skyr to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1 großer Apfel to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 2 große Eier to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1 Hand voll Nüsse to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 250g Magertopfen to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1 EL Honig to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1 TL Butter to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: ein Glas Milch to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1 Tasse Kaffee mit Milch to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 200ml Hafermilch to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1,5 Semmeln to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1.5 Semmeln to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1/2 Semmel to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 2 Stk. Semmeln to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 2 Stk Semmel to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: Banane 120g to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 120g Banane to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 1 margherita pizza to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 1 pizza margherita to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: half a pizza margherita to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 2 slices pizza margherita to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 2 eggs, scrambled to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 1 tbsp peanut butter to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: a cup of milk to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: a glass of milk to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 1 bowl of oatmeal to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 1 scoop whey to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 1 scoop of whey protein to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 30 g whey to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 1 protein bar to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 1 bagel with cream cheese to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: Ei to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: Eier to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 60 g Haferflocken to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 2 eggs and a toast to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: a bowl of muesli with milk to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: a slice of cheese to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 2 slices of whole wheat bread to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: a glass of orange juice to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: a glass of red wine to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 200 g chicken breast to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 100 g rice to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: a banana and an apple to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 2 cups of tea to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: a can of coke to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: half an avocado to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 200 g pasta to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 2 scoops of ice cream to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: a beer to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 30 g oats with 200 ml milk to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 1 pizza to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: a slice of pizza to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 250 ml oat milk to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: a cup of yogurt to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 250 ml Milch to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: ein Glas Wein to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: ein Achtel Weiß to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: ein Viertel Rot to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 1/8 Weiß to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: ein Krügerl to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: eine Halbe to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 0,5 Bier to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 0,33 Cola to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: eine Leberkässemmel to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: ein Paar Frankfurter to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: ein Stück Apfelstrudel to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: eine Portion Pommes to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 2 Palatschinken to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: ein Schnitzel mit Erdäpfelsalat to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 200 g Topfen to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 3 Scheiben Vollkornbrot to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: ein Häferl Kaffee to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: eine Handvoll Mandeln to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: ein Glas Most to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: ein Stamperl Schnaps to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 300 g Gulasch to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: ein Glas Saft to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: Cinnamon to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: Cinnamon to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: Zimt to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: a mug of milk to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: ein Paar Würstel to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 300 g Linsencurry to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 250 ml Linsencurry to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 300 Linsencurry to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 12 Linsencurry to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: Nüsse 600 to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → en: 1 bottle of olive oil to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: Viertel to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: 0,5 Milch to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test case passing 1 argument line → de: ½ Spritzer to lineLogsTheRightFoodAndAmount(_:) started.
+◇ Test recipePortionsWithoutAGroupAreToldApart() started.
+◇ Test untouchedCopiesKeepTheOldest() started.
+◇ Test keysTellTheirRuleAndDay() started.
+◇ Test aTieGoesToTheSmallestID() started.
+◇ Test otherKeysAreLeftAlone() started.
+◇ Test aPlanDeletedOnOneDeviceStaysDeleted() started.
+◇ Test eatenBeatsADeletedCopy() started.
+◇ Test takenKeysLeaveRetiredPlansOut() started.
+◇ Test theCleanUpsOwnTombstonesNeverWin() started.
+◇ Test aCopyEatenOnTheWatchBeatsTheOlderPlannedOne() started.
+◇ Test untouchedMeansPlannedAndUnchanged() started.
+◇ Test twoPassesGiveTheSameResult() started.
+◇ Test anEditedCopyCountsAsActedOn() started.
+✔ Test mifflinStJeor() passed after 6.521 seconds.
+✔ Test deficitIsSevenSevenHundredPerKilo() passed after 6.521 seconds.
+✔ Test losingRespectsTheFloor() passed after 6.521 seconds.
+✔ Test readsLeniently() passed after 6.521 seconds.
+✔ Test targetsEncodeAndScale() passed after 6.521 seconds.
+✔ Test healthWeightsAreNeverStored() passed after 6.522 seconds.
+✔ Test recordsTheWeekAndTheResult() passed after 6.522 seconds.
+✔ Test aHealthCopyOfTheSameWeighInIsNotEarlier() passed after 6.522 seconds.
+✔ Test editingTheMorningWeightLater() passed after 6.522 seconds.
+✔ Test fromTheEmoji() passed after 6.522 seconds.
+✔ Test noDayType() passed after 6.522 seconds.
+✔ Test roundTripsThroughDayMarkText() passed after 6.522 seconds.
+✔ Test fromTheName() passed after 6.522 seconds.
+✔ Test dayStartAfterMidnight() passed after 6.522 seconds.
+✔ Test memoryIsRedAndSaysNothingIsSaved() passed after 6.522 seconds.
+✔ Test demoAndHealthySyncShowNothing() passed after 6.522 seconds.
+✔ Test afterTheCutoff() passed after 6.522 seconds.
+✔ Test stepsStayInTheRange() passed after 6.522 seconds.
+✔ Test throttleAllowsOneToastAMinute() passed after 6.522 seconds.
+✔ Test noAccountAndRestrictedAreOrange() passed after 6.522 seconds.
+✔ Test aSecondMorningWeighInIsExtra() passed after 6.522 seconds.
+✔ Test stepsGoToTheNextMultiple() passed after 6.522 seconds.
+✔ Test sidebarLine() passed after 6.522 seconds.
+✔ Test fullICloudShowsAtOnce() passed after 6.522 seconds.
+✔ Test otherErrorsWaitADay() passed after 6.522 seconds.
+✔ Test newErrorAfterASuccessfulSyncStartsAgain() passed after 6.522 seconds.
+✔ Test anEmptyFieldStartsAtItsStart() passed after 6.522 seconds.
+✔ Test statusAndVerdictUseTheSameWords() passed after 6.523 seconds.
+✔ Test localIsOrange() passed after 6.524 seconds.
+✔ Test measuredMaintenanceCountsOnlyFinishedCompleteDays() passed after 6.523 seconds.
+✔ Test compositionWeighsWithTheMorningWeights() passed after 6.523 seconds.
+✔ Test tooFewWeighInsKeepGathering() passed after 6.524 seconds.
+✔ Test howItWentStartsWhenThePlanWasSetUp() passed after 6.523 seconds.
+✔ Test proteinMealsCountAsThePillShowsThem() passed after 6.523 seconds.
+✔ Test emptyArchiveIsJustTheEndRecord() passed after 6.523 seconds.
+✔ Test aPhaseWithoutARateGetsNoProposal() passed after 6.524 seconds.
+✔ Test crcOfTheCheckString() passed after 6.523 seconds.
+✔ Test everyTypeHasATitle() passed after 6.523 seconds.
+✔ Test checkpointStopsTheCheckInUntilReviewed() passed after 6.524 seconds.
+✔ Test sameInputSameBytes() passed after 6.523 seconds.
+✔ Test weightSignalFeedsTheCheckIn() passed after 6.523 seconds.
+✔ Test snapshotTakesTheWeightNumbers() passed after 6.524 seconds.
+✔ Test syncedSettingsTravelWithTheGoals() passed after 6.523 seconds.
+✔ Test badNamesAndMisuseAreRefused() passed after 6.523 seconds.
+✔ Test typesFromANewerVersionAreLeftOut() passed after 6.523 seconds.
+✔ Test goalsAndPlan() passed after 6.523 seconds.
+✔ Test dayTypeChoicesShowKcalAndTheFlexibleCount() passed after 6.523 seconds.
+✔ Test chipFromTheBoardCountsTheWeek() passed after 6.523 seconds.
+✔ Test chipSaysTheDaysTarget() passed after 6.523 seconds.
+✔ Test aBackupOfTheSameDataChangesNothing() passed after 6.523 seconds.
+✔ Test addsOnlyWhatIsMissing() passed after 6.523 seconds.
+✔ Test todayAndTomorrow() passed after 6.523 seconds.
+✔ Test weighInFollowsTheMorning() passed after 6.523 seconds.
+✔ Test timelinePoints() passed after 6.523 seconds.
+✔ Test beforeThePlanWasSetUp() passed after 6.523 seconds.
+✔ Test fileRoundTrip() passed after 6.523 seconds.
+✔ Test dayStartHourMovesTheDay() passed after 6.523 seconds.
+✔ Test todayWidgetIsAlwaysKcal() passed after 6.523 seconds.
+✔ Test checksText() passed after 6.523 seconds.
+✔ Test shownThroughTheDay() passed after 6.523 seconds.
+✔ Test pausedDay() passed after 6.523 seconds.
+✔ Test weightStatus() passed after 6.523 seconds.
+✔ Test numbers() passed after 6.523 seconds.
+✔ Test siriNames() passed after 6.523 seconds.
+✔ Test withoutAPlan() passed after 6.523 seconds.
+✔ Test nextMeasurement() passed after 6.523 seconds.
+✔ Test links() passed after 6.523 seconds.
+✔ Test datesWithMonthsAndApproximations() passed after 6.523 seconds.
+✔ Test notesAreNotWishesAnyMore() passed after 6.523 seconds.
+✔ Test roundTripThroughATinyReader() passed after 6.524 seconds.
+✔ Test trainingExtraWithAPlanSaysWhy() passed after 6.523 seconds.
+✔ Test flatRateAndGoalMoveTheActivePhase() passed after 6.523 seconds.
+✔ Test withoutAPlanTheRangeMidpointGoesToTheProfile() passed after 6.523 seconds.
+✔ Test legacyTrainingDaysBecomeADayType() passed after 6.523 seconds.
+✔ Test checkTimesAreOnlyRealTimes() passed after 6.523 seconds.
+✔ Test importedTapeIsAStandardBaseline() passed after 6.523 seconds.
+✔ Test bodyFatCeilingIsOptional() passed after 6.523 seconds.
+✔ Test everyFormerWishHasAKey() passed after 6.523 seconds.
+✔ Test approximateNumbersAndUnitsInBrackets() passed after 6.523 seconds.
+✔ Test previewLinesHaveUniqueIDs() passed after 6.523 seconds.
+✔ Test groupsReplaceAndListRemovals() passed after 6.523 seconds.
+✔ Test importSetsUpThePlan() passed after 6.523 seconds.
+✔ Test numbersReadBackExactly() passed after 6.523 seconds.
+✔ Test aRemoveRowDeletesAStartedPhase() passed after 6.523 seconds.
+✔ Test aProfileWithTrainingDaysIsMigrated() passed after 6.523 seconds.
+✔ Test keysAreForgiving() passed after 6.523 seconds.
+✔ Test validationNotes() passed after 6.523 seconds.
+✔ Test aStartedPhaseTheFileLeavesOutStays() passed after 6.523 seconds.
+✔ Test importedTargetsReplaceAChangePlannedForLater() passed after 6.523 seconds.
+✔ Test importedChecksRemindByDefault() passed after 6.523 seconds.
+✔ Test bodyRowsAreTodaysBaseline() passed after 6.523 seconds.
+✔ Test flatTargetsGoToTheActivePhaseFromToday() passed after 6.523 seconds.
+✔ Test promptsExplainThePlan() passed after 6.523 seconds.
+✔ Test maintenanceFromIntakeAndWeight() passed after 6.523 seconds.
+✔ Test weightTrendSmoothsNoise() passed after 6.523 seconds.
+✔ Test percentRatesUseTheWeight() passed after 6.523 seconds.
+✔ Test streaks() passed after 6.523 seconds.
+✔ Test topFoods() passed after 6.523 seconds.
+✔ Test aMaintainPhaseReadsBack() passed after 6.523 seconds.
+✔ Test aBackDatedStartKeepsThePastTargets() passed after 6.523 seconds.
+✔ Test exportReadsBackWithAPlan() passed after 6.523 seconds.
+✔ Test periodStats() passed after 6.523 seconds.
+✔ Test emojiIsTheSameFromTheCache() passed after 6.523 seconds.
+✔ Test umlautFoldMatchesTheThreeReplacements() passed after 6.523 seconds.
+✔ Test prompts() passed after 6.523 seconds.
+✔ Test headerProblems() passed after 6.523 seconds.
+✔ Test onlyARealAmountOfWaterCounts() passed after 6.523 seconds.
+✔ Test oneEditCheckMatchesTheDistance() passed after 6.523 seconds.
+✔ Test errorClockStartsKeepsAndClears() passed after 6.522 seconds.
+✔ Test aLinkOrShortcutAmountIsParsedAndChecked() passed after 6.523 seconds.
+✔ Test detectedBeforeTheDiary() passed after 6.523 seconds.
+✔ Test germanHeadersAndDecimalCommas() passed after 6.523 seconds.
+✔ Test dates() passed after 6.523 seconds.
+✔ Test sameValuesOnTheSameDayAreDuplicates() passed after 6.523 seconds.
+✔ Test dexaReportInGrams() passed after 6.523 seconds.
+✔ Test conditions() passed after 6.523 seconds.
+✔ Test importKeysAreStable() passed after 6.523 seconds.
+✔ Test mixedRowsAndNotes() passed after 6.523 seconds.
+✔ Test setupAnswerWithFourBlocks() passed after 6.523 seconds.
+✔ Test exportOfWhatNinaHasReadsBack() passed after 6.523 seconds.
+✔ Test oneRowBecomesUpToThreeRecords() passed after 6.523 seconds.
+✔ Test exportReadsBackWithoutChanges() passed after 6.523 seconds.
+✔ Test readsTheOwnFormat() passed after 6.523 seconds.
+✔ Test aSetupAnswerCountsTheWeightItsSettingsPartSaved() passed after 6.523 seconds.
+✔ Test otherUnitsAndAppExports() passed after 6.523 seconds.
+✔ Test bracketedAmountsAreNotShownTwice() passed after 6.522 seconds.
+✔ Test importingAgainAddsNothing() passed after 6.523 seconds.
+✔ Test oneServingOrLessIsSingular() passed after 6.522 seconds.
+✔ Test gramsOfADrinkReadAsGrams() passed after 6.522 seconds.
+✔ Test appFormattingKeepsTheShape() passed after 6.522 seconds.
+✔ Test portionLabelDisplay() passed after 6.522 seconds.
+✔ Test datesBefore1980AreTheFirstDosDay() passed after 6.522 seconds.
+✔ Test everyPlanRowHasAHome() passed after 6.522 seconds.
+✔ Test groupsInPreviewOrder() passed after 6.522 seconds.
+✔ Test importingAgainChangesNothing() passed after 6.522 seconds.
+✔ Test theSnapshotCarriesIt() passed after 6.522 seconds.
+✔ Test bodyRecordsCanBeUnticked() passed after 6.522 seconds.
+✔ Test sides() passed after 6.522 seconds.
+✔ Test fromThePlan() passed after 6.522 seconds.
+✔ Test gramsFollowTheirEnergy() passed after 6.522 seconds.
+✔ Test gainLossAndMaintain() passed after 6.522 seconds.
+✔ Test olderFilesStillRead() passed after 6.522 seconds.
+✔ Test candidatesReadBothWays() passed after 6.522 seconds.
+✔ Test aRecipesCookedWeightIsNeverAFewGrams() passed after 6.522 seconds.
+✔ Test otherwiseTheMacrosDecide() passed after 6.522 seconds.
+✔ Test oneNumberSaysHowAFileWritesDecimals() passed after 6.522 seconds.
+✔ Test manyRowsGiveAShortList() passed after 6.522 seconds.
+✔ Test aCommaFileReadsDotsAsThousands() passed after 6.522 seconds.
+✔ Test aMuchFullerBackupIsKeptWhenDataWentMissing() passed after 6.522 seconds.
+✔ Test onlyTheBackupItselfIsRemovedNotAnotherFolderOfThatName() passed after 6.522 seconds.
+✔ Test oneCalmNoticePerRunOfFailures() passed after 6.522 seconds.
+✔ Test aDotFileReadsCommasAsThousands() passed after 6.522 seconds.
+✔ Test ninaExportRowsAreReadAsWritten() passed after 6.523 seconds.
+✔ Test energyWithoutMacrosUnderTenIsThousands() passed after 6.522 seconds.
+✔ Test dueTheFirstTimeAndThenEverySevenDays() passed after 6.522 seconds.
+✔ Test choosingAFolderForgetsOtherPlaces() passed after 6.522 seconds.
+✔ Test statusLines() passed after 6.522 seconds.
+✔ Test keepsTheLastFour() passed after 6.522 seconds.
+✔ Test daysUntilTheNextOne() passed after 6.522 seconds.
+✔ Test stateRecordsWhatHappened() passed after 6.522 seconds.
+✔ Test anEditDeletesTheOldVersionAndWritesTheNewOneEvenWhenTheDeleteFails() passed after 6.522 seconds.
+✔ Test onlyRemovesBackupsOfTheSamePlace() passed after 6.522 seconds.
+✔ Test folderNamesNeverClash() passed after 6.522 seconds.
+✔ Test theQueueIsTriedAgainAtTheNextPassUntilHealthConfirms() passed after 6.522 seconds.
+✔ Test stateSurvivesStorageAndBrokenData() passed after 6.522 seconds.
+✔ Test placeTitles() passed after 6.522 seconds.
+✔ Test onByDefaultOnlyOnIPhone() passed after 6.522 seconds.
+✔ Test onlyABackupWithDataIsWritten() passed after 6.522 seconds.
+✔ Test anEntryDeletedForGoodLeavesHealthAndIsQueuedOnFailure() passed after 6.522 seconds.
+✔ Test aDeletedMealIsQueuedWhenHealthIsLocked() passed after 6.522 seconds.
+✔ Test aFailedReadNeverCarriesYesterdaysActiveEnergyIntoToday() passed after 6.522 seconds.
+✔ Test aFailedTryWaitsSixHours() passed after 6.522 seconds.
+✔ Test theQueueKeepsEachItemOnceAndAtMostTheLimit() passed after 6.522 seconds.
+✔ Test aClockSetBackDoesntStopTheBackups() passed after 6.522 seconds.
+✔ Test eachIdIsDeletedOnce() passed after 6.522 seconds.
+✔ Test aFailedReadKeepsTheSameDaysValue() passed after 6.522 seconds.
+✔ Test anEntryRestoredWhileQueuedLeavesTheQueueAndIsWrittenAgain() passed after 6.522 seconds.
+✔ Test aNewEntryIsWrittenWithoutDeleting() passed after 6.522 seconds.
+✔ Test lockAfterAnAppliedChange() passed after 6.522 seconds.
+✔ Test crossCheckFlagsIncompleteLogging() passed after 6.522 seconds.
+✔ Test maintainPhase() passed after 6.522 seconds.
+✔ Test theQueueOutlivesAnOlderLedgerFile() passed after 6.522 seconds.
+✔ Test inRangeKeepsIt() passed after 6.522 seconds.
+✔ Test aShortWindowNeverCountsAsOutside() passed after 6.522 seconds.
+✔ Test statusLineAgreesWithTheCheckIn() passed after 6.522 seconds.
+✔ Test adherenceGate() passed after 6.522 seconds.
+✔ Test fasterTwiceInARowProposesLess() passed after 6.522 seconds.
+✔ Test slowerTwiceInARowProposesMoreCarbs() passed after 6.522 seconds.
+✔ Test outsideOnlyCountsWhenThePreviousCheckInWasOutsideOnTheSameSide() passed after 6.522 seconds.
+✔ Test statusLineNamesNewTargetsAndPauses() passed after 6.522 seconds.
+✔ Test aQueuedWeighInSampleThatIsWantedAgainIsNotDeleted() passed after 6.522 seconds.
+✔ Test redoAfterApplyingSaysTheTargetsAlreadyChanged() passed after 6.522 seconds.
+✔ Test everyCalorieChangeRestartsTheCheckIn() passed after 6.522 seconds.
+✔ Test creatineHoldsFasterFor28Days() passed after 6.522 seconds.
+✔ Test noPhasePausedAndCheckpoint() passed after 6.522 seconds.
+✔ Test gatheringNamesTheFirstAdjustmentCheck() passed after 6.522 seconds.
+✔ Test windowStartAndNextCheckIn() passed after 6.522 seconds.
+✔ Test gainCapAndEnergyFloor() passed after 6.522 seconds.
+✔ Test anImportOnTheCheckInDayAfterApplyKeepsTheLock() passed after 6.522 seconds.
+✔ Test roundTrip() passed after 6.522 seconds.
+✔ Test fastEqualsSlowOnOddText() passed after 6.522 seconds.
+✔ Test searchIsFast() passed after 6.525 seconds.
+✔ Test theWatchsOwnNumbersAfterAWeighInOnTheWatch() passed after 6.522 seconds.
+✔ Test theActivityBonusIsTheIPhonesReadingOfToday() passed after 6.522 seconds.
+✔ Test withoutWordFromTheIPhoneTheNoteFollowsTheTypedMornings() passed after 6.522 seconds.
+✔ Test thePackageLayout() passed after 6.522 seconds.
+✔ Test stepFromTheRate() passed after 6.522 seconds.
+✔ Test firstAdjustmentCheckCountsTheFirstAndLastDay() passed after 6.522 seconds.
+✔ Test theIPhoneSendsItsHealthMorningAndItsNumbers() passed after 6.522 seconds.
+✔ Test yesterdaysWordFromTheIPhoneOnlyKeepsTheNote() passed after 6.522 seconds.
+✔ Test kindsReadPlainly() passed after 6.522 seconds.
+✔ Test theListSurvivesDamage() passed after 6.522 seconds.
+✔ Test removeAndUndoKeepTheOrder() passed after 6.522 seconds.
+✔ Test builtInFoodsListEveryCatalogFoodOnce() passed after 6.522 seconds.
+✔ Test removedPhotosAreSweptOnlyWhenNothingUsesThem() passed after 6.522 seconds.
+✔ Test itemsCSVHasARowPerItem() passed after 6.522 seconds.
+✔ Test wordsForTheScreen() passed after 6.522 seconds.
+✔ Test aMorningTypedInNinaIsNotSentAsHealth() passed after 6.522 seconds.
+✔ Test photosAreNumberedInTheListsOrder() passed after 6.522 seconds.
+✔ Test theIPhonesStatusLineAndHealthMorningWhenFresh() passed after 6.522 seconds.
+✔ Test theIPhonesNumbersCountOnceTheyHaveEverythingTheWatchHas() passed after 6.522 seconds.
+✔ Test storedOnTheWatchAsJSON() passed after 6.522 seconds.
+✔ Test theCoachPartTravelsWithTheSnapshot() passed after 6.522 seconds.
+✔ Test theReadmeIsTheWholeTask() passed after 6.522 seconds.
+✔ Test oldHealthWeighInsAndNoPlan() passed after 6.522 seconds.
+✔ Test aFreshIPhoneDecidesEvenWithNothingToShow() passed after 6.522 seconds.
+✔ Test "Body fat typed with the weigh-in is the baseline with a smart scale or Automatic, not with DEXA" passed after 6.522 seconds.
+✔ Test aMessageWithoutACoachPartStillCounts() passed after 6.522 seconds.
+✔ Test onlyTheEditedFieldsMove() passed after 6.522 seconds.
+✔ Test "Later on the baseline card puts it off for a week" passed after 6.522 seconds.
+✔ Test theReviewMovesAsAPair() passed after 6.522 seconds.
+✔ Test anotherDevicesEditOfAnUntouchedFieldStays() passed after 6.522 seconds.
+✔ Test anUntouchedSheetChangesNothing() passed after 6.522 seconds.
+✔ Test firstRunHasEverythingInOrder() passed after 6.522 seconds.
+✔ Test readOnlyStepsSayContinue() passed after 6.522 seconds.
+✔ Test versionSixAddsBackupMoveAndFind() passed after 6.522 seconds.
+✔ Test peopleWhoTookVersionEightSeeTheRedesign() passed after 6.522 seconds.
+✔ Test peopleWhoTookVersionSixSeeTheVersionSevenSteps() passed after 6.522 seconds.
+✔ Test iPhoneTextsUseTheMoreMenuForCreate() passed after 6.522 seconds.
+✔ Test coachStepsTickOff() passed after 6.522 seconds.
+✔ Test theWatchKeepsTheLastCoachPartItGot() passed after 6.522 seconds.
+✔ Test peopleWhoTookVersionFourSeeTheVersionSixSteps() passed after 6.522 seconds.
+✔ Test versionFourAddsPhotosWatchHealthAndHistory() passed after 6.522 seconds.
+✔ Test versionSevenAddsDragBackgroundWeighInsAndTheBackupList() passed after 6.522 seconds.
+✔ Test peopleWhoTookVersionThreeSeeTheVersionFourFiveAndSixSteps() passed after 6.522 seconds.
+✔ Test "Counting days gives what the calendar gives, in every time zone" passed after 6.522 seconds.
+✔ Test peopleWhoTookVersionTwoSeeTheCoachAndTheNewerSteps() passed after 6.522 seconds.
+✔ Test thaliaComesBackWithTheWeightAndOneSwitch() passed after 6.522 seconds.
+✔ Test peopleWhoTookVersionSevenSeeTheVersionEightSteps() passed after 6.522 seconds.
+✔ Test "The same readings give the same signal without building it again" passed after 6.522 seconds.
+✔ Test versionSixTextsNameThePathsThatExist() passed after 6.522 seconds.
+✔ Test peopleWhoTookVersionFiveSeeTheVersionSixSteps() passed after 6.522 seconds.
+✔ Test versionThreeAddsTheCoachSteps() passed after 6.522 seconds.
+✔ Test "A week that starts on a Monday fills one row; an empty period has none" passed after 6.522 seconds.
+✔ Test ownMealIDsMatch() passed after 6.522 seconds.
+✔ Test "The latest weeks only" passed after 6.522 seconds.
+✔ Test twoIdenticalRowsAreTwoEntries() passed after 6.522 seconds.
+✔ Test aChangedKcalKeepsThePortion() passed after 6.521 seconds.
+✔ Test "Each day sits under its weekday, Monday first; the slots outside the period are empty" passed after 6.522 seconds.
+✔ Test aRowWithoutAMealGoesToTheMealOfItsTime() passed after 6.521 seconds.
+✔ Test aChangedAmountScalesTheTotals() passed after 6.522 seconds.
+✔ Test anExportIntoAnEmptyDiaryComesBackWhole() passed after 6.521 seconds.
+✔ Test entriesAnEarlierVersionImportedWithAnAIsNumberAreFound() passed after 6.521 seconds.
+✔ Test twoAIFilesInARowAreBothNew() passed after 6.521 seconds.
+✔ Test anUntouchedExportChangesNothing() passed after 6.521 seconds.
+✔ Test theMorningRuleWinsOverTheEarliestTime() passed after 6.521 seconds.
+✔ Test amountsWithTheirUnitGluedOn() passed after 6.522 seconds.
+✔ Test threeMealsGiveOneSumPerMetric() passed after 6.521 seconds.
+✔ Test factsOutsideTheWindowAreIgnored() passed after 6.521 seconds.
+✔ Test writtenFilesReadBack() passed after 6.521 seconds.
+✔ Test howImportedAmountsAreStored() passed after 6.521 seconds.
+✔ Test aRemovedFactIsGoneFromTheFile() passed after 6.522 seconds.
+✔ Test factsAreStableOnEveryDevice() passed after 6.521 seconds.
+✔ Test aWeighInWithoutADiaryDayCountsOnTheDayOfItsTime() passed after 6.521 seconds.
+✔ Test thaliasFixturesRead() passed after 6.521 seconds.
+✔ Test daysWithoutFactsOrFileGetNoFile() passed after 6.521 seconds.
+✔ Test onlyMetricsOfTheTable() passed after 6.521 seconds.
+✔ Test factsHaveTheExchangeShape() passed after 6.521 seconds.
+✔ Test expiredDayFilesAreDeleted() passed after 6.521 seconds.
+✔ Test daysAfterTodayAndBeforeTheWindowAreLeftOut() passed after 6.521 seconds.
+✔ Test theFilesAreTheseBytes() passed after 6.521 seconds.
+✔ Test unchangedFactsLeaveTheFileAlone() passed after 6.521 seconds.
+✔ Test theStatusLineIsGerman() passed after 6.521 seconds.
+✔ Test aDeletedWeighInLeavesItsDayFile() passed after 6.521 seconds.
+✔ Test withoutAMorningWeighInTheDaysEarliestCounts() passed after 6.521 seconds.
+✔ Test eachMetricNeedsItsOwnRecords() passed after 6.521 seconds.
+✔ Test aDayThatCantBeWrittenDoesntStopTheOthers() passed after 6.521 seconds.
+✔ Test bodyWeightIsRoundedToATenth() passed after 6.521 seconds.
+✔ Test fnv1aHashes() passed after 6.521 seconds.
+✔ Test aNightWeighInBelongsToTheEveningBefore() passed after 6.521 seconds.
+✔ Test aMovedMealRewritesBothDays() passed after 6.521 seconds.
+✔ Test ninasFilesHaveTheShapeOfTheFixtures() passed after 6.521 seconds.
+✔ Test atIsCutToTheWholeSecond() passed after 6.521 seconds.
+✔ Test bodyWeightNeverFromHealthAndImportedCounts() passed after 6.521 seconds.
+✔ Test sourceIsWrittenOnChangesAndOnceADay() passed after 6.521 seconds.
+✔ Test aDayThatLostItsFactsGetsAnEmptyList() passed after 6.521 seconds.
+✔ Test healthRecordsGiveNoFacts() passed after 6.521 seconds.
+✔ Test sourceRefsAreTheSixMetrics() passed after 6.521 seconds.
+✔ Test theDayFollowsTheTimeZone() passed after 6.521 seconds.
+✔ Test entriesWithAValueAreSummed() passed after 6.521 seconds.
+✔ Test valuesAreRoundedTheSameEverywhere() passed after 6.521 seconds.
+✔ Test aMetricIsLeftOutPerDay() passed after 6.521 seconds.
+✔ Test sourceIsRewrittenAtOnceWhenTheRefsChange() passed after 6.521 seconds.
+✔ Test aMetricNoEntryHasIsLeftOut() passed after 6.521 seconds.
+✔ Test bodyWeightIsTheMorningWeighIn() passed after 6.521 seconds.
+✔ Test aPlannedOrEatenMealGetsNoReminder() passed after 6.521 seconds.
+✔ Test theRoutineIsReadFromThePlanKey() passed after 6.521 seconds.
+✔ Test unchangedIngredientsAreKept() passed after 6.521 seconds.
+✔ Test onlyActiveRoutinesThatAskPrompt() passed after 6.521 seconds.
+✔ Test anIngredientWithoutValuesIsTheStoredOne() passed after 6.521 seconds.
+✔ Test aStartingStepOpensItsChapter() passed after 6.521 seconds.
+✔ Test anUntouchedExportChangesNothing() passed after 6.521 seconds.
+✔ Test aPickedChapterOpensIt() passed after 6.521 seconds.
+✔ Test chaptersHaveWordsForTheChooser() passed after 6.521 seconds.
+✔ Test atIsTheLatestRecordOfTheMetric() passed after 6.521 seconds.
+✔ Test onlyEatenEntriesCount() passed after 6.521 seconds.
+✔ Test firstRunIsBasicsInNineSteps() passed after 6.521 seconds.
+✔ Test bodyWeightIsStableAndSortedWithTheRest() passed after 6.521 seconds.
+✔ Test introAndEndStepsAreReadOnlyWithMacTexts() passed after 6.521 seconds.
+✔ Test eachChapterEndOffersTheNext() passed after 6.521 seconds.
+✔ Test everyStepIsInExactlyOneChapter() passed after 6.521 seconds.
+✔ Test sentenceCounting() passed after 6.521 seconds.
+✔ Test theIPhonesStatusTravelsAsJSON() passed after 6.521 seconds.
+✔ Test whatsNewStaysAsItWas() passed after 6.521 seconds.
+✔ Test fromTheWeightSignal() passed after 6.521 seconds.
+✔ Test offTrackOnlyAfterTwoCheckInsOnTheSameSide() passed after 6.521 seconds.
+✔ Test inRangeLine() passed after 6.521 seconds.
+✔ Test theMorningWeighInFromHealth() passed after 6.521 seconds.
+✔ Test fastEqualsSlowOnTheCatalog() passed after 6.525 seconds.
+✔ Test numbersInThePersonsFormat() passed after 6.521 seconds.
+✔ Test lineLogsTheRightFoodAndAmount(_:) with 223 test cases passed after 6.521 seconds.
+✔ Test withoutAPhaseOnlyTheNumbers() passed after 6.521 seconds.
+✔ Test anUntouchedPageWritesNothing() passed after 6.521 seconds.
+✔ Test onlyTheChangedFieldsAreWritten() passed after 6.521 seconds.
+✔ Test gatheringDataWithoutAValidRate() passed after 6.521 seconds.
+✔ Test trainingDaysThatAreOffCompareEqual() passed after 6.521 seconds.
+✔ Test aRunningPhaseKeepsItsFields() passed after 6.521 seconds.
+✔ Test storedValuesReadBackTheSame() passed after 6.521 seconds.
+✔ Test reusedEntriesGiveTheSameResults() passed after 6.528 seconds.
+✔ Test newTargetsRewriteTheTrainingDays() passed after 6.521 seconds.
+✔ Test aRunningPhaseGivesGoalPaceAndTargetWeight() passed after 6.521 seconds.
+✔ Test readsTheStoredProfile() passed after 6.521 seconds.
+✔ Test unsetValuesAndDefaults() passed after 6.521 seconds.
+✔ Test untouchedFieldsFollowChangesFromElsewhere() passed after 6.521 seconds.
+✔ Test iPhoneTextsHaveAtMostTwoSentences() passed after 6.522 seconds.
+✔ Test undoRestoresExactlyWhatWasStored() passed after 6.521 seconds.
+✔ Test emptyStartsAtStepOne() passed after 6.521 seconds.
+✔ Test aNewPhotoAfterSendingGoesBackToDownload() passed after 6.521 seconds.
+✔ Test somethingInThePackageMovesOnToDownload() passed after 6.521 seconds.
+✔ Test newValuesPortionsOrNamesAre() passed after 6.521 seconds.
+✔ Test allSentMovesOnToTheAnswer() passed after 6.521 seconds.
+✔ Test aFavouriteOrTagsAloneIsNoCustomization() passed after 6.521 seconds.
+✔ Test theEditorsRoundingIsNoCustomization() passed after 6.521 seconds.
+✔ Test aPortionWordFollowsALibraryDrinkOfThatName() passed after 6.521 seconds.
+✔ Test gramWordsAndMissingAmountsNeverAskTheLibrary() passed after 6.521 seconds.
+✔ Test aPortionWordFollowsTheStoredIngredient() passed after 6.521 seconds.
+✔ Test liquidUnitsBecomeMillilitres() passed after 6.521 seconds.
+✔ Test everydayWordsFindThePlainFood() passed after 6.522 seconds.
+✔ Test unitsTheReaderKnowsStayAsTheyAre() passed after 6.521 seconds.
+✔ Test doneAndSkippedStayInTheMenu() passed after 6.521 seconds.
+✔ Test theRingFillsWithWhatWasEaten() passed after 6.521 seconds.
+✔ Test aTennisDayAddsItsCheck() passed after 6.521 seconds.
+✔ Test noChecksWithoutAPlanWhilePausedOrBeforeTheStart() passed after 6.521 seconds.
+✔ Test todaysChecksInTheStripsOrder() passed after 6.521 seconds.
+✔ Test "Nothing to pin when the schedule stays, before the plan, or for a type that is gone" passed after 6.521 seconds.
+✔ Test normalizesLikeTheImport() passed after 6.521 seconds.
+✔ Test "Gym moves from Mon/Wed/Fri to Tue/Thu/Sat: last weeks' days keep their targets" passed after 6.521 seconds.
+✔ Test dayNames() passed after 6.521 seconds.
+✔ Test offersTheMatchingTypeOnADefaultDay() passed after 6.521 seconds.
+✔ Test nothingOtherwise() passed after 6.521 seconds.
+✔ Test aLateWorkoutBelongsToTheDayBefore() passed after 6.521 seconds.
+✔ Test matching() passed after 6.521 seconds.
+✔ Test groupsIngredients() passed after 6.521 seconds.
+✔ Test severalFitThePlanThenTheHigherOneWins() passed after 6.521 seconds.
+✔ Test recipeAsFood() passed after 6.521 seconds.
+✔ Test exportParsesBack() passed after 6.521 seconds.
+✔ Test "Mon/Wed/Fri never gives a pace: the check-in says how often to weigh in, not a date" passed after 6.521 seconds.
+✔ Test highlightsFollowClaimThresholds() passed after 6.521 seconds.
+✔ Test amountTexts() passed after 6.521 seconds.
+✔ Test scalingAndSalt() passed after 6.521 seconds.
+✔ Test kilojoulesComeInAsKilocalories() passed after 6.521 seconds.
+✔ Test encodingRoundTripsAndIgnoresUnknownKeys() passed after 6.521 seconds.
+✔ Test sumKeepsUnknownAsUnknown() passed after 6.521 seconds.
+✔ Test "A window that still grows keeps its date; too few days says how many weeks" passed after 6.521 seconds.
+✔ Test kindsAndTitles() passed after 6.521 seconds.
+✔ Test numbersPeopleType() passed after 6.521 seconds.
+✔ Test macroShares() passed after 6.521 seconds.
+✔ Test servingsEncodeAndParse() passed after 6.521 seconds.
+✔ Test categoriesFromText() passed after 6.521 seconds.
+✔ Test byMealLeavesOutMealsWithoutSuggestions() passed after 6.521 seconds.
+✔ Test threeDaysMakeAHabitTwoDontCount() passed after 6.521 seconds.
+✔ Test aSavedMealLeadsAndItsFoodsDontCountOnTheirOwn() passed after 6.521 seconds.
+✔ Test theUsualAmountIsTheMostCommonThenTheLatest() passed after 6.521 seconds.
+✔ Test onEqualDaysTheLatestLeads() passed after 6.521 seconds.
+✔ Test onlyTheLast28DaysCountAndTodayIsLeftOut() passed after 6.521 seconds.
+✔ Test quickEntriesNeverCount() passed after 6.521 seconds.
+✔ Test notTodayHidesAMealUntilTheDayIsOver() passed after 6.521 seconds.
+✔ Test onlyTheMealItWasLoggedAtCounts() passed after 6.521 seconds.
+✔ Test twiceOnOneDayIsOneDay() passed after 6.521 seconds.
+✔ Test atMostTwoTheMostDaysFirst() passed after 6.521 seconds.
+✔ Test datesKeepTheirMilliseconds() passed after 6.521 seconds.
+✔ Test recordsComeBackExactly() passed after 6.521 seconds.
+✔ Test goneFoodsAndMealsAreLeftOut() passed after 6.521 seconds.
+✔ Test aBrokenLineIsCountedNotFatal() passed after 6.521 seconds.
+✔ Test aNumberJSONCantHoldDoesntLoseTheRecord() passed after 6.521 seconds.
+✔ Test plannedAndSkippedFoodDoNotCount() passed after 6.521 seconds.
+✔ Test activityBonusRaisesTheBudget() passed after 6.521 seconds.
+✔ Test unreadableStoredTextHidesNothing() passed after 6.521 seconds.
+✔ Test withoutTargetsItSaysWhatWasEaten() passed after 6.521 seconds.
+✔ Test dayTypeEmojiGoesInFrontOfTheMenuLineOnly() passed after 6.521 seconds.
+✔ Test overTheTarget() passed after 6.521 seconds.
+✔ Test brokenNumbersShowNothingStrange() passed after 6.521 seconds.
+✔ Test blocksThatArentRecognisedAreListed() passed after 6.521 seconds.
+✔ Test namesAndPaths() passed after 6.520 seconds.
+✔ Test settingsWithoutAHeader() passed after 6.520 seconds.
+✔ Test leftWithProteinAndWater() passed after 6.520 seconds.
+✔ Test aFoodRowWithAnApproximateKcalIsRead() passed after 6.520 seconds.
+✔ Test manifestChecksFormatAndVersion() passed after 6.521 seconds.
+✔ Test aFractionOverIsStillZeroLeft() passed after 6.521 seconds.
+✔ Test understandsGermanHeadersAndCommas() passed after 6.520 seconds.
+✔ Test germanNameColumns() passed after 6.520 seconds.
+✔ Test oneFenceWithTwoFiles() passed after 6.520 seconds.
+✔ Test exportReimportsWithoutChanges() passed after 6.521 seconds.
+✔ Test numbersPeopleAndAIsWrite() passed after 6.520 seconds.
+✔ Test titledAndCopiedBlocksAreFound() passed after 6.520 seconds.
+✔ Test ownTargetsWithoutBodyDataStillAsk() passed after 6.520 seconds.
+✔ Test onlyCaloriesAndMacrosDecideWhatIsStandard() passed after 6.520 seconds.
+✔ Test aSetUpPlanNeverShowsIt() passed after 6.520 seconds.
+✔ Test newPeopleSeeItWithTheStartingTargets() passed after 6.520 seconds.
+✔ Test dontShowAgainIsForGood() passed after 6.520 seconds.
+✔ Test itShowsOnlyWhenItApplies() passed after 6.520 seconds.
+✔ Test notNowHidesItForSevenDays() passed after 6.520 seconds.
+✔ Test storedTextRoundTrips() passed after 6.520 seconds.
+✔ Test oddAmountsSnapToTheNextStep() passed after 6.520 seconds.
+✔ Test kilojoulesBecomeKilocalories() passed after 6.521 seconds.
+✔ Test trainingDayTargetsAreAGoal() passed after 6.520 seconds.
+✔ Test millilitreUnits() passed after 6.520 seconds.
+✔ Test aSettingsCommentColumnIsLeftOut() passed after 6.521 seconds.
+✔ Test pluralSummary() passed after 6.520 seconds.
+✔ Test addedStatusFollowsTheMeal() passed after 6.520 seconds.
+✔ Test groupsNeedTwoEntries() passed after 6.520 seconds.
+✔ Test nothingLiveLeftMeansNothingToConfirm() passed after 6.520 seconds.
+✔ Test aTrashedCopyIsReplacedByTheLiveCopyWithItsPlanKey() passed after 6.520 seconds.
+✔ Test unscalableAmountsKeepTheirValues() passed after 6.520 seconds.
+✔ Test twoServingsOfAMealAreTwiceItsTotals() passed after 6.520 seconds.
+✔ Test eachEntryOnce() passed after 6.520 seconds.
+✔ Test leavingOutAloneChangesNothingToRemember() passed after 6.520 seconds.
+✔ Test groupTitles() passed after 6.520 seconds.
+✔ Test typedAmounts() passed after 6.520 seconds.
+✔ Test parsesRowsAndSkipsBadOnes() passed after 6.521 seconds.
+✔ Test measuresStepBySize() passed after 6.520 seconds.
+✔ Test stepKindFollowsTheUnit() passed after 6.520 seconds.
+✔ Test nutrientsScaleLikeAnEditedEntry() passed after 6.520 seconds.
+✔ Test goingDownABoundaryTakesTheSmallerStep() passed after 6.520 seconds.
+✔ Test rememberedKeepsLeftOutFoodsAtTheirUsualAmount() passed after 6.520 seconds.
+✔ Test typoSuggestions() passed after 6.520 seconds.
+✔ Test trendAndBodyWeight() passed after 6.520 seconds.
+✔ Test slotsSortFromTheDayStart() passed after 6.520 seconds.
+✔ Test changesListResizedLeftOutAndAdded() passed after 6.520 seconds.
+✔ Test timesBeforeTheStartBelongToTheNight() passed after 6.520 seconds.
+✔ Test theStartMatchesTheDayChangeOnClockChangeNights() passed after 6.520 seconds.
+✔ Test totalsCountTickedPartsOnly() passed after 6.520 seconds.
+✔ Test theDayStartsAtItsHour() passed after 6.520 seconds.
+✔ Test nothingChangedLogsAsSaved() passed after 6.520 seconds.
+✔ Test stepsOnAPart() passed after 6.520 seconds.
+✔ Test healthCopiesOfTypedWeightsCountOnce() passed after 6.520 seconds.
+✔ Test anUnchangedPartKeepsItsSavedValuesExactly() passed after 6.520 seconds.
+✔ Test morningWeightIsTheEarliestBeforeTheCutoff() passed after 6.520 seconds.
+✔ Test decisionRateNeedsFourteenDaysAndTenWeighIns() passed after 6.520 seconds.
+✔ Test rateOnADayLeavesPausedDaysOut() passed after 6.520 seconds.
+✔ Test sevenDayAverageNeedsFourMornings() passed after 6.520 seconds.
+✔ Test checkpointProjection() passed after 6.520 seconds.
+✔ Test statusComparesWithTheRangeAndTolerance() passed after 6.520 seconds.
+✔ Test phaseStartWeightRule() passed after 6.520 seconds.
+✔ Test rateWindowFollowsThePlan() passed after 6.520 seconds.
+✔ Test projectedEndWeight() passed after 6.520 seconds.
+✔ Test checkpointAfterThePlannedEnd() passed after 6.520 seconds.
+✔ Test unusualReadingsAndTypos() passed after 6.520 seconds.
+✔ Test noiseBandIsTheSpreadAroundTheCentredAverage() passed after 6.520 seconds.
+✔ Test comingBackWithoutLeavingOnlyStopsTheTimer() passed after 6.520 seconds.
+✔ Test corridorFromTheStartWeight() passed after 6.520 seconds.
+✔ Test checkpointCrossingUsesTheSevenDayAverage() passed after 6.520 seconds.
+✔ Test decisionRateIsTheLeastSquaresSlope() passed after 6.520 seconds.
+✔ Test lateTimerStillLocksWhenComingBack() passed after 6.520 seconds.
+✔ Test earlyTimerWaitsForTheRest() passed after 6.520 seconds.
+✔ Test timerAfterComingBackDoesNothing() passed after 6.520 seconds.
+✔ Test weeklyChangeAndCrossCheck() passed after 6.520 seconds.
+✔ Test dayStartHourAndBackFilledWeighIns() passed after 6.520 seconds.
+✔ Test clockSetBackCountsFromNow() passed after 6.520 seconds.
+✔ Test quickSwitchDoesNotLock() passed after 6.520 seconds.
+✔ Test precomputedAveragesMatchTheDayByDayOnes() passed after 6.520 seconds.
+✔ Test backgroundStartsTheTimerForTheWholeGrace() passed after 6.520 seconds.
+✔ Test promptListsTheColumns() passed after 6.522 seconds.
+✔ Test fiveMinutesAwayLocksOnTheTimer() passed after 6.520 seconds.
+✔ Test leavingTheMacLocksAtOnce() passed after 6.520 seconds.
+✔ Test hidingAfterSwitchingKeepsTheFirstTime() passed after 6.520 seconds.
+✔ Test tagsAreReadFromTheNote() passed after 6.520 seconds.
+✔ Test graceIsFiveMinutes() passed after 6.520 seconds.
+✔ Test summaryForTheWeightCard() passed after 6.520 seconds.
+✔ Test weeksAreSevenWholeDaysEndingYesterday() passed after 6.520 seconds.
+✔ Test withoutAPlan() passed after 6.520 seconds.
+✔ Test bodyFatErrorAndTheDevicesTapeFormula() passed after 6.520 seconds.
+✔ Test lastFourWeeks() passed after 6.520 seconds.
+✔ Test summarizesThePlan() passed after 6.520 seconds.
+✔ Test bodyNumbers() passed after 6.520 seconds.
+✔ Test numbersUseADecimalPoint() passed after 6.519 seconds.
+✔ Test showingAValueNeverRoundsIt() passed after 6.519 seconds.
+✔ Test energyFieldIsWholeKilocalories() passed after 6.519 seconds.
+✔ Test nothingNewNeedsNoRefresh() passed after 6.519 seconds.
+✔ Test theFirstLookRefreshesAndSetsTheBookmark() passed after 6.519 seconds.
+✔ Test cloudKitBookkeepingAloneNeedsNoRefresh() passed after 6.520 seconds.
+✔ Test aHistoryThatDoesNotAddUpRefreshes() passed after 6.521 seconds.
+✔ Test anyOtherAuthorOrNoneCountsAsElsewhere() passed after 6.521 seconds.
+✔ Test otherAuthorsAreNamedOnceForTheLog() passed after 6.521 seconds.
+✔ Test cloudKitSendingOrSettingUpWithoutChangesNeedsNoRefresh() passed after 6.521 seconds.
+✔ Test oneEntryOpensItsWholeGroupInItsMeal() passed after 6.521 seconds.
+✔ Test anImportFromAnotherDeviceRefreshes() passed after 6.521 seconds.
+✔ Test endsWithTheAnswerRulesAndTheKeyTable() passed after 6.521 seconds.
+✔ Test ownSavesAloneNeedNoRefresh() passed after 6.521 seconds.
+✔ Test protocolAndStandardReadings() passed after 6.521 seconds.
+✔ Test aTransactionAfterTheNewestReadIsIncluded() passed after 6.521 seconds.
+✔ Test methods() passed after 6.521 seconds.
+✔ Test valuesEncodeAndDecode() passed after 6.521 seconds.
+✔ Test nothingForSingleOrMixedEntries() passed after 6.520 seconds.
+✔ Test minusStopsAtTheMinimum() passed after 6.520 seconds.
+✔ Test theLiveNamedEntriesCount() passed after 6.520 seconds.
+✔ Test countsStepByHalves() passed after 6.520 seconds.
+✔ Test sites() passed after 6.520 seconds.
+✔ Test emptyNameReadsMeal() passed after 6.520 seconds.
+✔ Test readingMerge() passed after 6.520 seconds.
+✔ Test unusedMealGoesWithoutAQuestion() passed after 6.520 seconds.
+✔ Test movesToSnacksUnderItsOwnName() passed after 6.520 seconds.
+✔ Test countsEntriesAndRoutines() passed after 6.520 seconds.
+✔ Test firstPhotoDayUsesTheNearestAverage() passed after 6.520 seconds.
+✔ Test appleHealthWeightsOnlyWhenAllowed() passed after 6.521 seconds.
+✔ Test aRemoteChangeIsNeverSkippedOverManyLooks() passed after 6.521 seconds.
+✔ Test rowOrderPutsTheUsualMealFirst() passed after 6.520 seconds.
+✔ Test zeroGraceLocksRightAway() passed after 6.520 seconds.
+✔ Test hiddenFoodsLeaveAndServingRecipesKeepNoUsualAmount() passed after 6.521 seconds.
+✔ Test groupIDNamesTheMeal() passed after 6.521 seconds.
+✔ Test singularTexts() passed after 6.521 seconds.
+✔ Test oneLogEatsTheFirstPlannedCopy() passed after 6.521 seconds.
+✔ Test aGivenCatalogIsUsedInsteadOfTheBundledOne() passed after 6.521 seconds.
+✔ Test aLoggedMealCountsOnceWhateverItsFoods() passed after 6.521 seconds.
+✔ Test addsToTheFoodsUse() passed after 6.521 seconds.
+✔ Test repeatedTargetsFollowANewGoal() passed after 6.521 seconds.
+✔ Test otherGroupIDsNameNoMeal() passed after 6.521 seconds.
+✔ Test aDailyBreakfastIsMostlyAtBreakfast() passed after 6.521 seconds.
+✔ Test promptsListEverySetting() passed after 6.521 seconds.
+✔ Test promptsSayTheTargetsAreCalculated() passed after 6.521 seconds.
+✔ Test repeatedGramsFollowANewMacroSplit() passed after 6.521 seconds.
+✔ Test exportReadsBack() passed after 6.521 seconds.
+✔ Test detectsAndSplitsWhatAnAIWrote() passed after 6.521 seconds.
+✔ Test energyUnitRowOfAnOlderFileIsReadSilently() passed after 6.521 seconds.
+✔ Test percentSplitAndAge() passed after 6.521 seconds.
+✔ Test fixedNumbersWin() passed after 6.521 seconds.
+✔ Test readsEverySetting() passed after 6.521 seconds.
+✔ Test badValuesAreSkippedWithAReason() passed after 6.521 seconds.
+✔ Test "The marker: written, read, hidden and kept" passed after 6.521 seconds.
+✔ Test "A Health weigh-in that says where it was taken is read on that clock" passed after 6.521 seconds.
+✔ Suite "Prompts for the docs" passed after 6.546 seconds.
+✔ Test planHistoryKeepsOneVersionPerTenMinutes() passed after 6.521 seconds.
+✔ Test bodyDataRecalculatesTheGoal() passed after 6.521 seconds.
+✔ Test "A 07:00 weigh-in typed in New York stays a morning weight in Vienna and Tokyo" passed after 6.521 seconds.
+✔ Test missingBodyDataIsExplained() passed after 6.521 seconds.
+✔ Test mirrorWritesTheLegacyValues() passed after 6.521 seconds.
+✔ Test emptyAndBrokenTextIsAnEmptyPlan() passed after 6.521 seconds.
+✔ Test roundTripsThroughJSON() passed after 6.521 seconds.
+✔ Test "Weigh-ins from home typed before the marker existed stay morning weights abroad" passed after 6.521 seconds.
+✔ Test applyingDeltaKeepsTheCycling() passed after 6.521 seconds.
+✔ Test rateLabelsAndCautions() passed after 6.521 seconds.
+✔ Test migrationFromTheProfile() passed after 6.521 seconds.
+✔ Test signedChangesShareOneZeroStyle() passed after 6.521 seconds.
+✔ Test targetsPrecedence() passed after 6.521 seconds.
+✔ Test startingAPhase() passed after 6.521 seconds.
+✔ Test checkTimingAndDaysText() passed after 6.521 seconds.
+✔ Test goalSetDateAndBodyFatCeilingRoundTrip() passed after 6.521 seconds.
+✔ Test dayTypePrecedence() passed after 6.521 seconds.
+✔ Test lossDeltaUsesCarbsAndFatWithAFatFloor() passed after 6.521 seconds.
+✔ Test dayMarksNewestWins() passed after 6.521 seconds.
+✔ Test weekHelpers() passed after 6.521 seconds.
+✔ Test activePhaseNeedsAConfirmedStart() passed after 6.521 seconds.
+✔ Test savingKeepsWhatANewerBuildAdded() passed after 6.521 seconds.
+✔ Test aNewerClearBeatsAnOlderOfflineMark() passed after 6.521 seconds.
+✔ Test planEditorWarnings() passed after 6.521 seconds.
+✔ Test pauses() passed after 6.521 seconds.
+✔ Test plainFormatsOffApplePlatforms() passed after 6.521 seconds.
+✔ Test decodingIsLenient() passed after 6.521 seconds.
+✔ Test mostCatalogFoodsHaveTheirOwnEmoji() passed after 6.520 seconds.
+✔ Test knownFoods() passed after 6.520 seconds.
+✔ Test fallsBackToTheCategory() passed after 6.520 seconds.
+✔ Test sourcesNewestFirst() passed after 6.520 seconds.
+✔ Test implausibleValuesAndEmptySourcesAreDropped() passed after 6.520 seconds.
+✔ Test bodyFatSeriesPerSource() passed after 6.520 seconds.
+✔ Test dayStartHourKeepsANightValueOnTheDayBefore() passed after 6.520 seconds.
+✔ Test neverMergedWithNinasSeries() passed after 6.520 seconds.
+✔ Test waistIsItsOwnSeries() passed after 6.520 seconds.
+✔ Test relabelChoices() passed after 6.520 seconds.
+✔ Test relabelledSourcesSortByAccuracy() passed after 6.520 seconds.
+✔ Test heightHint() passed after 6.520 seconds.
+✔ Test "A gathering check-in on the old phase's last day doesn't promise a first adjustment check" passed after 6.520 seconds.
+✔ Test revisionByDate() passed after 6.520 seconds.
+✔ Test "A cut started from tomorrow by the review: no proposal, and Apply changes nothing" passed after 6.520 seconds.
+✔ Test keyValueText() passed after 6.521 seconds.
+✔ Test trailingAmounts() passed after 6.520 seconds.
+✔ Test splitsAListIntoItems() passed after 6.520 seconds.
+✔ Test austrianMeasures() passed after 6.520 seconds.
+✔ Test gluedUnitsFractionsAndWords() passed after 6.520 seconds.
+✔ Test caloriesOnly() passed after 6.520 seconds.
+✔ Test amountsForFoods() passed after 6.520 seconds.
+✔ Test withoutAnICloudAccountNothingCanComeBackFromElsewhere() passed after 6.520 seconds.
+✔ Test aSyncedStoreWaitsForASuccessfulImport() passed after 6.520 seconds.
+✔ Test aStoreOnThisDeviceOnlyEmptiesTheTrashAtOnce() passed after 6.520 seconds.
+✔ Test errorsByDomainAndCode() passed after 6.520 seconds.
+✔ Test filesByKindAndSize() passed after 6.520 seconds.
+✔ Test mealSlots() passed after 6.520 seconds.
+✔ Test statuses() passed after 6.520 seconds.
+✔ Test totalsAndProgress() passed after 6.520 seconds.
+✔ Test quartersAndEighthsOfADrinkAreLitres() passed after 6.520 seconds.
+✔ Test onlyWhatTheFileCanMatch() passed after 6.520 seconds.
+✔ Test pairsHandfulsAndMugs() passed after 6.520 seconds.
+✔ Test aWordThatOnlyStartsALongerNameIsAModifier() passed after 6.520 seconds.
+✔ Test whatWasTypedIsNeverCapped() passed after 6.520 seconds.
+✔ Test austrianMeasuresNameTheirDrink() passed after 6.520 seconds.
+✔ Test gramsOfAPerServingRecipeAreOneServingAndAGuess() passed after 6.520 seconds.
+✔ Test unchangedRecordsKeepTheIndex() passed after 6.523 seconds.
+✔ Test aMealIsNeverTakenForOneOfItsFoods() passed after 6.520 seconds.
+✔ Test aCountOfAFoodThatComesInSlicesIsTheWholeOne() passed after 6.520 seconds.
+✔ Test aMealsFoodsAreNotItsAliases() passed after 6.520 seconds.
+✔ Test theOtherLanguagesNameFindsTheFood() passed after 6.520 seconds.
+✔ Test aDrinkMeasureTakesTheDrink() passed after 6.520 seconds.
+✔ Test aMuchBetterMatchKeepsItsPlace() passed after 6.520 seconds.
+✔ Test aVariantComesFirstOnlyWhenAskedFor() passed after 6.520 seconds.
+✔ Test "A break of more than 28 days makes the next tick a new start" passed after 6.520 seconds.
+✔ Test theMessageSaysWhatHappened() passed after 6.520 seconds.
+✔ Test photosGoInSmallBatchesInOrder() passed after 6.520 seconds.
+✔ Test savedValuesStayPlausible() passed after 6.520 seconds.
+✔ Test savedSitesReadAsAList() passed after 6.520 seconds.
+✔ Test oneSiteAtATime() passed after 6.520 seconds.
+✔ Test olderFilesStillRead() passed after 6.520 seconds.
+✔ Test theWeighInTileGoesAfterAHealthWeighIn() passed after 6.520 seconds.
+✔ Test dayTypeAndTomorrowRoundTrip() passed after 6.520 seconds.
+✔ Test doneChecksKeepTheirTiles() passed after 6.520 seconds.
+✔ Test allDone() passed after 6.520 seconds.
+✔ Test aFoodGoneDropsOutAndTheLeadShrinks() passed after 6.520 seconds.
+✔ Test theOrderShownStays() passed after 6.521 seconds.
+✔ Test withoutICloudAtOnce() passed after 6.521 seconds.
+✔ Test aNewFoodJoinsAtTheEnd() passed after 6.521 seconds.
+✔ Test aRoutineSyncDoesntBlockButCatchingUpDoes() passed after 6.521 seconds.
+✔ Test problemsSaySo() passed after 6.521 seconds.
+✔ Test waitsForTheFirstSync() passed after 6.521 seconds.
+✔ Test olderFilesMeanMidnight() passed after 6.521 seconds.
+✔ Test thePlannedLineMovesOn() passed after 6.521 seconds.
+✔ Test theDayStartAndPlannedMealsReachTheWidget() passed after 6.521 seconds.
+✔ Test aLateSnackStillCountsForTheAppsDay() passed after 6.521 seconds.
+✔ Test theTimelineChangesDayAtTheDayStart() passed after 6.521 seconds.
+✔ Test aDeviceOfflineForWeeks() passed after 6.521 seconds.
+✔ Test checksAndEventsGoByDayAndKey() passed after 6.521 seconds.
+✔ Test aPickOverAHiddenMarkStartsAFreshOne() passed after 6.521 seconds.
+✔ Test aMarkMadeAfterTheClearStillWins() passed after 6.521 seconds.
+✔ Test tiesAndOlderClearsAreLeftAlone() passed after 6.521 seconds.
+✔ Test newLinesAndOtherSeparators() passed after 6.521 seconds.
+✔ Test theSweepIsIdempotent() passed after 6.521 seconds.
+✔ Test aClearSurvivesThePurge() passed after 6.521 seconds.
+✔ Test amountsInsideANameStayTogether() passed after 6.521 seconds.
+✔ Test germanDecimalCommasStayNumbers() passed after 6.521 seconds.
+✔ Test halvesAfterANumberWord() passed after 6.521 seconds.
+✔ Test joinersSplitOnSecondTry() passed after 6.521 seconds.
+✔ Test twoAmountsWithoutASeparatorSplit() passed after 6.521 seconds.
+✔ Test aHalfOfAFoodWithAHalfPortionIsThatPortion() passed after 6.521 seconds.
+✔ Test aGuessNeverLogsMoreThanTheLimit() passed after 6.522 seconds.
+✔ Test typos() passed after 6.521 seconds.
+✔ Test "Past its end a phase says how far past, not 'week 18 of 16'" passed after 6.521 seconds.
+✔ Test germanNamesComeFirstInGerman() passed after 6.521 seconds.
+✔ Test "The watch chip says the day's calories and the weekly count" passed after 6.521 seconds.
+✔ Test normalisation() passed after 6.521 seconds.
+✔ Test usageAndFavoritesLiftResults() passed after 6.521 seconds.
+✔ Test catalogIsConsistent() passed after 6.521 seconds.
+✔ Test bundledCatalogLoads() passed after 6.521 seconds.
+✔ Test oneDamagedFoodDoesNotCostTheCatalog() passed after 6.521 seconds.
+✔ Test twinsAreKeptUntilTheNextChange() passed after 6.521 seconds.
+✔ Test aRestoredCopyNeverWinsOverTheNewerSyncedProfile() passed after 6.521 seconds.
+✔ Test theOldestProfileWinsOverANewDevicesDefault() passed after 6.521 seconds.
+✔ Test millisecondsDecideNotTheirFractions() passed after 6.521 seconds.
+✔ Test aTieInTimeIsBrokenTheSameWayEverywhere() passed after 6.521 seconds.
+✔ Test everyCopyOfALosingProfileGoes() passed after 6.521 seconds.
+✔ Test windowStart() passed after 6.521 seconds.
+✔ Test "Back from a holiday: the weight it put on doesn't count against the logged days" passed after 6.521 seconds.
+✔ Test "A pause that is still on: the window ends the day before it" passed after 6.521 seconds.
+✔ Test adherenceShortWindowAndPauses() passed after 6.521 seconds.
+✔ Test keepsDishNamesTogether() passed after 6.521 seconds.
+✔ Test "Without a switch the check-in proposes its change for the running phase" passed after 6.521 seconds.
+✔ Test applyingDeltaWithoutRevisionStartsFromTheProfile() passed after 6.521 seconds.
+✔ Test weightEvents() passed after 6.521 seconds.
+✔ Test checkInHistoryWeights() passed after 6.521 seconds.
+✔ Test columnsTheFileDoesntHaveKeepTheStoredValues() passed after 6.521 seconds.
+✔ Test adherenceOverTwentyEightDays() passed after 6.521 seconds.
+✔ Test anUntouchedExportChangesNothing() passed after 6.521 seconds.
+✔ Test oneEditedValueChangesOnlyThatValue() passed after 6.521 seconds.
+✔ Test aBarcodeASpreadsheetShortenedIsLeftOut() passed after 6.521 seconds.
+✔ Test emptyCellsOfAnAIRowKeepWhatIHave() passed after 6.521 seconds.
+✔ Test promptListsMyFoodsAndAsksForEmptyIDs() passed after 6.521 seconds.
+✔ Test twoAIFilesInARowDontOverwriteEachOther() passed after 6.521 seconds.
+✔ Test aPlannedCopyLeavesOutWhatTheRoutineAlreadyPlans() passed after 6.521 seconds.
+✔ Test aDeletedPlanGetsAnOrdinaryCopy() passed after 6.521 seconds.
+✔ Test otherEntriesAreOrdinaryCopies() passed after 6.521 seconds.
+✔ Test everyNutrientComesBackAtFullPrecision() passed after 6.521 seconds.
+✔ Test aDayTheRoutineHasNotReachedTakesItsKey() passed after 6.521 seconds.
+✔ Test "Logged days are averaged per week, Monday first; unlogged and excluded days don't count" passed after 6.521 seconds.
+✔ Test aFoodIAlreadyHaveIsMatchedByNameAndBrand() passed after 6.521 seconds.
+✔ Test spanText() passed after 6.521 seconds.
+✔ Test "Per day on the Week page, oldest first" passed after 6.521 seconds.
+✔ Test session() passed after 6.521 seconds.
+✔ Test comparison() passed after 6.521 seconds.
+✔ Test fittedSize() passed after 6.521 seconds.
+✔ Test latestAndDays() passed after 6.521 seconds.
+✔ Test comparePairs() passed after 6.521 seconds.
+✔ Test exifDates() passed after 6.521 seconds.
+✔ Test todayBeforeThePlanStaysOnTheBar() passed after 6.521 seconds.
+✔ Test nearest() passed after 6.521 seconds.
+✔ Test doneRunningAndPlannedInOrder() passed after 6.521 seconds.
+✔ Test poses() passed after 6.521 seconds.
+✔ Test aRunningOpenPhaseReachesPastToday() passed after 6.521 seconds.
+✔ Test noPhasesNoBar() passed after 6.521 seconds.
+✔ Test aPhaseWithoutStartFollowsTheOneBefore() passed after 6.521 seconds.
+✔ Test startedForTomorrowIsStillPlanned() passed after 6.521 seconds.
+✔ Test "Window settings that could never give a pace are widened" passed after 6.521 seconds.
+✔ Test openEndsFillInFromTheNextPhase() passed after 6.521 seconds.
+✔ Test atMostSixPhasesOldestFinishedFirst() passed after 6.521 seconds.
+✔ Test "A settings file with a one-week window is widened and says so" passed after 6.521 seconds.
+✔ Test rankingFindsWhatPeopleMean() passed after 6.522 seconds.
+✔ Test cutNeverGoesBelowTheSafeMinimum() passed after 6.521 seconds.
+✔ Test macrosAndBridge() passed after 6.521 seconds.
+✔ Test cutTargetsFromMeasuredMaintenance() passed after 6.521 seconds.
+✔ Test proposalAfterStartKeepsTheCycling() passed after 6.521 seconds.
+✔ Test rateIsClampedToBodyWeight() passed after 6.521 seconds.
+✔ Test ownRateMaintainAndNoTargetsSoFar() passed after 6.521 seconds.
+✔ Test calculatedMaintenanceWhenNotConfident() passed after 6.521 seconds.
+✔ Test "Ids are never reused, also of phases only the records remember" passed after 6.521 seconds.
+✔ Test previousReadingOfASite() passed after 6.521 seconds.
+✔ Test "Check-ins and review decisions from before a phase started don't count for it" passed after 6.521 seconds.
+✔ Test "The review reminder planned for an older phase with the same id doesn't swallow this one" passed after 6.521 seconds.
+✔ Test tapeStartsFromTheSitesLastReading() passed after 6.521 seconds.
+✔ Test valuesStayOnTheGrid() passed after 6.521 seconds.
+✔ Test notesUnderATapeValue() passed after 6.521 seconds.
+✔ Test drinksAreMillilitres() passed after 6.520 seconds.
+✔ Test weighInStartsFromTheLastTypedWeight() passed after 6.521 seconds.
+✔ Test missingProducts() passed after 6.521 seconds.
+✔ Test theMethod() passed after 6.521 seconds.
+✔ Test volumes() passed after 6.521 seconds.
+✔ Test ownSeries() passed after 6.520 seconds.
+✔ Test names() passed after 6.521 seconds.
+✔ Test parsesAProduct() passed after 6.521 seconds.
+✔ Test settingsImportTakesIt() passed after 6.521 seconds.
+✔ Test nothingIsDueBeforeThePlannedFirstPhase() passed after 6.520 seconds.
+✔ Test weekdays() passed after 6.520 seconds.
+✔ Test weighInPausesAndOptions() passed after 6.520 seconds.
+✔ Test dueFromAPlan() passed after 6.520 seconds.
+✔ Test aFullSetCountsForItsWholeWeek() passed after 6.520 seconds.
+✔ Test checkpointCrossing() passed after 6.520 seconds.
+✔ Test weeklyRhythm() passed after 6.520 seconds.
+✔ Test phaseEventsAndCheckpoint() passed after 6.520 seconds.
+✔ Test phaseStartTargetChanges() passed after 6.520 seconds.
+✔ Test setUpDayIsTheConfirmationDay() passed after 6.520 seconds.
+✔ Test weekAverageCountsFinishedCompleteDays() passed after 6.520 seconds.
+✔ Test fullSetRhythm() passed after 6.520 seconds.
+✔ Test ceilingsOpenTheReview() passed after 6.520 seconds.
+✔ Test "Daily weigh-ins give a pace with every window setting, and it doesn't flicker" passed after 6.522 seconds.
+✔ Test whatCountsAsAFullSet() passed after 6.520 seconds.
+✔ Test nothingWithoutAPlan() passed after 6.520 seconds.
+✔ Test phaseStartCardComesFirst() passed after 6.520 seconds.
+✔ Test pastDaysShowOnlyWhatIsMissing() passed after 6.520 seconds.
+✔ Test checkInCardTiming() passed after 6.520 seconds.
+✔ Test welcomeBackAfterAPause() passed after 6.520 seconds.
+✔ Test stripHidesWhenEverythingIsDone() passed after 6.520 seconds.
+✔ Test stripOrder() passed after 6.520 seconds.
+✔ Test weekAverage() passed after 6.520 seconds.
+✔ Test overdueNoticeShowsOnceThenWaitsForTheCheckIn() passed after 6.520 seconds.
+✔ Test baselineCard() passed after 6.520 seconds.
+✔ Test postponingAPhase() passed after 6.520 seconds.
+✔ Test dayTypeChip() passed after 6.520 seconds.
+✔ Test aPassedEndWaitsBehindTheCheckIn() passed after 6.520 seconds.
+✔ Test laterSkipsToTheNextCard() passed after 6.520 seconds.
+✔ Test aCeilingReviewDoesNotUseUpTheCheckpoint() passed after 6.520 seconds.
+✔ Test parsesDatesUnitsAndLookups() passed after 6.520 seconds.
+✔ Test stillOnABreak() passed after 6.522 seconds.
+✔ Test phaseEndCard() passed after 6.522 seconds.
+✔ Test nothingWhilePaused() passed after 6.522 seconds.
+✔ Test overdueBodyItemSaysSo() passed after 6.522 seconds.
+✔ Test aDecisionAnswersOnlyTheCeilingsReachedThen() passed after 6.522 seconds.
+✔ Test exportRoundTrips() passed after 6.523 seconds.
+✔ Test gramsPerKilogram() passed after 6.522 seconds.
+✔ Test ruleFromThePlan() passed after 6.522 seconds.
+✔ Test phaseReviewsCountEachTrigger() passed after 6.522 seconds.
+✔ Test dates() passed after 6.522 seconds.
+✔ Test pillAndHint() passed after 6.522 seconds.
+✔ Test weekCountAndAdherence() passed after 6.522 seconds.
+✔ Test mealsFromEntries() passed after 6.522 seconds.
+✔ Test savedMealsMoveToTheFrontForTheirMeal() passed after 6.522 seconds.
+✔ Test unavailableFoodsStayOut() passed after 6.522 seconds.
+✔ Test freshnessCountsTheMealNotTheFood() passed after 6.522 seconds.
+✔ Test aMealNobodyLogsToLeavesTheOrderAlone() passed after 6.522 seconds.
+✔ Test sixtyDaysIsStillFresh() passed after 6.522 seconds.
+✔ Test limitsHoldAndOverflowGoesToTheRest() passed after 6.522 seconds.
+✔ Test recordingCountsPerMealInAnyOrder() passed after 6.522 seconds.
+✔ Test hintReadsNaturally() passed after 6.522 seconds.
+✔ Test withoutAMealItIsTheOldRecencyOrder() passed after 6.522 seconds.
+✔ Test aPartGetsTheFoodsValuesForItsAmount() passed after 6.522 seconds.
+✔ Test unchangedOrOtherUnitsStay() passed after 6.522 seconds.
+✔ Test mostlyAtNeedsTwoFreshLogsAndAFairShare() passed after 6.522 seconds.
+✔ Test hintLooksTheMealUp() passed after 6.522 seconds.
+✔ Test entriesWithoutAMealCountOnlyOverall() passed after 6.522 seconds.
+✔ Test theMessageCountsMealsAndRecipes() passed after 6.522 seconds.
+✔ Test entriesWithoutAMealStillCountInTheShare() passed after 6.522 seconds.
+✔ Test equalCountsGoByTheLatestAtTheMeal() passed after 6.522 seconds.
+✔ Test breakfastFoodsLeadThenTheRestByRecency() passed after 6.522 seconds.
+✔ Test equalTimesLetTheLastCountedWin() passed after 6.522 seconds.
+✔ Test "The keys of a rule follow its weekdays and its first and last day" passed after 6.522 seconds.
+✔ Test laterRevisionsFollowAndSameDayRevisionsKeepTheirReason() passed after 6.522 seconds.
+✔ Test onlyOneDefaultDayType() passed after 6.522 seconds.
+✔ Test "Wednesday's lunch moved to Saturday keeps Wednesday from being planned again" passed after 6.522 seconds.
+✔ Test "A planned meal a routine change took out doesn't keep its day, wherever it is" passed after 6.522 seconds.
+✔ Test calculatedTargetsMoveEveryDayTypeTheSame() passed after 6.522 seconds.
+✔ Test settingUpKeepsWhatThePlanHolds() passed after 6.522 seconds.
+✔ Test anAdjustmentFromTomorrowSurvivesAnEditToday() passed after 6.522 seconds.
+✔ Test newDayTypesAreFlexibleAndRestIsTheDefault() passed after 6.522 seconds.
+✔ Test idsAreLowercaseLettersAndDigitsAndUnique() passed after 6.522 seconds.
+✔ Test checksAreAddedAndChanged() passed after 6.522 seconds.
+✔ Test deletingADayTypeFreesItsChecks() passed after 6.522 seconds.
+✔ Test typeTargetsChangeFromTheDayOn() passed after 6.522 seconds.
+✔ Test pausingAndResuming() passed after 6.522 seconds.
+✔ Test firstPhaseAddedBeforeSetUpKeepsTrainingDays() passed after 6.522 seconds.
+✔ Test importedWeighInsCarryATag() passed after 6.522 seconds.
+✔ Test importedHistoryIsNeverWritten() passed after 6.522 seconds.
+✔ Test aNoteOnlyEditKeepsTheSample() passed after 6.524 seconds.
+✔ Test aDiaryEntryDeletedForGoodLeavesHealth() passed after 6.524 seconds.
+✔ Test aDeletedWeighInLeavesHealth() passed after 6.524 seconds.
+✔ Test anUntrustedStoreOnlyForgets() passed after 6.524 seconds.
+✔ Test theSheetHidesTheImportTagAndKeepsIt() passed after 6.524 seconds.
+✔ Test anEmptiedStoreIsNotTrusted() passed after 6.524 seconds.
+✔ Test aNewWeighInIsWrittenOnceAndThenRemembered() passed after 6.524 seconds.
+✔ Test anEditRemovesTheOldSampleFirst() passed after 6.524 seconds.
+✔ Test anEmptiedDiaryOnlyForgets() passed after 6.524 seconds.
+✔ Test onlyLiveTypedPlausibleWeighInsAreWritten() passed after 6.524 seconds.
+✔ Test removalsComeBeforeWrites() passed after 6.524 seconds.
+✔ Test theLimitsAreInclusive() passed after 6.524 seconds.
+✔ Test aWeighInGoneFromTheWindowTakesItsSampleAlong() passed after 6.524 seconds.
+✔ Test weightSamplesHaveASyncIdentifier() passed after 6.524 seconds.
+✔ Test movingWithinTheSameDayKeepsTheTime() passed after 6.524 seconds.
+✔ Test aMovedEntryBelongsToTheTargetDayEvenIfItsTimeWasOff() passed after 6.524 seconds.
+✔ Test aNewDateCountsForItsOwnDay() passed after 6.524 seconds.
+✔ Test searchNeedlesFoldLikeEverySearch() passed after 6.524 seconds.
+✔ Test anUntouchedDateKeepsTheStoredDay() passed after 6.524 seconds.
+✔ Test movedTimesStayOnTheWallClockAcrossDaylightSaving() passed after 6.524 seconds.
+✔ Test moveKeepsTheClockTime() passed after 6.524 seconds.
+✔ Test entriesMatchOnNameNoteTagsAndBrand() passed after 6.524 seconds.
+✔ Test catalogHasNoProblems() passed after 6.524 seconds.
+✔ Test aLateSnackKeepsItsDayWhenOnlyTheAmountChanges() passed after 6.524 seconds.
+✔ Test quickNumbersNeverTurnTypingMistakesIntoZero() passed after 6.524 seconds.
+✔ Test weekdays() passed after 6.524 seconds.
+✔ Test duplicateGroupsConverge() passed after 6.524 seconds.
+✔ Test scheduleDays() passed after 6.524 seconds.
+✔ Test beforeAMealTheClockRuleStays() passed after 6.524 seconds.
+✔ Test aLateBreakfastIsStillBreakfast() passed after 6.524 seconds.
+✔ Test aMealWithSomethingLoggedLeavesTheClockToDecide() passed after 6.524 seconds.
+✔ Test noMealsMeansTheStandardOnes() passed after 6.524 seconds.
+✔ Test lateLunchAndDinnerUntilTheNextMealOrFourHours() passed after 6.524 seconds.
+✔ Test anOwnMealInBetween() passed after 6.524 seconds.
+✔ Test clockTimes() passed after 6.524 seconds.
+✔ Test daylightSavingDoesNotSkipDays() passed after 6.524 seconds.
+✔ Test keysAndArithmetic() passed after 6.524 seconds.
+✔ Test lateSnacksCanCountForYesterday() passed after 6.523 seconds.
+✔ Test fullSetsAndAssessmentsStayOnThePhone() passed after 6.523 seconds.
+✔ Test timesOnADayStayOnTheWallClock() passed after 6.524 seconds.
+✔ Test theWeighInGoesWhenTheIPhoneSawAHealthWeighIn() passed after 6.523 seconds.
+✔ Test pillTitlesLeaveTheDoseOut() passed after 6.523 seconds.
+✔ Test pillsFromTheSameBoardThePhoneUses() passed after 6.523 seconds.
+✔ Test aReplacedApplyIsFound() passed after 6.523 seconds.
+✔ Test onlyWhenItIsCertain() passed after 6.523 seconds.
+✔ Test onlyTheLatestCheckInOfTheRunningPhase() passed after 6.523 seconds.
+✔ Test theWatchDoesWeighInsWeeklyTapeAndChecks() passed after 6.523 seconds.
+✔ Test "An Undo that leaves a routine's entry planned keeps it untouched" passed after 6.523 seconds.
+✔ Test nothingIsMissingWhenThePlanHasTheChange() passed after 6.523 seconds.
+✔ Test stepsTickOff() passed after 6.524 seconds.
+✔ Test aLateSnackStaysAtTheEndOfTheTargetDay() passed after 6.523 seconds.
+✔ Test untouchedQuickFieldsKeepTheStoredValues() passed after 6.524 seconds.
+✔ Test actionCommands() passed after 6.525 seconds.
+✔ Test singleFormatFilesStayOnePart() passed after 6.526 seconds.
+✔ Test theReadmeExampleImports() passed after 6.525 seconds.
+✔ Test phaseEndOnItsDate() passed after 6.526 seconds.
+✔ Test weeklyCheckInUntilSaved() passed after 6.526 seconds.
+✔ Test quietHours() passed after 6.526 seconds.
+✔ Test atMostOneBeforeTen() passed after 6.526 seconds.
+✔ Test theMealsAndTheRecipeComeInAsIntended() passed after 6.526 seconds.
+✔ Test onlyBodyFatDueOpensTheBodyFatSheet() passed after 6.526 seconds.
+✔ Test atMostFourActions() passed after 6.526 seconds.
+✔ Test pendingLeavesPastOnesOut() passed after 6.526 seconds.
+✔ Test theFooterSaysWhatReturnDoes() passed after 6.525 seconds.
+✔ Test theButtonCountsTheLinesItAdds() passed after 6.525 seconds.
+✔ Test theToastNamesWhatWasNotFound() passed after 6.525 seconds.
+✔ Test aPlannedSavedMealIsEatenAsPlanned() passed after 6.524 seconds.
+✔ Test whatIsLeftStaysInTheSearchField() passed after 6.524 seconds.
+✔ Test flexibleTypeOfferedOnARestDay() passed after 6.526 seconds.
+✔ Test recipePortionsWithoutAGroupAreToldApart() passed after 3.647 seconds.
+✔ Test untouchedCopiesKeepTheOldest() passed after 3.647 seconds.
+✔ Test keysTellTheirRuleAndDay() passed after 3.647 seconds.
+✔ Test aTieGoesToTheSmallestID() passed after 3.647 seconds.
+✔ Test otherKeysAreLeftAlone() passed after 3.647 seconds.
+✔ Test aPlanDeletedOnOneDeviceStaysDeleted() passed after 3.647 seconds.
+✔ Test eatenBeatsADeletedCopy() passed after 3.647 seconds.
+✔ Test takenKeysLeaveRetiredPlansOut() passed after 3.647 seconds.
+✔ Test theCleanUpsOwnTombstonesNeverWin() passed after 3.647 seconds.
+✔ Test aCopyEatenOnTheWatchBeatsTheOlderPlannedOne() passed after 3.647 seconds.
+✔ Test untouchedMeansPlannedAndUnchanged() passed after 3.647 seconds.
+✔ Test twoPassesGiveTheSameResult() passed after 3.647 seconds.
+✔ Test anEditedCopyCountsAsActedOn() passed after 3.647 seconds.
+✔ Suite "Goals" passed after 6.572 seconds.
+✔ Suite "Check-in snapshot" passed after 6.576 seconds.
+✔ Suite "Weigh-in rules" passed after 6.576 seconds.
+✔ Suite DayTypeSymbolTests passed after 6.576 seconds.
+✔ Suite "Storage notice" passed after 6.576 seconds.
+✔ Suite "Number steps" passed after 6.576 seconds.
+✔ Suite "Coach glue" passed after 6.576 seconds.
+✔ Suite ZipWriterTests passed after 6.576 seconds.
+✔ Suite "Backup: restore" passed after 6.576 seconds.
+✔ Suite WatchCoachChipTests passed after 6.576 seconds.
+✔ Suite "Coach widget snapshot" passed after 6.576 seconds.
+✔ Suite "Settings import: coach plan" passed after 6.576 seconds.
+✔ Suite "Insights" passed after 6.576 seconds.
+✔ Suite "Weight & body history CSV" passed after 6.576 seconds.
+✔ Suite "Water amounts are bounded" passed after 6.576 seconds.
+✔ Suite "Portion texts" passed after 6.576 seconds.
+✔ Suite "Settings import: the preview of a whole plan" passed after 6.576 seconds.
+✔ Suite CoachPaceTests passed after 6.576 seconds.
+✔ Suite "Thousands in energy and gram columns" passed after 6.576 seconds.
+✔ Suite "Backup: automatic schedule" passed after 6.576 seconds.
+✔ Suite "Apple Health clean-up survives a failed delete" passed after 6.576 seconds.
+✔ Suite "Check-in engine" passed after 6.576 seconds.
+✔ Suite "Nutrient text fast path" passed after 6.576 seconds.
+✔ Suite "What only the iPhone knows from Apple Health, on the watch" passed after 6.576 seconds.
+✔ Suite AIPackageTests passed after 6.576 seconds.
+✔ Suite "Round 5: a smart scale's body fat counts for the schedule" passed after 6.576 seconds.
+✔ Suite "Phase sheet edits" passed after 6.576 seconds.
+✔ Suite "Coach tour" passed after 6.576 seconds.
+✔ Suite "Round 5: day arithmetic and the weight signal built once" passed after 6.576 seconds.
+✔ Suite "Consistency grid" passed after 6.576 seconds.
+✔ Suite "Import round trip: diary" passed after 6.576 seconds.
+✔ Suite "Thalia exchange" passed after 6.576 seconds.
+✔ Suite "Meal notifications" passed after 6.576 seconds.
+✔ Suite "Import round trip: meals & recipes" passed after 6.576 seconds.
+✔ Suite "Tour chapters" passed after 6.576 seconds.
+✔ Suite WatchCoachStatusTests passed after 6.576 seconds.
+✔ Suite "Quick add regression" passed after 6.576 seconds.
+✔ Suite "Goals page" passed after 6.576 seconds.
+✔ Suite "AI package steps" passed after 6.576 seconds.
+✔ Suite "Own versions of built-in foods" passed after 6.576 seconds.
+✔ Suite "Recipe import: drinks stay in ml" passed after 6.576 seconds.
+✔ Suite "Menu bar ring and checks" passed after 6.576 seconds.
+✔ Suite "Round 5: past days keep their day type when the schedule changes" passed after 6.576 seconds.
+✔ Suite "Apple Health workouts" passed after 6.576 seconds.
+✔ Suite "Recipe CSV" passed after 6.576 seconds.
+✔ Suite "Round 5: weighing in three times a week" passed after 6.576 seconds.
+✔ Suite "Nutrients" passed after 6.576 seconds.
+✔ Suite "Meal suggestions" passed after 6.576 seconds.
+✔ Suite "Backup" passed after 6.576 seconds.
+✔ Suite "Menu bar summary" passed after 6.577 seconds.
+✔ Suite "Import: cells and shapes" passed after 6.576 seconds.
+✔ Suite "Food CSV" passed after 6.576 seconds.
+✔ Suite "Set your goal card" passed after 6.578 seconds.
+✔ Suite "Meal adjust" passed after 6.578 seconds.
+✔ Suite "Planned-meal notification actions confirm the live entries" passed after 6.578 seconds.
+✔ Suite "Weight signal" passed after 6.578 seconds.
+✔ Suite "Day start" passed after 6.578 seconds.
+✔ Suite "Photo lock grace" passed after 6.578 seconds.
+✔ Suite "Copy for my AI" passed after 6.578 seconds.
+✔ Suite "Input fields" passed after 6.578 seconds.
+✔ Suite "Own saves vs. changes from elsewhere" passed after 6.578 seconds.
+✔ Suite "Edit Meal from an entry's menu" passed after 6.578 seconds.
+✔ Suite "Body" passed after 6.578 seconds.
+✔ Suite "Meal removal" passed after 6.578 seconds.
+✔ Suite "Photo compare weight" passed after 6.578 seconds.
+✔ Suite "Saved meal use" passed after 6.578 seconds.
+✔ Suite SettingsImportTests passed after 6.578 seconds.
+✔ Suite "Round 5: weigh-ins keep the clock they were typed by" passed after 6.578 seconds.
+✔ Suite "Coach plan" passed after 6.578 seconds.
+✔ Suite "Display numbers" passed after 6.578 seconds.
+✔ Suite FoodEmojiTests passed after 6.578 seconds.
+✔ Suite "Apple Health body data" passed after 6.579 seconds.
+✔ Suite "Round 5: a check-in's change never lands on the next phase" passed after 6.579 seconds.
+✔ Suite "Quick add" passed after 6.578 seconds.
+✔ Suite "The trash waits for iCloud" passed after 6.579 seconds.
+✔ Suite "Log lines without names" passed after 6.579 seconds.
+✔ Suite "Diary" passed after 6.579 seconds.
+✔ Suite "Quick add rules" passed after 6.579 seconds.
+✔ Suite "Diary rows an import reads" passed after 6.579 seconds.
+✔ Suite "Round 5: creatine started again gets its hold again" passed after 6.578 seconds.
+✔ Suite "Restore batches and message" passed after 6.579 seconds.
+✔ Suite WatchCoachTapeFlowTests passed after 6.579 seconds.
+✔ Suite "Today snapshot: day types" passed after 6.579 seconds.
+✔ Suite WatchCoachTileTests passed after 6.579 seconds.
+✔ Suite "Recent list keeps its order while adding" passed after 6.579 seconds.
+✔ Suite "When a restore may run" passed after 6.579 seconds.
+✔ Suite "Widget timeline" passed after 6.579 seconds.
+✔ Suite "Cleared day marks survive the trash" passed after 6.579 seconds.
+✔ Suite "Quick add: decimals and phrasings" passed after 6.579 seconds.
+✔ Suite "Catalog and search" passed after 6.579 seconds.
+✔ Suite "Round 5: texts – the week past a soft end, the watch chip for VoiceOver" passed after 6.579 seconds.
+✔ Suite "Duplicate profiles: every device keeps the same one" passed after 6.579 seconds.
+✔ Suite "Progress: checks, events and check-in history" passed after 6.579 seconds.
+✔ Suite "Round 5: measured maintenance around a pause" passed after 6.579 seconds.
+✔ Suite "Import round trip: foods" passed after 6.579 seconds.
+✔ Suite "Copies of routine meals" passed after 6.579 seconds.
+✔ Suite "Macros per week" passed after 6.579 seconds.
+✔ Suite "Progress photos" passed after 6.579 seconds.
+✔ Suite "Plan timeline" passed after 6.581 seconds.
+✔ Suite "Round 5: the pace's window always fits 10 weigh-ins" passed after 6.581 seconds.
+✔ Suite "Phase transition" passed after 6.581 seconds.
+✔ Suite "Round 5: a new phase never takes a deleted phase's id" passed after 6.581 seconds.
+✔ Suite WatchCoachCrownTests passed after 6.581 seconds.
+✔ Suite "Open Food Facts" passed after 6.581 seconds.
+✔ Suite "3D body scan" passed after 6.581 seconds.
+✔ Suite "Body schedule" passed after 6.581 seconds.
+✔ Suite "Coach board" passed after 6.581 seconds.
+✔ Suite "Diary CSV" passed after 6.581 seconds.
+✔ Suite "Protein meals" passed after 6.581 seconds.
+✔ Suite "Recent foods per meal" passed after 6.581 seconds.
+✔ Suite "A corrected food in meals and recipes" passed after 6.581 seconds.
+✔ Suite "Plan: moved entries" passed after 6.581 seconds.
+✔ Suite "Plan editor changes" passed after 6.581 seconds.
+✔ Suite "Weigh-ins to Apple Health" passed after 6.581 seconds.
+✔ Suite "Diary entry edits" passed after 6.581 seconds.
+✔ Suite "Tour" passed after 6.581 seconds.
+✔ Suite "Plans" passed after 6.581 seconds.
+✔ Suite "Suggested meal knows what today has" passed after 6.581 seconds.
+✔ Suite "Days" passed after 6.581 seconds.
+✔ Suite WatchCoachPillTests passed after 6.581 seconds.
+✔ Suite "A check-in change that didn't stick" passed after 6.581 seconds.
+✔ Suite "Round 5 across groups" passed after 6.581 seconds.
+✔ Suite "Body composition" passed after 6.581 seconds.
+✔ Suite "Copying entries and saving them as a meal" passed after 6.581 seconds.
+✔ Suite "Backup: the list of automatic backups" passed after 6.581 seconds.
+✔ Suite "Insights: finished days only" passed after 6.581 seconds.
+✔ Suite "Widget priorities" passed after 6.581 seconds.
+✔ Suite "Snapshot" passed after 6.581 seconds.
+✔ Suite "Synced settings" passed after 6.581 seconds.
+✔ Suite "iPhone to Apple Watch snapshot" passed after 6.581 seconds.
+✔ Suite "Adherence" passed after 6.581 seconds.
+✔ Suite "Round 5: a weigh-in reminder after the morning cutoff" passed after 6.581 seconds.
+✔ Suite "Coach reminders" passed after 6.581 seconds.
+✔ Suite AIPackageAnswerTests passed after 6.581 seconds.
+✔ Suite "Quick add says what it didn't find" passed after 6.582 seconds.
+✔ Suite "Plan clean-up" passed after 6.579 seconds.
+✔ Test scenarioEndToEnd() passed after 6.603 seconds.
+✔ Suite "Coach scenario (made-up numbers)" passed after 6.637 seconds.
+✔ Test aBuildOffTheMainThreadGivesTheSame() passed after 6.658 seconds.
+✔ Suite "Food library built off the main thread" passed after 6.683 seconds.
+✔ Test rankingIsUnchanged() passed after 7.598 seconds.
+✔ Suite "Food search speed and ranking" passed after 7.610 seconds.
+✔ Test run with 1010 tests in 140 suites passed after 7.611 seconds.
