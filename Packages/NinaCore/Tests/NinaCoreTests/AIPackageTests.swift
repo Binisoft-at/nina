@@ -13,6 +13,20 @@ import BinisoftKitCore
         AIPackageItem(kind: kind, note: note, added: created.addingTimeInterval(minutes * 60), hasPhoto: photo, bytes: photo ? bytes : 0)
     }
 
+    @Test func photosKeepTheirFullQuality() {
+        // An upright JPEG keeps its own bytes (only location and camera details go).
+        #expect(AIPackage.keeping(typeIdentifier: "public.jpeg", orientation: 1) == .ownBytes)
+        #expect(AIPackage.keeping(typeIdentifier: "public.jpeg", orientation: nil) == .ownBytes)
+        #expect(AIPackage.keeping(typeIdentifier: "PUBLIC.JPEG", orientation: 1) == .ownBytes)
+        // A turned JPEG would arrive sideways; HEIC, PNG and anything else become a full-size JPEG.
+        #expect(AIPackage.keeping(typeIdentifier: "public.jpeg", orientation: 6) == .fullSizeJPEG)
+        #expect(AIPackage.keeping(typeIdentifier: "public.heic", orientation: 1) == .fullSizeJPEG)
+        #expect(AIPackage.keeping(typeIdentifier: "public.png", orientation: nil) == .fullSizeJPEG)
+        #expect(AIPackage.keeping(typeIdentifier: nil, orientation: nil) == .fullSizeJPEG)
+        // Re-saving never goes below 95 %.
+        #expect(AIPackage.photoQuality >= 0.95)
+    }
+
     @Test func kindsReadPlainly() {
         #expect(AIPackageKind.allCases.map(\.title) == ["Food", "Package label", "Recipe", "Usual meal"])
         #expect(AIPackageKind.allCases.map(\.fileValue) == ["food", "package label", "recipe", "usual meal"])

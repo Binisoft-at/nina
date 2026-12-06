@@ -8,8 +8,9 @@ import NinaCore
 // The AI package's photos and notes on this device: Application Support/AI Package holds the
 // JPEGs, their thumbnails and items.json. Nothing of it is in SwiftData, so it is never synced
 // and never in Nina's backups; the folder is also left out of the device's own backup. A photo
-// is turned upright, downscaled to 1600 px on the long side and saved as JPEG (0.8) with the same
-// ImageIO code as the progress photos – the new file has no location or camera details. Removing
+// keeps its full size and quality (`AIPackage.keeping`): an upright JPEG keeps its own bytes with
+// its location and camera details taken out; HEIC, PNG and turned photos are saved upright as a
+// full-size JPEG at 95 % without them. Removing
 // takes items off the list at once; their files stay until the next launch, so Undo can bring
 // them back.
 
@@ -27,7 +28,7 @@ final class AIPackageStore {
     }
 
     private(set) var items: [AIPackageItem] = []
-    /// Photos being read and downscaled right now.
+    /// Photos being read and saved right now.
     private(set) var working = 0
     let isDemo: Bool
     @ObservationIgnored private var isLoaded = false
@@ -127,7 +128,7 @@ final class AIPackageStore {
 
     // MARK: Changing
 
-    /// Downscales a photo (off the main thread), saves it without location or camera details and
+    /// Saves a photo at full quality (off the main thread) without location or camera details and
     /// adds it as a package label. False when it isn't an image or can't be saved.
     @discardableResult
     func addPhoto(_ data: Data, kind: AIPackageKind = AIPackageKind.photoDefault) async -> Bool {
@@ -203,26 +204,69 @@ final class AIPackageStore {
     var sentItems: [AIPackageItem] { items.filter { $0.sent != nil } }
 }
 
-/// The photo pipeline of the progress photos (`BodyPhotoImages`) at the AI package's sizes.
+/// The AI package's photos: full size and quality, without location or camera details, plus a
+/// 240 px thumbnail for the list (the progress photos' ImageIO helpers, `BodyPhotoImages`).
 enum AIPackagePhotos {
     struct Processed: Sendable {
         let image: Data
         let thumbnail: Data
     }
 
-    /// Upright, at most 1600 px on the long side, JPEG 0.8 without metadata, plus a 240 px
-    /// thumbnail; nil when the data isn't an image.
+    /// The photo as `AIPackage.keeping` says and its thumbnail; nil when the data isn't an image.
     static func process(_ data: Data) -> Processed? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
         return process(source)
     }
 
     static func process(_ source: CGImageSource) -> Processed? {
-        guard let full = BodyPhotoImages.downscaled(source, maxPixels: AIPackage.photoPixels),
-              let image = BodyPhotoImages.jpeg(full, quality: AIPackage.photoQuality),
-              let small = CGImageSourceCreateWithData(image as CFData, nil),
-              let thumb = BodyPhotoImages.downscaled(small, maxPixels: AIPackage.thumbnailPixels),
+        let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        let type = CGImageSourceGetType(source) as String?
+        let orientation = (properties?[kCGImagePropertyOrientation] as? NSNumber)?.intValue
+        let image: Data?
+        switch AIPackage.keeping(typeIdentifier: type, orientation: orientation) {
+        case .ownBytes:
+            image = ownBytes(source) ?? fullSizeJPEG(source, properties)
+        case .fullSizeJPEG:
+            image = fullSizeJPEG(source, properties)
+        }
+        guard let image,
+              let thumb = BodyPhotoImages.downscaled(source, maxPixels: AIPackage.thumbnailPixels),
               let thumbnail = BodyPhotoImages.jpeg(thumb, quality: AIPackage.thumbnailQuality) else { return nil }
         return Processed(image: image, thumbnail: thumbnail)
+    }
+
+    /// The JPEG's own compressed picture with its metadata replaced by none (no location, no camera
+    /// details): ImageIO copies it without re-encoding. Nil when that isn't possible, or when the
+    /// copy still has a location or another size – then the full-size JPEG is made instead.
+    private static func ownBytes(_ source: CGImageSource) -> Data? {
+        guard let type = CGImageSourceGetType(source) else { return nil }
+        let data = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(data as CFMutableData, type, 1, nil) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageDestinationMetadata: CGImageMetadataCreateMutable(),
+            kCGImageDestinationMergeMetadata: false,
+            kCGImageMetadataShouldExcludeGPS: true,
+            kCGImageMetadataShouldExcludeXMP: true,
+        ]
+        // No Finalize: the copy writes the destination itself.
+        guard CGImageDestinationCopyImageSource(destination, source, options as CFDictionary, nil) else { return nil }
+        let copy = data as Data
+        guard let check = CGImageSourceCreateWithData(copy as CFData, nil),
+              let before = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let after = CGImageSourceCopyPropertiesAtIndex(check, 0, nil) as? [CFString: Any],
+              after[kCGImagePropertyGPSDictionary] == nil,
+              (after[kCGImagePropertyPixelWidth] as? NSNumber) == (before[kCGImagePropertyPixelWidth] as? NSNumber),
+              (after[kCGImagePropertyPixelHeight] as? NSNumber) == (before[kCGImagePropertyPixelHeight] as? NSNumber)
+        else { return nil }
+        return copy
+    }
+
+    /// The whole picture upright, as a JPEG at `AIPackage.photoQuality` without metadata.
+    private static func fullSizeJPEG(_ source: CGImageSource, _ properties: [CFString: Any]?) -> Data? {
+        let width = (properties?[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue ?? 0
+        let height = (properties?[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue ?? 0
+        let longest = max(width, height)
+        guard longest > 0, let upright = BodyPhotoImages.downscaled(source, maxPixels: longest) else { return nil }
+        return BodyPhotoImages.jpeg(upright, quality: AIPackage.photoQuality)
     }
 }

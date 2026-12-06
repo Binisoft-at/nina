@@ -144,7 +144,7 @@ enum AIPackageText {
 
     @MainActor
     static var addFooter: String {
-        "Photos are made smaller and lose their location and camera details. Everything here stays on this \(device) – not synced, not in backups – until you remove it."
+        "Photos keep their full quality; only their location and camera details are left out. Everything here stays on this \(device) – not synced, not in backups – until you remove it."
     }
 
     static var downloadFooter: String {

@@ -155,7 +155,9 @@ struct AIPackageView: View {
             Button("Take Photos", systemImage: "camera", action: openCamera)
                 .ninaCardAction()
         }
-        PhotosPicker(selection: $pickerItems, maxSelectionCount: 30, selectionBehavior: .ordered, matching: .images) {
+        // `.current`: the photo as it is in the library (no conversion on the way), at full quality.
+        PhotosPicker(selection: $pickerItems, maxSelectionCount: 30, selectionBehavior: .ordered, matching: .images,
+                     preferredItemEncoding: .current) {
             Label("Choose Photos", systemImage: "photo.on.rectangle.angled")
         }
         .ninaCardAction()
@@ -359,7 +361,7 @@ struct AIPackageView: View {
         }
     }
 
-    /// Downscales and adds photos one after the other: images in hand, then files, each read only
+    /// Adds photos one after the other (full quality, `AIPackagePhotos`): images in hand, then files, each read only
     /// when its turn comes (so a big pick never sits in memory at once). `removingFiles`: the files
     /// are Nina's own copies of a drop, removed once read.
     private func add(_ photos: [Data], files: [URL] = [], removingFiles: Bool = false) {

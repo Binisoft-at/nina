@@ -138,12 +138,28 @@ public enum AIPackage {
     /// Application Support/AI Package.
     public static let folderName = "AI Package"
     public static let listFile = "items.json"
-    /// Photos are downscaled to this on the long side and saved as JPEG at this quality, without
-    /// location or camera details; the list shows a small thumbnail.
-    public static let photoPixels = 1600
-    public static let photoQuality = 0.8
+    /// Photos keep their full size (`keeping`): a JPEG that is already upright keeps its own bytes,
+    /// anything else is saved upright as a JPEG at this quality – never smaller. Location and camera
+    /// details always go. The list shows a small thumbnail.
+    public static let photoQuality = 0.95
     public static let thumbnailPixels = 240
     public static let thumbnailQuality = 0.7
+
+    /// How a photo is kept in the package.
+    public enum PhotoKeeping: Equatable, Sendable {
+        /// The JPEG's own bytes, only without location and camera details: nothing re-encoded.
+        case ownBytes
+        /// The whole picture, upright, as a JPEG at `photoQuality` (HEIC, PNG, a turned JPEG …):
+        /// the AI reads JPEGs everywhere, HEIC not always, and a turned photo would arrive sideways.
+        case fullSizeJPEG
+    }
+
+    /// `typeIdentifier` is the image's type ("public.jpeg", "public.heic" …), `orientation` its EXIF
+    /// orientation (1 or none = upright).
+    public static func keeping(typeIdentifier: String?, orientation: Int?) -> PhotoKeeping {
+        guard typeIdentifier?.lowercased() == "public.jpeg", (orientation ?? 1) == 1 else { return .fullSizeJPEG }
+        return .ownBytes
+    }
 
     public static func photoFile(_ id: UUID) -> String { id.uuidString + ".jpg" }
     public static func thumbnailFile(_ id: UUID) -> String { id.uuidString + "-thumb.jpg" }

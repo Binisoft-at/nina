@@ -58,8 +58,10 @@ Mac also File → AI Package…, or the top of Import & Export). One screen, thr
    photo, e.g. "every weekday: 50 g oats, 150 g Greek yoghurt, 1 banana, 10 g chia seeds". Each
    photo or note has a kind – **Package label** (the default for photos), **Food**, **Recipe** or
    **Usual meal** (the default for notes) – and a note field for what it is and the amounts. Swipe
-   left (Mac: the − button or right-click) to remove one; Undo brings it back. Photos are made
-   smaller (1600 px) and lose their location and camera details. Everything here stays on this
+   left (Mac: the − button or right-click) to remove one; Undo brings it back. Photos keep their
+   full size and quality – only their location and camera details are left out (a JPEG keeps its
+   own picture; HEIC photos, the iPhone's usual format, become a full-size JPEG at 95 %, because not
+   every AI reads HEIC). Everything here stays on this
    device – not in iCloud, not in Nina's backups – until you remove it.
 2. **Download AI Package.** Makes `Nina AI Package 2030-01-07.zip` and opens the share sheet
    (ChatGPT, Save to Files, AirDrop …); on the Mac a save panel (Share… is next to it). **Copy the
