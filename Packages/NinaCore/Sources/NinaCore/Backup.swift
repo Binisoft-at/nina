@@ -215,14 +215,18 @@ public enum NinaBackup {
 
     /// ISO 8601 in UTC with milliseconds: "2030-01-07T07:30:00.125Z".
     public static func text(of date: Date) -> String {
-        withMilliseconds.string(from: date)
+        formatterLock.withLock { withMilliseconds.string(from: date) }
     }
 
     public static func date(from text: String) -> Date? {
-        withMilliseconds.date(from: text) ?? withoutMilliseconds.date(from: text)
+        formatterLock.withLock { withMilliseconds.date(from: text) ?? withoutMilliseconds.date(from: text) }
     }
 
-    // Made once: a backup has thousands of dates. (ISO8601DateFormatter is thread-safe.)
+    // Made once: a backup has thousands of dates. Apple's ISO8601DateFormatter is thread-safe, but
+    // on Linux it is ICU underneath and two threads using one formatter at once can crash, so the
+    // formatters are used one at a time.
+    private static let formatterLock = NSLock()
+
     private static let withMilliseconds: ISO8601DateFormatter = {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
