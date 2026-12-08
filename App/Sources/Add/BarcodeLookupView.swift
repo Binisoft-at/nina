@@ -235,7 +235,20 @@ private enum BarcodeRoute: Hashable {
 
 /// Open Food Facts requests (one product at a time, on request only).
 enum BarcodeService {
+    /// The product, also under its other forms (`BarcodeScan.variants`: a short UPC-E is known by
+    /// its long form) when the code itself isn't known; the answer about the code itself otherwise.
     static func lookup(_ barcode: String) async -> BarcodeLookupView.LookupState {
+        let forms = BarcodeScan.variants(barcode)
+        let first = await lookupOne(forms[0])
+        guard case .notFound = first else { return first }
+        for form in forms.dropFirst() {
+            let other = await lookupOne(form)
+            if case .found = other { return other }
+        }
+        return first
+    }
+
+    private static func lookupOne(_ barcode: String) async -> BarcodeLookupView.LookupState {
         guard let url = OpenFoodFacts.productURL(barcode: barcode) else { return .notFound("That doesn't look like a barcode.") }
         var request = URLRequest(url: url, timeoutInterval: 15)
         let version = AppVersion.main.marketing

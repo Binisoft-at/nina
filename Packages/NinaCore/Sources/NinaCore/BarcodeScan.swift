@@ -13,11 +13,38 @@ public enum BarcodeScan {
     }
 
     /// One product under the forms a scanner reports it in: a UPC-A code as its 12 digits or as an
-    /// EAN-13 with a leading 0. The code itself comes first.
+    /// EAN-13 with a leading 0, and a short UPC-E code also in its long form (Open Food Facts knows
+    /// those products by the long one). The code itself comes first.
     public static func variants(_ digits: String) -> [String] {
         if digits.count == 12 { return [digits, "0" + digits] }
         if digits.count == 13, digits.hasPrefix("0") { return [digits, String(digits.dropFirst())] }
+        if let long = upcA(fromUPCE: digits) { return [digits, long, "0" + long] }
         return [digits]
+    }
+
+    /// The 12-digit UPC-A of an 8-digit UPC-E code ("04252614" → "042100005264"); nil when the code
+    /// isn't a UPC-E (another number system, or the check digit doesn't fit – an EAN-8 then).
+    public static func upcA(fromUPCE code: String) -> String? {
+        let digits = code.compactMap { $0.isASCII ? $0.wholeNumberValue : nil }
+        guard digits.count == 8, code.count == 8, digits[0] == 0 || digits[0] == 1 else { return nil }
+        let x = Array(digits[1...6])
+        let body: [Int]
+        switch x[5] {
+        case 0...2: body = [x[0], x[1], x[5], 0, 0, 0, 0, x[2], x[3], x[4]]
+        case 3: body = [x[0], x[1], x[2], 0, 0, 0, 0, 0, x[3], x[4]]
+        case 4: body = [x[0], x[1], x[2], x[3], 0, 0, 0, 0, 0, x[4]]
+        default: body = [x[0], x[1], x[2], x[3], x[4], 0, 0, 0, 0, x[5]]
+        }
+        let first11 = [digits[0]] + body
+        guard checkDigit(first11) == digits[7] else { return nil }
+        return (first11 + [digits[7]]).map(String.init).joined()
+    }
+
+    /// The GS1 check digit of the digits before it (UPC-A, EAN-13, EAN-8).
+    static func checkDigit(_ digits: [Int]) -> Int {
+        // Weights 3 and 1 from the right.
+        let sum = digits.reversed().enumerated().reduce(0) { $0 + $1.element * ($1.offset % 2 == 0 ? 3 : 1) }
+        return (10 - sum % 10) % 10
     }
 
     /// How far to zoom so a code `codeSize` mm wide fills `fill` of the picture while it is still

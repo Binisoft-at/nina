@@ -73,7 +73,7 @@ public enum OpenFoodFacts {
         for nutrient in [Nutrient.protein, .carbs, .fat] where values[nutrient] == nil { values[nutrient] = 0 }
 
         var servings: [Serving] = []
-        if let serving = number(product["serving_quantity"]), serving > 0 {
+        if let serving = number(product["serving_quantity"]), serving > 0, serving <= 2000 {
             let label = text(product["serving_size"]) ?? "serving"
             servings.append(Serving(en: "serving (\(label))", de: "Portion (\(label))", amount: serving))
         }

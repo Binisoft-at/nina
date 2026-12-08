@@ -155,7 +155,7 @@ struct AmountPicker: View {
     /// writes back, so 0.333 stays 0.333 until the person types something else.
     private func typed(_ newValue: String) {
         guard newValue != Fmt.amountField(amount.quantity) else { return }
-        if let value = NumberText.parse(newValue), value > 0, value != amount.quantity {
+        if let value = NumberText.parse(newValue), value > 0, value <= AmountText.largestTyped, value != amount.quantity {
             amount.quantity = value
         }
     }
@@ -247,7 +247,7 @@ struct AmountEntry: View {
 
     private func typed(_ newValue: String) {
         guard newValue != Fmt.amountField(amount.quantity) else { return }
-        if let value = NumberText.parse(newValue), value > 0, value != amount.quantity {
+        if let value = NumberText.parse(newValue), value > 0, value <= AmountText.largestTyped, value != amount.quantity {
             amount.quantity = value
         }
     }

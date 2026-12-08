@@ -57,6 +57,9 @@ public struct AmountText: Equatable, Sendable {
         return "\(count(quantity)) × \(label)\(weight)"
     }
 
+    /// The largest amount a field takes (more is a typo).
+    public static let largestTyped: Double = 100_000
+
     /// "½", "1", "1.5", "150" – fractions people recognise, no needless decimals.
     public static func quantity(_ value: Double) -> String {
         let fractions: [(Double, String)] = [(0.25, "¼"), (0.5, "½"), (0.75, "¾")]
@@ -65,7 +68,8 @@ public struct AmountText: Equatable, Sendable {
         for (fraction, glyph) in fractions where abs(rest - fraction) < 0.001 && value < 10 {
             return whole == 0 ? glyph : "\(Int(whole))\(glyph)"
         }
-        if value >= 100 { return String(Int(value.rounded())) }
+        // Below 10^15: a typed or imported absurd amount must not trap the conversion.
+        if value >= 100, value < 1e15 { return String(Int(value.rounded())) }
         return NumberText.plain(value, decimals: value >= 10 ? 0 : 1)
     }
 

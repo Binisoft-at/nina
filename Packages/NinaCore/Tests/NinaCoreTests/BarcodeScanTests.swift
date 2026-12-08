@@ -21,6 +21,23 @@ struct BarcodeScanTests {
         #expect(BarcodeScan.variants("0012345678905") == ["0012345678905", "012345678905"])
         #expect(BarcodeScan.variants("9001234567890") == ["9001234567890"])
         #expect(BarcodeScan.variants("96385074") == ["96385074"])
+        #expect(BarcodeScan.variants("04252614") == ["04252614", "042100005264", "0042100005264"])
+    }
+
+    @Test func upcEOpensToItsLongForm() {
+        // Each last-digit rule once.
+        #expect(BarcodeScan.upcA(fromUPCE: "04252614") == "042100005264")
+        #expect(BarcodeScan.upcA(fromUPCE: "01234133") == "012300000413")
+        #expect(BarcodeScan.upcA(fromUPCE: "01234543") == "012340000053")
+        #expect(BarcodeScan.upcA(fromUPCE: "01234558") == "012345000058")
+        #expect(BarcodeScan.upcA(fromUPCE: "01234505") == "012000003455")
+        // A wrong check digit or another number system: an EAN-8, left as it is.
+        #expect(BarcodeScan.upcA(fromUPCE: "04252615") == nil)
+        #expect(BarcodeScan.upcA(fromUPCE: "96385074") == nil)
+        #expect(BarcodeScan.upcA(fromUPCE: "0425261") == nil)
+        // The long forms' check digits are right.
+        #expect(BarcodeScan.checkDigit([0, 4, 2, 1, 0, 0, 0, 0, 5, 2, 6]) == 4)
+        #expect(BarcodeScan.checkDigit([4, 0, 0, 6, 3, 8, 1, 3, 3, 3, 9, 3]) == 1)
     }
 
     @Test func zoomOnlyWhenTheCameraCantFocusCloseEnough() {
