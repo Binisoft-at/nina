@@ -2,29 +2,29 @@ import SwiftUI
 import SwiftData
 import BinisoftKit
 import NinaCore
-#if os(iOS)
-import UIKit
-import VisionKit
-#endif
 
-/// Scan (iPhone) or type a barcode: your own food with that barcode, else Open Food Facts,
-/// else create the food yourself. Nothing is saved before you check the values, and creating the
-/// food leads straight to its amount page in this sheet.
+/// Scan (iPhone, iPad: `BarcodeCamera`) or type a barcode: your own food with that barcode, else
+/// Open Food Facts, else create the food yourself. Nothing is saved before you check the values,
+/// and creating the food leads straight to its amount page in this sheet.
 struct BarcodeLookupView: View {
     let day: DayKey
     let meal: String?
 
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.openURL) private var openURL
     @State private var code = ""
     @State private var state: LookupState = .idle
     @State private var path: [BarcodeRoute] = []
     @State private var chosenMeal = ""
-    /// A new value gives a fresh camera (Scan Again, back from the amount page).
+    /// A new value starts the camera again (Scan Again, back from the amount page).
     @State private var scanID = UUID()
     /// Counts scanned codes, for the success tap.
     @State private var scans = 0
+    #if os(iOS)
+    @State private var capture: BarcodeCapture?
+    @State private var cameraRuns = false
+    @State private var cameraAccess = BarcodeCameraAccess.current
+    #endif
 
     enum LookupState: Equatable {
         case idle, searching
@@ -37,7 +37,7 @@ struct BarcodeLookupView: View {
         NavigationStack(path: $path) {
             Form {
                 #if os(iOS)
-                if DataScannerViewController.isSupported, state == .idle {
+                if BarcodeCamera.isAvailable, state == .idle {
                     scannerSection
                 }
                 #endif
@@ -73,6 +73,13 @@ struct BarcodeLookupView: View {
                 if newPath.isEmpty { scanID = UUID() }
             }
             .sensoryFeedback(.success, trigger: scans)
+            #if os(iOS)
+            .task(id: CameraRun(wanted: wantsCamera, id: scanID)) { await runCamera(wantsCamera) }
+            .onDisappear {
+                capture?.stop()
+                cameraRuns = false
+            }
+            #endif
         }
         .sheetFrame(minWidth: 520, minHeight: 560)
     }
@@ -80,36 +87,46 @@ struct BarcodeLookupView: View {
     #if os(iOS)
     private var scannerSection: some View {
         Section {
-            BarcodeScanner { payload in
-                code = payload
-                scans += 1
-                Task { await lookup(payload) }
-            }
-            .id(scanID)
-            .frame(height: 260)
-            .clipShape(.rect(cornerRadius: 18, style: .continuous))
-            .listRowInsets(EdgeInsets())
-            .overlay {
-                if !DataScannerViewController.isAvailable {
-                    cameraDenied
-                }
-            }
+            BarcodeCameraView(capture: capture, isRunning: cameraRuns, access: cameraAccess)
+                .frame(height: 260)
+                .clipShape(.rect(cornerRadius: 18, style: .continuous))
+                .listRowInsets(EdgeInsets())
         } footer: {
             Text("Hold the barcode inside the frame.")
         }
     }
 
-    private var cameraDenied: some View {
-        VStack(spacing: 8) {
-            Text("Allow camera access in Settings to scan.")
-                .font(.callout)
-            Button("Open Settings") {
-                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-            }
-            .font(.callout.weight(.semibold))
+    /// The camera runs while the scanner shows and nothing is pushed over it.
+    private var wantsCamera: Bool {
+        BarcodeCamera.isAvailable && state == .idle && path.isEmpty
+    }
+
+    private struct CameraRun: Equatable {
+        let wanted: Bool
+        let id: UUID
+    }
+
+    /// Asks for the camera the first time, then starts it (or stops it when it isn't wanted).
+    private func runCamera(_ wanted: Bool) async {
+        guard wanted else {
+            capture?.stop()
+            cameraRuns = false
+            return
         }
-        .padding()
-        .background(.thinMaterial, in: .rect(cornerRadius: 12))
+        if cameraAccess == .unknown { cameraAccess = await BarcodeCameraAccess.ask() }
+        guard cameraAccess == .granted, !Task.isCancelled else { return }
+        let camera = capture ?? BarcodeCapture()
+        capture = camera
+        camera.onFound = { payload in
+            code = payload
+            scans += 1
+            Task { await lookup(payload) }
+        }
+        let started = await camera.start()
+        // A newer run (Scan Again, a code read, the sheet closing) has taken over.
+        guard !Task.isCancelled else { return }
+        cameraRuns = started
+        AppLog.info("Barcode camera: \(started ? "running" : "couldn't start")", category: "barcode")
     }
     #endif
 
@@ -131,7 +148,7 @@ struct BarcodeLookupView: View {
     @ViewBuilder
     private var scanAgainButton: some View {
         #if os(iOS)
-        if DataScannerViewController.isSupported {
+        if BarcodeCamera.isAvailable {
             Button("Scan Again", systemImage: "barcode.viewfinder") {
                 state = .idle
                 code = ""
@@ -183,7 +200,9 @@ struct BarcodeLookupView: View {
     private func lookup(_ raw: String) async {
         let digits = raw.filter(\.isNumber)
         guard digits.count >= 6 else { return }
-        if let own = app.library.records.first(where: { $0.barcode == digits }) {
+        // The same product as a 12-digit UPC-A or a 13-digit EAN with a leading 0.
+        let forms = BarcodeScan.variants(digits)
+        if let own = app.library.records.first(where: { !$0.barcode.isEmpty && forms.contains($0.barcode) }) {
             path = [.portion(own)]
             return
         }
@@ -242,55 +261,3 @@ enum BarcodeService {
         }
     }
 }
-
-#if os(iOS)
-/// VisionKit's live barcode scanner.
-struct BarcodeScanner: UIViewControllerRepresentable {
-    let onFound: (String) -> Void
-
-    func makeUIViewController(context: Context) -> DataScannerViewController {
-        let controller = DataScannerViewController(
-            recognizedDataTypes: [.barcode()],
-            qualityLevel: .balanced,
-            recognizesMultipleItems: false,
-            isHighFrameRateTrackingEnabled: false,
-            isHighlightingEnabled: true
-        )
-        controller.delegate = context.coordinator
-        return controller
-    }
-
-    func updateUIViewController(_ controller: DataScannerViewController, context: Context) {
-        if !controller.isScanning, DataScannerViewController.isAvailable, !context.coordinator.done {
-            try? controller.startScanning()
-        }
-    }
-
-    static func dismantleUIViewController(_ controller: DataScannerViewController, coordinator: Coordinator) {
-        controller.stopScanning()
-    }
-
-    func makeCoordinator() -> Coordinator { Coordinator(onFound: onFound) }
-
-    final class Coordinator: NSObject, DataScannerViewControllerDelegate {
-        let onFound: (String) -> Void
-        var done = false
-
-        init(onFound: @escaping (String) -> Void) {
-            self.onFound = onFound
-        }
-
-        func dataScanner(_ dataScanner: DataScannerViewController, didAdd addedItems: [RecognizedItem], allItems: [RecognizedItem]) {
-            guard !done else { return }
-            for item in addedItems {
-                if case .barcode(let barcode) = item, let payload = barcode.payloadStringValue {
-                    done = true
-                    dataScanner.stopScanning()
-                    onFound(payload)
-                    return
-                }
-            }
-        }
-    }
-}
-#endif

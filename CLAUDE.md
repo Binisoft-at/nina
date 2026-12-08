@@ -74,6 +74,10 @@ click below and the occasional account step you ask for.
   the watch's three pages (`WatchPage`), NinaCore `PlanTimeline`, `ConsistencyGrid`, `DayTypeSymbol`,
   `MenuBarRing`. Colours: white text only on `actionFill`/`forest`; accent text on an accent tint is
   `accentInk`.
+- Barcode camera: AVFoundation in `App/Sources/Add/BarcodeCamera.swift` (own session queue, a plain
+  preview layer, no view controller in the form's rows) with NinaCore `BarcodeScan` (product codes,
+  UPC-A/EAN-13 forms, close-focus zoom). It replaced VisionKit's `DataScannerViewController` (hosted in a
+  form row), with which scanning crashed in 1.5.0 – no crash log, so the exact cause is unknown.
 - `project.yml` (XcodeGen) generates the Xcode project; never committed. All identifiers live in
   `Config/Base.xcconfig`; entitlements use its variables.
 - `cloudkit/schema.ckdb` is generated from the models: `python3 tools/cloudkit-schema.py`
