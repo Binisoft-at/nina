@@ -42,7 +42,8 @@ itself stays in your training app.
   through your AI; Nina adds only what's new, one Undo takes it back, and the export gives it all
   back as CSV.
 - **Thalia** – on each iPhone, iPad and Mac, Nina hands Thalia (Binisoft's planner) the day's
-  calories, protein, carbs, fat, water and morning weight, never anything from Apple Health;
+  calories, protein, carbs, fat, water and morning weight, and (Thalia 1.12) the day's checks it
+  met – logged, calories in range, protein target, on plan, water target – never anything from Apple Health;
   Settings → Thalia → An Thalia liefern (one switch for all your devices):
   [docs/THALIA.md](docs/THALIA.md).
 - **Siri, Shortcuts and controls** – Siri and Shortcuts in English and German ("Log weight in
@@ -89,6 +90,9 @@ itself stays in your training app.
   (Create → AI Package; on the Mac File → AI Package… or drag photos in) → one zip for ChatGPT or any
   AI, with what Nina already knows and exact instructions → its one CSV answer imports foods, saved
   meals and recipes at once (preview, one Undo). The photos stay on the device.
+- **Copy, open, import** – copy the CSV your AI wrote and open Nina: Import CSV shows its preview
+  by itself (only for text that is clearly one of Nina's files; off in Import & Export). Any time:
+  Today → ⋯ → Import CSV…, on the Mac File → Import CSV… ⌥⌘I.
 - **Import from anywhere** – one setup prompt for your AI that writes your goals, the whole coach
   plan, your foods, your meals and your weight history in one go, plus five CSV formats (goals &
   settings, foods, diary, meals & recipes, weight & body history) with their own prompts. Paste,
@@ -124,7 +128,7 @@ Progress → Body), Search and Recently Deleted. Nina opens on the page you used
 
 - **File**: Log Food… ⌘N, Quick Calories… ⌥⌘N, Create… ⇧⌘N, New Food…, New Meal…, New Recipe…,
   Add a Glass of Water ⌃⌘W, Log Weight…, Log Measurements… ⇧⌘M, Log Body Fat…, Add Progress
-  Photos…, Weekly Check-in…, Import & Export… ⇧⌘I, Back Up Nina… ⇧⌘B.
+  Photos…, Weekly Check-in…, Import & Export… ⇧⌘I, Import CSV… ⌥⌘I, Back Up Nina… ⇧⌘B.
 - **Day** (while Today shows): Previous Day ⌘[, Next Day ⌘], Go to Today ⌘T, Nutrients of the Day
   ⌘I, Day Type (your plan's first four day types ⌃⌘1–⌃⌘4, Back to Schedule).
 - **Go**: Today to Body ⌘1–⌘6, Search Everything ⇧⌘F, Goals & Plan… ⇧⌘G, My Plan….

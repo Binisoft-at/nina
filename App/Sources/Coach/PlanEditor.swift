@@ -441,12 +441,12 @@ struct PlanEditorView: View {
     }
 
     private func copyExport() {
-        Clipboard.copy(exportText)
+        ImportClipboard.copy(exportText)
         app.toasts.show("Goals & plan copied", symbol: "doc.on.doc.fill")
     }
 
     private func copyForAI() {
-        Clipboard.copy(PlanEditorData.aiText(app: app, includeHealth: includesHealth))
+        ImportClipboard.copy(PlanEditorData.aiText(app: app, includeHealth: includesHealth))
         app.toasts.show("Copied – paste it into your AI", symbol: "doc.on.clipboard.fill")
     }
 }

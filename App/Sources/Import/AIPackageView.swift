@@ -213,7 +213,7 @@ struct AIPackageView: View {
                 .fixedSize(horizontal: false, vertical: true)
             NinaFlow {
                 Button(messageCopied ? "Message Copied" : "Copy the Message", systemImage: messageCopied ? "checkmark" : "doc.on.doc") {
-                    Clipboard.copy(AIPackage.message(appName: AppInfo.name))
+                    ImportClipboard.copy(AIPackage.message(appName: AppInfo.name))
                     messageCopied = true
                 }
                 .ninaCardAction()

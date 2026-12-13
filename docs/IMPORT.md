@@ -47,6 +47,30 @@ whether you paste it, choose it or drop it: each part starts with its header lin
 the next part at its header (after an empty line, or right after the last row). Files written on
 Windows or by a script (line ends CR LF) work the same as any other.
 
+## From the clipboard – Import CSV
+
+**Copy, open, import:** copy the CSV your AI wrote (its whole answer is fine), then open Nina. When
+the clipboard holds one of Nina's files, **Import CSV** opens by itself with the preview – tap
+**Import** (one Undo takes it back). On the Mac it happens when you switch to Nina.
+
+- Nina only offers it for text that is clearly one of its files: every part starts with a header of
+  Nina's formats (four or more of its columns, or `setting,value`), has at least one row, and the
+  parts are most of the text. A message that only quotes a header – one of Nina's prompts, a recipe
+  with commas – is never offered.
+- Nina looks only when the clipboard changed since it last looked, never at its own copies (a
+  prompt, an export) and never at a copied link or picture, and offers each text once. Everything is
+  read on the device; only the formats and the number of rows go to the app log.
+- Not over another open sheet or the tour: then it waits until you come back to Nina next time.
+- **iPhone and iPad** ask "Allow Paste?" the first time text from another app is read. To stop the
+  question: Settings → Apps → Nina → **Paste from Other Apps** → **Allow**.
+- To turn it off: Import CSV or Import & Export → **Check the Clipboard When Nina Opens** (this
+  device only).
+
+**Import CSV any time:** iPhone and iPad: Today → ⋯ → **Import CSV…**; Mac: File → **Import CSV…**
+(⌥⌘I); or the link `nina://import` (Shortcuts, "Open URL"). Tap **Paste** (or ⌘V, a dropped file, or
+Choose File…), check the preview, Import. **All Import & Export Options** at the bottom opens the
+full hub (prompts, formats, exports, backups, the AI Package).
+
 ## AI Package – photos in, one file back
 
 The easiest way to get your foods into Nina without typing: ⋯ → Create… → **AI Package** (on the

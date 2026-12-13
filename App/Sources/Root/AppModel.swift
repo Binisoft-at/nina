@@ -46,6 +46,8 @@ final class AppModel {
     var tourModel: AppModel?
     /// A CSV opened from Files / "Open in" – the import sheet picks it up.
     var pendingImport: URL?
+    /// One of Nina's files found on the clipboard while an import sheet is open – it picks it up.
+    var pendingPaste: ImportLoadedFile?
     /// A weight from `nina://weigh?value=` that needs a look (outside 25–300 kg or more than 3 kg
     /// from the 7-day average): `WeighInSheet` prefills it and sets it back to nil.
     var pendingWeighIn: Double?
@@ -250,6 +252,7 @@ final class AppModel {
         if !newDay, launchPlansDone { store.materializePlans(today: today) }
         thalia.becameActive()
         if launchSettled { ImportAutoBackup.shared.runIfDue(app: self) } // weekly backup, in the background
+        checkClipboardForImport()
         let health = self.health
         Task { @MainActor [weak self] in
             let weights = health.weightSamples
@@ -260,6 +263,40 @@ final class AppModel {
             if health.weightSamples != weights || health.activeEnergyToday != active { self?.scheduleRefresh() }
         }
         if newDay || !refreshedRecently { scheduleRefresh() }
+    }
+
+    /// Nina came to the front: a new clipboard text that is one of Nina's files (`ImportClipboard`)
+    /// opens Import CSV with its preview, or goes into the import sheet that is open. Never over
+    /// another sheet or the tour (the clipboard isn't even read then, so it is looked at next time).
+    func checkClipboardForImport() {
+        guard !isSandbox, !launch.isDemo, ImportClipboard.isOn else { return }
+        Task { @MainActor [weak self] in
+            // Let the window come up first, and at launch the tour's offer (0.9 s, RootView): with
+            // the tour on screen the clipboard waits for its end (`finishTour`).
+            try? await Task.sleep(for: .milliseconds(1200))
+            guard let self, self.canOfferClipboard, let offer = await ImportClipboard.newImport(),
+                  self.canOfferClipboard else { return }
+            ImportClipboard.offered(offer)
+            if sheet == nil {
+                sheet = .quickImport(offer.file)
+            } else {
+                pendingPaste = offer.file
+            }
+        }
+    }
+
+    /// No tour, and no sheet or an import sheet that takes a file.
+    private var canOfferClipboard: Bool {
+        tour == nil && (sheet == nil || sheetTakesImports)
+    }
+
+    /// Import & Export or Import CSV is open: a file opened in Nina or found on the clipboard goes
+    /// into it (instead of the sheet closing and opening again and losing its state).
+    var sheetTakesImports: Bool {
+        switch sheet {
+        case .importData?, .quickImport?: true
+        default: false
+        }
     }
 
     private var refreshedRecently: Bool {
@@ -1053,6 +1090,8 @@ final class AppModel {
         tour = nil
         tourModel = nil
         offerCoachRemindersIfNeeded()
+        // What's new after an update came first; a CSV copied before opening Nina is offered now.
+        checkClipboardForImport()
     }
 
     // MARK: Coach reminders
@@ -1090,7 +1129,7 @@ final class AppModel {
     /// (check: always show the sheet first), nina://measure?mode=weekly|full|assessment|<site key>
     /// (waist, arm_l …: that site only; assessment: the body-fat sheet), nina://checkin,
     /// nina://daytype/<id> (no id: back to the schedule), nina://check/<id>[?state=done|skipped|open]
-    /// (an id the plan doesn't have only says so), nina://plan, nina://progress,
+    /// (an id the plan doesn't have only says so), nina://import (Import CSV), nina://plan, nina://progress,
     /// nina://review/<phase id> (the phase review; an unknown phase shows Today), or a CSV opened
     /// from Files.
     func open(_ url: URL) {
@@ -1155,6 +1194,8 @@ final class AppModel {
                 case "open": setCheck(path, on: today, state: nil)
                 default: setCheck(path, on: today, state: .done)
                 }
+            case "import":
+                present(.quickImport(nil))
             case "plan":
                 present(.plan)
             case "progress":
@@ -1173,9 +1214,9 @@ final class AppModel {
         // Not its name: a file's name can name the person (the log is copied for support).
         AppLog.info("Opened a file", category: "import")
         pendingImport = url
-        // Import & Export is open already: the file goes into that sheet (ImportView picks it up),
-        // instead of the sheet closing and opening again and losing its state.
-        if case .importData? = sheet { return }
+        // Import & Export or Import CSV is open already: the file goes into that sheet (ImportView
+        // picks it up), instead of the sheet closing and opening again and losing its state.
+        if sheetTakesImports { return }
         // The AI package is open: its answer goes there (AIPackageView picks it up).
         if case .aiPackage? = sheet { return }
         present(.importData(nil))
@@ -1257,6 +1298,8 @@ final class AppModel {
             sheet = .importData(.foods)
         case "importbody":
             sheet = .importData(.measurements)
+        case "quickimport":
+            sheet = .quickImport(ImportLoadedFile(name: "Clipboard", text: ImportClipboard.demoText))
         case "aipackage":
             sheet = .aiPackage
         case "settings":

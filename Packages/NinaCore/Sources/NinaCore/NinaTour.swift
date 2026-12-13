@@ -33,7 +33,7 @@ public struct NinaTourSnapshot: Equatable, Sendable {
 /// The iPhone texts have at most two sentences; the Mac texts may say more (menus and shortcuts).
 /// `swift test` checks the catalog and the chapters.
 public enum NinaTour {
-    public static let version = 9
+    public static let version = 10
 
     public static let catalog = TourCatalog<NinaTourSnapshot>.standard(
         appName: "Nina",
@@ -293,6 +293,19 @@ public enum NinaTour {
                 id: "watchPages", since: 9, symbol: "applewatch", title: "Three pages on your watch",
                 body: "On your Apple Watch, turn the Digital Crown: Today, Coach and Log. On Coach, tap a check's tile when it's done – Undo sits at the bottom.",
                 macBody: "On your Apple Watch, turn the Digital Crown: Today, Coach and Log. Your checks are big tiles there – one tap when done.",
+                goal: .none
+            ),
+            // Version 10 (1.6.0): the clipboard import and the daily checks for Thalia. Read-only.
+            TourStep(
+                id: "clipboardImport", since: 10, symbol: "doc.on.clipboard", title: "Copy, open, import",
+                body: "Copy a CSV from your AI, then open Nina: Import CSV shows its preview right away – tap Import. Today's ⋯ → Import CSV… takes pasted text any time.",
+                macBody: "Copied a CSV from your AI? Switch to Nina and Import CSV shows its preview right away – click Import. File → Import CSV… (⌥⌘I) takes pasted or dropped text any time, and Import & Export has the switch to stop checking the clipboard.",
+                goal: .none
+            ),
+            TourStep(
+                id: "thaliaChecks", since: 10, symbol: "checklist", title: "Your daily checks in Thalia",
+                body: "Thalia now also gets each day's checks: logged, calories in range, protein target, on plan and water target. An item linked to one ticks itself in Thalia.",
+                macBody: "Thalia now also gets each day's checks from this Mac: logged, calories in range, protein target, on plan and water target – an item linked to one ticks itself in Thalia. Settings (⌘,) → Data → Thalia switches it all.",
                 goal: .none
             ),
             TourStep(

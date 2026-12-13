@@ -562,6 +562,7 @@ struct DayView: View {
                 Button("Select Entries", systemImage: "checkmark.circle") { withAnimation { editMode = .active } }
             }
             Button("Create…", systemImage: "plus.square.on.square") { app.sheet = .create }
+            Button("Import CSV…", systemImage: "doc.on.clipboard") { app.sheet = .quickImport(nil) }
             Button("Nutrients of the Day", systemImage: "list.bullet.rectangle") { app.sheet = .dayNutrition(day) }
             Divider()
             Button("Goals & Plan", systemImage: "target") { app.sheet = .goals }

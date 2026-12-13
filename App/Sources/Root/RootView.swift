@@ -447,6 +447,8 @@ private struct SheetContent: View {
                 .sheetFrame(minWidth: 580, minHeight: 560)
         case .importData(let kind):
             ImportView(initialKind: kind)
+        case .quickImport(let file):
+            ImportView(quick: file)
         case .aiPackage:
             AIPackageView()
         case .settings:

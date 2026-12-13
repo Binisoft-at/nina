@@ -20,8 +20,9 @@ struct CoachTourTests {
     static let versionSevenSteps = ["dragdrop", "backgroundWeighIns", "backupList"]
     static let versionEightSteps = ["aiPackage", "quickAddSmarter", "adjustMeal"]
     static let versionNineSteps = ["usualMeal", "undoBar", "allChecked", "menubarChecks", "checkinFast", "chartScrub", "watchPages"]
+    static let versionTenSteps = ["clipboardImport", "thaliaChecks"]
     /// The steps after version 6, in tour order.
-    static var laterSteps: [String] { versionSevenSteps + versionEightSteps + versionNineSteps }
+    static var laterSteps: [String] { versionSevenSteps + versionEightSteps + versionNineSteps + versionTenSteps }
     static let versionSixSteps = ["recentsPerMeal", "planDayTypes", "watchHealth", "thalia", "backup", "autobackup",
                                   "siri", "coachWidget", "menubar"]
 
@@ -185,7 +186,8 @@ struct CoachTourTests {
     @Test func peopleWhoTookVersionSevenSeeTheVersionEightSteps() throws {
         #expect(NinaTour.version >= 8)
         let ids = NinaTour.catalog.steps(newerThan: 7).map(\.id)
-        #expect(ids == ["whats-new"] + Self.versionEightSteps + Self.versionNineSteps + ["finish"])
+        let expected: [String] = ["whats-new"] + Self.versionEightSteps + Self.versionNineSteps + Self.versionTenSteps + ["finish"]
+        #expect(ids == expected)
         let byID = Dictionary(uniqueKeysWithValues: NinaTour.catalog.allSteps.map { ($0.id, $0) })
         for id in Self.versionEightSteps {
             let step = try #require(byID[id])
@@ -198,13 +200,33 @@ struct CoachTourTests {
         #expect(byID["adjustMeal"]?.body.contains("Remember these amounts") == true)
     }
 
+    /// Version 10 (1.6.0): people who finished version 9 (1.5.0) see the clipboard import and the
+    /// daily checks for Thalia – read-only, with their own Mac texts.
+    @Test func peopleWhoTookVersionNineSeeTheClipboardAndThalia() throws {
+        #expect(NinaTour.version == 10)
+        let expected: [String] = ["whats-new"] + Self.versionTenSteps + ["finish"]
+        #expect(NinaTour.catalog.steps(newerThan: 9).map(\.id) == expected)
+        #expect(NinaTour.catalog.steps(newerThan: 10).isEmpty)
+        #expect(NinaTour.catalog.steps.filter { $0.since == 10 }.map(\.id) == Self.versionTenSteps)
+        let byID = Dictionary(uniqueKeysWithValues: NinaTour.catalog.allSteps.map { ($0.id, $0) })
+        for id in Self.versionTenSteps {
+            let step = try #require(byID[id])
+            #expect(step.goal.isManual, "\(id) is read-only")
+            #expect(step.macBody != step.body, "\(id) needs its own Mac text")
+        }
+        #expect(byID["clipboardImport"]?.body.contains("Import CSV") == true)
+        #expect(byID["clipboardImport"]?.macBody.contains("File → Import CSV…") == true)
+        #expect(byID["thaliaChecks"]?.body.contains("protein target") == true)
+        #expect(NinaTour.everywhere.stepIDs.contains("clipboardImport"))
+        #expect(NinaTour.everywhere.stepIDs.contains("thaliaChecks"))
+    }
+
     /// Version 9 (round 6, 1.5.0): people who finished version 8 (1.4.0) see just the redesign's four
     /// steps – each read-only, with its own Mac text, naming where the thing now is.
     @Test func peopleWhoTookVersionEightSeeTheRedesign() throws {
-        #expect(NinaTour.version == 9)
         let ids = NinaTour.catalog.steps(newerThan: 8).map(\.id)
-        #expect(ids == ["whats-new"] + Self.versionNineSteps + ["finish"])
-        #expect(NinaTour.catalog.steps(newerThan: 9).isEmpty)
+        let expected: [String] = ["whats-new"] + Self.versionNineSteps + Self.versionTenSteps + ["finish"]
+        #expect(ids == expected)
         #expect(NinaTour.catalog.steps.filter { $0.since == 9 }.map(\.id) == Self.versionNineSteps)
         let byID = Dictionary(uniqueKeysWithValues: NinaTour.catalog.allSteps.map { ($0.id, $0) })
         for id in Self.versionNineSteps {

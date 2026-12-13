@@ -91,7 +91,7 @@ struct BodyHistoryExportMenu: ViewModifier {
                 Label("Share as CSV…", systemImage: "square.and.arrow.up")
             }
             Button("Copy as CSV", systemImage: "doc.on.doc") {
-                Clipboard.copy(app.store.bodyHistoryExport())
+                ImportClipboard.copy(app.store.bodyHistoryExport())
                 app.toasts.show("Weigh-ins and measurements copied", symbol: "doc.on.doc.fill")
             }
             Divider()

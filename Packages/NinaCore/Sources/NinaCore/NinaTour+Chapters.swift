@@ -71,9 +71,9 @@ extension NinaTour {
     public static let everywhere = NinaTourChapter(
         id: "everywhere", title: "Everywhere", summary: "Import, the AI Package, watch, widgets, Siri and backups",
         symbol: "sparkles",
-        stepIDs: ["create", "setup-ai", "aiPackage", "usualMeal", "adjustMeal", "quickAddSmarter", "recentsPerMeal",
+        stepIDs: ["create", "setup-ai", "aiPackage", "clipboardImport", "usualMeal", "adjustMeal", "quickAddSmarter", "recentsPerMeal",
                   "undoBar", "dragdrop", "watchCoach", "watchPages", "watchHealth", "coachWidget", "siri", "menubar", "menubarChecks",
-                  "healthBody", "history", "backup", "autobackup", "backupList", "thalia", "backgroundWeighIns",
+                  "healthBody", "history", "backup", "autobackup", "backupList", "thalia", "thaliaChecks", "backgroundWeighIns",
                   "everywhere"]
     )
 

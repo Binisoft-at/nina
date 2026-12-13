@@ -13,15 +13,27 @@ import NinaCore
 /// Importing the same file again updates instead of duplicating, and only what the file changed.
 /// With `answer` (the AI package's answer, AIPackageView) it shows only that file's preview and
 /// Import – the same reading, preview, import and one Undo – then calls `onImported`.
+/// `ImportView(quick:)` is Import CSV: only the paste area, the preview and Import, the clipboard
+/// switch and a way to all options; with a file (found on the clipboard) its preview at once.
 struct ImportView: View {
     let initialKind: ImportKind?
     let answer: ImportLoadedFile?
     let onImported: (() -> Void)?
+    let style: ImportViewStyle
 
     init(initialKind: ImportKind?, answer: ImportLoadedFile? = nil, onImported: (() -> Void)? = nil) {
         self.initialKind = initialKind
         self.answer = answer
         self.onImported = onImported
+        style = answer == nil ? .hub : .answer
+    }
+
+    /// Import CSV; `file`: text from the clipboard to preview right away.
+    init(quick file: ImportLoadedFile?) {
+        initialKind = nil
+        answer = file
+        onImported = nil
+        style = .quick
     }
 
     @Environment(AppModel.self) private var app
@@ -65,6 +77,8 @@ struct ImportView: View {
     @AppStorage(ImportBackupFiles.lastKey) private var lastBackup: Double = 0
     /// The AI package's answer has been read in.
     @State private var tookAnswer = false
+    /// Look for one of Nina's files on the clipboard when Nina comes to the front (this device).
+    @AppStorage(ImportClipboard.checkKey) private var checkClipboard = true
 
     var body: some View {
         container {
@@ -92,10 +106,15 @@ struct ImportView: View {
                     // Only while this sheet stays open. When the app closes it to open Import &
                     // Export again for the file (or this one sits in My Plan), the new sheet picks
                     // the file up – taking it here would lose it with this sheet.
-                    if case .importData? = app.sheet { pickUpPendingImport() }
+                    if app.sheetTakesImports, style != .answer { pickUpPendingImport() }
+                }
+                .onChange(of: app.pendingPaste) { _, _ in
+                    // One of Nina's files found on the clipboard while this sheet is open.
+                    if app.sheetTakesImports, style != .answer { pickUpPendingPaste() }
                 }
                 .task(id: ImportPromptKey(kind: kind, version: app.dataVersion)) {
-                    makePrompts()
+                    // Only the hub shows the prompts.
+                    if style == .hub { makePrompts() }
                 }
                 .coachRemindersPrompt(isPresented: $askReminders) { dismiss() }
                 .onAppear {
@@ -104,14 +123,21 @@ struct ImportView: View {
                         takeAnswer(answer)
                     } else {
                         pickUpPendingImport()
+                        pickUpPendingPaste()
                         // File → Back Up Nina… (⇧⌘B): straight to Back Up Everything.
-                        if ImportBackupRequest.take(), !isBackingUp { makeBackup() }
+                        if style == .hub, ImportBackupRequest.take(), !isBackingUp { makeBackup() }
                     }
                 }
         }
     }
 
-    private var title: String { answer == nil ? "Import & Export" : "Import the Answer" }
+    private var title: String {
+        switch style {
+        case .hub: "Import & Export"
+        case .answer: "Import the Answer"
+        case .quick: "Import CSV"
+        }
+    }
 
     /// iPhone and iPad: a navigation bar with Close, and Import in the bottom bar once there is a
     /// preview. The Mac: the sheet's footer with Close (Esc); Import stays under the preview, so
@@ -151,10 +177,10 @@ struct ImportView: View {
     /// come before the backup, with that format picked.
     private var form: some View {
         Form {
-            if answer != nil {
-                answerSections
-            } else {
-                hub
+            switch style {
+            case .answer: answerSections
+            case .quick: quickSections
+            case .hub: hub
             }
         }
     }
@@ -211,6 +237,45 @@ struct ImportView: View {
         app.present(.aiPackage)
     }
 
+    /// Import CSV: paste (or choose a file), its preview and Import; then the clipboard switch and
+    /// the way to everything else.
+    @ViewBuilder
+    private var quickSections: some View {
+        Section {
+            pasteArea
+            importButtons
+        } footer: {
+            Text(importFooter)
+        }
+        previewSections
+        problemSection
+        Section {
+            clipboardToggle
+            Button(action: openAllOptions) {
+                NinaButtonLabel("All Import & Export Options", symbol: "square.and.arrow.down.on.square")
+            }
+            .ninaCardAction()
+        } footer: {
+            Text("Prompts for your AI, the formats, exports, backups and the AI Package.")
+        }
+    }
+
+    /// "Check the Clipboard When Nina Opens", with what it does in the ⓘ.
+    private var clipboardToggle: some View {
+        Toggle(isOn: $checkClipboard) {
+            Text("Check the Clipboard When Nina Opens")
+                .info(ImportInfo.clipboardTitle, ImportInfo.clipboard)
+        }
+        .tint(NinaColor.actionFill)
+    }
+
+    private func openAllOptions() {
+        #if os(macOS)
+        MainWindow.bringForward()
+        #endif
+        app.present(.importData(nil))
+    }
+
     /// The AI package's answer: the file, its preview and Import.
     @ViewBuilder
     private var answerSections: some View {
@@ -254,7 +319,7 @@ struct ImportView: View {
                 .font(NinaFont.row)
                 .fixedSize(horizontal: false, vertical: true)
             ImportPromptButtons(copied: setupCopied, shareItem: setupPrompt, shareLabel: "Share the Setup Prompt") {
-                Clipboard.copy(setupPrompt.isEmpty ? ImportPrompts.setup(app: app) : setupPrompt)
+                ImportClipboard.copy(setupPrompt.isEmpty ? ImportPrompts.setup(app: app) : setupPrompt)
                 setupCopied = true
             }
         } header: {
@@ -268,6 +333,7 @@ struct ImportView: View {
         Section {
             pasteArea
             importButtons
+            clipboardToggle
         } header: {
             Text("Bring In a File or an Answer").info(ImportInfo.importTitle, ImportInfo.importText)
         } footer: {
@@ -285,7 +351,7 @@ struct ImportView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .info(kind.title, ImportInfo.format(kind))
             ImportPromptButtons(copied: promptCopied, shareItem: formatPrompt, shareLabel: "Share the \(kind.shortTitle) Prompt") {
-                Clipboard.copy(formatPrompt.isEmpty ? ImportPrompts.format(kind, app: app) : formatPrompt)
+                ImportClipboard.copy(formatPrompt.isEmpty ? ImportPrompts.format(kind, app: app) : formatPrompt)
                 promptCopied = true
             }
             ImportExportMenu(kind: kind, onSave: { export(kind) }, onCopy: { copyExport(kind) })
@@ -564,6 +630,13 @@ struct ImportView: View {
         }
     }
 
+    /// One of Nina's files found on the clipboard while this sheet is open (or as it opens).
+    private func pickUpPendingPaste() {
+        guard let file = app.pendingPaste else { return }
+        app.pendingPaste = nil
+        use(file)
+    }
+
     /// A CSV opened from Files or Finder while this sheet is open.
     private func pickUpPendingImport() {
         guard let url = app.pendingImport else { return }
@@ -627,7 +700,7 @@ struct ImportView: View {
     }
 
     private func copyExport(_ kind: ImportKind) {
-        Clipboard.copy(ImportExports.text(kind, app: app))
+        ImportClipboard.copy(ImportExports.text(kind, app: app))
         app.toasts.show("\(kind.title) copied", symbol: "doc.on.doc.fill")
     }
 

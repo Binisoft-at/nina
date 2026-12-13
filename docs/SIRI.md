@@ -82,7 +82,8 @@ weight is hidden on the Lock Screen while the iPhone is locked. What goes where:
 
 The widget and the controls use Nina's links, which also work in your own Shortcuts ("Open URL"):
 `nina://weigh`, `nina://measure?mode=weekly` (or `full`, `assessment`), `nina://check/<id>`,
-`nina://daytype/<id>`, `nina://progress`, `nina://plan`, `nina://add`, `nina://water`.
+`nina://daytype/<id>`, `nina://progress`, `nina://plan`, `nina://add`, `nina://water`, `nina://import`
+(Import CSV).
 
 ## German phrases and the app language
 

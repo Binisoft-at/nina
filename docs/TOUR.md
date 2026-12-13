@@ -69,6 +69,8 @@ instead of tap and touch and hold); the iPhone texts have at most two sentences.
 | undoBar | 9 | iPhone: Undo shows in the bar at the bottom of the screen; shaking still undoes (Mac: the message and ⌘Z; sheets end in one row of buttons, Return presses the main one, Esc cancels) | – (Continue) |
 | allChecked | 9 | the daily checks sit at the foot of the summary card; the last tick folds them into "All done today" | – (Continue) |
 | menubarChecks | 9 | the Mac's menu bar icon is a ring that fills as you eat; its menu ticks off Today's Checks with Undo | – (Continue) |
+| clipboardImport | 10 | copy an AI's CSV, open Nina: Import CSV shows the preview by itself; Today → ⋯ → Import CSV… any time (Mac: switch to Nina; File → Import CSV…, ⌥⌘I; the switch to stop checking the clipboard is in Import & Export) | – (Continue) |
+| thaliaChecks | 10 | Thalia also gets each day's checks (logged, calories in range, protein target, on plan, water target); a linked item in Thalia ticks itself (Mac: Settings, ⌘, → Data → Thalia) | – (Continue) |
 | everywhere | 1 | sync, watch, widgets, Health | – (Continue) |
 | finish | 1 | where to replay | – (Done) |
 
@@ -77,8 +79,10 @@ The chapters add four steps of their own, outside the catalog (never in "What's 
 **basicsDone** and **coachDone** end Basics and The Coach and offer the next chapter. Everywhere
 ends with finish.
 
-People who finished version 8 (1.4.0) get "What's new" with the four version 9 steps of the
-redesign: usualMeal, undoBar, allChecked and menubarChecks – all read-only (Continue). People who
+People who finished version 9 (1.5.0) get "What's new" with the two version 10 steps:
+clipboardImport and thaliaChecks – both read-only (Continue). People who finished version 8 (1.4.0)
+also get the version 9 steps of the redesign: usualMeal, undoBar, allChecked, menubarChecks,
+checkinFast, chartScrub and watchPages – all read-only (Continue). People who
 finished version 7 (build 28 on TestFlight) also get the three version 8 steps aiPackage,
 quickAddSmarter and adjustMeal (read-only, Continue). People who finished version 6 (build 22)
 also get the three version 7 steps: dragdrop, backgroundWeighIns and backupList – all read-only (Continue). People who finished

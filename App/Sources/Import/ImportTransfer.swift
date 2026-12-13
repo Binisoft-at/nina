@@ -129,6 +129,12 @@ struct ImportDroppedText: Transferable {
 }
 
 /// A file read into Import & Export: shown as "name · 6,000 rows" instead of filling the text field.
+/// What the import sheet shows: the whole hub (Import & Export), only an AI package's answer, or
+/// Import CSV (paste or a file, its preview, Import).
+enum ImportViewStyle: Equatable {
+    case hub, answer, quick
+}
+
 struct ImportLoadedFile: Equatable {
     let name: String
     let text: String
@@ -139,6 +145,13 @@ struct ImportLoadedFile: Equatable {
         self.name = name
         self.text = text
         rows = max(0, text.split(whereSeparator: \.isNewline).filter { !$0.allSatisfy(\.isWhitespace) }.count - 1)
+    }
+
+    /// With its rows counted already (`ClipboardImport.find`: headers and code fences not counted).
+    init(name: String, text: String, rows: Int) {
+        self.name = name
+        self.text = text
+        self.rows = rows
     }
 
     var title: String {

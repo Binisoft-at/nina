@@ -75,6 +75,11 @@ click below and the occasional account step you ask for.
   the watch's three pages (`WatchPage`), NinaCore `PlanTimeline`, `ConsistencyGrid`, `DayTypeSymbol`,
   `MenuBarRing`. Colours: white text only on `actionFill`/`forest`; accent text on an accent tint is
   `accentInk`.
+- Clipboard import (1.6.0): NinaCore `ClipboardImport` (is the text clearly one of Nina's files,
+  its fingerprint) with `App/Sources/Import/ImportClipboard.swift` (read only when the clipboard
+  changed; Nina's own copies go through `ImportClipboard.copy`, never `Clipboard.copy`),
+  `AppModel.checkClipboardForImport` (from `becameActive`), `AppSheet.quickImport` = `ImportView(quick:)`
+  ("Import CSV", `-DemoScreen quickimport`); entry points Today ⋯, File → Import CSV… (⌥⌘I), `nina://import`.
 - Barcode camera: AVFoundation in `App/Sources/Add/BarcodeCamera.swift` (own session queue, a plain
   preview layer, no view controller in the form's rows) with NinaCore `BarcodeScan` (product codes,
   UPC-A/EAN-13 forms, close-focus zoom). It replaced VisionKit's `DataScannerViewController` (hosted in a

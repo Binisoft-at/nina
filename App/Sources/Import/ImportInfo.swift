@@ -38,6 +38,18 @@ enum ImportInfo {
     static let importText = "Paste the AI's whole answer here – several blocks at once are fine – or choose the file it made. "
         + "Nina finds each block's format from its first line, and nothing changes until you import."
 
+    static let clipboardTitle = "The clipboard"
+    #if os(macOS)
+    static let clipboard = "When you come back to Nina with one of its CSV files on the clipboard – an AI's answer you copied, "
+        + "or an export – Import CSV opens with its preview. Nina only looks when the clipboard changed, never at its own "
+        + "copies, offers each text once and reads it on this Mac. Nothing changes until you import."
+    #else
+    static let clipboard = "When you open Nina with one of its CSV files on the clipboard – an AI's answer you copied, or an "
+        + "export – Import CSV opens with its preview. Nina only looks when the clipboard changed, never at its own copies, "
+        + "offers each text once and reads it on this device. Nothing changes until you import. If iOS asks “Allow Paste?” "
+        + "every time: Settings → Apps → Nina → Paste from Other Apps → Allow."
+    #endif
+
     static let unrecognisedTitle = "Not recognised"
     static let unrecognised = "Nina tells the formats apart by each block's first line, the header the prompt asks for. "
         + "Ask your AI to write that block again with its header, then paste it here."

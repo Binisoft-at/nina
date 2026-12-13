@@ -97,6 +97,10 @@ private struct NinaFileCommands: View {
         NinaCommandButton(title: "Import & Export…", shortcut: KeyboardShortcut("i", modifiers: [.command, .shift]), isDisabled: busy) {
             target.sheet = .importData(nil)
         }
+        // Import CSV: paste (⌘V) or drop the text, its preview, Import.
+        NinaCommandButton(title: "Import CSV…", shortcut: KeyboardShortcut("i", modifiers: [.command, .option]), isDisabled: busy) {
+            target.sheet = .quickImport(nil)
+        }
         NinaCommandButton(title: "AI Package…", isDisabled: busy) { target.sheet = .aiPackage }
         // Import & Export → Back Up Everything, started right away (the folder picker follows).
         NinaCommandButton(title: "Back Up \(AppInfo.name)…", shortcut: KeyboardShortcut("b", modifiers: [.command, .shift]), isDisabled: busy) {

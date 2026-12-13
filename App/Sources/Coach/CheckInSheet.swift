@@ -429,7 +429,7 @@ struct CheckInSheet: View {
         #else
         let includeHealth = false
         #endif
-        Clipboard.copy(PlanEditorData.aiText(app: app, includeHealth: includeHealth))
+        ImportClipboard.copy(PlanEditorData.aiText(app: app, includeHealth: includeHealth))
         app.toasts.show("Copied – paste it into your AI", symbol: "doc.on.clipboard.fill")
     }
 }

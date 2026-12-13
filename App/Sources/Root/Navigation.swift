@@ -160,6 +160,9 @@ enum AppSheet: Identifiable {
     case copyEntries([LogEntry])
     case goals
     case importData(ImportKind?)
+    /// Import CSV (`ImportView(quick:)`): paste or choose a file, its preview, Import. With a file:
+    /// text found on the clipboard, read in at once (`AppModel.checkClipboardForImport`).
+    case quickImport(ImportLoadedFile?)
     /// The AI package (`AIPackageView`): photos and notes for another AI, and its answer back.
     case aiPackage
     case settings
@@ -197,6 +200,7 @@ enum AppSheet: Identifiable {
         case .copyEntries: "copy-entries"
         case .goals: "goals"
         case .importData: "import"
+        case .quickImport: "quick-import"
         case .aiPackage: "ai-package"
         case .settings: "settings"
         case .trash: "trash"
