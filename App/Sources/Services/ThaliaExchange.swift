@@ -347,7 +347,7 @@ final class ThaliaDelivery {
     }
 
     /// The last 62 days of diary entries, water logs and weigh-ins as plain values (Nina's synced
-    /// store), and the morning rule of the profile.
+    /// store), the morning rule of the profile and each day's rule for the daily checks.
     private func records(today: String) -> ThaliaPassRecords {
         guard let last = DayKey(today), let start = BinisoftExchange.day(today, adding: -BinisoftExchange.keepDays),
               let first = DayKey(start) else { return ThaliaPassRecords() }
@@ -381,7 +381,17 @@ final class ThaliaDelivery {
         let settings = NinaSettings(store.profile())
         let rule = ThaliaFeed.WeighInRule(cutoffMinutes: settings.plan.routine.morningCutoffMinutes,
                                           dayStartHour: settings.dayStartHour)
-        return ThaliaPassRecords(food: food, water: water, weights: weights, rule: rule)
+        // The daily checks (Thalia 1.12): each day's targets as Today shows them (day type, phase,
+        // profile), a coaching pause and the "Log Is Incomplete" mark.
+        let calendar = store.calendar
+        let incomplete = store.incompleteDays(from: first, through: last)
+        var days: [String: ThaliaFeed.DayRule] = [:]
+        for day in DayKey.range(first, through: last, calendar: calendar) {
+            days[day.rawValue] = ThaliaFeed.DayRule(targets: settings.targets(for: day, calendar: calendar),
+                                                    isPaused: settings.plan.isPaused(on: day),
+                                                    isIncomplete: incomplete.contains(day))
+        }
+        return ThaliaPassRecords(food: food, water: water, weights: weights, rule: rule, days: days)
     }
 
     enum WriteResult: Equatable, Sendable {
@@ -397,7 +407,7 @@ final class ThaliaDelivery {
         guard let folder = ThaliaExchange.appFolder() else { return .noFolder }
         let facts = deliver
             ? ThaliaFeed.facts(food: records.food, water: records.water, weights: records.weights, rule: records.rule,
-                               today: today, timeZone: timeZone)
+                               days: records.days, today: today, timeZone: timeZone)
             : [:]
         var changed = false
         var failed = false
@@ -412,7 +422,7 @@ final class ThaliaDelivery {
         }
         if deliver {
             do {
-                // Written at once when the refs changed (six metrics since the body weight), else once a day.
+                // Written at once when the refs changed (six metrics and five checks since 1.6.0), else once a day.
                 let info = ThaliaFeed.sourceInfo(appVersion: appVersion, now: now, timeZone: timeZone)
                 if try ThaliaExchangeWriter.syncSource(info, appFolder: folder, today: today, timeZone: timeZone) { changed = true }
             } catch {
@@ -433,5 +443,7 @@ struct ThaliaPassRecords: Sendable {
     var water: [ThaliaFeed.WaterRecord] = []
     var weights: [ThaliaFeed.WeightRecord] = []
     var rule = ThaliaFeed.WeighInRule()
+    /// Diary day → what decides its daily checks.
+    var days: [String: ThaliaFeed.DayRule] = [:]
 }
 #endif

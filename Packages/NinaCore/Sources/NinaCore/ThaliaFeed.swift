@@ -2,7 +2,9 @@ import Foundation
 
 // What Nina hands Thalia through the Binisoft exchange (format v1, ExchangeFormat.swift): one `value`
 // fact per metric and day – the day's eaten kcal, protein, carbs and fat, its water and its morning
-// weight – built from plain records, and `source.json` with the six metrics as refs.
+// weight – and, since Thalia 1.12, a `habit.done` fact per daily check the day met (logged, kcal in
+// band, protein target, on plan, water target), built from plain records, and `source.json` with the
+// six metrics and the five checks as refs.
 // `ThaliaExchangeWriter` writes them; the app (App/Sources/Services/ThaliaExchange.swift) fetches the
 // records from the synced store and runs the passes. Never values from Apple Health, never on the
 // watch. Owner doc: docs/THALIA.md.
@@ -20,8 +22,63 @@ public enum ThaliaFeed {
     public static let metricIDs = ["kcal", "protein_g", "carbs_g", "fat_g", "water_ml", "body_weight_kg"]
     public static let metrics: [ExchangeMetric] = metricIDs.compactMap(ExchangeMetric.named)
 
-    /// `source.json` → `refs`: the six metrics, kind "metric", with their German titles.
+    /// `source.json` → `refs`: the six metrics (kind "metric"), then the five daily checks (kind
+    /// "habit"), with their German titles.
     public static let refs: [ExchangeRef] = metrics.map { ExchangeRef(id: $0.id, title: $0.title, kind: "metric") }
+        + Check.allCases.map { ExchangeRef(id: $0.rawValue, title: $0.title, kind: "habit") }
+
+    /// A daily check Nina delivers as `habit.done` when a day met it (Thalia 1.12): the checks the
+    /// coach counts (`DayAdherence`) and the water target. `rawValue` is the `ref`.
+    public enum Check: String, CaseIterable, Sendable {
+        /// Something eaten was logged and the day isn't marked "Log Is Incomplete".
+        case logged
+        /// Logged, eaten kcal within ±10 % (at least ±150 kcal) of the day's target.
+        case kcalInBand = "kcal_in_band"
+        /// Logged, at least 90 % of the day's protein target.
+        case proteinTarget = "protein_target"
+        /// Logged, kcal in band and protein reached.
+        case onPlan = "on_plan"
+        /// The day's water reached its target.
+        case waterTarget = "water_target"
+
+        /// The German `refTitle`.
+        public var title: String {
+            switch self {
+            case .logged: "Tag erfasst"
+            case .kcalInBand: "Kalorien im Zielbereich"
+            case .proteinTarget: "Protein-Ziel erreicht"
+            case .onPlan: "Nach Plan"
+            case .waterTarget: "Wasser-Ziel erreicht"
+            }
+        }
+    }
+
+    /// What decides a day's checks besides its records: a coaching pause, the "Log Is Incomplete"
+    /// mark and the targets that applied that day (day type > phase > profile, as Today shows them).
+    public struct DayRule: Equatable, Sendable {
+        /// Coaching was paused: no checks that day.
+        public var isPaused: Bool
+        /// Marked "Log Is Incomplete" on Today: not logged, so no food checks (water still counts).
+        public var isIncomplete: Bool
+        /// kcal, g and ml; 0 = no target, so no check for it.
+        public var energy: Double
+        public var protein: Double
+        public var water: Double
+
+        public init(isPaused: Bool = false, isIncomplete: Bool = false, energy: Double, protein: Double, water: Double) {
+            self.isPaused = isPaused
+            self.isIncomplete = isIncomplete
+            self.energy = energy
+            self.protein = protein
+            self.water = water
+        }
+
+        /// A day's rule from its resolved targets.
+        public init(targets: DailyTargets, isPaused: Bool = false, isIncomplete: Bool = false) {
+            self.init(isPaused: isPaused, isIncomplete: isIncomplete, energy: targets.energy, protein: targets.protein,
+                      water: targets.water)
+        }
+    }
 
     /// A diary entry as plain values (`LogEntry`).
     public struct FoodRecord: Equatable, Sendable {
@@ -146,13 +203,15 @@ public enum ThaliaFeed {
     /// - water: the sum of the day's water logs (a real 0 stays 0).
     /// - body weight: the day's morning weigh-in by `rule` (see `WeighInRule`), 25–300 kg only,
     ///   to 0.1 kg, `at` = that weigh-in's time.
+    /// - the daily checks (`Check`) of each day in `days` (diary day → its rule), only those the day
+    ///   met (`checkFacts`).
     ///
     /// Planned, skipped, deleted and Health records never count; days after `today` and before the
     /// window are left out. `at` of a sum is the time of the day's latest record with a value for
     /// that metric. Times are in `timeZone`, cut to the whole second. The same records in any order
     /// give the same facts.
     public static func facts(food: [FoodRecord], water: [WaterRecord], weights: [WeightRecord] = [],
-                             rule: WeighInRule = WeighInRule(), today: String,
+                             rule: WeighInRule = WeighInRule(), days: [String: DayRule] = [:], today: String,
                              timeZone: TimeZone = .current) -> [String: [ExchangeFact]] {
         guard BinisoftExchange.isDay(today), let first = BinisoftExchange.day(today, adding: -BinisoftExchange.keepDays) else { return [:] }
         func day(_ raw: String, _ time: Date) -> String? {
@@ -162,6 +221,8 @@ public enum ThaliaFeed {
 
         // Sums in a fixed order (by id), so every device gets the same bits: day → metric → sum.
         var sums: [String: [String: Sum]] = [:]
+        // The time of each day's latest eaten entry (also one without values: the day is logged).
+        var eaten: [String: Date] = [:]
         func add(_ metric: String, _ value: Double?, day key: String, time: Date) {
             guard let value, value.isFinite else { return }
             var sum = sums[key]?[metric] ?? Sum(total: 0, latest: time)
@@ -172,6 +233,7 @@ public enum ThaliaFeed {
         for record in food.sorted(by: { $0.id < $1.id })
         where record.isEaten && !record.isDeleted && !record.isFromHealth {
             guard let key = day(record.day, record.time) else { continue }
+            eaten[key] = max(eaten[key] ?? record.time, record.time)
             add("kcal", record.energy, day: key, time: record.time)
             add("protein_g", record.protein, day: key, time: record.time)
             add("carbs_g", record.carbs, day: key, time: record.time)
@@ -195,7 +257,43 @@ public enum ThaliaFeed {
                 result[key, default: []].append(fact(metric, day: key, value: weighIn.kilograms, at: weighIn.time, timeZone: timeZone))
             }
         }
+        for (key, dayRule) in days where BinisoftExchange.isDay(key) && key >= first && key <= today {
+            let metricSums = sums[key] ?? [:]
+            let checks = checkFacts(day: key, rule: dayRule, energy: metricSums["kcal"]?.total ?? 0,
+                                    protein: metricSums["protein_g"]?.total ?? 0, water: metricSums["water_ml"]?.total ?? 0,
+                                    eatenAt: eaten[key], waterAt: metricSums["water_ml"]?.latest, timeZone: timeZone)
+            if !checks.isEmpty { result[key, default: []].append(contentsOf: checks) }
+        }
         return result.mapValues { $0.sorted { ($0.at ?? "", $0.id) < ($1.at ?? "", $1.id) } }
+    }
+
+    /// A day's met checks as `habit.done` facts: id "<ref>-<day>", ref = the check, no value, `at` =
+    /// the day's latest eaten entry (the water check: its latest water log). The checks are the
+    /// coach's (`DayAdherence`):
+    /// - `logged`: something eaten (`eatenAt`), and the day isn't marked incomplete;
+    /// - `kcal_in_band`, `protein_target`: logged and the check met, only with a target above 0;
+    /// - `on_plan`: logged, kcal in band and protein reached (only with a kcal target);
+    /// - `water_target`: a water target above 0 and the day's water at least that.
+    /// A paused day has none. A check a day no longer meets (a meal added later) is simply missing
+    /// from the rewritten day file.
+    static func checkFacts(day key: String, rule: DayRule, energy: Double, protein: Double, water: Double,
+                           eatenAt: Date?, waterAt: Date?, timeZone: TimeZone) -> [ExchangeFact] {
+        guard !rule.isPaused, let diaryDay = DayKey(key) else { return [] }
+        let targets = DailyTargets(energy: rule.energy, protein: rule.protein, carbs: 0, fat: 0, water: rule.water)
+        let adherence = DayAdherence(day: diaryDay, isLogged: eatenAt != nil && !rule.isIncomplete, energy: energy,
+                                     protein: protein, water: water, targets: targets)
+        var met: [(check: Check, at: Date)] = []
+        if let eatenAt, adherence.isLogged {
+            met.append((.logged, eatenAt))
+            if rule.energy > 0, adherence.isKcalInBand { met.append((.kcalInBand, eatenAt)) }
+            if rule.protein > 0, adherence.isProteinReached { met.append((.proteinTarget, eatenAt)) }
+            if rule.energy > 0, adherence.isOnPlan { met.append((.onPlan, eatenAt)) }
+        }
+        if rule.water > 0, let waterAt, water + 1e-9 >= rule.water { met.append((.waterTarget, waterAt)) }
+        return met.map { check, at in
+            ExchangeFact(id: "\(check.rawValue)-\(key)", kind: ExchangeKind.habitDone.rawValue, ref: check.rawValue,
+                         refTitle: check.title, at: ExchangeDate.string(wholeSecond(at), timeZone: timeZone), origin: .app)
+        }
     }
 
     /// A running sum of one metric on one day.
@@ -255,7 +353,8 @@ public enum ThaliaFeed {
 
     // MARK: source.json and the catalog
 
-    /// `source.json` as Nina writes it: source "nina", app "Nina", the version, the six refs.
+    /// `source.json` as Nina writes it: source "nina", app "Nina", the version, the refs (six metrics,
+    /// five checks).
     public static func sourceInfo(appVersion: String, now: Date, timeZone: TimeZone = .current) -> ExchangeSourceInfo {
         ExchangeSourceInfo(source: source, app: folderName, appVersion: appVersion,
                            generatedAt: ExchangeDate.string(now, timeZone: timeZone), refs: refs)

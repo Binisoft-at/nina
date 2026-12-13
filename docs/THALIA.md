@@ -1,7 +1,8 @@
 # Nina → Thalia (Binisoft exchange, format v1)
 
 Thalia (Binisoft's planner, 1.9.0 or newer) can show the day's calories, protein, carbs, fat,
-water and morning weight from Nina next to its own measures. Nina hands them over as small files
+water and morning weight from Nina next to its own measures; from Thalia 1.12.0 also Nina's daily
+checks ("Protein-Ziel erreicht" ticks a linked item by itself). Nina hands them over as small files
 on the same device; Thalia picks them up the next time it opens there. No network, no server, no
 permission prompt.
 
@@ -31,12 +32,38 @@ One value per day and metric – the same number Today shows:
 - In Thalia, a measure with the source `app:nina:kcal` (or `app:nina:protein_g`, …,
   `app:nina:body_weight_kg`) shows the day's value; an own entry in Thalia for that day wins.
 
+### Daily checks (Nina 1.6.0, for Thalia 1.12.0)
+
+Per day, the checks the coach already counts (week view, check-in), each as a `habit.done` fact –
+**only when the day met it**:
+
+| `ref` | Title in the file | Met when |
+|---|---|---|
+| `logged` | Tag erfasst | something eaten was logged and the day isn't marked "Log Is Incomplete" |
+| `kcal_in_band` | Kalorien im Zielbereich | logged, eaten kcal within ±10 % (at least ±150 kcal) of the day's target |
+| `protein_target` | Protein-Ziel erreicht | logged, at least 90 % of the day's protein target |
+| `on_plan` | Nach Plan | logged, kcal in the band and protein reached |
+| `water_target` | Wasser-Ziel erreicht | the day's water reached its target (Today's water card) |
+
+- The targets are the day's own, as Today shows them: the day type in your plan's phase, else
+  your goals (training days included).
+- Fact shape: `kind` `habit.done`, `id` `<ref>-<day>` (`on_plan-2026-11-22`), `origin` `app`, no
+  value. Its time is the day's latest eaten entry (the water check: the day's last water log).
+- **Paused days** (a coaching pause in your plan) have no checks; their values still go.
+- A target of 0 gives no check for it (no kcal target: no `kcal_in_band` and no `on_plan`).
+- A day that changes later (a meal added in the evening) is written again: a check it no longer
+  meets is simply missing, so Thalia takes the tick away.
+- The switch "An Thalia liefern" covers these too. Nina always has a water target (from your goals,
+  2,000 ml unless you set another), so all five checks are delivered.
+- In Thalia: link an item to `app:nina:habit=protein_target` (or `logged`, `kcal_in_band`,
+  `on_plan`, `water_target`).
+
 ## Where the files go
 
 The shared App Group `group.at.binisoft.shared`, Nina's own folder:
 
 ```
-<group>/Nina/exchange/source.json             Nina, its version and the six metrics
+<group>/Nina/exchange/source.json             Nina, its version, the six metrics and five checks
 <group>/Nina/exchange/days/2026-11-22.json    one file per day: that day's values
 ```
 
@@ -52,8 +79,8 @@ writes the same numbers.
 - Each time it works out the last 62 days and rewrites only the days whose numbers changed (also
   older days you edit, and both days when an entry moves to another day). A day that had values
   and now has none gets an empty file, so Thalia removes them. Files older than 62 days are deleted.
-- `source.json` is written at once when the metrics or Nina's version change (the first pass after
-  this update writes it with six metrics), otherwise once a day.
+- `source.json` is written at once when the refs or Nina's version change (the first pass after
+  1.6.0 writes it with the six metrics and the five checks), otherwise once a day.
 - Writing never slows down Nina, and never shows an error – problems go to the app log
   (Settings → Diagnostics → App Log). A file that can't be written doesn't stop the others; the
   next pass tries it again.
@@ -132,10 +159,12 @@ If you had turned it off on a device before this update, that "off" now counts f
 ## Code
 
 - `Packages/NinaCore/Sources/NinaCore/ExchangeFormat.swift` – Thalia's reference file, copied
-  unchanged (format types, reader, dates, FNV-1a).
+  unchanged (format types, reader, dates, FNV-1a); the copy of Thalia 1.12.0 since Nina 1.6.0 (no
+  own changes in it).
 - `Packages/NinaCore/Sources/NinaCore/ThaliaFeed.swift` – what Nina delivers: the six metrics, the
-  refs, the day values from plain records (food, water, weigh-ins with the morning rule),
-  `source.json`, and the German status line.
+  five checks (`Check`, `DayRule`, `checkFacts` – the coach's `DayAdherence`), the refs, the day
+  values from plain records (food, water, weigh-ins with the morning rule), `source.json`, and the
+  German status line.
 - `Packages/NinaCore/Sources/NinaCore/SyncedSettings.swift` – the synced settings (lenient JSON,
   unknown keys kept, versioned) and the switch rule with the move of the old device switch.
 - `Packages/NinaCore/Sources/NinaCore/ThaliaExchangeWriter.swift` – writing the day files (only
@@ -158,9 +187,10 @@ If you had turned it off on a device before this update, that "off" now counts f
 - The App Group `group.at.binisoft.shared` must be on the App ID `at.binisoft.nina` (iPhone, iPad
   and Mac share it) in the developer portal. The widgets (`at.binisoft.nina.widgets`) already use
   it; the watch doesn't need it.
-- `source.json` delivers 6 refs, all of kind `metric`.
+- `source.json` delivers 11 refs: the six metrics (kind `metric`), then the five checks (kind `habit`).
 - In Thalia: link a measure to `app:nina:kcal`, `app:nina:protein_g`, `app:nina:carbs_g`,
-  `app:nina:fat_g`, `app:nina:water_ml` or `app:nina:body_weight_kg`.
+  `app:nina:fat_g`, `app:nina:water_ml` or `app:nina:body_weight_kg`; an item to
+  `app:nina:habit=logged`, `…=kcal_in_band`, `…=protein_target`, `…=on_plan` or `…=water_target`.
 
 ## Answered questions
 

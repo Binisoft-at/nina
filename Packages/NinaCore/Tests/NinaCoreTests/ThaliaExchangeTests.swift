@@ -135,6 +135,9 @@ struct ThaliaExchangeTests {
         let refs = [("kcal", "Kalorien"), ("protein_g", "Protein"), ("carbs_g", "Kohlenhydrate"), ("fat_g", "Fett"), ("water_ml", "Wasser"),
                     ("body_weight_kg", "Gewicht")]
             .map { #"{"id":"\#($0.0)","kind":"metric","title":"\#($0.1)"}"# }
+            + [("logged", "Tag erfasst"), ("kcal_in_band", "Kalorien im Zielbereich"), ("protein_target", "Protein-Ziel erreicht"),
+               ("on_plan", "Nach Plan"), ("water_target", "Wasser-Ziel erreicht")]
+            .map { #"{"id":"\#($0.0)","kind":"habit","title":"\#($0.1)"}"# }
         #expect(source == #"{"app":"Nina","appVersion":"1.1.0","generatedAt":"2026-11-22T21:15:00+01:00","refs":["#
             + refs.joined(separator: ",") + #"],"source":"nina","v":1}"#)
     }
@@ -204,13 +207,19 @@ struct ThaliaExchangeTests {
         #expect(source.refs == ThaliaFeed.refs)
     }
 
-    @Test func sourceRefsAreTheSixMetrics() {
+    @Test func sourceRefsAreTheSixMetricsThenTheFiveChecks() {
         #expect(ThaliaFeed.source == "nina")
-        #expect(ThaliaFeed.refs.count == 6)
-        #expect(ThaliaFeed.refs.map(\.id) == ["kcal", "protein_g", "carbs_g", "fat_g", "water_ml", "body_weight_kg"])
-        #expect(ThaliaFeed.refs.map(\.title) == ["Kalorien", "Protein", "Kohlenhydrate", "Fett", "Wasser", "Gewicht"])
-        #expect(ThaliaFeed.refs.allSatisfy { $0.kind == "metric" })
-        #expect(ThaliaFeed.refs.last == ExchangeRef(id: "body_weight_kg", title: "Gewicht", kind: "metric"))
+        #expect(ThaliaFeed.refs.count == 11)
+        let metrics = Array(ThaliaFeed.refs.prefix(6))
+        #expect(metrics.map(\.id) == ["kcal", "protein_g", "carbs_g", "fat_g", "water_ml", "body_weight_kg"])
+        #expect(metrics.map(\.title) == ["Kalorien", "Protein", "Kohlenhydrate", "Fett", "Wasser", "Gewicht"])
+        #expect(metrics.allSatisfy { $0.kind == "metric" })
+        #expect(metrics.last == ExchangeRef(id: "body_weight_kg", title: "Gewicht", kind: "metric"))
+        let checks = Array(ThaliaFeed.refs.dropFirst(6))
+        #expect(checks.map(\.id) == ["logged", "kcal_in_band", "protein_target", "on_plan", "water_target"])
+        #expect(checks.map(\.title) == ["Tag erfasst", "Kalorien im Zielbereich", "Protein-Ziel erreicht", "Nach Plan",
+                                        "Wasser-Ziel erreicht"])
+        #expect(checks.allSatisfy { $0.kind == "habit" })
     }
 
     // MARK: 4. Syncing the day files
@@ -776,6 +785,121 @@ struct ThaliaExchangeTests {
         #expect(try ThaliaExchangeWriter.syncSource(tomorrow, appFolder: folder.app, today: "2026-11-23", timeZone: Self.vienna))
     }
 
+    // MARK: Daily checks (habit.done, Thalia 1.12)
+
+    /// The made-up targets of the 22nd: 1,800 kcal (band ±180), 100 g protein, 1,000 ml water.
+    static let targets = ThaliaFeed.DayRule(energy: 1800, protein: 100, water: 1000)
+
+    static func checks(_ facts: [String: [ExchangeFact]], _ day: String = today) -> [String] {
+        (facts[day] ?? []).filter { $0.kind == "habit.done" }.map(\.ref).sorted()
+    }
+
+    @Test func aLoggedDayOnPlanMeetsEveryCheck() throws {
+        let facts = ThaliaFeed.facts(food: Self.meals, water: Self.drinks, days: [Self.today: Self.targets], today: Self.today,
+                                     timeZone: Self.vienna)
+        #expect(Self.checks(facts) == ["kcal_in_band", "logged", "on_plan", "protein_target", "water_target"])
+        let day = try #require(facts[Self.today])
+        for fact in day where fact.kind == "habit.done" {
+            #expect(fact.knownKind == .habitDone)
+            #expect(fact.id == "\(fact.ref)-2026-11-22")
+            #expect(fact.origin == "app")
+            #expect(fact.value == nil)
+            #expect(fact.unit == nil)
+            #expect(fact.metric == nil)
+            #expect(fact.title == nil)
+            #expect(fact.refTitle == ThaliaFeed.Check(rawValue: fact.ref)?.title)
+            // The food checks at dinner, the water check at the last glass.
+            #expect(fact.at == (fact.ref == "water_target" ? "2026-11-22T21:00:00+01:00" : "2026-11-22T19:00:30+01:00"))
+        }
+        // The day's figures are the same as without the checks.
+        #expect(day.filter { $0.kind == "value" } == Self.facts()[Self.today])
+    }
+
+    @Test func aDayWithoutLoggingMeetsNoFoodCheck() {
+        let yesterday = "2026-11-21"
+        let facts = ThaliaFeed.facts(food: Self.meals, water: [], days: [yesterday: Self.targets, Self.today: Self.targets],
+                                     today: Self.today, timeZone: Self.vienna)
+        #expect(Self.checks(facts, yesterday).isEmpty)
+        #expect(facts[yesterday] == nil)
+        // Planned or skipped food isn't logged either.
+        var planned = Self.meals
+        for index in planned.indices { planned[index].isEaten = false }
+        #expect(Self.checks(ThaliaFeed.facts(food: planned, water: [], days: [Self.today: Self.targets], today: Self.today,
+                                             timeZone: Self.vienna)).isEmpty)
+    }
+
+    @Test func aPausedDayHasNoChecks() {
+        var paused = Self.targets
+        paused.isPaused = true
+        let facts = ThaliaFeed.facts(food: Self.meals, water: Self.drinks, days: [Self.today: paused], today: Self.today,
+                                     timeZone: Self.vienna)
+        #expect(Self.checks(facts).isEmpty)
+        // Its figures are still delivered.
+        #expect(facts[Self.today] == Self.facts()[Self.today])
+    }
+
+    @Test func aMealAddedLaterOverTheBandDropsKcalAndOnPlan() {
+        let late = ThaliaFeed.FoodRecord(id: "entry-4", day: Self.today, time: Self.time("2026-11-22T22:15:00+01:00"),
+                                         energy: 420, protein: 6, carbs: 48, fat: 21)
+        let facts = ThaliaFeed.facts(food: Self.meals + [late], water: Self.drinks, days: [Self.today: Self.targets],
+                                     today: Self.today, timeZone: Self.vienna)
+        // 2,205.6 kcal is over 1,800 + 180.
+        #expect(Self.checks(facts) == ["logged", "protein_target", "water_target"])
+        #expect(facts[Self.today]?.first { $0.ref == "logged" }?.at == "2026-11-22T22:15:00+01:00")
+    }
+
+    @Test func checksFollowTheTargetsAndTheIncompleteMark() {
+        func checks(_ rule: ThaliaFeed.DayRule, food: [ThaliaFeed.FoodRecord] = Self.meals,
+                    water: [ThaliaFeed.WaterRecord] = Self.drinks) -> [String] {
+            Self.checks(ThaliaFeed.facts(food: food, water: water, days: [Self.today: rule], today: Self.today, timeZone: Self.vienna))
+        }
+        // Protein under 90 % of 125 g: in band, but not on plan.
+        #expect(checks(ThaliaFeed.DayRule(energy: 1800, protein: 125, water: 1000)) == ["kcal_in_band", "logged", "water_target"])
+        // Under the band: protein reached, not on plan.
+        #expect(checks(ThaliaFeed.DayRule(energy: 2200, protein: 100, water: 1000)) == ["logged", "protein_target", "water_target"])
+        // Water 1,080.4 ml of 1,100: not reached.
+        #expect(checks(ThaliaFeed.DayRule(energy: 1800, protein: 100, water: 1100)) == ["kcal_in_band", "logged", "on_plan",
+                                                                                        "protein_target"])
+        // No targets: only "logged".
+        #expect(checks(ThaliaFeed.DayRule(energy: 0, protein: 0, water: 0)) == ["logged"])
+        // Marked "Log Is Incomplete": no food checks, the water still counts.
+        var incomplete = Self.targets
+        incomplete.isIncomplete = true
+        #expect(checks(incomplete) == ["water_target"])
+        // An entry without values still makes the day logged.
+        let bare = ThaliaFeed.FoodRecord(id: "entry-9", day: Self.today, time: Self.time("2026-11-22T10:00:00+01:00"),
+                                         energy: nil, protein: nil, carbs: nil, fat: nil)
+        #expect(checks(Self.targets, food: [bare], water: []) == ["logged"])
+        // From targets as Nina resolves them.
+        let rule = ThaliaFeed.DayRule(targets: DailyTargets(energy: 1800, protein: 100, carbs: 200, fat: 60, water: 1000))
+        #expect(rule == Self.targets)
+    }
+
+    @Test func checksOnlyForDaysOfTheWindowAndInAnyOrder() {
+        let old = "2026-09-01"
+        let tomorrow = "2026-11-23"
+        let days = [old: Self.targets, tomorrow: Self.targets, "broken": Self.targets, Self.today: Self.targets]
+        let facts = ThaliaFeed.facts(food: Self.meals, water: Self.drinks, days: days, today: Self.today, timeZone: Self.vienna)
+        #expect(Set(facts.keys) == [Self.today])
+        let reversed = ThaliaFeed.facts(food: Self.meals.reversed(), water: Self.drinks.reversed(), days: days, today: Self.today,
+                                        timeZone: Self.vienna)
+        #expect(reversed == facts)
+    }
+
+    @Test func dayFileWithChecksReadsBackInThalia() throws {
+        let folder = TemporaryFolder()
+        let now = Self.time("2026-11-22T21:15:00+01:00")
+        let facts = ThaliaFeed.facts(food: Self.meals, water: Self.drinks, days: [Self.today: Self.targets], today: Self.today,
+                                     timeZone: Self.vienna)
+        #expect(try ThaliaExchangeWriter.sync(facts, source: ThaliaFeed.source, appFolder: folder.app, today: Self.today, now: now,
+                                              timeZone: Self.vienna))
+        let url = BinisoftExchange.dayFileURL(appFolder: folder.app, day: Self.today)
+        let read = try ExchangeReader.dayFile(try Data(contentsOf: url), folder: "Nina", fileName: "\(Self.today).json").get()
+        #expect(read.skipped.isEmpty)
+        #expect(read.file.facts.filter { $0.knownKind == .habitDone }.count == 5)
+        #expect(read.file.facts.filter { $0.knownKind == .value }.count == 5)
+    }
+
     @Test func sourceIsRewrittenAtOnceWhenTheRefsChange() throws {
         // The source.json of the version before: five refs, written this morning.
         let folder = TemporaryFolder()
@@ -789,8 +913,9 @@ struct ThaliaExchangeTests {
         #expect(ThaliaExchangeWriter.needsSourceWrite(now, existing: try Data(contentsOf: url), today: Self.today, timeZone: Self.vienna))
         #expect(try ThaliaExchangeWriter.syncSource(now, appFolder: folder.app, today: Self.today, timeZone: Self.vienna))
         let written = try ExchangeReader.source(try Data(contentsOf: url), folder: "Nina").get()
-        #expect(written.refs.count == 6)
+        #expect(written.refs == ThaliaFeed.refs)
         #expect(written.refs.map(\.id).contains("body_weight_kg"))
+        #expect(written.refs.map(\.id).contains("on_plan"))
         #expect(written.generatedAt == "2026-11-22T09:00:00+01:00")
         // Then the heartbeat rule again: nothing more that day.
         let later = ThaliaFeed.sourceInfo(appVersion: "1.1.0", now: Self.time("2026-11-22T20:00:00+01:00"), timeZone: Self.vienna)

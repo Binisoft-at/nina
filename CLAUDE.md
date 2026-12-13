@@ -32,8 +32,9 @@ click below and the occasional account step you ask for.
   `HealthBody*` (Health values are read live, never stored); `BodyHistoryCSV` with
   `Shared/Store/NinaStore+History.swift` and `App/Sources/Import/ImportHistory.swift`; `WatchCoach`
   with `Watch/Sources/WatchModel+Coach.swift` and `WatchCoachViews.swift`.
-- Thalia (`docs/THALIA.md`): NinaCore `ExchangeFormat` (copied unchanged from Thalia), `ThaliaFeed`,
-  `ThaliaExchangeWriter`; app `App/Sources/Services/ThaliaExchange.swift` (`ThaliaDelivery`).
+- Thalia (`docs/THALIA.md`): NinaCore `ExchangeFormat` (copied unchanged from Thalia), `ThaliaFeed`
+  (six metrics, and the daily checks as `habit.done` – `ThaliaFeed.Check`, `DayRule`), `ThaliaExchangeWriter`;
+  app `App/Sources/Services/ThaliaExchange.swift` (`ThaliaDelivery`, each day's `DayRule` from the plan).
 - Round 3: NinaCore `SyncedSettings` (`NinaProfile.syncedSettings`, settings shared by all devices,
   e.g. Thalia's switch), `BackupSchedule` with `App/Sources/Import/ImportAutoBackup.swift` (weekly
   backup), `RecentFoods` (Recent per meal), `GoalSetupPrompt` with `App/Sources/Today/TodayGoalCard.swift`,
