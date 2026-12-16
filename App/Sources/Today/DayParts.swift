@@ -140,7 +140,7 @@ private struct WeekStripDay: View {
             .frame(maxWidth: .infinity, minHeight: 64)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .ninaPressable(.compact, plainOnMac: true)
         #if os(macOS)
         .pointerStyle(.link)
         #endif

@@ -11,6 +11,8 @@ import SwiftUI
 //     NinaIconButton("Add Water", symbol: "drop.fill") { addWater() }
 //     RowAddButton("Log Banana") { log(banana) }        // ⊕ white on actionFill, 28 in 44
 //     NinaStepButton(.increase, label: "Plus 0.1 kg") { step(0.1) }   // − / + with repeat and haptics
+//     Button { … } label: { … }.ninaPressable()      // press physics for your own icon button (⊕, ✕, 💧)
+//     Button { … } label: { … }.ninaPressable(.compact, plainOnMac: true)   // a week day, a small chip
 
 extension View {
     /// The single primary action of a screen: `.glassProminent` in `actionFill`, large (Mac:
@@ -43,6 +45,76 @@ extension View {
     /// A text link ("Same as Last Time", "Show All"): borderless, accent text (≥ 4.5 : 1).
     func ninaLink() -> some View {
         self.buttonStyle(.borderless).tint(NinaColor.accent)
+    }
+
+    /// `NinaPressStyle` on iPhone and iPad. The Mac keeps its own click feel: `.borderless`, or
+    /// `.plain` with `plainOnMac` (labels that carry their own colours, like a week day).
+    @ViewBuilder
+    func ninaPressable(_ size: NinaPressStyle.Size = .icon, plainOnMac: Bool = false) -> some View {
+        #if os(macOS)
+        if plainOnMac {
+            self.buttonStyle(.plain)
+        } else {
+            self.buttonStyle(.borderless)
+        }
+        #else
+        self.buttonStyle(NinaPressStyle(size))
+        #endif
+    }
+}
+
+/// Press physics for Nina's own tappable things (⊕, − / +, a week day, ✕, the water drop): down is
+/// a short squeeze with a touch of shade (`NinaMotion.press`), up a soft spring back
+/// (`NinaMotion.release`), so a tap feels like it landed. With Reduce Motion only the shade
+/// changes. Like `.plain` and `.borderless`, the button keeps its own tap area in a List row.
+/// Tappable cards have their own, gentler style (`NinaCardButtonStyle`).
+struct NinaPressStyle: ButtonStyle {
+    /// How far it squeezes: a small round icon more, a wider target less.
+    enum Size: Sendable {
+        /// ⊕, − / +, ✕, the water drop: 0.86.
+        case icon
+        /// A week day, a small chip: 0.92.
+        case compact
+
+        var scale: CGFloat {
+            switch self {
+            case .icon: 0.86
+            case .compact: 0.92
+            }
+        }
+    }
+
+    let size: Size
+
+    init(_ size: Size = .icon) {
+        self.size = size
+    }
+
+    func makeBody(configuration: Configuration) -> some View {
+        NinaPressBody(label: configuration.label, isPressed: configuration.isPressed, scale: size.scale)
+    }
+}
+
+/// The pressed look (a view, so it can read Reduce Motion).
+private struct NinaPressBody<Label: View>: View {
+    let label: Label
+    let isPressed: Bool
+    let scale: CGFloat
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        label
+            // Like `.plain`: no accent tint on the label, so `.secondary` inside it stays grey.
+            .foregroundStyle(.primary)
+            .scaleEffect(isPressed && !reduceMotion ? scale : 1)
+            .opacity(isPressed ? (reduceMotion ? 0.55 : 0.85) : 1)
+            .animation(animation, value: isPressed)
+    }
+
+    private var animation: Animation {
+        if reduceMotion { return NinaMotion.calm }
+        return isPressed ? NinaMotion.press : NinaMotion.release
     }
 }
 
@@ -106,7 +178,7 @@ struct NinaIconButton: View {
 }
 
 /// ⊕ at the end of a row (log sheet results, suggestions, meal cards): `plus.circle.fill`, white
-/// on `actionFill`, 28 pt in a 44 pt tap area.
+/// on `actionFill`, 28 pt in a 44 pt tap area, with press physics (`NinaPressStyle`).
 struct RowAddButton: View {
     let label: String
     let action: () -> Void
@@ -125,7 +197,7 @@ struct RowAddButton: View {
                 .frame(width: NinaSpace.hitTarget, height: NinaSpace.hitTarget)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.borderless)
+        .ninaPressable()
         .accessibilityLabel(label)
     }
 }
@@ -162,7 +234,7 @@ struct NinaStepButton: View {
                 .frame(width: NinaSpace.hitTarget, height: NinaSpace.hitTarget)
                 .contentShape(.circle)
         }
-        .buttonStyle(.borderless)
+        .ninaPressable()
         .buttonRepeatBehavior(.enabled)
         .sensoryFeedback(direction == .increase ? NinaHaptic.increase : NinaHaptic.decrease, trigger: taps)
         .accessibilityLabel(label)

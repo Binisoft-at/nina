@@ -483,23 +483,25 @@ private struct TodayHeroProteinDots: View {
                     dot(filled: index < day.counted)
                 }
             }
+            // A meal that just reached the minimum: its dot fills from the centre on a spring.
+            .ninaAnimation(NinaMotion.settle, value: day.counted)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Protein meals, \(day.text)")
         .accessibilityHint("Meals that reached your protein minimum")
     }
 
-    @ViewBuilder
+    /// The ring stays and the fill grows over it, so filling animates (no view swap).
     private func dot(filled: Bool) -> some View {
-        if filled {
+        ZStack {
+            Circle()
+                .strokeBorder(NinaColor.protein.opacity(filled ? 0 : 0.55), lineWidth: 1.5)
             Circle()
                 .fill(NinaColor.protein)
-                .frame(width: 9, height: 9)
-        } else {
-            Circle()
-                .strokeBorder(NinaColor.protein.opacity(0.55), lineWidth: 1.5)
-                .frame(width: 9, height: 9)
+                .scaleEffect(filled ? 1 : 0.3)
+                .opacity(filled ? 1 : 0)
         }
+        .frame(width: 9, height: 9)
     }
 }
 
@@ -536,7 +538,7 @@ private struct TodayHeroWorkoutRow: View {
                     .frame(width: NinaSpace.hitTarget, height: NinaSpace.hitTarget)
                     .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .ninaPressable(plainOnMac: true)
             .accessibilityLabel("Not now")
         }
         .padding(.leading, NinaSpace.m)

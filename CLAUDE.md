@@ -67,7 +67,7 @@ click below and the occasional account step you ask for.
   `Shared/UI/NinaTheme.swift` (NinaColor, NinaFont, NinaSpace, NinaRadius, NinaMotion, NinaHaptic –
   no hex or .orange/.green in views), gauges in `Shared/UI/NinaGauges.swift`, widget faces in
   `Shared/UI/WidgetFaces*.swift`, components in `App/Sources/Components/` (NinaCard, NinaPills,
-  NinaRows, NumberEntry, SheetScaffold, NinaButtons, NinaChartStyle, PhaseTimeline, Celebration,
+  NinaRows, NumberEntry, SheetScaffold, NinaButtons (press physics: `NinaPressStyle` / `.ninaPressable`), NinaChartStyle, PhaseTimeline, Celebration,
   ComponentGallery – `-DemoScreen gallery`). Today: `TodayHero`, `MealSuggestionRow` (NinaCore
   `MealSuggestions`), `WaterMeter`, `TodayDayTools`; log sheet parts in `Add/LogSheetParts.swift`;
   tour chapters in NinaCore `NinaTour+Chapters` and `App/Sources/Tour/TourChapters.swift`; Settings

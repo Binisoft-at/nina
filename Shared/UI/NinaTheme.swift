@@ -601,6 +601,10 @@ enum NinaMotion {
     static let calm = Animation.easeInOut(duration: 0.2)
     /// The celebration card's ring (the only motion longer than 0.6 s).
     static let celebrate = Animation.smooth(duration: 1.0)
+    /// A finger going down on something tappable (`NinaPressStyle`): quick, no bounce.
+    static let press = Animation.snappy(duration: 0.16)
+    /// Letting go: a short spring with a little bounce, so the tap lands.
+    static let release = Animation.spring(duration: 0.35, bounce: 0.35)
 
     /// The animation to use, or `calm` with Reduce Motion on.
     static func pick(_ animation: Animation, reduceMotion: Bool) -> Animation {

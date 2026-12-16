@@ -263,7 +263,7 @@ private struct TodayAccessoryContent: View {
                 .frame(minWidth: NinaSpace.hitTarget, minHeight: NinaSpace.hitTarget)
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .ninaPressable(plainOnMac: true)
         .accessibilityLabel("Add \(Fmt.milliliters(app.settings.waterGlass)) water")
     }
 
@@ -277,7 +277,7 @@ private struct TodayAccessoryContent: View {
                 .frame(minWidth: NinaSpace.hitTarget, minHeight: NinaSpace.hitTarget)
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .ninaPressable(plainOnMac: true)
         .accessibilityLabel(label)
     }
 
