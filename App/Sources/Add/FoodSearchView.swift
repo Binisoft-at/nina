@@ -571,9 +571,9 @@ struct FoodSearchView: View {
         }
     }
 
-    /// A saved meal as a card (`SavedMealCard`): a tap logs it, touch and hold for "Adjust & Log…".
+    /// A saved meal as a card (`SavedMealTile`): a tap logs it, touch and hold for "Adjust & Log…".
     private func savedMealCard(_ record: FoodRecord) -> some View {
-        SavedMealCard(name: record.displayName(app.language), symbol: mealSymbol(record),
+        SavedMealTile(name: record.displayName(app.language), symbol: mealSymbol(record),
                       detail: mealCardDetail(record), width: mealCardWidth, height: mealCardHeight,
                       log: { quickAdd(record) }, adjust: { adjust(record) })
     }

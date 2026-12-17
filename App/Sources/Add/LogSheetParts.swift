@@ -185,7 +185,7 @@ struct QuickMatchRow: View {
 /// (its emoji, the name on up to two lines, "456 kcal · 3 foods" and ⊕). The whole card is one
 /// button that logs it, with press physics; the ⊕ turns into ✓ for a second after the tap. Touch
 /// and hold (right-click) for "Adjust & Log…".
-struct SavedMealCard: View {
+struct SavedMealTile: View {
     let name: String
     let symbol: String
     let detail: String
