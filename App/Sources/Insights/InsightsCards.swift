@@ -89,8 +89,9 @@ struct InsightsCaloriesCard: View {
     }
 }
 
-/// The days' calories: bars by verdict up to a month, a line beyond; the goal ±10 % as a band
-/// with dashed edges (it steps with each day's own goal). Scrub to read a day.
+/// The days' calories: bars by verdict up to a month, a line beyond; the goal ±10 % as a soft band
+/// (it steps with each day's own goal) – with dashed edges only behind the line, where nothing
+/// covers the band; next to bars the edges were a dashed staircase. Scrub to read a day.
 struct InsightsCaloriesChart: View {
     let points: [InsightData.DayPoint]
     let range: InsightRange
@@ -128,19 +129,21 @@ struct InsightsCaloriesChart: View {
                 .interpolationMethod(.stepCenter)
                 .foregroundStyle(NinaChart.corridorFill)
         }
-        ForEach(goals) { (point: InsightData.DayPoint) in
-            LineMark(x: .value("Day", point.date, unit: .day), y: .value("Goal low", point.target * 0.9),
-                     series: .value("Line", "Goal low"))
-                .interpolationMethod(.stepCenter)
-                .lineStyle(NinaChart.corridorEdge)
-                .foregroundStyle(NinaChart.corridorEdgeColor)
-        }
-        ForEach(goals) { (point: InsightData.DayPoint) in
-            LineMark(x: .value("Day", point.date, unit: .day), y: .value("Goal high", point.target * 1.1),
-                     series: .value("Line", "Goal high"))
-                .interpolationMethod(.stepCenter)
-                .lineStyle(NinaChart.corridorEdge)
-                .foregroundStyle(NinaChart.corridorEdgeColor)
+        if !isBars {
+            ForEach(goals) { (point: InsightData.DayPoint) in
+                LineMark(x: .value("Day", point.date, unit: .day), y: .value("Goal low", point.target * 0.9),
+                         series: .value("Line", "Goal low"))
+                    .interpolationMethod(.stepCenter)
+                    .lineStyle(NinaChart.corridorEdge)
+                    .foregroundStyle(NinaChart.corridorEdgeColor)
+            }
+            ForEach(goals) { (point: InsightData.DayPoint) in
+                LineMark(x: .value("Day", point.date, unit: .day), y: .value("Goal high", point.target * 1.1),
+                         series: .value("Line", "Goal high"))
+                    .interpolationMethod(.stepCenter)
+                    .lineStyle(NinaChart.corridorEdge)
+                    .foregroundStyle(NinaChart.corridorEdgeColor)
+            }
         }
     }
 

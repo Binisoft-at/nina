@@ -39,7 +39,12 @@ final class AppModel {
     /// Bumped by Search Everything (⇧⌘F): the search field takes the keyboard focus again, also
     /// when Search is already showing.
     var searchFocusRequest = 0
-    var selectedDay: DayKey
+    var selectedDay: DayKey {
+        didSet { weekStripSlide = WeekStripSlide(from: oldValue, to: selectedDay) }
+    }
+    /// The last day change, for the week strip's selection disc: the rebuilt strip draws the disc
+    /// on the day before and slides it over (`WeekStrip`). Taken once; not observed.
+    @ObservationIgnored var weekStripSlide: WeekStripSlide?
     var sheet: AppSheet?
     var tour: TourRequest?
     /// The practice page's model while the tour is open: menu commands act there.

@@ -180,3 +180,72 @@ struct QuickMatchRow: View {
                            amount: QuickParser.amount(for: match.item, food: food), language: match.language)
     }
 }
+
+/// A saved meal in the log sheet's "Your meals" strip: a card of its own on the sheet's background
+/// (its emoji, the name on up to two lines, "456 kcal · 3 foods" and ⊕). The whole card is one
+/// button that logs it, with press physics; the ⊕ turns into ✓ for a second after the tap. Touch
+/// and hold (right-click) for "Adjust & Log…".
+struct SavedMealCard: View {
+    let name: String
+    let symbol: String
+    let detail: String
+    let width: CGFloat
+    let height: CGFloat
+    let log: () -> Void
+    let adjust: () -> Void
+
+    /// Taps so far: each one restarts the ✓'s second.
+    @State private var taps = 0
+    @State private var confirmed = false
+
+    var body: some View {
+        Button {
+            log()
+            confirmed = true
+            taps += 1
+        } label: {
+            face
+        }
+        .ninaPressable(.tile, plainOnMac: true)
+        .accessibilityLabel("\(name), \(detail)")
+        .accessibilityHint("Logs it. Touch and hold to adjust the amounts first.")
+        .contextMenu {
+            Button("Adjust & Log…", systemImage: "slider.horizontal.3", action: adjust)
+            Button("Log", systemImage: "plus", action: log)
+        }
+        .task(id: taps) {
+            guard taps > 0 else { return }
+            try? await Task.sleep(for: RowAddSymbol.confirmation)
+            guard !Task.isCancelled else { return }
+            confirmed = false
+        }
+    }
+
+    private var face: some View {
+        VStack(alignment: .leading, spacing: NinaSpace.xs) {
+            HStack(alignment: .top, spacing: 0) {
+                Text(symbol)
+                    .font(.title3)
+                    .frame(width: 32, height: 32)
+                    .background(NinaColor.inner, in: .rect(cornerRadius: NinaRadius.badge(32), style: .continuous))
+                Spacer(minLength: NinaSpace.xs)
+                RowAddSymbol(confirmed: confirmed)
+            }
+            Text(name)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.primary)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            Text(detail)
+                .font(NinaFont.note)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        }
+        .padding(NinaSpace.s + 2)
+        .frame(width: width, height: height, alignment: .topLeading)
+        .background(NinaColor.card, in: .rect(cornerRadius: NinaRadius.inner, style: .continuous))
+        .contentShape(.rect(cornerRadius: NinaRadius.inner, style: .continuous))
+    }
+}

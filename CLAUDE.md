@@ -67,9 +67,10 @@ click below and the occasional account step you ask for.
   `Shared/UI/NinaTheme.swift` (NinaColor, NinaFont, NinaSpace, NinaRadius, NinaMotion, NinaHaptic –
   no hex or .orange/.green in views), gauges in `Shared/UI/NinaGauges.swift`, widget faces in
   `Shared/UI/WidgetFaces*.swift`, components in `App/Sources/Components/` (NinaCard, NinaPills,
-  NinaRows, NumberEntry, SheetScaffold, NinaButtons (press physics: `NinaPressStyle` / `.ninaPressable`), NinaChartStyle, PhaseTimeline, Celebration,
+  NinaRows, NumberEntry, SheetScaffold, NinaButtons (press physics: `NinaPressStyle` / `.ninaPressable`; ⊕ → ✓: `RowAddSymbol`), NinaChartStyle, PhaseTimeline, Celebration,
   ComponentGallery – `-DemoScreen gallery`). Today: `TodayHero`, `MealSuggestionRow` (NinaCore
-  `MealSuggestions`), `WaterMeter`, `TodayDayTools`; log sheet parts in `Add/LogSheetParts.swift`;
+  `MealSuggestions`), `WaterMeter`, `TodayDayTools`; log sheet parts in `Add/LogSheetParts.swift` ("Your meals" cards: `SavedMealCard`); the week
+  strip's selection disc slides from the day before (`AppModel.weekStripSlide`, `WeekStrip`);
   tour chapters in NinaCore `NinaTour+Chapters` and `App/Sources/Tour/TourChapters.swift`; Settings
   rows in `Settings/SettingsRows.swift`; `Import/ImportHub.swift`, `Import/AIPackageTimeline.swift`;
   the watch's three pages (`WatchPage`), NinaCore `PlanTimeline`, `ConsistencyGrid`, `DayTypeSymbol`,

@@ -423,6 +423,13 @@ struct GalleryButtons: View {
                 NinaStepButton(.increase, label: "Plus 1") { steps += 1 }
             }
             .ninaAnimation(NinaMotion.snappy, value: steps)
+            // The ⊕ for the second after a tap.
+            HStack(spacing: NinaSpace.s) {
+                RowAddSymbol(confirmed: true)
+                Text("Logged – the ⊕ shows ✓ for a second")
+                    .font(NinaFont.note)
+                    .foregroundStyle(.secondary)
+            }
         }
         GalleryCard("SheetActionBar · iPhone glass bar, Mac footer") {
             SheetActionBar(primary: SheetAction("Next: Waist", symbol: "chevron.right") {},

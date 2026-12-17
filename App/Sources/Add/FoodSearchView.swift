@@ -17,6 +17,7 @@ struct FoodSearchView: View {
 
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var text = ""
     @State private var scope: Scope = .all
     @State private var meal: String
@@ -543,60 +544,38 @@ struct FoodSearchView: View {
     private var savedMealsRow: some View {
         let meals = savedMeals
         if !meals.isEmpty {
+            // With Reduce Motion a card half out of view only fades.
+            let still = reduceMotion
+            // The cards sit on the sheet's background, lined up with the cards below; the strip
+            // snaps card by card, and a card half out of view steps back a little.
             Section("Your meals") {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(alignment: .top, spacing: NinaSpace.s + 2) {
                         ForEach(meals.prefix(12)) { record in
                             savedMealCard(record)
+                                .scrollTransition(.interactive, axis: .horizontal) { card, phase in
+                                    card
+                                        .opacity(phase.isIdentity ? 1 : 0.7)
+                                        .scaleEffect(phase.isIdentity || still ? 1 : 0.97)
+                                }
                         }
                     }
-                    .padding(.horizontal, NinaSpace.m)
-                    .padding(.vertical, NinaSpace.m)
+                    .scrollTargetLayout()
+                    .padding(.vertical, NinaSpace.xs)
                 }
+                .scrollTargetBehavior(.viewAligned)
                 .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             }
         }
     }
 
-    /// A saved meal as a card: its emoji, the name (two lines), "456 kcal · 3 foods" and ⊕. A tap
-    /// on the card or ⊕ logs it; touch and hold (right-click) for "Adjust & Log…".
+    /// A saved meal as a card (`SavedMealCard`): a tap logs it, touch and hold for "Adjust & Log…".
     private func savedMealCard(_ record: FoodRecord) -> some View {
-        let name = record.displayName(app.language)
-        return Button {
-            quickAdd(record)
-        } label: {
-            VStack(alignment: .leading, spacing: NinaSpace.xs) {
-                Text(mealSymbol(record))
-                    .font(.title3)
-                    .frame(width: 32, height: 32)
-                    .background(NinaColor.card, in: .rect(cornerRadius: NinaRadius.badge(32), style: .continuous))
-                    .accessibilityHidden(true)
-                Text(name)
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-                Text(mealCardDetail(record))
-                    .font(NinaFont.note)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            .padding(NinaSpace.s + 2)
-            .frame(width: mealCardWidth, height: mealCardHeight, alignment: .topLeading)
-            .background(NinaColor.inner, in: .rect(cornerRadius: NinaRadius.inner, style: .continuous))
-            .contentShape(.rect(cornerRadius: NinaRadius.inner, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("\(name), \(mealCardDetail(record))")
-        .accessibilityHint("Logs it. Touch and hold to adjust the amounts first.")
-        .overlay(alignment: .topTrailing) {
-            RowAddButton("Log \(name)") { quickAdd(record) }
-        }
-        .contextMenu {
-            Button("Adjust & Log…", systemImage: "slider.horizontal.3") { adjust(record) }
-            Button("Log", systemImage: "plus") { quickAdd(record) }
-        }
+        SavedMealCard(name: record.displayName(app.language), symbol: mealSymbol(record),
+                      detail: mealCardDetail(record), width: mealCardWidth, height: mealCardHeight,
+                      log: { quickAdd(record) }, adjust: { adjust(record) })
     }
 
     private func mealSymbol(_ record: FoodRecord) -> String {

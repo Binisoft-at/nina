@@ -18,14 +18,40 @@ struct WeekStrip: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query private var entries: [LogEntry]
     private let days: [DayKey]
+    /// The day the selection disc is drawn on: the day before when it is in this week, then it
+    /// slides to `selected` as the strip appears (the strip is rebuilt with each day).
+    @State private var discDay: DayKey
+    @Namespace private var disc
 
-    init(selected: DayKey) {
+    /// `slide`: the last day change (`AppModel.weekStripSlide`).
+    init(selected: DayKey, slide: WeekStripSlide? = nil) {
         self.selected = selected
         let start = selected.startOfWeek()
         let end = start.adding(days: 6)
-        days = DayKey.range(start, through: end)
+        let days = DayKey.range(start, through: end)
+        self.days = days
         let first = start.rawValue, last = end.rawValue
         _entries = Query(filter: #Predicate<LogEntry> { $0.day >= first && $0.day <= last && $0.deletedAt == nil })
+        if let slide, slide.to == selected, slide.from != selected, days.contains(slide.from) {
+            _discDay = State(initialValue: slide.from)
+        } else {
+            _discDay = State(initialValue: selected)
+        }
+    }
+
+    /// Slides the disc to the selected day – only for the day change that just happened; a strip
+    /// built again later (scrolled away and back) puts it there without moving.
+    private func moveDisc() {
+        guard discDay != selected else { return }
+        let fresh = app.weekStripSlide?.to == selected
+        app.weekStripSlide = nil
+        if fresh {
+            NinaMotion.animate(NinaMotion.snappy, reduceMotion: reduceMotion) {
+                discDay = selected
+            }
+        } else {
+            discDay = selected
+        }
     }
 
     /// With plan day types each day gets a line for its type's emoji and a touch-and-hold menu.
@@ -43,7 +69,8 @@ struct WeekStrip: View {
             .accessibilityLabel("Previous week")
             ForEach(days) { day in
                 WeekStripDay(day: day, selected: selected, eaten: energyByDay[day.rawValue] ?? 0,
-                             target: app.settings.targets(for: day).energy, showsTypes: showsTypes)
+                             target: app.settings.targets(for: day).energy, showsTypes: showsTypes,
+                             hasDisc: day == discDay, disc: disc)
             }
             Button {
                 move(weeks: 1)
@@ -56,6 +83,8 @@ struct WeekStrip: View {
         // Fixed-size rings: larger text would no longer fit them.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .simultaneousGesture(weekSwipe)
+        .onAppear { moveDisc() }
+        .onChange(of: selected) { moveDisc() }
     }
 
     private func move(weeks: Int) {
@@ -99,6 +128,9 @@ private struct WeekStripDay: View {
     let eaten: Double
     let target: Double
     let showsTypes: Bool
+    /// The selection disc is on this day (it slides between days, `WeekStrip.discDay`).
+    let hasDisc: Bool
+    let disc: Namespace.ID
 
     @Environment(AppModel.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -162,24 +194,27 @@ private struct WeekStripDay: View {
     }
 
     /// 36 pt: the ring (3.5 pt, the brand gradient) round the date; selected = a filled disc with a
-    /// white number, today = the number in the accent.
+    /// white number, today = the number in the accent. The disc slides from day to day; the numbers
+    /// change colour along with it.
     private var ring: some View {
         ZStack {
             ProgressRing(progress: fraction, lineWidth: 3.5, gapColor: NinaColor.screen)
-            if isSelected {
+            if hasDisc {
                 Circle()
                     .fill(NinaColor.actionFill)
                     .frame(width: 26, height: 26)
+                    .matchedGeometryEffect(id: "selection", in: disc)
             }
             Text("\(day.day)")
-                .font(.footnote.weight(isSelected || isToday ? .bold : .medium).monospacedDigit())
+                .font(.footnote.weight(hasDisc || isToday ? .bold : .medium).monospacedDigit())
                 .foregroundStyle(numberColor)
+                .contentTransition(.interpolate)
         }
         .frame(width: 36, height: 36)
     }
 
     private var numberColor: Color {
-        if isSelected { return Color.white }
+        if hasDisc { return Color.white }
         return isToday ? NinaColor.accent : Color.primary
     }
 
@@ -416,6 +451,8 @@ struct EntryRow: View {
     var onConfirm: (() -> Void)?
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// The dashed circle was tapped: it shows ✓ for a moment, then the entry is marked eaten.
+    @State private var ticked = false
 
     private var isSkipped: Bool { entry.entryStatus == .skipped }
 
@@ -445,6 +482,8 @@ struct EntryRow: View {
         }
         .frame(minHeight: 52)
         .contentShape(.rect)
+        // Marked eaten (or undone): the circle starts dashed again next time.
+        .onChange(of: entry.isPlanned) { ticked = false }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spokenText)
         .accessibilityActions {
@@ -454,12 +493,21 @@ struct EntryRow: View {
         }
     }
 
-    /// The dashed circle of a planned entry: 28 pt in a 44 pt target.
+    /// The dashed circle of a planned entry: 28 pt in a 44 pt target. A tap turns it into ✓ first
+    /// (the confirmation where the finger is), then marks the entry eaten a moment later.
     private func confirmButton(_ confirm: @escaping () -> Void) -> some View {
-        Button(action: confirm) {
-            Image(systemName: "circle.dashed")
+        Button {
+            guard !ticked else { return }
+            ticked = true
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(350))
+                confirm()
+            }
+        } label: {
+            Image(systemName: ticked ? "checkmark.circle.fill" : "circle.dashed")
                 .font(.system(size: 26, weight: .regular))
                 .foregroundStyle(NinaColor.accent)
+                .contentTransition(.symbolEffect(.replace))
                 .frame(width: NinaSpace.hitTarget, height: NinaSpace.hitTarget)
                 .contentShape(.rect)
         }
@@ -599,4 +647,11 @@ struct WaterAmountView: View {
         .presentationDetents([.medium])
         .sheetFrame(minWidth: 380, minHeight: 240)
     }
+}
+
+/// A day change in Today, from one day to another: the week strip slides its selection disc
+/// along it (`AppModel.weekStripSlide`).
+struct WeekStripSlide: Equatable {
+    let from: DayKey
+    let to: DayKey
 }

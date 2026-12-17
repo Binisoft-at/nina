@@ -231,7 +231,7 @@ struct DayView: View {
     /// The week strip and the hero.
     private func summarySection(protein: ProteinMeals.Day?) -> some View {
         Section {
-            WeekStrip(selected: day)
+            WeekStrip(selected: day, slide: app.weekStripSlide)
                 .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
@@ -252,7 +252,7 @@ struct DayView: View {
     /// the right.
     private var twoColumns: some View {
         VStack(spacing: 0) {
-            WeekStrip(selected: day)
+            WeekStrip(selected: day, slide: app.weekStripSlide)
                 .frame(maxWidth: NinaSpace.diaryWidth)
                 .padding(.horizontal, NinaSpace.l)
             Divider()

@@ -507,7 +507,8 @@ private struct TodayHeroProteinDots: View {
 
 /// "🎾 Tennis workout found – make it a tennis day?" with [Make It Tennis] and ✕, in the hero
 /// under its header. Only a tap changes the day (a day-type mark with Undo); ✕ ("Not now") hides it
-/// for the day on this device. The text wraps rather than cutting off the question.
+/// for the day on this device. The text wraps rather than cutting off the question. A neutral
+/// inner panel: the button carries the green, so the ring below stays the hero.
 private struct TodayHeroWorkoutRow: View {
     let suggestion: WorkoutSuggestion
 
@@ -543,7 +544,7 @@ private struct TodayHeroWorkoutRow: View {
         }
         .padding(.leading, NinaSpace.m)
         .padding(.vertical, NinaSpace.s)
-        .ninaTinted(NinaColor.accent, in: .rect(cornerRadius: NinaRadius.inner, style: .continuous))
+        .background(NinaColor.inner, in: .rect(cornerRadius: NinaRadius.inner, style: .continuous))
     }
 
     /// "🎾 Tennis workout found – make it a tennis day?"

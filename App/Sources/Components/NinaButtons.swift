@@ -75,11 +75,14 @@ struct NinaPressStyle: ButtonStyle {
         case icon
         /// A week day, a small chip: 0.92.
         case compact
+        /// A small card you tap as a whole (the log sheet's "Your meals"): 0.96.
+        case tile
 
         var scale: CGFloat {
             switch self {
             case .icon: 0.86
             case .compact: 0.92
+            case .tile: 0.96
             }
         }
     }
@@ -178,10 +181,16 @@ struct NinaIconButton: View {
 }
 
 /// ⊕ at the end of a row (log sheet results, suggestions, meal cards): `plus.circle.fill`, white
-/// on `actionFill`, 28 pt in a 44 pt tap area, with press physics (`NinaPressStyle`).
+/// on `actionFill`, 28 pt in a 44 pt tap area, with press physics (`NinaPressStyle`). After a tap
+/// it turns into ✓ for a second (`RowAddSymbol`): the confirmation sits under the finger; the
+/// haptic and the toast with Undo come from the caller as before.
 struct RowAddButton: View {
     let label: String
     let action: () -> Void
+
+    /// Taps so far: each one restarts the ✓'s second.
+    @State private var taps = 0
+    @State private var confirmed = false
 
     init(_ label: String, action: @escaping () -> Void) {
         self.label = label
@@ -189,16 +198,42 @@ struct RowAddButton: View {
     }
 
     var body: some View {
-        Button(action: action) {
-            Image(systemName: "plus.circle.fill")
-                .symbolRenderingMode(.palette)
-                .foregroundStyle(Color.white, NinaColor.actionFill)
-                .font(.system(size: 28))
+        Button {
+            action()
+            confirmed = true
+            taps += 1
+        } label: {
+            RowAddSymbol(confirmed: confirmed)
                 .frame(width: NinaSpace.hitTarget, height: NinaSpace.hitTarget)
                 .contentShape(Rectangle())
         }
         .ninaPressable()
         .accessibilityLabel(label)
+        .task(id: taps) {
+            guard taps > 0 else { return }
+            try? await Task.sleep(for: RowAddSymbol.confirmation)
+            guard !Task.isCancelled else { return }
+            confirmed = false
+        }
+    }
+}
+
+/// The ⊕ of `RowAddButton` and the log sheet's meal cards: `plus.circle.fill`, white on
+/// `actionFill`; `confirmed` swaps it for ✓ with a symbol transition.
+struct RowAddSymbol: View {
+    var confirmed = false
+    var size: CGFloat = 28
+
+    /// How long the ✓ stays after a tap.
+    static let confirmation: Duration = .seconds(1)
+
+    var body: some View {
+        Image(systemName: confirmed ? "checkmark.circle.fill" : "plus.circle.fill")
+            .symbolRenderingMode(.palette)
+            .foregroundStyle(Color.white, NinaColor.actionFill)
+            .font(.system(size: size))
+            .contentTransition(.symbolEffect(.replace))
+            .accessibilityHidden(true)
     }
 }
 
