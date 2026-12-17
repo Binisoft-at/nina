@@ -197,6 +197,8 @@ struct SavedMealTile: View {
     /// Taps so far: each one restarts the ✓'s second.
     @State private var taps = 0
     @State private var confirmed = false
+    /// The emoji's badge grows with the emoji, so large text doesn't cut it off.
+    @ScaledMetric(relativeTo: .title3) private var badge: CGFloat = 32
 
     var body: some View {
         Button {
@@ -226,8 +228,8 @@ struct SavedMealTile: View {
             HStack(alignment: .top, spacing: 0) {
                 Text(symbol)
                     .font(.title3)
-                    .frame(width: 32, height: 32)
-                    .background(NinaColor.inner, in: .rect(cornerRadius: NinaRadius.badge(32), style: .continuous))
+                    .frame(width: badge, height: badge)
+                    .background(Self.badgeFill, in: .rect(cornerRadius: NinaRadius.badge(badge), style: .continuous))
                 Spacer(minLength: NinaSpace.xs)
                 RowAddSymbol(confirmed: confirmed)
             }
@@ -245,7 +247,17 @@ struct SavedMealTile: View {
         }
         .padding(NinaSpace.s + 2)
         .frame(width: width, height: height, alignment: .topLeading)
-        .background(NinaColor.card, in: .rect(cornerRadius: NinaRadius.inner, style: .continuous))
+        .background(Self.tileFill, in: .rect(cornerRadius: NinaRadius.inner, style: .continuous))
         .contentShape(.rect(cornerRadius: NinaRadius.inner, style: .continuous))
     }
+
+    // iPhone and iPad: a card on the sheet's grey. The Mac's sheet is white, so there the tile is
+    // the inner grey with a white badge.
+    #if os(macOS)
+    private static var tileFill: Color { NinaColor.inner }
+    private static var badgeFill: Color { NinaColor.card }
+    #else
+    private static var tileFill: Color { NinaColor.card }
+    private static var badgeFill: Color { NinaColor.inner }
+    #endif
 }
