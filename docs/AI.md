@@ -19,9 +19,12 @@ Settings are in **Settings → AI** (on the Mac: Nina → Settings… → **AI**
 
 ## Setting it up (once)
 
-1. Open <https://console.anthropic.com/settings/keys> and sign in (or create an account).
-2. Under **Billing**, add a little credit – a diary needs very little.
-3. Click **Create Key**, give it a name such as "Nina", and copy the key (it starts with `sk-ant-`).
+1. Open <https://platform.claude.com/> and sign in, or create an account (the Claude Console is
+   separate from a claude.ai chat subscription).
+2. Add a little credit at <https://platform.claude.com/spending/billing> – a diary needs very
+   little. A monthly limit can be set at <https://platform.claude.com/spending/spend-limits>.
+3. Open <https://platform.claude.com/keys/api-keys>, click **Create Key**, give it a name such as
+   "Binisoft Apps", and copy the key (it starts with `sk-ant-`).
 4. In Nina: Settings → AI → paste the key. Nina checks it right away.
 5. Read what is sent (below) and tap **Allow**. Without this, nothing is ever sent.
 6. Choose a model. The list comes from Anthropic, newest first; Nina remembers your choice. You
