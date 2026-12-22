@@ -80,7 +80,11 @@ struct HealthSettingsView: View {
 /// Reminders for planned meals, for meals you tend to forget, water (round 7) and from the coach
 /// (this device only).
 struct RemindersView: View {
+    /// A sheet of its own (`-DemoScreen reminders`): a Done button.
+    var showsDone = false
+
     @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
     @State private var planned = NotificationScheduler.shared.plannedEnabled
     @State private var meals = NotificationScheduler.shared.reminderMeals
     @State private var delay = NotificationScheduler.shared.reminderDelay
@@ -128,6 +132,14 @@ struct RemindersView: View {
         }
         .formStyle(.grouped)
         .navigationTitle("Reminders")
+        .toolbar {
+            if showsDone {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                        .keyboardShortcut(.cancelAction)
+                }
+            }
+        }
         .onChange(of: planned) { _, _ in apply() }
         .onChange(of: water) { _, _ in apply() }
         .onChange(of: meals) { _, _ in apply() }

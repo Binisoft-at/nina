@@ -458,6 +458,9 @@ private struct SheetContent: View {
         case .siriShortcuts:
             NavigationStack { SiriShortcutsView(showsDone: true) }
                 .sheetFrame(minWidth: 580, minHeight: 560)
+        case .reminders:
+            NavigationStack { RemindersView(showsDone: true) }
+                .sheetFrame(minWidth: 580, minHeight: 560)
         case .trash:
             NavigationStack { TrashView() }
                 .sheetFrame(minWidth: 520, minHeight: 520)

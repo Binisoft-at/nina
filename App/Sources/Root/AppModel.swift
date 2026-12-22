@@ -1416,6 +1416,9 @@ final class AppModel {
         case "siri":
             // Settings → Siri & Shortcuts: the phrases and the snippets (SiriShortcutsView.swift).
             sheet = .siriShortcuts
+        case "reminders":
+            // Settings → Reminders with the water reminders (HealthAndReminders.swift).
+            sheet = .reminders
         default:
             // "gallery", "gallery:<section>", "widgets" (ComponentGallery.swift).
             if let screen = launch.screen, let page = DemoPage.demo(screen) { sheet = .demo(page) }
