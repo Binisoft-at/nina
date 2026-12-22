@@ -85,6 +85,9 @@ final class AppModel {
     /// nina://add?text=…: what the log sheet types into its search when it opens, once
     /// (FoodSearchView reads it on appear and sets it back to nil – quick add then shows its lines).
     var pendingSearchText: String? = nil
+    /// A diary entry opened from Search: its day's list scrolls to it and tints it for a moment
+    /// (`showEntry`, AppModel+Diary.swift; rows read it with `.diaryHighlight(_:)`).
+    var highlightedEntry: UUID? = nil
 
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
@@ -1124,6 +1127,8 @@ final class AppModel {
         tour = nil
         tourModel = nil
         offerCoachRemindersIfNeeded()
+        // Still on the starting targets after the first tour: the guided goal setup, once.
+        offerGoalSetupIfNeeded()
         // What's new after an update came first; a CSV copied before opening Nina is offered now.
         checkClipboardForImport()
     }
@@ -1386,6 +1391,16 @@ final class AppModel {
         case "add-tomorrow":
             // The log sheet on tomorrow: "Plan Food" – what is added there is planned.
             sheet = .addFood(day: today.adding(days: 1), meal: "dinner")
+        case "goalsetup":
+            // The guided goal setup on its first page (GoalSetupFlow.swift).
+            sheet = .goalSetup(start: .about)
+        case "goalsetup:result":
+            // The guided goal setup's last page: the targets it worked out.
+            sheet = .goalSetup(start: .targets)
+        case let screen? where screen.hasPrefix("search:"):
+            // `search:egg`: Search with "egg" typed in (GlobalSearchView reads the text).
+            tab = .search
+            sidebar = .search
         default:
             // "gallery", "gallery:<section>", "widgets" (ComponentGallery.swift).
             if let screen = launch.screen, let page = DemoPage.demo(screen) { sheet = .demo(page) }

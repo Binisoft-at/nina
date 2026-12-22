@@ -445,6 +445,8 @@ private struct SheetContent: View {
         case .goals:
             NavigationStack { GoalsView(showsDone: true) }
                 .sheetFrame(minWidth: 580, minHeight: 560)
+        case .goalSetup(let start):
+            GoalSetupFlow(start: start)
         case .importData(let kind):
             ImportView(initialKind: kind)
         case .quickImport(let file):

@@ -188,6 +188,9 @@ struct GoalsView: View {
 
     private var calculateSection: some View {
         Section {
+            if phase == nil, !inSettingsWindow {
+                guidedSetupButton
+            }
             Picker("Sex (for the formula)", selection: $form.sex) {
                 ForEach(Sex.allCases) { Text($0.title).tag($0) }
             }
@@ -234,6 +237,19 @@ struct GoalsView: View {
                                decimals: 1, start: (weight * 2).rounded() / 2, placeholder: "Optional", canBeEmpty: true)
             }
         }
+    }
+
+    /// "Guided Setup…": the same calculator as four short steps (GoalSetupFlow). Saves this page
+    /// first, so nothing typed here is lost.
+    private var guidedSetupButton: some View {
+        Button {
+            save()
+            app.present(.goalSetup(start: nil))
+        } label: {
+            NinaRow(icon: .tile("wand.and.stars", .app), title: "Guided Setup\u{2026}",
+                    subtitle: "Four short questions, then your targets", accessory: .chevron)
+        }
+        .buttonStyle(.plain)
     }
 
     private var stepsSection: some View {

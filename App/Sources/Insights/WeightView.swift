@@ -414,6 +414,11 @@ private extension View {
 }
 
 /// Search everything: foods, meals and the whole diary ("when did I last have sushi?").
+///
+/// Round 7: a found food logs with its ⊕ (today, the meal of the hour), a swipe or its menu ("Log
+/// to", details, the star); a typed meal gets a "Log “…”…" row on top; a diary hit opens its day
+/// with the entry tinted; before typing, the recent searches (this device only); iPhone has the
+/// ••• menu.
 struct GlobalSearchView: View {
     @Environment(AppModel.self) private var app
     @State private var query = ""
@@ -422,11 +427,29 @@ struct GlobalSearchView: View {
     @State private var historyCount = 0
     /// The query the results above belong to: "No Results" waits until they caught up.
     @State private var searchedQuery = ""
+    /// The recent searches as stored (`SearchHistory`, one per line; this device only).
+    @AppStorage(SearchRecents.key) private var recentsText = ""
+    /// Foods logged from here, so each ⊕ turns into ✓ and the haptic plays.
+    @State private var logged = 0
     @FocusState private var isSearchFocused: Bool
+
+    private var trimmedQuery: String { query.trimmingCharacters(in: .whitespaces) }
+    private var recents: [String] { SearchHistory.decode(recentsText) }
+    /// "2 eggs and a toast": a meal to log in one go, not one food to find.
+    private var isTypedMeal: Bool { !trimmedQuery.hasPrefix("#") && FoodLibrary.looksLikeQuickAdd(trimmedQuery) }
 
     var body: some View {
         List {
-            if !query.isEmpty {
+            if trimmedQuery.isEmpty {
+                if !recents.isEmpty {
+                    SearchRecentsSection(searches: recents, pick: { query = $0 }, remove: forget, clear: { recentsText = "" })
+                }
+            } else {
+                if isTypedMeal {
+                    Section {
+                        SearchQuickLogRow(text: trimmedQuery) { logTyped() }
+                    }
+                }
                 foodsSection
                 historySection
             }
@@ -434,10 +457,14 @@ struct GlobalSearchView: View {
         .overlay { emptyState }
         .searchable(text: $query, prompt: "Foods, diary, #tags")
         .searchFocused($isSearchFocused)
+        .onSubmit(of: .search) { remember() }
         .navigationTitle("Search")
+        .ninaAppMenu()
+        .sensoryFeedback(NinaHaptic.success, trigger: logged)
         .task(id: "\(query)|\(app.dataVersion)") {
             await search()
         }
+        .onAppear(perform: fillDemoQuery)
         #if os(macOS)
         .onAppear { isSearchFocused = true }
         // ⇧⌘F again while Search shows (after clicking a result): back to typing.
@@ -450,14 +477,30 @@ struct GlobalSearchView: View {
         if !foods.isEmpty {
             Section("Foods & meals") {
                 ForEach(foods) { record in
-                    Button {
-                        app.sheet = .food(record)
-                    } label: {
-                        FoodRow(record: record, language: app.language, usage: app.library.usage(of: record.ref))
-                    }
-                    .buttonStyle(.plain)
+                    foodRow(record)
                 }
             }
+        }
+    }
+
+    /// A tap opens the food; ⊕ (or a swipe to the right) logs its usual amount to the meal of the
+    /// hour today; touch and hold for another meal, the details and the star.
+    private func foodRow(_ record: FoodRecord) -> some View {
+        Button {
+            remember()
+            app.sheet = .food(record)
+        } label: {
+            FoodRow(record: record, language: app.language, usage: app.library.usage(of: record.ref)) {
+                log(record)
+            }
+        }
+        .buttonStyle(.plain)
+        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+            Button("Log", systemImage: "plus") { log(record) }
+                .tint(NinaColor.actionFill)
+        }
+        .contextMenu {
+            SearchFoodMenu(record: record)
         }
     }
 
@@ -467,11 +510,13 @@ struct GlobalSearchView: View {
             Section("In your diary (\(historyCount))") {
                 ForEach(history) { entry in
                     Button {
-                        app.show(day: entry.dayKey)
+                        remember()
+                        app.showEntry(entry)
                     } label: {
                         historyRow(entry)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityHint("Opens the day with this entry")
                 }
             }
         }
@@ -498,10 +543,12 @@ struct GlobalSearchView: View {
 
     @ViewBuilder
     private var emptyState: some View {
-        if query.trimmingCharacters(in: .whitespaces).isEmpty {
-            ContentUnavailableView("Search \(AppInfo.name)", systemImage: "magnifyingglass",
-                                   description: Text("Foods, meals and everything in your diary – names, notes and #tags."))
-        } else if searchedQuery == query, foods.isEmpty, history.isEmpty {
+        if trimmedQuery.isEmpty {
+            if recents.isEmpty {
+                ContentUnavailableView("Search \(AppInfo.name)", systemImage: "magnifyingglass",
+                                       description: Text("Foods, meals and everything in your diary – names, notes and #tags."))
+            }
+        } else if searchedQuery == query, foods.isEmpty, history.isEmpty, !isTypedMeal {
             ContentUnavailableView {
                 Label("No Results for \u{201C}\(query)\u{201D}", systemImage: "magnifyingglass")
             } description: {
@@ -512,6 +559,35 @@ struct GlobalSearchView: View {
                 }
             }
         }
+    }
+
+    // MARK: Actions
+
+    private func log(_ record: FoodRecord) {
+        remember()
+        app.logFromSearch(record)
+        logged += 1
+    }
+
+    private func logTyped() {
+        remember()
+        app.logTyped(trimmedQuery)
+    }
+
+    /// The search counts as a recent one once something was opened or logged from it (or it was
+    /// submitted) – not every keystroke.
+    private func remember() {
+        recentsText = SearchHistory.encode(SearchHistory.adding(query, to: recents))
+    }
+
+    private func forget(_ search: String) {
+        recentsText = SearchHistory.encode(SearchHistory.removing(search, from: recents))
+    }
+
+    /// `-DemoScreen search:egg` (screenshots): Search with "egg" typed in.
+    private func fillDemoQuery() {
+        guard app.launch.isDemo, let screen = app.launch.screen, screen.hasPrefix("search:"), query.isEmpty else { return }
+        query = String(screen.dropFirst("search:".count))
     }
 
     /// After a short pause in typing: the foods once per query, and the diary on a background
