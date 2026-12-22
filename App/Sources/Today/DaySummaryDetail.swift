@@ -2,15 +2,16 @@ import SwiftUI
 import BinisoftKit
 import NinaCore
 
-/// The "Your day" detail (`AppSheet.daySummary`): the verdict, calories against the day's goal
-/// with the day type, protein, planned meals eaten, checks done, what the week so far means for
-/// the plan, health notes from the markers and one tip for tomorrow.
+/// The "Your day" detail (`AppSheet.daySummary`): the verdict, Ask Nina's evening summary and
+/// "Ask Nina about this day" (with AI on), calories against the day's goal with the day type,
+/// protein, planned meals eaten, checks done, what the week so far means for the plan, health
+/// notes from the markers and one tip for tomorrow.
 struct DaySummaryDetailView: View {
     let day: DayKey
 
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
-    @State private var summary: DaySummary.Summary?
+    @State private var loaded: YourDayLoaded?
 
     var body: some View {
         NavigationStack {
@@ -26,18 +27,25 @@ struct DaySummaryDetailView: View {
                     }
                 }
         }
-        .task(id: DaySummaryData.key(app, day: day)) {
-            let loaded = await DaySummaryData.load(app: app, day: day)
+        .task(id: DaySummaryData.viewKey(app, day: day)) {
+            let next = await DaySummaryData.loadForView(app: app, day: day)
             guard !Task.isCancelled else { return }
-            summary = loaded
+            loaded = next
+            if let facts = next.facts, let fingerprint = next.fingerprint {
+                AIDayNotes.current(app).dayLoaded(app: app, facts: facts, fingerprint: fingerprint)
+            }
         }
     }
 
     @ViewBuilder
     private var content: some View {
-        if let summary {
+        if let loaded {
+            let summary = loaded.summary
             List {
                 heroSection(summary)
+                if app.asksNina {
+                    YourDayNoteSection(day: day, loaded: loaded)
+                }
                 daySection(summary)
                 if let effect = summary.planEffect {
                     weekSection(effect)

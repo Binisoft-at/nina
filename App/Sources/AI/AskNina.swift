@@ -416,6 +416,13 @@ final class AskNina {
         }
     }
 
+    /// A note that goes with the next question of this chat (sent as an `<app_note>`, never shown in the
+    /// chat): where the person came from – "Explain with Nina" sends the patterns along this way.
+    func attach(note: String) {
+        guard !note.isEmpty, !isRunning, !chat.pendingNotes.contains(note) else { return }
+        chat.pendingNotes.append(note)
+    }
+
     /// Not now: nothing is saved.
     func decline(_ proposalID: String) {
         guard var proposal = chat.proposal(proposalID), proposal.state == .pending else { return }

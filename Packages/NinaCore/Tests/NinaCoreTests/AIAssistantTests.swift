@@ -72,7 +72,8 @@ struct AIAssistantToolTests {
 
     @Test func toolsAreFixedAndSchemasStable() {
         #expect(AIAssistant.Tool.allCases.map(\.rawValue)
-            == ["get_profile_and_plan", "get_days", "get_history_summary", "search_foods", "propose_changes"])
+            == ["get_profile_and_plan", "get_days", "get_history_summary", "search_foods",
+               "get_markers", "get_patterns", "get_day_summary", "propose_changes"])
         for tool in AIAssistant.Tool.allCases {
             let schema = AIAssistant.schema(of: tool)
             #expect(schema.jsonString == AIAssistant.schema(of: tool).jsonString)
@@ -161,8 +162,8 @@ struct AIAssistantToolTests {
         #expect(chip("get_profile_and_plan", "{}") == "Read your goals and plan")
         #expect(chip("propose_changes", "{}") == "Prepared a preview")
         // A tool added later still gets words.
-        #expect(chip("get_markers", "{}") == "Markers")
-        #expect(chip("get_day_summary", "{}") == "Day summary")
+        #expect(chip("get_week_review", "{}") == "Week review")
+        #expect(chip("find_recipes", "{}") == "Recipes")
     }
 
     @Test func theContextBlock() {

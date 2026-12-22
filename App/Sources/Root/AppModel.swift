@@ -1547,6 +1547,15 @@ final class AppModel {
             #endif
         case "aisettings":
             sheet = .aiSettings
+        // Round 8: the "Your day" card (and its detail) with a made-up evening summary from Ask
+        // Nina – nothing is sent (NinaCore `AIDayNote.demoText`).
+        case "daysummary:ai":
+            AIDayNotes.demo.showsDemoNote = true
+            selectedDay = today.adding(days: -1)
+        case "daysummary:aidetail":
+            AIDayNotes.demo.showsDemoNote = true
+            selectedDay = today.adding(days: -1)
+            sheet = .daySummary(today.adding(days: -1))
         default:
             // "gallery", "gallery:<section>", "widgets" (ComponentGallery.swift).
             if let screen = launch.screen, let page = DemoPage.demo(screen) { sheet = .demo(page) }

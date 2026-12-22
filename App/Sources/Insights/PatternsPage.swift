@@ -60,6 +60,11 @@ struct PatternsPage: View {
                 }
                 section(PatternsText.good, result.positive)
                 section(PatternsText.worthALook, result.negative)
+                if app.asksNina, !result.isEmpty {
+                    Section {
+                        PatternsExplainButton(question: AIAssistant.patternsQuestion, note: AIAssistant.patternsNote(result))
+                    }
+                }
                 Section {
                     Text(PatternsText.info)
                         .font(NinaFont.note)
@@ -97,6 +102,7 @@ struct PatternsPage: View {
 /// the days it rests on and how it was worked out.
 struct PatternDetailView: View {
     let pattern: NutritionPatterns.Pattern
+    @Environment(AppModel.self) private var app
     @State private var showsAllDays = false
 
     /// Days listed before "Show All".
@@ -122,6 +128,9 @@ struct PatternDetailView: View {
                 Text(pattern.suggestion)
                     .font(NinaFont.rowDetail)
                     .fixedSize(horizontal: false, vertical: true)
+                if app.asksNina {
+                    PatternsExplainButton(question: AIAssistant.patternQuestion(pattern), note: AIAssistant.patternNote(pattern))
+                }
             }
             if !pattern.figures.isEmpty {
                 Section("The numbers") {

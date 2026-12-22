@@ -49,6 +49,45 @@ its last four characters (`sk-ant-…xyz4`). **Remove Key** in Settings → AI r
   new one with estimated values (marked **Estimate**).
 - "Make a saved meal from my usual breakfast"
 - In German, if you like – it answers in the language you write in.
+- "What do my nutrient markers say?" or "Is my fiber OK over 4 weeks?" – it reads Nina's own
+  **nutrient markers** (Insights → Nutrient markers).
+- "What should I change first?" – it reads your **patterns** of the last 8 weeks.
+
+It builds on Nina's own analyses rather than adding things up again: the nutrient markers (7 or
+28 days against reference values), the patterns (what repeats in 8 weeks) and the summary of any
+day (on plan or not, what the week means in kg, health notes, a tip). The chat shows "Checked
+nutrient markers", "Looked at patterns" or "Summed up …" when it does.
+
+## Buttons that ask for you
+
+- **Ask Nina about this day** – on the "Your day" card in Today (in the evening, and on past days)
+  and in its detail (**More**). Opens a new chat with the question ready: how the day went, what it
+  means for your plan and your health, and one thing to do tomorrow.
+- **Explain with Nina** – on Insights → Patterns, on the Patterns page and on each pattern. Opens a
+  new chat asking what's behind your patterns (or that one pattern) and what to change first; the
+  patterns as Nina shows them go along with your question.
+
+Both only fill in the question; you tap send. They show only while **Use AI in Nina** is on.
+
+## The evening summary
+
+Settings → AI → **Evening summary with AI** (off by default; on or off for all your devices).
+When it's on, the "Your day" card in Today shows a short summary written by Ask Nina – three to
+five sentences: whether the day was on plan, what it means for your plan, what it means for your
+health (from the nutrient markers) and one concrete tip – marked **Written by Ask Nina**.
+
+- It is written **once a day, after 7 pm**, the first time you open Today with enough logged.
+  That is one short request with the day's numbers, the meals and foods, your markers and your
+  plan – no chat, no tools.
+- When you log more afterwards, the card says **Your day changed since this was written** with
+  **Update**. Only a tap writes it again.
+- While it's being written, or without a key, the card shows Nina's own summary (no AI) – the
+  numbers in it are always Nina's own.
+- **Try Again** shows when it couldn't be written (offline, no credit).
+- In the detail (**More**), **Write a Summary with Ask Nina** writes one for a past day.
+- The summaries stay **on this device** (not in iCloud, not in backups) for 60 days;
+  **Delete Chat History** removes them with the chats. Apple Health values go in only with
+  **Share Apple Health values** on.
 
 ## Previews: nothing changes without you
 
@@ -81,8 +120,11 @@ it can answer, together with what the answer needs:
 
 - today's date, your goals and what you've logged today – with every question;
 - when it asks for them: your diary (days you or it pick, up to 62 at a time), your foods, saved
-  meals and recipes, your plan and goals, and body data you typed into Nina (weigh-ins, tape
-  measurements, check-ins).
+  meals and recipes, your plan and goals, body data you typed into Nina (weigh-ins, tape
+  measurements, check-ins), and Nina's analyses of them (nutrient markers, patterns, a day's
+  summary);
+- for the evening summary (only when it's on): that day's numbers, meals and foods, your markers
+  and your plan.
 
 **Not sent:**
 
@@ -132,4 +174,6 @@ remove it.
 ## Trying it without a key
 
 The demo (and the tour's practice page) shows a made-up chat: a question about the week with an
-answer, and a plan for the next two days as a preview card. Nothing is sent or saved there.
+answer, and a plan for the next two days as a preview card. Nothing is sent or saved there. The
+demo's `-DemoScreen daysummary:ai` (the card) and `daysummary:aidetail` (its detail) show a
+made-up evening summary.
