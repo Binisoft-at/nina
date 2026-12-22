@@ -598,3 +598,39 @@ struct AIChatTests {
         #expect(AIAssistant.lines(of: read, calendar: calendar) == AIAssistant.lines(of: chat, calendar: calendar))
     }
 }
+
+@Suite("Ask Nina: the demo chat")
+struct AIAssistantDemoTests {
+    let calendar = AITestData.calendar
+    let today = AITestData.today
+
+    @Test func theDemoShowsAQuestionAnAnswerAndATwoDayPreview() throws {
+        let chat = AIAssistant.demoChat(today: today, goals: AITestData.goals, calendar: calendar)
+        let lines = AIAssistant.lines(of: chat, today: today, calendar: calendar)
+        #expect(lines.map(\.kind) == [.question, .thinking, .activity, .answer, .question, .thinking, .activity, .proposal, .answer])
+        #expect(chat.title == "How did my week go?")
+        let proposal = try #require(chat.proposal(AIAssistant.demoProposalID))
+        #expect(proposal.state == .pending)
+        #expect(proposal.days.map(\.day) == [AITestData.tomorrow, today.adding(days: 2, calendar: calendar)])
+        // Everything in it resolved: nothing left out, one new food marked as an estimate.
+        #expect(proposal.notes.isEmpty, "\(proposal.notes)")
+        #expect(proposal.foods.map(\.name) == ["Protein shake with milk"])
+        #expect(proposal.foods.first?.isEstimate == true)
+        let selection = proposal.selection(calendar: calendar)
+        #expect(selection.entries == 17)
+        #expect(selection.foods == 1)
+        #expect(selection.water == 500)
+        // Both days come close to the gym-day goal.
+        for day in proposal.days {
+            let energy = proposal.after(day)[.energy] ?? 0
+            #expect(energy > 2300 && energy < 2500, "\(day.day): \(energy)")
+            let protein = proposal.after(day)[.protein] ?? 0
+            #expect(protein > 150 && protein < 175, "\(day.day): \(protein)")
+        }
+        // The chips read like the real chat's.
+        let chips = lines.filter { $0.kind == .activity }.flatMap(\.chips).map(\.title)
+        #expect(chips == ["Looked at 7 days", "Read your goals and plan", "Searched foods: skyr", "Prepared a preview"])
+        // The demo sends no context block and no notes.
+        #expect(chat.pendingNotes.isEmpty)
+    }
+}
