@@ -48,7 +48,7 @@ struct CaloriesFocusTests {
         #expect(CaloriesFocus.defaultIndex(logged: [false, true]) == 1)
     }
 
-    @Test func axisKeepsRoomForTheCallout() {
+    @Test func axisKeepsRoomAboveTheBars() {
         // The tallest bar wins over the band.
         #expect(CaloriesFocus.axisTop(energies: [2_000, 3_000], targets: [2_400]) == 3_000 * CaloriesFocus.headroom)
         // The band's top wins over low bars.

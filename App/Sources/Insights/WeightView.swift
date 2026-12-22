@@ -453,7 +453,7 @@ struct GlobalSearchView: View {
                     Button {
                         app.sheet = .food(record)
                     } label: {
-                        FoodRow(record: record, language: app.language, usage: app.library.usage(of: record.ref))
+                        FoodRow(record: record, language: app.language, usage: app.library.usage(of: record.ref), query: query)
                     }
                     .buttonStyle(.plain)
                 }

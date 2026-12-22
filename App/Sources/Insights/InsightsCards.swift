@@ -60,7 +60,6 @@ struct InsightsCaloriesCard: View {
             headline
             InsightsCaloriesChart(points: data.points, range: data.range, average: focus.showsLine ? focus.average : nil,
                                   focusSummary: headlineText)
-                .frame(height: 200)
             legend
             Text(balanceText)
                 .font(NinaFont.note)
@@ -164,8 +163,9 @@ struct InsightsCaloriesCard: View {
 /// (it steps with each day's own goal, "goal" on the axis next to it) – with dashed edges only
 /// behind the line, where nothing covers the band. Round 7: the average as a line ("avg 2,357",
 /// from 3 finished days), on-track bars softer so over and under stand out, and one day in focus
-/// at full colour with its callout – the last logged day until you scrub to another. The axis keeps
-/// room above the tallest bar, so the callout never covers one.
+/// at full colour with its callout – the last logged day until you scrub to another. The callout
+/// sits in its own row above the plot (it is always shown now, so over the plot it would cover the
+/// tallest bars); the plot keeps its 200 pt.
 struct InsightsCaloriesChart: View {
     let points: [InsightData.DayPoint]
     let range: InsightRange
@@ -198,6 +198,16 @@ struct InsightsCaloriesChart: View {
     }
 
     var body: some View {
+        VStack(alignment: .leading, spacing: NinaSpace.s) {
+            callout
+            chart
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Calories per day")
+        .accessibilityValue(summary)
+    }
+
+    private var chart: some View {
         Chart {
             bandMarks
             averageMarks
@@ -209,12 +219,7 @@ struct InsightsCaloriesChart: View {
         .chartXAxis { xAxis }
         .chartXSelection(value: $selection)
         .sensoryFeedback(NinaHaptic.selection, trigger: selectedDay)
-        .overlay(alignment: .topLeading) {
-            callout
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Calories per day")
-        .accessibilityValue(summary)
+        .frame(height: 200)
     }
 
     // MARK: Axes
@@ -285,11 +290,15 @@ struct InsightsCaloriesChart: View {
             RuleMark(y: .value("Average", average))
                 .lineStyle(NinaChart.averageLine)
                 .foregroundStyle(NinaChart.averageColor)
-                .annotation(position: CaloriesFocus.averageLabelAbove(average: average, goal: lastGoal) ? .top : .bottom,
-                            alignment: .leading, spacing: 2) {
+                .annotation(position: averageLabelPosition(average), alignment: .leading, spacing: 2) {
                     averageLabel(average)
                 }
         }
+    }
+
+    /// Above the line at or over the goal, under it below.
+    private func averageLabelPosition(_ average: Double) -> AnnotationPosition {
+        CaloriesFocus.averageLabelAbove(average: average, goal: lastGoal) ? AnnotationPosition.top : AnnotationPosition.bottom
     }
 
     private func averageLabel(_ average: Double) -> some View {
@@ -373,7 +382,6 @@ struct InsightsCaloriesChart: View {
         if let point = focusPoint {
             NinaChartCallout(title: calloutTitle(point), value: point.logged ? Fmt.energy(point.energy, showUnit: false) : "–",
                              unit: point.logged ? "kcal" : nil)
-                .padding(NinaSpace.xs)
                 .allowsHitTesting(false)
         }
     }

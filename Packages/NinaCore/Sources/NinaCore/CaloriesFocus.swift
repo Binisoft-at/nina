@@ -2,8 +2,9 @@ import Foundation
 
 /// What Nutrition's calories chart leads with (round 7): the period's average as a big number
 /// and a line across the chart ("avg 2,357"), how it compares with the goal ("97 % of your goal"),
-/// which day the chart points out before you touch it (the last logged one), and how much room the
-/// chart keeps above its tallest bar so that day's callout never covers a bar.
+/// which day the chart points out before you touch it (the last logged one; its callout sits in a
+/// row of its own above the chart, so it never covers a bar), and the room above the tallest bar
+/// for the marks' labels.
 public struct CaloriesFocus: Equatable, Sendable {
     /// The average against the goal: within ±10 % is on goal.
     public enum Lean: String, Equatable, Sendable {
@@ -14,8 +15,9 @@ public struct CaloriesFocus: Equatable, Sendable {
     public static let minimumDaysForLine = 3
     /// The goal band: ±10 %.
     public static let tolerance = 0.10
-    /// Room above the tallest bar (or the band's top) for the callout.
-    public static let headroom = 1.35
+    /// Room above the tallest bar (or the band's top) for the labels on top of the bars (the
+    /// Differentiate Without Colour glyphs) and the "avg" label.
+    public static let headroom = 1.15
     /// Axis values closer to the goal than this share of the axis make way for its "goal" label.
     public static let goalLabelClearance = 0.08
 
@@ -65,7 +67,7 @@ public struct CaloriesFocus: Equatable, Sendable {
     }
 
     /// The top of the chart's value axis: the tallest bar or the goal band's top, whichever is
-    /// higher, with `headroom` for the callout (0 when there is nothing to draw).
+    /// higher, with `headroom` for the labels on top (0 when there is nothing to draw).
     public static func axisTop(energies: [Double], targets: [Double]) -> Double {
         let bars = energies.filter(\.isFinite).max() ?? 0
         let band = (targets.filter(\.isFinite).max() ?? 0) * (1 + tolerance)
