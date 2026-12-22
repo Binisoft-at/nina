@@ -273,7 +273,7 @@ private struct TodayAccessoryContent: View {
         switch item.kind {
         case .confirmPlanned, .answerDayType: "checkmark.circle.fill"
         case .weighIn: "scalemass.fill"
-        case .tickChecks: "checklist.checked"
+        case .tickChecks: "list.bullet.circle.fill" // a filled circle like ⊕: the palette is white on green
         default: "plus.circle.fill"
         }
     }

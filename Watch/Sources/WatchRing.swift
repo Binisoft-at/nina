@@ -99,7 +99,8 @@ struct WatchRingHero: View {
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(isOver && !isDimmed ? NinaColor.outside : ForestStyle.secondary)
                 .lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .allowsTightening(true)
+                .minimumScaleFactor(0.5) // the 41 mm ring cut it to "kcal l…" at 0.7
             if numbers.bonus >= 1, !isDimmed {
                 Label("+\(Fmt.number(numbers.bonus))", systemImage: "flame.fill")
                     .font(.system(.caption2, design: .rounded).monospacedDigit())
