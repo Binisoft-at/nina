@@ -104,7 +104,7 @@ struct CoachContext {
         let today = settings.today(now: now, calendar: calendar)
         let weights = store.weights()
         // The same signal the app's refresh built (`WeightSignal.memoized`), unless a weigh-in came since.
-        let signal = WeightSignal.memoized(weights.map(\.reading) + health, cutoffMinutes: settings.plan.routine.morningCutoffMinutes,
+        let signal = WeightSignal.memoized(store.weightReadings(adding: health), cutoffMinutes: settings.plan.routine.morningCutoffMinutes,
                                            dayStartHour: settings.dayStartHour, calendar: calendar)
         settings.bodyWeightKg = signal.bodyWeight(on: today)?.kilograms
         let plan = settings.plan
