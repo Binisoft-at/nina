@@ -53,6 +53,8 @@ struct DayView: View {
     @AppStorage(TodayGoalCard.storageKey) private var goalCardChoice = ""
     /// "Not Today" on a meal's suggestions (device-only, `MealSuggestions.Hidden`).
     @AppStorage(TodayMealSuggestion.hiddenKey) private var hiddenSuggestions = ""
+    /// "Not Now" on Nina's first-meal invitation: gone at once (TipKit keeps it closed after that).
+    @State private var firstMealClosed = false
     #if os(iOS)
     @State private var editMode: EditMode = .inactive
     #endif
@@ -241,9 +243,17 @@ struct DayView: View {
             }
 
             if entries.isEmpty, day == app.today {
-                Section {
-                    TipView(NinaTips.TypeItTip())
-                        .listRowBackground(Color.clear)
+                if invitesFirstMeal {
+                    Section {
+                        firstMealCard
+                            .ninaListCard()
+                    }
+                    .listSectionSeparator(.hidden)
+                } else {
+                    Section {
+                        TipView(NinaTips.TypeItTip())
+                            .listRowBackground(Color.clear)
+                    }
                 }
             }
 
@@ -502,6 +512,38 @@ struct DayView: View {
         TodayGoalCard.reason(settings: settings, choice: goalCardChoice, day: day, today: app.today, isSandbox: app.isSandbox)
     }
 
+    // MARK: The buddy
+
+    /// Today with nothing logged yet: Nina's invitation (buddy presence compact or full) in place
+    /// of the "Type it like a message" tip, for as long as that tip would show – "Not Now" closes
+    /// both for good, like the tip's ✕ (Settings → Show Hints Again brings them back). Quiet and
+    /// the tour's practice page keep the tip; the demo shows the card (TipKit hides tips there).
+    private var invitesFirstMeal: Bool {
+        guard !app.isSandbox, !firstMealClosed, BuddyPresence.current(app).showsProactiveHints else { return false }
+        return app.launch.isDemo || NinaTips.TypeItTip().shouldDisplay
+    }
+
+    /// "Log today's first meal" – the log sheet, where a meal can simply be typed out. Nina stands
+    /// beside it unless she is already the toolbar's Ask Nina button (one Nina per screen).
+    private var firstMealCard: some View {
+        BuddyCard(variant: .invitation, title: "Log today\u{2019}s first meal",
+                  message: "Just describe it in one line, like \u{201C}2 eggs and a toast\u{201D}.",
+                  presence: BuddyPresence.showsInTodayCards(app) ? BuddyPresence.current(app) : .quiet) {
+            Button {
+                app.sheet = .addFood(day: day, meal: nil)
+            } label: {
+                NinaButtonLabel("Log a Meal", symbol: "plus")
+            }
+            .ninaCardAction()
+            .accessibilityHint("Opens Log Food, where you can search or just type what you ate")
+            Button("Not Now") {
+                NinaTips.TypeItTip().invalidate(reason: .tipClosed)
+                firstMealClosed = true
+            }
+            .ninaLink()
+        }
+    }
+
     // MARK: Suggestions
 
     /// A meal's one-tap suggestions: today, while it is empty.
@@ -637,6 +679,7 @@ struct DayView: View {
         if editMode.isEditing {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Done") { withAnimation { editMode = .inactive; selection = [] } }
+                    .ninaConfirmTint()
             }
         }
         if !isCompactWidth {
@@ -644,9 +687,9 @@ struct DayView: View {
                 calendarButton
             }
         }
-        // Round 8: Ask Nina (AIChatView), while "Use AI in Nina" is on. iPad: at the leading edge;
-        // iPhone: with the calendar and ••• (beside the inline title iOS would fold it into a
-        // second ••• menu).
+        // Round 8: Ask Nina (AIChatView), while "Use AI in Nina" is on – Nina's avatar, or ✦ with
+        // the buddy quiet. iPad: at the leading edge; iPhone: with the calendar and ••• (beside the
+        // inline title iOS would fold it into a second ••• menu).
         if AskNina.isOn(app), !editMode.isEditing, !isCompactWidth {
             ToolbarItem(placement: .topBarLeading) {
                 askNinaButton
@@ -724,13 +767,29 @@ struct DayView: View {
     }
 
     #if os(iOS)
-    /// ✦: Ask Nina, the AI chat (a sheet on iPhone and iPad).
+    /// Ask Nina, the AI chat (a sheet on iPhone and iPad): Nina herself in a 28 pt circle (buddy
+    /// presence compact or full), ✦ when quiet and on the tour's practice page.
     private var askNinaButton: some View {
         Button {
             app.askNina()
         } label: {
-            Label("Ask Nina", systemImage: "sparkles")
+            if showsBuddyButton {
+                Label {
+                    Text("Ask Nina")
+                } icon: {
+                    NinaBuddyAvatar(size: 28, shape: .circle)
+                }
+            } else {
+                Label("Ask Nina", systemImage: "sparkles")
+            }
         }
+        .accessibilityLabel("Ask Nina")
+    }
+
+    /// The toolbar's Ask Nina shows the buddy: not quiet, not the practice page. Today's cards then
+    /// go without her (`BuddyPresence.showsInTodayCards`).
+    private var showsBuddyButton: Bool {
+        BuddyPresence.isOnTodayToolbar(app)
     }
 
     /// •••: Undo the last change (for 2 minutes), select entries, share the day, create, the day's

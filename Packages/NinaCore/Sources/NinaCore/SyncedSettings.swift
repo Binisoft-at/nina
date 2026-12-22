@@ -6,7 +6,8 @@ import Foundation
 // and written back with every key it had, also the ones a newer version of Nina added, so an
 // older device never throws away what a newer one wrote. Owner doc: docs/THALIA.md.
 
-/// The settings that sync to every device, as `{"thaliaDeliver":false,"v":1}` (sorted keys).
+/// The settings that sync to every device, as `{"buddyPresence":"quiet","thaliaDeliver":false,"v":1}`
+/// (sorted keys).
 public struct SyncedSettings: Equatable, Sendable {
     /// The format version Nina writes into "v".
     public static let version = 1
@@ -22,6 +23,9 @@ public struct SyncedSettings: Equatable, Sendable {
         case aiEnabled
         /// Settings → AI → "Evening summary with AI" (Bool, default off).
         case aiEveningSummary
+        /// Settings → "Nina on screen" (text "full", "compact" or "quiet"; default compact –
+        /// `BuddyPresence`).
+        case buddyPresence
     }
 
     /// Every key of the object but "v", as read (unknown ones included) and as set.
@@ -78,7 +82,10 @@ public struct SyncedSettings: Equatable, Sendable {
 
     /// Whether `key` has a usable value (a key with a broken value counts as missing).
     public func has(_ key: Key) -> Bool {
-        bool(key) != nil
+        switch key {
+        case .buddyPresence: return BuddyPresence(text: text(key)) != nil
+        default: return bool(key) != nil
+        }
     }
 
     /// A Bool setting as stored; nil when it is missing or not a yes/no value. Lenient: true/false,
@@ -90,6 +97,19 @@ public struct SyncedSettings: Equatable, Sendable {
     /// Sets a Bool setting; nil removes it (back to the default).
     public mutating func set(_ key: Key, _ value: Bool?) {
         values[key.rawValue] = value.map { SyncedSettingsValue.bool($0) }
+    }
+
+    /// A text setting as stored, trimmed; nil when it is missing, empty or not text.
+    public func text(_ key: Key) -> String? {
+        guard case .string(let value)? = values[key.rawValue] else { return nil }
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    /// Sets a text setting; nil removes it (back to the default). (Not `set(_:_:)`: a bare nil
+    /// there must stay a Bool's.)
+    public mutating func setText(_ key: Key, _ value: String?) {
+        values[key.rawValue] = value.map { SyncedSettingsValue.string($0) }
     }
 
     /// Whether the two hold the same settings ("v" aside) – the store writes only on a change.
@@ -115,6 +135,15 @@ public struct SyncedSettings: Equatable, Sendable {
     public var aiEveningSummary: Bool {
         get { bool(.aiEveningSummary) ?? false }
         set { set(.aiEveningSummary, newValue) }
+    }
+
+    /// "Nina on screen" on all devices: full, compact or quiet (default compact – also for a
+    /// text written before the setting existed, and for a value only a newer Nina knows, which
+    /// stays stored until someone picks another). A pick is stored even when it is the default, so
+    /// it wins on every device.
+    public var buddyPresence: BuddyPresence {
+        get { BuddyPresence(text: text(.buddyPresence)) ?? .standard }
+        set { setText(.buddyPresence, newValue.rawValue) }
     }
 }
 

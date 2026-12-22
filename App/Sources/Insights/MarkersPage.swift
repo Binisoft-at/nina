@@ -27,6 +27,7 @@ struct MarkersPage: View {
                             #if os(macOS)
                             .keyboardShortcut(.cancelAction)
                             #endif
+                            .ninaConfirmTint()
                     }
                     ToolbarItem(placement: .primaryAction) {
                         // A button on the path, not a NavigationLink: links in a toolbar don't

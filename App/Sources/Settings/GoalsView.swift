@@ -112,10 +112,12 @@ struct GoalsView: View {
                         save()
                         dismiss()
                     }
+                    .ninaConfirmTint()
                 } else {
                     // Greyed out while there is nothing to save, so a tap that did something shows.
                     Button("Save") { save() }
                         .disabled(changes.isEmpty)
+                        .ninaConfirmTint()
                 }
             }
         }

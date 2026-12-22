@@ -9,7 +9,7 @@ extension BodyPageInfo {
     /// "By day type": each type against its own target, on target within the day band.
     static let byDayType = BodyPageInfo(
         title: "By day type",
-        text: "Each day type has its own calorie target, so a training day and a rest day are judged on their own. A bar "
+        text: "Each day type has its own calorie target, so a training day and a rest day are each measured against their own. A bar "
             + "is on target within \(DisplayNumber.plain(Adherence.kcalBandShare * 100, decimals: 0)) % or "
             + "\(DisplayNumber.plain(Adherence.kcalBandMinimum, decimals: 0)) kcal of it, whichever is more.")
 

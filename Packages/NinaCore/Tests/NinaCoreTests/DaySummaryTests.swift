@@ -50,9 +50,9 @@ struct DaySummaryTests {
             == "2,604 of 2,000 kcal – 600 kcal over, protein reached.")
         #expect(summarize(.init(day: summaryNutritionDay(energy: 2000, protein: 80))).headline
             == "2,000 of 2,000 kcal, protein 45 g short.")
-        #expect(summarize(.init(day: summaryNutritionDay(energy: 700))).headline == "Only 700 kcal logged – too little to judge the day.")
+        #expect(summarize(.init(day: summaryNutritionDay(energy: 700))).headline == "Only 700 kcal logged – too little to say how the day went.")
         #expect(summarize(.init(day: summaryNutritionDay(energy: 2000, incomplete: true))).headline
-            == "Marked as not everything logged, so the day isn't judged.")
+            == "Marked as not everything logged, so the day isn't compared with the plan.")
         #expect(summarize(.init(day: summaryNutritionDay(energy: 1900, proteinGoal: 0))).headline == "1,900 of 2,000 kcal.")
     }
 
@@ -103,7 +103,7 @@ struct DaySummaryTests {
         #expect(summarize(.init(day: summaryNutritionDay(energy: 2000, protein: 80))).tip
             == "Add a protein food to breakfast tomorrow – you were 45 g short.")
         #expect(summarize(.init(day: summaryNutritionDay(energy: 2600), tomorrow: tomorrow)).tip
-            == "Don't make up for it by eating less tomorrow – just go back to your 2,400 kcal.")
+            == "No need to eat less tomorrow – just go back to your 2,400 kcal.")
         #expect(summarize(.init(day: summaryNutritionDay(energy: 1500), tomorrow: tomorrow)).tip
             == "Eat your full 2,400 kcal tomorrow – eating far below the plan tends to backfire.")
         #expect(summarize(.init(day: summaryNutritionDay(energy: 700))).tip == "Tomorrow, log as you go – right after each meal is easiest.")

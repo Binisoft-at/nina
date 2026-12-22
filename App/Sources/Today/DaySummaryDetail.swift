@@ -24,6 +24,7 @@ struct DaySummaryDetailView: View {
                             #if os(macOS)
                             .keyboardShortcut(.cancelAction)
                             #endif
+                            .ninaConfirmTint()
                     }
                 }
         }

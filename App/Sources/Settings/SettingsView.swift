@@ -25,10 +25,11 @@ extension EnvironmentValues {
 
 /// Settings on iPhone and iPad (on the Mac only as a sheet), round 6: a summary row on top
 /// ("Lean gain · 2,400 kcal · Gym day" → Goals & Plan) and Meals; Diary; Apple Health and
-/// Reminders; Thalia (German, the owner's choice); appearance; the menu bar (Mac); Data (iCloud with
-/// its status, Import & Export, Back Up Everything, Recently Deleted, Hidden Foods); Help (the tour
-/// by chapter, hints); the app log; About. Every row leads with an icon tile in one of the four
-/// category hues (SettingsRows.swift). The Mac's Settings window shows the same parts in tabs
+/// Reminders; Thalia (German, the owner's choice); appearance and Nina on screen; the menu bar (Mac);
+/// Data (iCloud with its status, Import & Export, Back Up Everything, Recently Deleted, Hidden
+/// Foods); Help (the tour by chapter, hints); the app log; About (Nina, "Your Nutrition Buddy" and the
+/// version on top). Every row leads with an icon tile in one of the four category hues
+/// (SettingsRows.swift). The Mac's Settings window shows the same parts in tabs
 /// (SettingsMacTabs.swift), sharing the sections below.
 struct SettingsView: View {
     @Environment(AppModel.self) private var app
@@ -40,9 +41,8 @@ struct SettingsView: View {
             SettingsDiarySection()
             healthSection
             ThaliaSettingsSection()
-            Section {
-                AppearancePicker()
-            }
+            // Appearance and Nina on screen (SettingsBuddy.swift).
+            SettingsLookSection()
             #if os(macOS)
             // Settings → Menu Bar (MenuBar.swift): Nina's menu bar extra on this Mac.
             NinaMenuBarSettingsSection()
@@ -58,6 +58,7 @@ struct SettingsView: View {
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Done") { dismiss() }
+                    .ninaConfirmTint()
             }
         }
         #endif
@@ -122,9 +123,10 @@ struct SettingsView: View {
         }
     }
 
+    /// Nina, "Your Nutrition Buddy" and the version on top (`SettingsAboutHeader`).
     private var aboutSection: some View {
         Section("About") {
-            LabeledContent("Version", value: AppVersion.main.display)
+            SettingsAboutHeader()
             LabeledContent("Storage", value: app.mode.title)
             LabeledContent("Built-in foods", value: "\(app.library.catalog.foods.count)")
             NavigationLink {
@@ -391,7 +393,7 @@ struct MealsSettingsView: View {
     private var saveToolbar: some ToolbarContent {
         if !inSettingsWindow {
             // Greyed out while there is nothing to save, so a tap that did something shows.
-            ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).disabled(!isChanged) }
+            ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).disabled(!isChanged).ninaConfirmTint() }
         }
     }
 

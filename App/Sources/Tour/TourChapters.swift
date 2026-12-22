@@ -31,6 +31,8 @@ struct NinaTourCoach: ViewModifier {
     /// The run the tour opened with.
     let start: NinaTourRun
     let snapshot: NinaTourSnapshot
+    /// The person's buddy presence: Nina greets on the welcome step unless it is quiet.
+    var presence: BuddyPresence = .quiet
     let onClose: () -> Void
 
     @State private var run: NinaTourRun?
@@ -60,6 +62,7 @@ struct NinaTourCoach: ViewModifier {
         if let progress, let run, let step = progress.step {
             if let offer = TourChapterOffer.offer(for: step, in: run) {
                 TourChapterCard(step: step, index: progress.index, count: progress.steps.count, offer: offer,
+                                presence: presence,
                                 onBack: progress.isFirst ? nil : { goBack() },
                                 onContinue: { advance() },
                                 onChapter: { (id: String) in open(id) },
@@ -134,19 +137,32 @@ struct NinaTourCoach: ViewModifier {
 /// The coach card where a chapter can be picked – the kit card's look (floating glass, the step's
 /// symbol, title and "Step 1 of 9", ✕), with the choices as buttons: on the welcome step "Start with
 /// Basics" (prominent) and the other chapters; at a chapter's end "Continue with The Coach" and Done.
+/// On the welcome step Nina herself stands above the title (64 pt, full presence 96) in place of
+/// the symbol; quiet and the accessibility text sizes keep the symbol.
 struct TourChapterCard: View {
     let step: TourStep<NinaTourSnapshot>
     let index: Int
     let count: Int
     let offer: TourChapterOffer
+    var presence: BuddyPresence = .quiet
     let onBack: (() -> Void)?
     let onContinue: () -> Void
     let onChapter: (String) -> Void
     let onClose: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+    #if os(iOS)
+    /// Compact in an iPhone held sideways: the card is a fixed inset with little height to spare.
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    #endif
+
     var body: some View {
         VStack(alignment: .leading, spacing: NinaSpace.s) {
-            header
+            if greetsWithBuddy {
+                buddyHeader
+            } else {
+                header
+            }
             Text(step.instructions)
                 .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
@@ -168,22 +184,56 @@ struct TourChapterCard: View {
                 .foregroundStyle(NinaColor.accent)
                 .frame(width: 30)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(step.title)
-                    .font(.headline)
-                    .accessibilityAddTraits(.isHeader)
-                Text("Step \(index + 1) of \(count)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+            titleBlock
             Spacer(minLength: NinaSpace.xs)
-            Button(action: onClose) {
-                Image(systemName: "xmark")
-                    .frame(width: 30, height: 30)
-            }
-            .buttonStyle(.borderless)
-            .accessibilityLabel("Close Tour")
+            closeButton
         }
+    }
+
+    /// The welcome step with the buddy shown: Nina (decorative) and ✕ on top, the title under her.
+    /// VoiceOver still reads the title first, then ✕ (as in the plain header).
+    private var buddyHeader: some View {
+        VStack(alignment: .leading, spacing: NinaSpace.s) {
+            HStack(alignment: .top, spacing: NinaSpace.xs) {
+                NinaBuddyAvatar(size: presence == .full ? 96 : 64, state: .encouraging)
+                Spacer(minLength: NinaSpace.xs)
+                closeButton
+            }
+            titleBlock
+                .accessibilityElement(children: .combine)
+                .accessibilitySortPriority(1)
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    /// Nina greets on Basics' welcome step (not quiet, not at the accessibility text sizes or on
+    /// an iPhone held sideways, where the card already fills much of the screen).
+    private var greetsWithBuddy: Bool {
+        guard case .start = offer else { return false }
+        #if os(iOS)
+        if verticalSizeClass == .compact { return false }
+        #endif
+        return presence.showsFigure && !typeSize.isAccessibilitySize
+    }
+
+    private var titleBlock: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(step.title)
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+            Text("Step \(index + 1) of \(count)")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var closeButton: some View {
+        Button(action: onClose) {
+            Image(systemName: "xmark")
+                .frame(width: 30, height: 30)
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel("Close Tour")
     }
 
     @ViewBuilder

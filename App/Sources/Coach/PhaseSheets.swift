@@ -73,6 +73,7 @@ struct PhaseSheet: View {
         ToolbarItem(placement: .confirmationAction) {
             Button("Save", action: save)
                 .disabled(!isValid)
+                .ninaConfirmTint()
         }
     }
 

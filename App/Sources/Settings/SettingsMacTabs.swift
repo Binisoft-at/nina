@@ -88,7 +88,8 @@ struct MacSettingsTabs: View {
     }
 }
 
-/// General: the diary (food names, day start, water glass), the look, the menu bar and help.
+/// General: the diary (food names, day start, water glass), the look (Appearance, Nina on screen),
+/// the menu bar and help.
 struct MacGeneralSettings: View {
     @Environment(AppModel.self) private var app
     @Environment(\.settingsWindowActions) private var windowActions
@@ -96,9 +97,8 @@ struct MacGeneralSettings: View {
     var body: some View {
         Form {
             SettingsDiarySection()
-            Section {
-                AppearancePicker()
-            }
+            // Appearance and Nina on screen (SettingsBuddy.swift).
+            SettingsLookSection()
             NinaMenuBarSettingsSection()
             SettingsHelpSection { replayTour() }
         }
@@ -188,14 +188,15 @@ private struct MacSyncSection: View {
     }
 }
 
-/// About: the version, where the data is kept, and the food data with its sources and licences.
+/// About: Nina with the version (`SettingsAboutHeader`), where the data is kept, and the food data
+/// with its sources and licences.
 struct MacAboutSettings: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
         Form {
             Section {
-                LabeledContent("Version", value: AppVersion.main.display)
+                SettingsAboutHeader()
                 LabeledContent("Storage", value: app.mode.title)
                 LabeledContent("Built-in foods", value: "\(app.library.catalog.foods.count)")
             }
@@ -236,6 +237,7 @@ struct MacSettingsSheetContent: View {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Done") { close() }
                             .keyboardShortcut(.cancelAction)
+                            .ninaConfirmTint()
                     }
                 }
         }

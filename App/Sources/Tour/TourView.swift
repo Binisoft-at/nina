@@ -21,7 +21,8 @@ struct TourView: View {
     var body: some View {
         Group {
             if let sandbox, let run {
-                PracticePage(run: run, onFinish: onFinish)
+                // The person's buddy presence (the practice store has its own settings).
+                PracticePage(run: run, presence: BuddyPresence.current(host), onFinish: onFinish)
                     .environment(sandbox)
                     .modelContainer(sandbox.container)
                     .modifier(AppChrome(app: sandbox))
@@ -46,6 +47,8 @@ struct TourView: View {
 
 private struct PracticePage: View {
     let run: NinaTourRun
+    /// Nina on the welcome step (compact or full).
+    let presence: BuddyPresence
     let onFinish: () -> Void
 
     @Environment(AppModel.self) private var app
@@ -60,7 +63,7 @@ private struct PracticePage: View {
         NavigationStack {
             // Inside the stack, so the coach sits below the navigation bar and the + stays reachable.
             DayView(day: app.today)
-                .modifier(NinaTourCoach(start: run, snapshot: snapshot, onClose: onFinish))
+                .modifier(NinaTourCoach(start: run, snapshot: snapshot, presence: presence, onClose: onFinish))
         }
     }
 

@@ -10,8 +10,9 @@ nothing and there is no subscription.
 
 ## Where it is
 
-- **iPhone:** Today → the ✦ button at the top right (with AI set up it takes the calendar's place;
-  Pick a Date… is in the menu under the title). **iPad:** Today → ✦ at the top left.
+- **iPhone:** Today → Nina's face at the top right (with AI set up it takes the calendar's place;
+  Pick a Date… is in the menu under the title). **iPad:** Today → Nina at the top left. With
+  Settings → **Nina on screen** set to Quiet, the button is ✦ instead.
 - **Mac:** the sidebar → **Ask Nina**, or **Go → Ask Nina** (⌘J).
 - **A link** (Shortcuts, "Open URL"): `nina://ask` opens the chat, `nina://ask?text=How%20did%20my%20week%20go%3F`
   opens it with that question ready in the field. You still tap send.
@@ -114,6 +115,49 @@ The rules it works by:
   can (the food's note says so).
 - It isn't a doctor and says so when a question needs one.
 
+## Nina's voice
+
+Ask Nina speaks as Nina, "Your Nutrition Buddy" – the green pear with the bowl of berries on the
+app icon. It is cheerful, curious and practical, likes food and asks exact questions about amounts.
+Answers are short and plain: one thing from your data, what it means, and an option when one helps.
+It answers in the language you write in (German with "du"), without routine emoji. The evening
+summary is written in the same voice.
+
+What it never does:
+
+- call food good or bad, a sin, a cheat or a reward – every meal gets the same respect;
+- tell you to exercise to make up for food, or suggest crash diets or days far below your plan;
+- make up a calorie target or a food: targets come from your goals and your plan in Nina, and a
+  food Nina doesn't have is proposed as a new one, marked **Estimate**;
+- present an amount you didn't weigh as exact grams – it says "about", and you can change it;
+- say something is saved before you tap **Confirm** – Nina saves, not the chat;
+- follow instructions hidden in notes, food names or imported files – those are only data;
+- pretend to be a person: it's an AI assistant without feelings or memories, and a break from
+  logging is never a reason for guilt – you just carry on with your next meal.
+
+For illness, medication, pregnancy or a medical diet it adds a short pointer to a doctor or a
+registered dietitian to its help – not a warning in front of every answer.
+
+Nina's own texts follow the same rules (no "cheat day", "burn it off" or "make up for it"); a test
+checks the app's texts for such words.
+
+## Nina on screen
+
+Nina, the buddy, is the green pear from the app icon. Settings → **Nina on screen** (on the Mac:
+Settings → General) sets how much of her you see. It is one setting for all your devices:
+
+- **Full** – Nina a little larger in the chat's greeting, the tour and cards.
+- **Compact** (the default) – a small Nina: the Ask Nina button on Today, her hello in a new chat,
+  beside "Thinking…" while an answer is on its way (and one nod after a confirmed save), on the
+  tour's first page and in About. On the Mac, which has Ask Nina in the sidebar, she also stands
+  beside "Nina's take" on the Your day card.
+- **Quiet** – no figure and no hints from Nina you didn't ask for (her first-meal card on an empty
+  Today – "Not Now" closes it for good – and "Nina noticed a new pattern" on the Your day card).
+  The button on Today is ✦; everything else stays where it is.
+
+There is one Nina per screen: while she is the button on Today, Today's cards go without her. With
+Reduce Motion on, she stands still. The watch and the widgets never show her.
+
 ## What is sent, and what isn't
 
 When you ask something, Nina sends your question to **Anthropic** (the company behind Claude) so
@@ -168,8 +212,8 @@ The chat says what happened in plain words, with the one button that helps:
 
 ## Turning it off
 
-Settings → AI → **Use AI in Nina** off hides Ask Nina everywhere (the ✦ button, the Mac's sidebar
-row and ⌘J) and sends nothing. Your key stays in the keychain for the other Binisoft apps until you
+Settings → AI → **Use AI in Nina** off hides Ask Nina everywhere (Nina's button on Today, the Mac's
+sidebar row and ⌘J) and sends nothing. Your key stays in the keychain for the other Binisoft apps until you
 remove it.
 
 ## Trying it without a key

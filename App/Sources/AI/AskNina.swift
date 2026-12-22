@@ -60,6 +60,12 @@ final class AskNina {
     var focusRequest = 0
     /// Counts confirmed previews (the view's success haptic).
     private(set) var confirmations = 0
+    /// The preview saved last in this chat: Nina stands beside its "Saved" line (one Nina in the
+    /// chat, not one per confirmed preview). Never set by the demo, which saves nothing.
+    private(set) var lastSaved: String?
+    /// The preview whose Confirm just saved something: its card's buddy nods once
+    /// (`takeNod(for:)`).
+    private(set) var nodDue: String?
 
     @ObservationIgnored private let files: AskNinaFiles
     @ObservationIgnored private var conversation: AIConversation?
@@ -212,6 +218,9 @@ final class AskNina {
                      _ start: @escaping (AIConversation) -> AsyncStream<AIEvent>) {
         let (conversation, settings) = prepared
         isRunning = true
+        // The thinking Nina takes over: the one beside the last saved preview steps back.
+        lastSaved = nil
+        nodDue = nil
         ending = nil
         questionWasKept = false
         live = LiveAnswer(question: question)
@@ -308,6 +317,8 @@ final class AskNina {
     /// A new, empty chat (the current one stays in the list).
     func newChat() {
         cancelRunning()
+        nodDue = nil
+        lastSaved = nil
         chat = AIChat()
         conversation = nil
         ending = nil
@@ -319,6 +330,8 @@ final class AskNina {
     func open(_ id: UUID) {
         guard id != chat.id, !isDemo, let saved = files.chat(id) else { return }
         cancelRunning()
+        nodDue = nil
+        lastSaved = nil
         chat = saved
         conversation = nil
         ending = nil
@@ -337,6 +350,8 @@ final class AskNina {
     func deleteAll() {
         guard !isDemo else { return }
         cancelRunning()
+        nodDue = nil
+        lastSaved = nil
         files.deleteAll()
         chats = []
         chat = AIChat()
@@ -400,12 +415,22 @@ final class AskNina {
             return
         }
         let applied = AskNinaApply.apply(proposal, app: app)
+        guard applied.isSaved else {
+            // The store didn't take it: nothing stays half-added, and the preview stays open to
+            // try again – "Saved" only follows a save that went through.
+            AskNinaApply.undo(applied, app: app)
+            app.toasts.show("Couldn't save \u{2013} your preview is still here", symbol: "exclamationmark.triangle.fill")
+            return
+        }
         let text = AIAssistant.confirmedText(selection, skipped: applied.skipped)
         proposal.state = .confirmed
         proposal.outcome = "Saved " + AIAssistant.summary(selection) + "."
         chat.store(proposal)
         chat.pendingNotes.append(text)
         confirmations += 1
+        // The buddy's one nod: only after the store saved something new.
+        nodDue = applied.savedSomething ? proposalID : nil
+        if applied.savedSomething { lastSaved = proposalID }
         revision += 1
         save()
         let chatID = chat.id
@@ -414,6 +439,14 @@ final class AskNina {
             AskNinaApply.undo(applied, app: app)
             self?.undone(proposalID, chatID: chatID)
         }
+    }
+
+    /// The confirmed card's buddy asks once whether to nod: true for the preview just saved, and
+    /// only the first time (reopening the chat doesn't nod again).
+    func takeNod(for proposalID: String) -> Bool {
+        guard nodDue == proposalID else { return false }
+        nodDue = nil
+        return true
     }
 
     /// A note that goes with the next question of this chat (sent as an `<app_note>`, never shown in the
@@ -434,6 +467,8 @@ final class AskNina {
     }
 
     private func undone(_ proposalID: String, chatID: UUID) {
+        if nodDue == proposalID { nodDue = nil }
+        if lastSaved == proposalID { lastSaved = nil }
         if chat.id == chatID, var proposal = chat.proposal(proposalID) {
             proposal.state = .undone
             chat.store(proposal)

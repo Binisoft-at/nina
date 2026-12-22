@@ -26,6 +26,7 @@ struct PatternsPage: View {
                             #if os(macOS)
                             .keyboardShortcut(.cancelAction)
                             #endif
+                            .ninaConfirmTint()
                     }
                 }
                 .navigationDestination(for: String.self) { id in

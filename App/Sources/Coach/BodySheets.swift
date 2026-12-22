@@ -91,6 +91,7 @@ struct WeighInSheet: View {
         ToolbarItem(placement: .confirmationAction) {
             Button("Save", action: save)
                 .disabled(kilograms == nil || bodyFatIsInvalid)
+                .ninaConfirmTint()
         }
     }
 

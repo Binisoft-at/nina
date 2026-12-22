@@ -519,7 +519,7 @@ struct FoodFilterSheet: View {
                         scope = .all
                     }
                 }
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.ninaConfirmTint() }
             }
         }
         .presentationDetents([.medium, .large])

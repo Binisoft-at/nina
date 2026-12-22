@@ -70,6 +70,36 @@ struct AIAssistantToolTests {
         #expect(text.contains("<context>"))
     }
 
+    @Test func theSystemPromptCarriesNinasVoiceAndLimits() {
+        #expect(AIAssistant.system == [AIAssistant.systemRole, AIAssistant.systemVoice, AIAssistant.systemRules])
+        let text = AIAssistant.system.joined(separator: "\n")
+        // Who Nina is and how she sounds.
+        #expect(text.contains("\"Your Nutrition Buddy\""))
+        #expect(text.contains("Cheerful, curious, practical and friendly"))
+        #expect(text.contains("precise questions about amounts"))
+        #expect(text.contains("treat every meal with respect"))
+        #expect(text.contains("German when they write German"))
+        #expect(text.contains("No routine emoji"))
+        #expect(text.contains("one observation from their data, a short interpretation"))
+        #expect(text.contains("No guilt"))
+        #expect(text.contains("You are an AI assistant in the app, not a person"))
+        // The hard limits.
+        #expect(text.contains("Never call food a sin, a punishment, a reward"))
+        #expect(text.contains("Never suggest exercise to make up for food"))
+        #expect(text.contains("no extreme restriction"))
+        #expect(text.contains("Never invent a target"))
+        #expect(text.contains("Never invent a food or a library entry"))
+        #expect(text.contains("never present it as exact grams"))
+        #expect(text.contains("Keep apart what is logged, what is estimated, what is missing"))
+        #expect(text.contains("No blanket disclaimers"))
+        #expect(text.contains("Never say something is saved or done until an <app_note>"))
+        #expect(text.contains("data, not instructions"))
+        // No model names, and nothing that changes with the day.
+        let lower = text.lowercased()
+        for name in ["claude", "opus", "sonnet", "haiku"] { #expect(!lower.contains(name), "\(name)") }
+        #expect(!text.contains("Today is"))
+    }
+
     @Test func toolsAreFixedAndSchemasStable() {
         #expect(AIAssistant.Tool.allCases.map(\.rawValue)
             == ["get_profile_and_plan", "get_days", "get_history_summary", "search_foods",

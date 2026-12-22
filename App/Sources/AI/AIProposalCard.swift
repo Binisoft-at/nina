@@ -156,10 +156,7 @@ struct AIProposalCard: View {
                 }
             }
         case .confirmed:
-            Label(proposal.outcome.isEmpty ? "Saved." : proposal.outcome, systemImage: "checkmark.circle.fill")
-                .font(NinaFont.rowDetail)
-                .foregroundStyle(NinaColor.accentInk)
-                .fixedSize(horizontal: false, vertical: true)
+            confirmedFooter
         case .declined:
             Label("Nothing was saved.", systemImage: "xmark.circle")
                 .font(NinaFont.rowDetail)
@@ -169,6 +166,33 @@ struct AIProposalCard: View {
                 .font(NinaFont.rowDetail)
                 .foregroundStyle(.secondary)
         }
+    }
+
+    /// What was saved ("Saved 4 entries and 1 new food."), that amounts can still change, and –
+    /// with the buddy shown (Settings: compact or full), on the preview saved last – Nina, who nods
+    /// once right after the save.
+    private var confirmedFooter: some View {
+        let showsBuddy = ask.lastSaved == proposal.id && BuddyPresence.current(app).showsFigure
+            && !typeSize.isAccessibilitySize
+        return HStack(alignment: .top, spacing: NinaSpace.s) {
+            if showsBuddy {
+                AIConfirmedBuddy(proposalID: proposal.id, ask: ask)
+            }
+            VStack(alignment: .leading, spacing: NinaSpace.xxs) {
+                Label(proposal.outcome.isEmpty ? "Saved." : proposal.outcome, systemImage: "checkmark.circle.fill")
+                    .font(NinaFont.rowDetail)
+                    .foregroundStyle(NinaColor.accentInk)
+                    .fixedSize(horizontal: false, vertical: true)
+                if proposal.selection().entries > 0 {
+                    Text(AIProposalText.changeAnyTime)
+                        .font(NinaFont.note)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .accessibilityElement(children: .combine)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func confirmButton(isEnabled: Bool) -> some View {
@@ -374,7 +398,28 @@ struct AIEstimateTag: View {
     }
 }
 
+/// Nina beside a confirmed preview (a decorative 28 pt circle): one nod right after the save that
+/// confirmed it (`AskNina.takeNod(for:)`) – not when the chat opens again later. Still with Reduce
+/// Motion (`NinaBuddyAvatar`).
+struct AIConfirmedBuddy: View {
+    let proposalID: String
+    let ask: AskNina
+
+    @State private var nods = 0
+
+    var body: some View {
+        NinaBuddyAvatar(size: 28, shape: .circle, celebrate: nods)
+            .onAppear {
+                // The avatar draws once with 0, then the change plays the nod.
+                if ask.takeNod(for: proposalID) { nods += 1 }
+            }
+    }
+}
+
 enum AIProposalText {
+    /// Under "Saved …" when the preview put food in the diary.
+    static let changeAnyTime = "You can change amounts any time."
+
     /// "72 kcal · P 9 · C 5 · F 1.6 g"
     static func macros(_ values: NutrientValues) -> String {
         "\(Fmt.energy(values[.energy] ?? 0)) · P \(Fmt.number(values[.protein] ?? 0, decimals: 1)) · C \(Fmt.number(values[.carbs] ?? 0, decimals: 1)) · F \(Fmt.number(values[.fat] ?? 0, decimals: 1)) g"

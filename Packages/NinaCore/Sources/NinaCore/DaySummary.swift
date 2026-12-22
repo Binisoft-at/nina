@@ -208,11 +208,11 @@ public enum DaySummary {
     static func grams(_ value: Double) -> String { DisplayNumber.grouped(value) + " g" }
 
     static func headline(_ day: NutritionDay, verdict: Verdict, energy: Measure, protein: Measure) -> String {
-        if day.isIncomplete { return "Marked as not everything logged, so the day isn't judged." }
+        if day.isIncomplete { return "Marked as not everything logged, so the day isn't compared with the plan." }
         guard day.isLogged else { return "Nothing eaten is logged for this day." }
         let calories = energy.goal > 0 ? "\(DisplayNumber.grouped(energy.eaten)) of \(kcal(energy.goal))" : kcal(energy.eaten)
         if verdict == .notEnoughLogged {
-            return "Only \(kcal(energy.eaten)) logged – too little to judge the day."
+            return "Only \(kcal(energy.eaten)) logged – too little to say how the day went."
         }
         let proteinShort = protein.goal > 0 && !day.isProteinReached
         let proteinText = protein.goal <= 0 ? "" :
@@ -314,7 +314,7 @@ public enum DaySummary {
         }
         let band = Adherence.kcalBand(target: day.targets.energy)
         if day.energy > day.targets.energy + band {
-            return "Don't make up for it by eating less tomorrow – just go back to your \(kcal(tomorrow.energy))."
+            return "No need to eat less tomorrow – just go back to your \(kcal(tomorrow.energy))."
         }
         if day.targets.energy > 0, day.energy < day.targets.energy - band {
             return "Eat your full \(kcal(tomorrow.energy)) tomorrow – eating far below the plan tends to backfire."

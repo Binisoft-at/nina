@@ -77,6 +77,7 @@ struct MarkerSourcesSheet: View {
                             #if os(macOS)
                             .keyboardShortcut(.cancelAction)
                             #endif
+                            .ninaConfirmTint()
                     }
                 }
         }

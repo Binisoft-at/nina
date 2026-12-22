@@ -2,12 +2,13 @@ import SwiftUI
 import BinisoftKit
 import NinaCore
 
-/// Ask Nina, the chat: iPhone and iPad as a sheet (`AppSheet.aiChat`: Today's ✦, `nina://ask`),
-/// the Mac as the sidebar's "Ask Nina" page (⌘J). New chat: what it can do and four questions to
-/// start with. Then the questions, the answers as they stream in (Markdown), a calm "Thinking…"
-/// row, chips for what it looked at, and preview cards to confirm. Stop while it answers; Try
-/// Again or Continue when a turn didn't finish. Chats are listed under the clock button (this
-/// device only).
+/// Ask Nina, the chat: iPhone and iPad as a sheet (`AppSheet.aiChat`: Today's ✦ or Nina,
+/// `nina://ask`), the Mac as the sidebar's "Ask Nina" page (⌘J). New chat: Nina's hello (buddy
+/// presence compact or full; quiet: what it can do) and four questions to start with. Then the
+/// questions, the answers as they stream in (Markdown), a calm "Thinking…" row (with Nina thinking
+/// while a request runs), chips for what it looked at, and preview cards to confirm – Nina nods
+/// once beside a preview right after its Confirm saved it. Stop while it answers; Try Again or
+/// Continue when a turn didn't finish. Chats are listed under the clock button (this device only).
 ///
 /// Until the key, the consent and a model are there, the kit's setup card asks for the next step
 /// right here. With "Use AI in Nina" off, the page says so and nothing is sent.
@@ -60,19 +61,22 @@ struct AIChatView: View {
     private func chat(_ ask: AskNina) -> some View {
         let lines = ask.lines(today: app.today)
         let needsSetup = !ask.isDemo && ask.service.readiness != .ready
+        let presence = BuddyPresence.current(app)
         return ScrollViewReader { proxy in
             ScrollView {
                 // A plain stack: chats are short, and a lazy one at the bottom anchor showed an empty
                 // page at the large text sizes (and opened the Mac's page mid-conversation).
                 VStack(alignment: .leading, spacing: NinaSpace.l) {
                     if lines.isEmpty, !ask.isRunning, !needsSetup {
-                        AIChatWelcome { text in ask.send(text, app: app) }
+                        // Nina greets a new chat (compact or full; quiet: the plain heading).
+                        AIChatWelcome(presence: presence, isListening: fieldFocused) { text in ask.send(text, app: app) }
                     }
                     ForEach(lines) { line in
                         AIChatRow(line: line, ask: ask)
                     }
                     if ask.isRunning {
-                        AIChatLiveRows(live: ask.live)
+                        // While a request runs, Nina thinks in the "Thinking…" row.
+                        AIChatLiveRows(live: ask.live, showsBuddy: presence.showsFigure)
                     }
                     if let ending = ask.ending, !ask.isRunning {
                         AIChatEnding(ending: ending, ask: ask, openSettings: openAISettings)
@@ -269,6 +273,7 @@ struct AISettingsSheet: View {
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Done") { dismiss() }
+                            .ninaConfirmTint()
                     }
                 }
         }

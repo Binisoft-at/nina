@@ -541,9 +541,11 @@ struct InsightsConsistencyGrid: View {
                 .frame(width: side, height: side)
                 .overlay {
                     if differentiate, let glyph = InsightsVerdictStyle.glyph(point) {
+                        // Cut out in the card's colour: white on the deep light fills, near black on
+                        // the bright dark ones (white on the dark accent would be 2.35 : 1).
                         Image(systemName: glyph)
                             .font(.system(size: side * 0.55, weight: .bold))
-                            .foregroundStyle(Color.white)
+                            .foregroundStyle(NinaColor.card)
                     }
                 }
                 .help("\(Fmt.shortDay(point.day)): \(point.logged ? Fmt.energy(point.energy) : "not logged")")

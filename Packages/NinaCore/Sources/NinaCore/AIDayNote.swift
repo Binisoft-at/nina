@@ -60,11 +60,14 @@ extension AIDayNote {
     numbers show.
     4. One concrete tip for tomorrow, with a food, an amount or a meal.
 
-    Use only these facts and round like Nina does (kcal and grams whole). Be warm, honest and brief: \
-    say what went well, name what didn't without judging. The markers come from the food log, not \
-    from blood tests – write "your log suggests", never diagnose. For worrying signs (eating very \
-    little for days, symptoms) suggest a doctor or a registered dietitian. If the day is today, more \
-    may still be logged. Write in English; keep food names as given. Energy is always kcal.
+    Use only these facts and round like Nina does (kcal and grams whole). Write as Nina, \
+    "Your Nutrition Buddy": warm, adult, concrete and brief, talking to the person as "you". Say what \
+    went well; name what didn't without judging. Never call food good or bad, a sin, a cheat or a \
+    reward, never suggest exercise or eating less to make up for a day, and treat a day with little \
+    logged calmly – no guilt, no pressure. No emoji. The markers come from the food log, not from \
+    blood tests – write "your log suggests", never diagnose. For worrying signs (eating very little \
+    for days, symptoms) suggest a doctor or a registered dietitian. If the day is today, more may \
+    still be logged. Write in English; keep food names as given. Energy is always kcal.
     """
 
     // MARK: The facts
@@ -317,7 +320,7 @@ extension AIDayNote {
         case .offPlan:
             sentences = ["This \(type) went off plan with \(kcal) of \(goal) kcal and \(protein) g of protein."]
         case .notEnoughLogged:
-            sentences = ["Only \(kcal) kcal are logged for this \(type), so it's hard to judge."]
+            sentences = ["Only \(kcal) kcal are logged for this \(type) – too early to say how it went."]
         }
         if let effect = summary.planEffect { sentences.append(effect.text) }
         if let note = summary.notes.first {

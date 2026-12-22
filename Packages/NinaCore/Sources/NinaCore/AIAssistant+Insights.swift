@@ -32,12 +32,12 @@ extension AIAssistant {
     """
 
     static let patternsDescription = """
-    Call this for questions about habits, what repeats, what goes well or badly, or what to change \
-    first: returns the patterns Nina found in the last 8 weeks – up to three good ones and three worth \
-    a look (weekends against weekdays, eating late, skipped breakfasts, protein over the day, logging \
-    streaks and gaps, fiber and vegetables, water on training days, the day after drinking, planned \
-    meals, day types, streaks), each with its finding, a suggestion, how clear it is, the days it \
-    rests on and the numbers behind it.
+    Call this for questions about habits, what repeats, what goes well or is worth a look, or what \
+    to change first: returns the patterns Nina found in the last 8 weeks – up to three good ones and \
+    three worth a look (weekends against weekdays, eating late, skipped breakfasts, protein over the \
+    day, logging streaks and gaps, fiber and vegetables, water on training days, the day after \
+    drinking, planned meals, day types, streaks), each with its finding, a suggestion, how clear it \
+    is, the days it rests on and the numbers behind it.
     """
 
     static let daySummaryDescription = """

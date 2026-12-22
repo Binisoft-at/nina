@@ -30,8 +30,8 @@ struct NinaWatchApp: App {
                 WatchHomeView()
             }
             // The page titles ("Coach", "Log") and back chevrons follow the watch's AccentColor
-            // asset, which is lime (5.13 : 1 on forest). A `.tint` here would fill the toolbar's
-            // glass buttons with lime instead (and hide the + on Today).
+            // asset, which is the mint #8DDDC0 (4.60 : 1 on forest). A `.tint` here would fill the
+            // toolbar's glass buttons with it instead (and hide the + on Today).
             .environment(model)
             .modifier(WatchDemoLook(demo: model.demo))
             .onOpenURL { (url: URL) in

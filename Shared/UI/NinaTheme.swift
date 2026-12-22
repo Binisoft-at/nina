@@ -16,6 +16,10 @@ import AppKit
 //   App/Sources for colour literals and .font(.caption…).
 // - Colours have a light, a dark and (where it matters) an Increase Contrast value. The watch has
 //   no appearance traits and always uses the dark value.
+// - Unison Buddy (1.7.0): the brand greens and the surfaces are the suite's semantic tokens for Nina
+//   (Unison Buddy Design System 1.0: brand #16835F, accent text #126B4D / #8DDDC0). Text and the
+//   surfaces stay the system's (vibrancy, Increase Contrast, and cards that match the List and
+//   Form rows). The buddy's own colours (the pear) never become text or button colours.
 // - Words in SF Pro, numbers in SF Pro Rounded with monospaced digits (NinaFont).
 // - The gallery (`-Demo -DemoScreen gallery`, App/Sources/Components/ComponentGallery.swift)
 //   shows every token; CI screenshots review it in light and dark.
@@ -49,7 +53,7 @@ struct NinaHex: Hashable, Sendable {
         (Double((hex >> 16) & 0xFF) / 255, Double((hex >> 8) & 0xFF) / 255, Double(hex & 0xFF) / 255)
     }
 
-    /// "#127F3F"
+    /// "#126B4D"
     static func text(_ hex: UInt32) -> String {
         let digits = String(hex, radix: 16, uppercase: true)
         return "#" + String(repeating: "0", count: max(0, 6 - digits.count)) + digits
@@ -84,7 +88,7 @@ enum NinaContrast {
         return result
     }
 
-    /// "5.08 : 1"
+    /// "6.49 : 1"
     static func text(_ ratio: Double) -> String {
         ratio.formatted(.number.precision(.fractionLength(2))) + " : 1"
     }
@@ -93,63 +97,85 @@ enum NinaContrast {
 /// Every colour token's values (§4.4 of the round-6 concept). `NinaColor` turns them into colours;
 /// the gallery prints them with their contrast.
 enum NinaPalette {
-    // Brand
-    static let accent = NinaHex(light: 0x127F3F, dark: 0x34C46B, lightHC: 0x0B6B33, darkHC: 0x5BE08E)
-    /// Accent text on an accent-tinted background (pill, chip): 5.25 : 1 on the 14 % tint (the
-    /// accent itself only reaches 4.2 there).
-    static let accentInk = NinaHex(light: 0x0E6E37, dark: 0x34C46B, lightHC: 0x0A5C2C, darkHC: 0x5BE08E)
-    static let actionFill = NinaHex(light: 0x127F3F, dark: 0x178544, lightHC: 0x0B6B33, darkHC: 0x136F38)
-    static let forest = NinaHex(light: 0x0F6A48, dark: 0x0F6A48)
-    /// The icon's deep end of the forest gradient (widget and watch backgrounds).
-    static let forestDeep = NinaHex(light: 0x08452F, dark: 0x08452F)
+    // Brand (Unison: accent text and action fill #126B4D light, accent text #8DDDC0 dark, brand
+    // #16835F). The accent is also the app's tint, and iOS fills its own prominent controls with the
+    // tint under a white label (a sheet's ✓, swipe actions, a selected date), so dark takes an
+    // emerald between the brand and the mint: 7.25 : 1 on a card, 5.93 on an inner panel, white on
+    // it 2.35 (the mint would leave 1.59; prominent buttons take `actionFill` instead). Light: 6.49
+    // on a card, 5.82 on the screen, white on it 6.49. Increase Contrast: 8.25 light, 8.92 dark.
+    static let accent = NinaHex(light: 0x126B4D, dark: 0x3DBE8C, lightHC: 0x0B5A3E, darkHC: 0x5BD0A4)
+    /// Accent text on an accent-tinted background (pill, chip), and the watch's tint: Unison's
+    /// accent text – 5.26 : 1 on the 14 % accent tint over a card (4.76 over the screen), the mint
+    /// 7.12 on the 22 % tint in dark (10.72 on a card).
+    static let accentInk = NinaHex(light: 0x126B4D, dark: 0x8DDDC0, lightHC: 0x0B5A3E, darkHC: 0xA9EBD3)
+    /// White labels only (Nina's rule), so dark takes Unison's brand green, not its mint action
+    /// fill (which carries dark text): white on it 6.49 : 1 light, 4.72 dark (HC 8.25 / 6.49).
+    static let actionFill = NinaHex(light: 0x126B4D, dark: 0x16835F, lightHC: 0x0B5A3E, darkHC: 0x126B4D)
+    /// The icon's emerald backdrop (its deep side): white 7.30 : 1, white at 78 % 5.11, lime 5.67,
+    /// the mint `accentInk` (the watch's titles) 4.60.
+    static let forest = NinaHex(light: 0x0B6250, dark: 0x0B6250)
+    /// The deep end of the forest gradient (widget and watch backgrounds).
+    static let forestDeep = NinaHex(light: 0x07463A, dark: 0x07463A)
     static let lime = NinaHex(light: 0xC8F25A, dark: 0xC8F25A)
-    static let ringStart = NinaHex(light: 0x2A9D4B, dark: 0xA6E34B)
+    /// The calorie ring runs from a leaf green to the accent (light: 4.04 → 6.49 : 1 on a card), in
+    /// dark from the buddy's pear green to the emerald (9.79 → 7.25 on a card, 4.20 → 3.11 on forest).
+    static let ringStart = NinaHex(light: 0x3F8F3A, dark: 0xAAD25B)
     static let ringEnd = accent
-    static let ringTrack = NinaHex(light: 0x127F3F, dark: 0x34C46B, lightHC: 0x0B6B33, darkHC: 0x5BE08E,
+    static let ringTrack = NinaHex(light: accent.light, dark: accent.dark, lightHC: accent.lightHC, darkHC: accent.darkHC,
                                    lightAlpha: 0.14, darkAlpha: 0.18, lightHCAlpha: 0.24, darkHCAlpha: 0.28)
-    static let planned = NinaHex(light: 0x127F3F, dark: 0x34C46B, lightAlpha: 0.45, darkAlpha: 0.5)
+    static let planned = NinaHex(light: accent.light, dark: accent.dark, lightAlpha: 0.45, darkAlpha: 0.5)
 
     // States
     static let outside = NinaHex(light: 0xC25A08, dark: 0xFF9F45)
-    static let outsideInk = NinaHex(light: 0x8F4A00, dark: 0xFF9F45)
+    static let outsideInk = NinaHex(light: 0x8F4A00, dark: 0xFFAA59)
     static let under = NinaHex(light: 0x6B7C99, dark: 0x9BAAC6)
-    static let underInk = NinaHex(light: 0x4D5B73, dark: 0x9BAAC6)
+    static let underInk = NinaHex(light: 0x4D5B73, dark: 0xA3B1CB)
     static let alert = NinaHex(light: 0xD92D20, dark: 0xFF6961)
-    static let alertInk = NinaHex(light: 0xA2190F, dark: 0xFF8A84)
+    static let alertInk = NinaHex(light: 0xA2190F, dark: 0xFF958F)
     static let body = NinaHex(light: 0x4B48C6, dark: 0x8E8CFF)
-    static let bodyInk = NinaHex(light: 0x3B38A8, dark: 0xA5A3FF)
+    static let bodyInk = NinaHex(light: 0x3B38A8, dark: 0xB1AFFF)
     /// The favourite star (round 7): a deep gold that reaches 4 : 1 on a light card, a bright
     /// gold on a dark one. A symbol colour (also the Favorite swipe action's fill, white symbol).
     static let favorite = NinaHex(light: 0xA87400, dark: 0xFFC83D, lightHC: 0x7F5700, darkHC: 0xFFD76A)
 
-    // Nutrients: the fill (rings, bars, chart marks) and the ink (text of the same hue)
+    // Nutrients: the fill (rings, bars, chart marks) and the ink (text of the same hue). 1.7.0: the
+    // inks of states and nutrients a step lighter in dark (fat and water a step deeper in light): each
+    // reaches 4.5 : 1 on its own tint over a card and the screen, and none lost ground on an inner
+    // panel.
     static let protein = NinaHex(light: 0x2F6BEA, dark: 0x6EA2FF)
-    static let proteinInk = NinaHex(light: 0x1F4FB8, dark: 0x6EA2FF)
-    static let carbs = NinaHex(light: 0xC98100, dark: 0xFFBA3B)
+    static let proteinInk = NinaHex(light: 0x1F4FB8, dark: 0x84B0FF)
+    static let carbs = NinaHex(light: 0xC27C00, dark: 0xFFBA3B)
     static let carbsInk = NinaHex(light: 0x8A5300, dark: 0xFFBA3B)
     static let fat = NinaHex(light: 0xE5534B, dark: 0xFF7B70)
-    static let fatInk = NinaHex(light: 0xB4362F, dark: 0xFF7B70)
-    static let fiber = NinaHex(light: 0x0E9488, dark: 0x2FD3C4)
-    static let fiberInk = NinaHex(light: 0x0B6F66, dark: 0x2FD3C4)
+    static let fatInk = NinaHex(light: 0xAD342D, dark: 0xFF8A80)
+    /// Teal shifted toward cyan (1.7.0) so it stays apart from the new emerald accent next to it in
+    /// the rings (ΔE2000 20.5 light, 20.1 dark; the old teal would have been 17.1 / 12.4) and from
+    /// the mint text, while water stays bluer.
+    static let fiber = NinaHex(light: 0x0A9396, dark: 0x22CFD8)
+    static let fiberInk = NinaHex(light: 0x086B70, dark: 0x38D4DC)
     static let sugar = NinaHex(light: 0xD9468F, dark: 0xFF7EC0)
-    static let sugarInk = NinaHex(light: 0xA8326C, dark: 0xFF7EC0)
+    static let sugarInk = NinaHex(light: 0xA8326C, dark: 0xFF87C4)
     /// The only purple: saturated and trans fat.
     static let saturatedFat = NinaHex(light: 0x8B5CF6, dark: 0xB69CFF)
-    static let saturatedFatInk = NinaHex(light: 0x6D3FD9, dark: 0xB69CFF)
+    static let saturatedFatInk = NinaHex(light: 0x6D3FD9, dark: 0xBBA3FF)
     static let salt = NinaHex(light: 0x727B8A, dark: 0xA3ABB8)
-    static let saltInk = NinaHex(light: 0x4D5563, dark: 0xA3ABB8)
+    static let saltInk = NinaHex(light: 0x4D5563, dark: 0xAAB2BE)
     static let water = NinaHex(light: 0x0B8BC0, dark: 0x45C8F5)
-    static let waterInk = NinaHex(light: 0x086A93, dark: 0x45C8F5)
+    static let waterInk = NinaHex(light: 0x08668D, dark: 0x5BCFF6)
     static let alcohol = NinaHex(light: 0x9E59BF, dark: 0x9E59BF)
     static let caffeine = NinaHex(light: 0x8C6140, dark: 0x8C6140)
 
-    // Surfaces (system colours; these are the values they have, for the gallery's contrast)
+    // Surfaces (system colours; these are the values they have, for the gallery's contrast). 1.7.0
+    // keeps them: Nina's screens are mostly system Lists and Forms, whose rows and backgrounds
+    // follow the system, and a card has to match the row beside it (and get the system's lighter
+    // dark variants in sheets). Unison's paper white and navy would only fit if every List and Form
+    // took them over.
     static let screen = NinaHex(light: 0xF2F2F7, dark: 0x000000)
     static let card = NinaHex(light: 0xFFFFFF, dark: 0x1C1C1E)
     static let inner = NinaHex(light: 0xF2F2F7, dark: 0x2C2C2E)
 
-    // Icon tiles (Create, Settings): white symbol on a solid tile, the same in both appearances
-    static let tileFood = NinaHex(light: 0x127F3F, dark: 0x178544)
+    // Icon tiles (Create, Settings): white symbol on a solid tile (food: the action fill)
+    static let tileFood = NinaHex(light: 0x126B4D, dark: 0x16835F)
     static let tileWater = NinaHex(light: 0x0A7FB0, dark: 0x0A7FB0)
     static let tileBody = NinaHex(light: 0x4B48C6, dark: 0x5653D4)
     static let tileApp = NinaHex(light: 0x6E6E73, dark: 0x636366)
@@ -204,18 +230,23 @@ extension Color {
 /// never alone: every state also has a symbol and a word (`NinaTone`).
 enum NinaColor {
     // Brand
-    /// Tint, links, selection, "on track", energy. 5.08 : 1 on white (light), 7.5 : 1 on a dark card.
+    /// Tint, links, selection, "on track", energy: emerald #126B4D light (6.49 : 1 on a card),
+    /// #3DBE8C dark (7.25 : 1). White labels go on `actionFill`, never on the accent.
     static let accent = Color.dynamic(NinaPalette.accent)
-    /// Accent text on an accent-tinted background (pills, the schedule day-type chip).
+    /// Accent text on an accent-tinted background (pills, the schedule day-type chip): Unison's
+    /// accent text, #126B4D light, mint #8DDDC0 dark.
     static let accentInk = Color.dynamic(NinaPalette.accentInk)
-    /// Fills that carry a white label: the prominent button, the manual day-type chip, done checks.
+    /// Fills that carry a white label: the prominent button, the manual day-type chip, done checks
+    /// (#126B4D light, Unison's brand green #16835F dark).
     static let actionFill = Color.dynamic(NinaPalette.actionFill)
-    /// Brand surfaces only: widget and watch backgrounds, the tour welcome, the celebration card.
+    /// Brand surfaces only: widget and watch backgrounds, the tour welcome, the celebration card
+    /// (the icon's emerald backdrop).
     static let forest = Color.dynamic(NinaPalette.forest)
     static let forestDeep = Color.dynamic(NinaPalette.forestDeep)
     /// Text and the ring on `forest`.
     static let lime = Color.dynamic(NinaPalette.lime)
-    /// The calorie ring's arc runs from `ringStart` to `ringEnd` (the icon's lime → green).
+    /// The calorie ring's arc runs from `ringStart` to `ringEnd` (leaf green → emerald light, the
+    /// buddy's pear → emerald dark).
     static let ringStart = Color.dynamic(NinaPalette.ringStart)
     static let ringEnd = Color.dynamic(NinaPalette.ringEnd)
     /// Ring and meter tracks (accent 14 % / 18 %, more with Increase Contrast).
@@ -264,7 +295,8 @@ enum NinaColor {
     static let alcohol = Color.dynamic(NinaPalette.alcohol)
     static let caffeine = Color.dynamic(NinaPalette.caffeine)
 
-    // Surfaces (the kit's `Color.groupedBackground` / `Color.cardBackground`, for Shared/UI)
+    // Surfaces (the kit's `Color.groupedBackground` / `Color.cardBackground`, for Shared/UI): the
+    // system's, so cards match the List and Form rows next to them.
     /// The screen behind cards.
     static var screen: Color {
         #if os(iOS)

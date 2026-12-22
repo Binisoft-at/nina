@@ -246,6 +246,7 @@ struct AIPackageItemSheet: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
+                        .ninaConfirmTint()
                 }
             }
         }

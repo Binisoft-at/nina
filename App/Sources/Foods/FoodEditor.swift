@@ -285,6 +285,7 @@ struct FoodEditor: View {
         ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: cancel) }
         ToolbarItem(placement: .confirmationAction) {
             Button("Save", action: save).disabled(!canSave)
+                .ninaConfirmTint()
         }
         #if os(iOS)
         ToolbarItemGroup(placement: .keyboard) {

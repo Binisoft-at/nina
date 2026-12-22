@@ -5,13 +5,14 @@ import BinisoftKit
 // screenshots review the system in light and dark (`-Demo -DemoScreen gallery`, then
 // `gallery:<section>` for the other sections – Config/ci.env). Each section fits one iPhone screen.
 // Made-up values only. On the Mac two sections sit side by side (gallery, gallery:nutrients,
-// gallery:layout, gallery:buttons, gallery:rows, gallery:coach, gallery:charts cover all 14).
-// Sections live in ComponentGallery+Sections.swift, ComponentGallery+Coach.swift and
-// ComponentGallery+Empty.swift (round 7: `gallery:empty`).
+// gallery:layout, gallery:buttons, gallery:rows, gallery:coach, gallery:charts, gallery:buddy cover
+// all 16). Sections live in ComponentGallery+Sections.swift, ComponentGallery+Coach.swift,
+// ComponentGallery+Empty.swift (round 7: `gallery:empty`) and ComponentGallery+Buddy.swift (Nina,
+// the buddy: `gallery:buddy` – avatars and states – and `gallery:buddyCards`).
 
 /// A page of the gallery.
 enum GallerySection: String, CaseIterable, Identifiable, Sendable {
-    case colors, states, nutrients, type, layout, pills, buttons, cards, rows, entry, coach, gauges, charts, empty
+    case colors, states, nutrients, type, layout, pills, buttons, cards, rows, entry, coach, gauges, charts, empty, buddy, buddyCards
 
     var id: String { rawValue }
 
@@ -31,6 +32,8 @@ enum GallerySection: String, CaseIterable, Identifiable, Sendable {
         case .gauges: "Pace & Phases"
         case .charts: "Charts"
         case .empty: "Empty States"
+        case .buddy: "Buddy"
+        case .buddyCards: "Buddy Cards"
         }
     }
 
@@ -44,6 +47,7 @@ enum GallerySection: String, CaseIterable, Identifiable, Sendable {
         case .rows: return GallerySection.entry
         case .coach: return GallerySection.gauges
         case .charts: return GallerySection.empty
+        case .buddy: return GallerySection.buddyCards
         default: return nil
         }
     }
@@ -118,6 +122,7 @@ struct ComponentGallery: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
+                        .ninaConfirmTint()
                 }
             }
         }
@@ -185,6 +190,8 @@ struct GallerySectionView: View {
             case .gauges: GalleryGauges()
             case .charts: GalleryCharts()
             case .empty: GalleryEmpty()
+            case .buddy: GalleryBuddy()
+            case .buddyCards: GalleryBuddyCards()
             }
         }
     }

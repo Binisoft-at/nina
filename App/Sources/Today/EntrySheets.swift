@@ -136,6 +136,7 @@ struct EntryEditor: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", action: save)
                         .disabled(!canSave)
+                        .ninaConfirmTint()
                 }
             }
             .interactiveDismissDisabled(isDirty)
@@ -210,7 +211,7 @@ struct EntryEditor: View {
                 .lineLimit(1...4)
             TextField("Tags, separated by commas", text: $fields.tags)
         } footer: {
-            Text("Tags group entries in Search and Nutrition, e.g. \u{201C}restaurant\u{201D} or \u{201C}cheat day\u{201D}.")
+            Text("Tags group entries in Search and Nutrition, e.g. \u{201C}restaurant\u{201D} or \u{201C}holiday\u{201D}.")
         }
     }
 
@@ -384,6 +385,7 @@ struct CopyEntriesView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(isMove ? "Move" : "Copy", action: apply)
                         .disabled(!changesSomething)
+                        .ninaConfirmTint()
                 }
             }
             .onAppear(perform: setUp)
@@ -482,6 +484,7 @@ struct SaveAsMealView: View {
                         }
                     }
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || parts.isEmpty)
+                    .ninaConfirmTint()
                 }
             }
             .onAppear {
@@ -575,6 +578,7 @@ struct DayNutritionView: View {
                     #if os(macOS)
                     .keyboardShortcut(.cancelAction)
                     #endif
+                    .ninaConfirmTint()
             }
         }
     }

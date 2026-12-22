@@ -3,10 +3,10 @@ import BinisoftKit
 import NinaCore
 
 // The "Your day" card's and detail's parts for Ask Nina (round 8): the note it wrote in the
-// evening (`AIDayNotes`, NinaCore `AIDayNote`) with "Written by Ask Nina", what's happening with
-// it ("Nina is writing your summary…", "Your day changed since – Update", "Try Again") and the
-// button "Ask Nina about this day", which opens the chat with a prepared question (sent only
-// when the person taps Send).
+// evening (`AIDayNotes`, NinaCore `AIDayNote`) as "Nina's take" (on the card with Nina beside it
+// while the buddy is shown), what's happening with it ("Nina is writing your summary…", "Your day
+// changed since – Update", "Try Again") and the button "Ask Nina about this day", which opens the
+// chat with a prepared question (sent only when the person taps Send).
 
 /// The day as the card and the detail have it: the summary, and – with the evening summary on –
 /// the facts Ask Nina writes from and their fingerprint.
@@ -34,21 +34,43 @@ extension DaySummaryData {
     }
 }
 
-/// The note Ask Nina wrote, and who wrote it.
+/// The note Ask Nina wrote, labelled "Nina's take" – on Today's card with Nina beside it (a
+/// decorative 32 pt circle) while the buddy is shown, left out at the accessibility text sizes.
 struct YourDayNoteText: View {
     let note: AIDayNote
+    /// Buddy presence compact or full, on the card (the detail keeps the label only).
+    var showsBuddy = false
+
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        VStack(alignment: .leading, spacing: NinaSpace.xs) {
-            Text(note.text)
-                .font(NinaFont.rowDetail)
-                .fixedSize(horizontal: false, vertical: true)
-                .textSelection(.enabled)
-            Label(YourDayText.writtenByNina, systemImage: "sparkles")
-                .font(NinaFont.micro)
-                .foregroundStyle(.secondary)
+        let withBuddy = showsBuddy && !typeSize.isAccessibilitySize
+        HStack(alignment: .top, spacing: NinaSpace.m) {
+            if withBuddy {
+                NinaBuddyAvatar(size: 32, state: .explaining, shape: .circle)
+            }
+            VStack(alignment: .leading, spacing: NinaSpace.xs) {
+                label(withBuddy: withBuddy)
+                    .font(NinaFont.label)
+                    .foregroundStyle(.secondary)
+                Text(note.text)
+                    .font(NinaFont.rowDetail)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
         }
-        .accessibilityElement(children: .combine)
+    }
+
+    /// "Nina's take": with ✦ when Nina herself isn't beside it.
+    @ViewBuilder
+    private func label(withBuddy: Bool) -> some View {
+        if withBuddy {
+            Text(YourDayText.ninasTake)
+        } else {
+            Label(YourDayText.ninasTake, systemImage: "sparkles")
+        }
     }
 }
 

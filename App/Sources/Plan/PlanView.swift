@@ -201,7 +201,7 @@ private struct PlanWeekView: View {
         }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             Button(planFoodTitle(day), systemImage: "plus") { planFood(on: day) }
-                .tint(NinaColor.accent)
+                .ninaConfirmTint()
         }
         .contextMenu {
             dayMenu(day, entries: entries, chip: chip)
@@ -720,6 +720,7 @@ struct PlanRuleEditor: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", action: save)
                         .disabled(recipeID == nil || weekdays.isEmpty)
+                        .ninaConfirmTint()
                 }
             }
         }

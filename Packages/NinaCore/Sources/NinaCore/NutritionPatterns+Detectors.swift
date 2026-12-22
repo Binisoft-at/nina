@@ -91,7 +91,7 @@ extension NutritionPatterns {
         let strength = (0.6 * clamp(balanceDifference / 500) + 0.4 * clamp(shareDifference)) * confidence(min(late.count, other.count), full: 10)
         return [Pattern(id: Kind.lateEating.rawValue, kind: .lateEating, isPositive: false, title: "Eating late",
                         finding: "On the \(late.count) days you ate after 21:00 you went over your goal \(lateOver) times – on other days \(ofText(otherOver, other.count)).",
-                        suggestion: "Close the kitchen after dinner – or plan an evening snack into the day's calories.",
+                        suggestion: "Plan an evening snack into the day's calories – or make dinner more filling, with protein and vegetables.",
                         strength: strength, evidenceDays: late.map(\.day), figures: figures,
                         method: "Days with at least 150 kcal after 21:00 against the other days: how often the day went over its goal (by more than 10 %).")]
     }
@@ -189,7 +189,7 @@ extension NutritionPatterns {
                                  finding: span.count >= windowDays
                                     ? "Nothing is logged on \(missing.count) of the last \(span.count) days."
                                     : "Nothing is logged on \(ofText(missing.count, span.count)) days since your first entry.",
-                                 suggestion: "Even a rough entry counts – Quick add takes seconds and keeps the averages honest.",
+                                 suggestion: "Even a rough entry counts – Quick add takes seconds and keeps the averages accurate.",
                                  strength: (0.3 + 0.6 * clamp((share - 0.25) / 0.5)) * confidence(span.count, full: 42),
                                  evidenceDays: missing,
                                  figures: [Figure(label: "Logged", value: Double(span.count - missing.count),

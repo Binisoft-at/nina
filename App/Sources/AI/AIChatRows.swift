@@ -52,10 +52,13 @@ struct AIQuestionBubble: View {
 }
 
 /// "Thinking…" while the assistant thinks; afterwards "Thought it through", which opens to the
-/// readable summary of its thinking.
+/// readable summary of its thinking. While it thinks, Nina (a 28 pt circle in her thinking state)
+/// takes the spinner's place when the buddy is shown; the text stays.
 struct AIThinkingRow: View {
     let text: String
     let isLive: Bool
+    /// Buddy presence compact or full: Nina instead of the spinner while live.
+    var showsBuddy = false
 
     @State private var isOpen = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -66,7 +69,9 @@ struct AIThinkingRow: View {
                 NinaMotion.animate(NinaMotion.calm, reduceMotion: reduceMotion) { isOpen.toggle() }
             } label: {
                 HStack(spacing: NinaSpace.s) {
-                    if isLive {
+                    if isLive, showsBuddy {
+                        NinaBuddyAvatar(size: 28, state: .thinking, shape: .circle)
+                    } else if isLive {
                         ProgressView()
                             .controlSize(.small)
                     } else {
@@ -240,6 +245,8 @@ private struct AIAnswerTable: View {
 /// What is streaming in: thinking, the tools it is using, the text so far, a retry notice.
 struct AIChatLiveRows: View {
     let live: AskNina.LiveAnswer
+    /// Buddy presence compact or full: Nina thinks in the "Thinking…" row.
+    var showsBuddy = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: NinaSpace.m) {
@@ -247,7 +254,7 @@ struct AIChatLiveRows: View {
                 AIQuestionBubble(text: question)
             }
             if live.step == .waiting || live.step == .thinking || !live.thinking.isEmpty {
-                AIThinkingRow(text: live.thinking, isLive: live.step == .waiting || live.step == .thinking)
+                AIThinkingRow(text: live.thinking, isLive: live.step == .waiting || live.step == .thinking, showsBuddy: showsBuddy)
             }
             if !live.chips.isEmpty {
                 AIActivityChips(chips: live.chips, isLive: true)
@@ -297,9 +304,16 @@ struct AIChatEnding: View {
     }
 }
 
-/// A new chat: what Ask Nina can do, and four questions to start with.
+/// A new chat: what Ask Nina can do, and four questions to start with. With the buddy shown
+/// (Settings: compact or full) Nina greets you above them – a 72 pt circle (full: 120), smaller at
+/// the accessibility text sizes, leaning in a little while you type; quiet keeps the plain heading.
 struct AIChatWelcome: View {
+    var presence: BuddyPresence = .quiet
+    /// The question field has the focus: Nina listens.
+    var isListening = false
     let onPick: (String) -> Void
+
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     struct Suggestion: Identifiable {
         let text: String
@@ -316,14 +330,10 @@ struct AIChatWelcome: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: NinaSpace.l) {
-            VStack(alignment: .leading, spacing: NinaSpace.xs) {
-                Label("Ask Nina", systemImage: "sparkles")
-                    .font(NinaFont.cardTitle)
-                    .foregroundStyle(NinaColor.accentInk)
-                Text("Ask about your diary, your plan and your progress – or let Nina plan meals. Nothing is saved until you confirm it.")
-                    .font(NinaFont.rowDetail)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+            if presence.showsFigure {
+                greeting
+            } else {
+                heading
             }
             VStack(alignment: .leading, spacing: NinaSpace.s) {
                 ForEach(Self.suggestions) { suggestion in
@@ -353,4 +363,50 @@ struct AIChatWelcome: View {
             }
         }
     }
+
+    /// Quiet: the plain heading and what Ask Nina can do.
+    private var heading: some View {
+        VStack(alignment: .leading, spacing: NinaSpace.xs) {
+            Label("Ask Nina", systemImage: "sparkles")
+                .font(NinaFont.cardTitle)
+                .foregroundStyle(NinaColor.accentInk)
+            Text(AIChatWelcomeText.about)
+                .font(NinaFont.rowDetail)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// Compact and full: Nina and her hello, in her own words.
+    private var greeting: some View {
+        VStack(alignment: .leading, spacing: NinaSpace.m) {
+            // A circle, so she can lean in while you type (a tile stays upright).
+            NinaBuddyAvatar(size: figureSize, state: isListening ? .listening : .idle, shape: .circle)
+            VStack(alignment: .leading, spacing: NinaSpace.xs) {
+                Text(AIChatWelcomeText.hello)
+                    .font(NinaFont.cardTitle)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                Text(AIChatWelcomeText.whatToAsk)
+                    .font(NinaFont.rowDetail)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    /// The figure gives way first when the text grows.
+    private var figureSize: CGFloat {
+        if typeSize.isAccessibilitySize { return 48 }
+        return presence == .full ? 120 : 72
+    }
+}
+
+enum AIChatWelcomeText {
+    /// Quiet: what Ask Nina can do (about Nina, not in her voice).
+    static let about = "Ask about your diary, your plan and your progress – or let Nina plan meals. Nothing is saved until you confirm it."
+    /// Compact and full: Nina's hello …
+    static let hello = "Hi, I'm Nina, your nutrition buddy."
+    /// … and what to ask her, in her words.
+    static let whatToAsk = "Ask me about your diary, your plan and your progress – or let me plan meals. Nothing is saved until you confirm it."
 }

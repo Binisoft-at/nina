@@ -542,6 +542,7 @@ struct RecipeEditor: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { save(close: true) }
                         .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || lines.isEmpty)
+                        .ninaConfirmTint()
                 }
             }
             .sheet(isPresented: $showPicker) {
@@ -649,6 +650,7 @@ struct LineAmountEditor: View {
                         onSave(updated)
                         dismiss()
                     }
+                    .ninaConfirmTint()
                 }
             }
         }

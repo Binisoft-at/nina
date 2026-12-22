@@ -257,6 +257,7 @@ struct FoodDetailView: View {
         if showsDone {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Done") { dismiss() }
+                    .ninaConfirmTint()
             }
         }
     }

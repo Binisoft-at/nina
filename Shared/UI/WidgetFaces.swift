@@ -58,7 +58,7 @@ enum ForestStyle {
     static let track = Color.white.opacity(0.14)
     /// A tile or capsule on forest.
     static let fill = Color.white.opacity(0.14)
-    /// The brand colour on forest: lime (5.13 : 1).
+    /// The brand colour on forest: lime (5.67 : 1).
     static var brand: Color { NinaColor.lime }
 
     /// A state's symbol colour on forest.

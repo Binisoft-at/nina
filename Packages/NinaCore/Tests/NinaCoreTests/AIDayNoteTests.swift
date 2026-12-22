@@ -50,6 +50,11 @@ struct AIDayNoteTests {
         #expect(text.contains("3 to 5 short sentences"))
         #expect(text.contains("never diagnose"))
         #expect(text.contains("<day_facts>"))
+        // Nina's voice: no moral words for food, no making up for a day, no guilt.
+        #expect(text.contains("\"Your Nutrition Buddy\""))
+        #expect(text.contains("Never call food good or bad, a sin, a cheat or a reward"))
+        #expect(text.contains("never suggest exercise or eating less to make up for a day"))
+        #expect(text.contains("no guilt"))
         #expect(!text.contains("2030"))
         #expect(AIDayNote.effort == .medium)
     }

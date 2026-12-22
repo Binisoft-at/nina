@@ -163,6 +163,7 @@ struct MeasureSheet: View {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Save", action: save)
                     .disabled(!canSave)
+                    .ninaConfirmTint()
             }
         }
     }

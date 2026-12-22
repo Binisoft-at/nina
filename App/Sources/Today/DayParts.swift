@@ -556,6 +556,7 @@ struct WaterAmountView: View {
                         dismiss()
                     }
                     .disabled((NumberText.parse(text) ?? 0) <= 0)
+                    .ninaConfirmTint()
                 }
             }
             .onAppear {

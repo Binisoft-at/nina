@@ -60,6 +60,7 @@ struct WeightView: View {
                 } actions: {
                     Button("Log Weight") { app.sheet = .weight(nil) }
                         .buttonStyle(.borderedProminent)
+                        .tint(NinaColor.actionFill)
                 }
             }
         }
@@ -401,7 +402,7 @@ private extension View {
         self
             .swipeActions(edge: .leading) {
                 Button("Restore", systemImage: "arrow.uturn.backward", action: restore)
-                    .tint(NinaColor.accent)
+                    .ninaConfirmTint()
             }
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 Button("Delete Now", systemImage: "trash", role: .destructive, action: deleteNow)

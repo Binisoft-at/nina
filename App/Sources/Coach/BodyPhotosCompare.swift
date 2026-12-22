@@ -58,6 +58,7 @@ struct BodyPhotoCompareSheet: View {
                     // Read-only: Esc closes it on the Mac.
                     Button("Done") { dismiss() }
                         .keyboardShortcut(.cancelAction)
+                        .ninaConfirmTint()
                 }
             }
         }

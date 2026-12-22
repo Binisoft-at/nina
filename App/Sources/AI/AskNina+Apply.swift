@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 import BinisoftKit
 import NinaCore
 
@@ -17,6 +18,18 @@ enum AskNinaApply {
         /// "Oats (Fri 15 Mar, Breakfast)": already there by then, or its food is gone.
         var skipped: [String] = []
         var toastText = ""
+        /// The store saved it (nothing left unsaved after the save).
+        var isSaved = false
+
+        /// Nothing new was added (all of it was there by then).
+        var isEmpty: Bool {
+            foods.isEmpty && recipes.isEmpty && entries.isEmpty && water.isEmpty
+        }
+
+        /// Something was added and the save went through: the buddy may nod (`AskNina.nodDue`).
+        var savedSomething: Bool {
+            isSaved && !isEmpty
+        }
     }
 
     /// The source of what Ask Nina saves (`LogEntry.source`).
@@ -86,6 +99,8 @@ enum AskNinaApply {
             }
         }
         store.save()
+        // A failed save leaves the changes pending (and posts `.ninaSaveFailed`).
+        applied.isSaved = !store.context.hasChanges
         app.refresh()
         applied.toastText = toast(applied)
         AppLog.info("Ask Nina: confirmed \(applied.entries.count) entries, \(applied.foods.count) foods, \(applied.recipes.count) meals, \(applied.water.count) water", category: "ai")

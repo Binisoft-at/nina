@@ -92,7 +92,8 @@ instead of tap and touch and hold); the iPhone texts have at most two sentences.
 | siri | 11 | Siri and Shortcuts ("Lunch eaten in Nina", "Log Overnight Oats in Nina", "Log weight in Nina", also in German), Settings → Siri & Shortcuts, the controls: Add Water without opening Nina, Scan Barcode (Mac: Settings → Siri; Get My Day, Log a Food, Open Food). Was version 6's step | – (Continue) |
 | reminderAnswers | 11 | answer "Lunch logged?" in place: Type It…, Log My Usual; water reminders (Settings → Reminders → Remind me to drink) only when behind (Mac: points to the iPhone; the workout notification) | – (Continue) |
 | aiPackageFillDays | 11 | the AI Package's request: what the AI should do (Fill Today, Next 3 Days …) and the days; the answer only adds what's missing, day by day, with one Undo (Mac: File → AI Package…, drop the answer) | – (Continue) |
-| askNina | 11 | Ask Nina: ✦ on Today (Mac: the sidebar, ⌘J) asks about the week, protein or the plan, or plans tomorrow; what it suggests is a preview, nothing is saved before Confirm | – (Continue) |
+| meetNina | 11 | Meet Nina: the pear with the bowl of berries greets in Ask Nina, sits beside its evening note and invites on an empty day; Settings → Nina on screen: Full, Compact or Quiet (no figure, no unasked hints) | – (Continue) |
+| askNina | 11 | Ask Nina: Nina at the top of Today (✦ with Settings → Nina on screen → Quiet; Mac: the sidebar, ⌘J) asks about the week, protein or the plan, or plans tomorrow; what it suggests is a preview, nothing is saved before Confirm | – (Continue) |
 | aiSummaries | 11 | Settings → AI → Evening summary with AI: a few sentences from Ask Nina on the Your day card; Ask Nina about this day, Explain with Nina on Patterns | – (Continue) |
 | everywhere | 1 | sync, watch, widgets, Health | – (Continue) |
 | finish | 1 | where to replay | – (Done) |
@@ -102,7 +103,7 @@ The chapters add four steps of their own, outside the catalog (never in "What's 
 **basicsDone** and **coachDone** end Basics and The Coach and offer the next chapter. Everywhere
 ends with finish.
 
-People who finished version 10 (1.6.0) get "What's new" with the 21 version 11 steps of rounds 7
+People who finished version 10 (1.6.0) get "What's new" with the 22 version 11 steps of rounds 7
 and 8, in the order of the table (heroBand … aiSummaries). planFood is hands-on (on the
 practice page, Log Food's meal menu picks Tomorrow – the practice page itself stays on today); the
 others are read-only (Continue). usualMeal, watchPages and siri are older steps shown again with

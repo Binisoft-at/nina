@@ -838,6 +838,7 @@ struct FoodSearchView: View {
         if added > 0 {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Done") { dismiss() }
+                    .ninaConfirmTint()
             }
         } else {
             ToolbarItem(placement: .cancellationAction) {

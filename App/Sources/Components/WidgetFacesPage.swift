@@ -66,6 +66,7 @@ struct WidgetFacesPage: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
+                        .ninaConfirmTint()
                 }
             }
         }

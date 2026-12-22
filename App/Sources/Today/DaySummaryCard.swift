@@ -9,7 +9,8 @@ import NinaCore
 // minutes after the last meal slot, once something is eaten, and on past days with food logged;
 // never on days ahead, on the tour's practice page, or (for today) in the demo, whose screenshots
 // must look the same at any hour. DayView lists it under the coach cards (one line per layout).
-// Today's and yesterday's card end with "New pattern" when one showed up (YourDayPatternNews.swift).
+// Today's and yesterday's card end with "Nina noticed a new pattern" when one showed up and the
+// buddy isn't quiet (YourDayPatternNews.swift).
 
 /// Reads what the summary needs (the day and the 4 weeks before it, off the main thread) and
 /// works it out.
@@ -149,8 +150,10 @@ struct YourDaySection: View {
 }
 
 /// "Your day": the verdict pill, the lines – or, with Settings → AI → "Evening summary with AI",
-/// the note Ask Nina wrote (`AIDayNotes`) – then "More" and "Ask Nina about this day"; on today's
-/// and yesterday's card "New pattern" under them when one showed up (YourDayPatternNews.swift).
+/// the note Ask Nina wrote (`AIDayNotes`), labelled "Nina's take" – then "More" and "Ask Nina about
+/// this day"; on today's and yesterday's card "Nina noticed a new pattern" under them when one
+/// showed up and the buddy isn't quiet (YourDayPatternNews.swift). At most one Nina in the card, and
+/// none while she is Today's toolbar button (`BuddyPresence.showsInTodayCards`).
 struct YourDayCard: View {
     let day: DayKey
     /// Today's 5-minute clock: a new value redraws the card, so it loads once more at 19:00 (when
@@ -159,15 +162,19 @@ struct YourDayCard: View {
 
     @Environment(AppModel.self) private var app
     @State private var loaded: YourDayLoaded?
-    /// The 8 weeks' patterns, for "New pattern" (YourDayPatternNews.swift).
+    /// The 8 weeks' patterns, for "Nina noticed a new pattern" (YourDayPatternNews.swift).
     @State private var patterns: NutritionPatterns.Result?
 
     var body: some View {
+        // Not when Nina is already the toolbar's Ask Nina button (one Nina per screen).
+        let showsBuddy = BuddyPresence.showsInTodayCards(app)
         NinaCard(YourDayText.title, symbol: "moon.stars.fill", status: loaded?.summary.pill) {
             if let loaded {
-                YourDayCardContent(day: day, loaded: loaded)
+                let noteShown = hasNote(loaded)
+                YourDayCardContent(day: day, loaded: loaded, showsBuddy: showsBuddy)
                 if let news = patternNews {
-                    YourDayPatternNewsRow(pattern: news)
+                    // One Nina per card: beside Ask Nina's note when there is one, else here.
+                    YourDayPatternNewsRow(pattern: news, showsBuddy: showsBuddy && !noteShown)
                 }
             } else {
                 ProgressView()
@@ -191,6 +198,11 @@ struct YourDayCard: View {
         }
     }
 
+    /// Ask Nina's evening note shows instead of the lines.
+    private func hasNote(_ loaded: YourDayLoaded) -> Bool {
+        AIDayNotes.current(app).display(app: app, day: day, fingerprint: loaded.fingerprint).note != nil
+    }
+
     /// The strongest pattern not told yet, on today's and yesterday's card.
     private var patternNews: NutritionPatterns.Pattern? {
         guard Self.tellsPatterns(app: app, day: day), let patterns else { return nil }
@@ -205,10 +217,13 @@ struct YourDayCard: View {
     }
 }
 
-/// The card's lines (Nina's own summary), the AI note when there is one, its status and links.
+/// The card's lines (Nina's own summary), the AI note when there is one ("Nina's take", with Nina
+/// beside it when the buddy is shown), its status and links.
 struct YourDayCardContent: View {
     let day: DayKey
     let loaded: YourDayLoaded
+    /// Buddy presence compact or full: Nina beside Ask Nina's note (the lines stay as they are).
+    var showsBuddy = false
 
     @Environment(AppModel.self) private var app
 
@@ -217,7 +232,7 @@ struct YourDayCardContent: View {
         VStack(alignment: .leading, spacing: NinaSpace.m) {
             VStack(alignment: .leading, spacing: NinaSpace.s) {
                 if let note = display.note {
-                    YourDayNoteText(note: note)
+                    YourDayNoteText(note: note, showsBuddy: showsBuddy)
                 } else {
                     YourDayLines(summary: loaded.summary)
                 }
@@ -302,7 +317,8 @@ enum YourDayText {
     /// The detail's title; the day is named under it (`Fmt.dayTitle`).
     static let pageTitle = "Your Day"
     static let askNina = "Ask Nina about this day"
-    static let writtenByNina = "Written by Ask Nina"
+    /// The label of Ask Nina's evening note (the buddy's take; it was "Written by Ask Nina").
+    static let ninasTake = "Nina's take"
 
     /// "today", "Tuesday, 10 March".
     static func spokenDay(_ day: DayKey, today: DayKey) -> String {

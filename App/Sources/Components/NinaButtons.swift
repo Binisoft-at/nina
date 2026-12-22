@@ -47,6 +47,13 @@ extension View {
         self.buttonStyle(.borderless).tint(NinaColor.accent)
     }
 
+    /// A white label on a fill the system tints: the toolbar's confirm button (Save, Done, Add –
+    /// `.confirmationAction`, which iOS 26 fills with the tint), a filled swipe action. It takes
+    /// `actionFill`: white on it 6.49 : 1 light, 4.72 dark (on the accent, 2.35 in dark).
+    func ninaConfirmTint() -> some View {
+        self.tint(NinaColor.actionFill)
+    }
+
     /// `NinaPressStyle` on iPhone and iPad. The Mac keeps its own click feel: `.borderless`, or
     /// `.plain` with `plainOnMac` (labels that carry their own colours, like a week day).
     @ViewBuilder

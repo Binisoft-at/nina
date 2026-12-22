@@ -137,6 +137,7 @@ struct RemindersView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
                         .keyboardShortcut(.cancelAction)
+                        .ninaConfirmTint()
                 }
             }
         }

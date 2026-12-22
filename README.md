@@ -63,14 +63,21 @@ itself stays in your training app.
   your diary, plan and progress while it answers, runs the numbers, and can create foods and meals
   and log them on the right days – always as a preview you confirm, with one Undo. With "Evening
   summary with AI" on, the Your day card has a few sentences from Ask Nina on your plan and your
-  health. iPhone: ✦ on Today; Mac: Ask Nina in the sidebar (⌘J). Setup and privacy:
-  [docs/AI.md](docs/AI.md).
+  health. iPhone and iPad: Nina's face at the top of Today (✦ when Nina on screen is Quiet); Mac:
+  Ask Nina in the sidebar (⌘J). Setup and privacy: [docs/AI.md](docs/AI.md).
+- **Nina, your nutrition buddy** – the green pear with the bowl of berries is the new app icon and
+  shows up in a few calm places: as the Ask Nina button on Today, in the chat (she thinks while an
+  answer is on its way and nods once after a confirmed save), in Today's cards when she isn't
+  already the button, on the tour's first page and in Settings → About. Settings → **Nina on
+  screen** sets how much: Full (larger), Compact (small, the default) or Quiet (no figure and no
+  hints you didn't ask for). It is one setting for all your devices. The watch and the widgets
+  don't show her: [docs/AI.md](docs/AI.md#nina-on-screen).
 - **Looks and speed** – food tiles in the food's own colour, badges that grow with the text size,
   one gold star for favourites, page tabs on iPhone, empty screens that suggest the next step.
   Saving, syncing and opening do less work while you look; over more than six months the weight
   chart shows weekly values.
 
-The tour's "What's new" shows all of it in 21 steps ([docs/TOUR.md](docs/TOUR.md)).
+The tour's "What's new" shows all of it in 22 steps ([docs/TOUR.md](docs/TOUR.md)).
 
 ## Highlights
 
@@ -273,3 +280,15 @@ empty screens with three food tiles, one sentence and the next step, solid sheet
 entry, Nutrition's average first with its line across the chart, the check-in's pace as a gauge
 needle, and the same rings on iPhone, watch and widgets. A test in NinaCore keeps raw colours and
 caption fonts out of the app's views (`DesignLintTests`).
+
+**Unison Buddy (1.7.0)** – colours: Nina takes the suite's colours for Nina from the Unison Buddy
+design system. The green is an emerald: `#126B4D` in light, `#3DBE8C` in dark (it stays readable as
+text on the dark cards), with the mint `#8DDDC0` for green text on tinted pills in dark and for the
+watch's titles. Buttons with white labels – also the ✓ and Save buttons at the top of sheets – sit
+on `#126B4D` (light) and the brand green `#16835F` (dark). Screens, cards and text stay the
+system's own colours, so Nina's cards match the lists and forms around them. Widgets, the watch's
+pages and celebrations use the icon's emerald (`#0B6250` → `#07463A`), the calorie ring runs from a
+leaf green to the emerald (in dark from the buddy's pear green), and fiber moved a little towards
+cyan so it doesn't look like the green. The watch keeps its black screen. Every coloured text
+(green, the states, the nutrients) reaches 4.5 : 1 on cards and screens and on its own tinted pill,
+in both appearances (the gallery prints each value).

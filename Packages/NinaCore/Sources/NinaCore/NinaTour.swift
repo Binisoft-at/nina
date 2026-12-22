@@ -410,8 +410,14 @@ public enum NinaTour {
                 goal: .none
             ),
             TourStep(
+                id: "meetNina", since: 11, symbol: "face.smiling", title: "Meet Nina",
+                body: "Nina, the pear with the bowl of berries, now greets you in Ask Nina, beside its evening note and on an empty day. Settings → Nina on screen sets how much you see: Full, Compact or Quiet, with no figure and no hints you didn't ask for.",
+                macBody: "Nina, the pear with the bowl of berries, now greets you in Ask Nina and sits beside its evening note on the Your day card. Settings (⌘,) → General → Nina on screen sets how much you see: Full, Compact or Quiet, with no figure and no hints you didn't ask for.",
+                goal: .none
+            ),
+            TourStep(
                 id: "askNina", since: 11, symbol: "sparkles", title: "Ask Nina",
-                body: "Tap ✦ on Today to ask about your week, your protein or your plan – or let Nina plan tomorrow. What it suggests shows as a preview, and nothing is saved until you tap Confirm.",
+                body: "Tap Nina at the top of Today (✦ when Settings → Nina on screen is Quiet) to ask about your week, your protein or your plan – or let Nina plan tomorrow. What it suggests shows as a preview, and nothing is saved until you tap Confirm.",
                 macBody: "Ask Nina in the sidebar (⌘J) answers questions about your diary, plan and progress and plans meals with your own Anthropic key. What it suggests shows as a preview with ticks; nothing is saved until you click Confirm, and one Undo takes it back. Set it up in Settings (⌘,) → AI.",
                 goal: .none
             ),

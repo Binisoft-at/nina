@@ -244,7 +244,7 @@ public struct GoalSetupFlowModel: Equatable, Sendable {
             return [
                 PaceChoice(rate: 0.25, title: "Gently", detail: "0.25 kg a week – barely noticeable hunger"),
                 PaceChoice(rate: 0.5, title: "Steady", detail: "0.5 kg a week – the usual choice"),
-                PaceChoice(rate: 0.75, title: "Faster", detail: "0.75 kg a week – needs more discipline"),
+                PaceChoice(rate: 0.75, title: "Faster", detail: "0.75 kg a week – more hunger, harder to keep up"),
             ]
         case .gain:
             return [

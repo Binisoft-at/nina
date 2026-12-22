@@ -3,11 +3,13 @@ import Observation
 import NinaCore
 
 // Nina tells you when a new pattern shows up (round 8, NinaCore `PatternNews`): today's and
-// yesterday's "Your day" card end with one row – "New pattern", the strongest pattern you haven't
-// been told about, its title and finding. A tap opens it on the Patterns page (`AppSheet.patterns`),
-// ✕ puts it away; either way it is told. The Patterns page tells about everything it shows. What
-// was told stays on this device (UserDefaults "nina.patterns.told", never iCloud); a pattern that
-// goes away and comes back – or turns from good news into worth a look – is news again.
+// yesterday's "Your day" card end with one row – "Nina noticed a new pattern" (with Nina beside it
+// unless the card already shows her), the strongest pattern you haven't been told about, its title
+// and finding. A tap opens it on the Patterns page (`AppSheet.patterns`), ✕ puts it away; either
+// way it is told. It is a hint Nina offers on her own, so with the buddy quiet (`BuddyPresence`)
+// the row isn't there at all – the Patterns page still lists everything and tells about all it
+// shows. What was told stays on this device (UserDefaults "nina.patterns.told", never iCloud); a
+// pattern that goes away and comes back – or turns from good news into worth a look – is news again.
 
 /// What this device has told the person about (`PatternNews` keys).
 @MainActor
@@ -72,10 +74,11 @@ final class PatternNewsMemory {
 
 extension YourDayCard {
     /// Today's card and yesterday's tell about new patterns (the patterns end yesterday); never
-    /// the tour's practice page.
+    /// the tour's practice page, and not with the buddy quiet (a hint nobody asked for).
     @MainActor
     static func tellsPatterns(app: AppModel, day: DayKey) -> Bool {
         !app.isSandbox && (day == app.today || day == app.today.adding(days: -1))
+            && BuddyPresence.current(app).showsProactiveHints
     }
 
     /// The patterns' `.task(id:)`: reloads with the diary, the day and Health's weights, like
@@ -86,10 +89,13 @@ extension YourDayCard {
     }
 }
 
-/// "New pattern" under the Your day card's content: the pattern's title and finding (a tap opens
-/// it with its numbers) and ✕.
+/// "Nina noticed a new pattern" under the Your day card's content: the pattern's title and finding
+/// (a tap opens it with its numbers) and ✕ – with Nina leading (a decorative 28 pt circle) when
+/// the card has no other Nina, left out at the accessibility text sizes.
 struct YourDayPatternNewsRow: View {
     let pattern: NutritionPatterns.Pattern
+    /// Nina beside the row (buddy presence compact or full, and the card shows no other Nina).
+    var showsBuddy = false
 
     @Environment(AppModel.self) private var app
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -98,9 +104,14 @@ struct YourDayPatternNewsRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: NinaSpace.xs) {
             Button(action: openPattern) {
-                text
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(.rect)
+                HStack(alignment: .top, spacing: NinaSpace.s) {
+                    if showsBuddy, !typeSize.isAccessibilitySize {
+                        NinaBuddyAvatar(size: 28, state: .explaining, shape: .circle)
+                    }
+                    text
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(.rect)
             }
             .ninaPressable(.tile, plainOnMac: true)
             .accessibilityLabel(spoken)
@@ -167,5 +178,6 @@ struct YourDayPatternNewsRow: View {
 }
 
 enum PatternNewsText {
-    static let caption = "New pattern"
+    /// The row's caption: Nina tells it (the buddy isn't quiet whenever the row shows).
+    static let caption = "Nina noticed a new pattern"
 }
