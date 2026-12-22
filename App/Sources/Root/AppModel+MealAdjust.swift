@@ -49,7 +49,7 @@ extension AppModel {
         let verb = status == .planned ? "Planned" : "Added"
         var message = "\(verb) \(name) \(destination(day, meal, status)) · \(Fmt.energy(energy))"
         if remembered != nil { message += " · amounts remembered" }
-        toasts.show(message, symbol: "checkmark.circle.fill") { [weak self] in
+        undoable(message, symbol: "checkmark.circle.fill") { [weak self] in
             undoLog()
             if let remembered { self?.store.undo(remembered) }
         }
@@ -67,7 +67,7 @@ extension AppModel {
         let health = self.health
         var message = "\(name) eaten as planned · \(Fmt.energy(MealAdjust.totals(parts).energy))"
         if remembered != nil { message += " · amounts remembered" }
-        toasts.show(message, symbol: "checkmark.circle.fill") { [weak self] in
+        undoable(message, symbol: "checkmark.circle.fill") { [weak self] in
             self?.store.undo(change)
             if let remembered { self?.store.undo(remembered) }
             if !added.isEmpty {
@@ -95,7 +95,7 @@ extension AppModel {
         guard !change.isEmpty else { return }
         let added = change.added.map(\.uuidString)
         let health = self.health
-        toasts.show("\(settings.meal(group.meal).name) updated · \(summary)", symbol: "checkmark.circle.fill") { [weak self] in
+        undoable("\(settings.meal(group.meal).name) updated · \(summary)", symbol: "checkmark.circle.fill") { [weak self] in
             self?.store.undo(change)
             if !added.isEmpty {
                 Task { await health.removeUndone(entryIDs: added, waterIDs: []) }

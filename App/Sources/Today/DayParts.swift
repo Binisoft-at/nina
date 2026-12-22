@@ -16,7 +16,6 @@ struct WeekStrip: View {
 
     @Environment(AppModel.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Query private var entries: [LogEntry]
     private let days: [DayKey]
     /// The day the selection disc is drawn on: the day before when it is in this week, then it
     /// slides to `selected` as the strip appears (the strip is rebuilt with each day).
@@ -30,8 +29,6 @@ struct WeekStrip: View {
         let end = start.adding(days: 6)
         let days = DayKey.range(start, through: end)
         self.days = days
-        let first = start.rawValue, last = end.rawValue
-        _entries = Query(filter: #Predicate<LogEntry> { $0.day >= first && $0.day <= last && $0.deletedAt == nil })
         if let slide, slide.to == selected, slide.from != selected, days.contains(slide.from) {
             _discDay = State(initialValue: slide.from)
         } else {
@@ -58,7 +55,8 @@ struct WeekStrip: View {
     private var showsTypes: Bool { app.settings.todayCoachHasDayTypes }
 
     var body: some View {
-        let energyByDay = Dictionary(grouping: entries.filter(\.isEaten), by: \.day).mapValues { $0.map(\.energy).reduce(0, +) }
+        // Fetched once per data change and week (`AppModel.weekEnergies`), not per day shown.
+        let energyByDay = app.weekEnergies(weekStart: days.first ?? selected)
         HStack(spacing: 0) {
             Button {
                 move(weeks: -1)
@@ -68,7 +66,7 @@ struct WeekStrip: View {
             .buttonStyle(.borderless)
             .accessibilityLabel("Previous week")
             ForEach(days) { day in
-                WeekStripDay(day: day, selected: selected, eaten: energyByDay[day.rawValue] ?? 0,
+                WeekStripDay(day: day, selected: selected, eaten: energyByDay[day] ?? 0,
                              target: app.settings.targets(for: day).energy, showsTypes: showsTypes,
                              hasDisc: day == discDay, disc: disc)
             }
@@ -104,6 +102,19 @@ struct WeekStrip: View {
     }
 }
 
+/// A week day's touch-and-hold menu: the day-type chip, made when the menu opens.
+private struct WeekStripDayTypeMenu: View {
+    let day: DayKey
+
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        if let chip = app.settings.todayCoachChip(for: day, today: app.today) {
+            TodayCoachDayTypeMenu(chip: chip, day: day)
+        }
+    }
+}
+
 /// A week strip arrow: a small glyph on a 44 pt high target that also takes the strip's spacing on
 /// both sides, so it is easy to hit next to the days.
 private struct WeekStripChevron: View {
@@ -114,7 +125,8 @@ private struct WeekStripChevron: View {
             .font(.footnote.weight(.semibold))
             .foregroundStyle(NinaColor.accent)
             .frame(width: 32, height: NinaSpace.hitTarget)
-            .contentShape(Rectangle().inset(by: -4))
+            // A 44 pt target: seven days don't leave room for 44 pt wide arrows at 320 pt.
+            .contentShape(Rectangle().inset(by: -6))
     }
 }
 
@@ -141,11 +153,13 @@ private struct WeekStripDay: View {
     private var isSelected: Bool { day == selected }
     private var isToday: Bool { day == app.today }
 
+    /// The day-type menu is worked out only when it opens (`WeekStripDayTypeMenu`), not for each
+    /// of the seven days on every draw.
     var body: some View {
-        if showsTypes, let chip = app.settings.todayCoachChip(for: day, today: app.today) {
+        if showsTypes {
             dayButton
                 .contextMenu {
-                    TodayCoachDayTypeMenu(chip: chip, day: day)
+                    WeekStripDayTypeMenu(day: day)
                 }
         } else {
             dayButton
@@ -233,10 +247,11 @@ private struct WeekStripDay: View {
     }
 }
 
-/// One meal (§5.3): a header with the meal's emoji, name, kcal and protein, "✓ Eaten" for planned
-/// food and the ⊕ (a tap logs food, touch and hold for more), then its entries. Empty on today, it
-/// offers the usual saved meal and foods as one-tap rows (`MealSuggestionRow`) above "Add …".
-/// Entries dropped here move to this meal and day.
+/// One meal as a card (§5.3, round 7): the header row (`MealCardHeader`: emoji, the name with
+/// the meal's menu, items and protein, kcal, "✓ Eaten" for planned food and a quiet ⊕), then its
+/// entries. Empty, it offers the usual saved meal and foods as one-tap chips today
+/// (`MealEmptyRow`), "Copy from the Day Before" on a past day and "Plan …" on a day ahead. Entries
+/// dropped here move to this meal and day.
 struct MealSection: View {
     let slot: MealSlot
     let day: DayKey
@@ -252,12 +267,17 @@ struct MealSection: View {
     var hideSuggestions: () -> Void = {}
 
     @Environment(AppModel.self) private var app
-
-    private var eatenEnergy: Double { entries.filter(\.isEaten).map(\.energy).reduce(0, +) }
-    private var planned: [LogEntry] { entries.filter(\.isPlanned) }
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Section {
+            MealCardHeader(slot: slot, day: day, entries: entries, protein: protein, savedMeals: savedMeals,
+                           hasSuggestions: entries.isEmpty && !suggestions.isEmpty, hideSuggestions: hideSuggestions)
+                .selectionDisabled()
+                .listRowSeparator(.hidden)
+                .dropDestination(for: NinaEntryDrag.self) { drags, _ in
+                    app.todayDrop(drags, on: day, meal: slot.id)
+                }
             ForEach(entries) { entry in
                 EntryRow(entry: entry) { app.confirm([entry]) }
                     .tag(entry.uuid)
@@ -281,164 +301,21 @@ struct MealSection: View {
                 moveDropped(drags)
             }
             if entries.isEmpty {
-                ForEach(suggestions) { (suggestion: TodayMealSuggestion) in
-                    MealSuggestionRow(suggestion: suggestion, day: day, meal: slot.id, hide: hideSuggestions)
-                }
-                addRow
+                MealEmptyRow(slot: slot, day: day, suggestions: suggestions, hideSuggestions: hideSuggestions)
+                    .selectionDisabled()
+                    .listRowInsets(showsChips ? EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0) : nil)
             }
-        } header: {
-            header
         }
     }
 
-    /// "Add breakfast…": opens the log sheet on this meal; a drop target while the meal is empty.
-    private var addRow: some View {
-        HStack(spacing: NinaSpace.xs) {
-            Button {
-                app.sheet = .addFood(day: day, meal: slot.id)
-            } label: {
-                Label("Add \(slot.name.lowercased())…", systemImage: "plus.circle")
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, minHeight: NinaSpace.hitTarget, alignment: .leading)
-                    .contentShape(.rect)
-            }
-            .buttonStyle(.borderless)
-            if !suggestions.isEmpty {
-                InfoButton(TodayInfo.suggestions.title, TodayInfo.suggestions.text)
-            }
-        }
-        .dropDestination(for: NinaEntryDrag.self) { drags, _ in
-            // False when nothing changes (already in this meal on this day): the drag springs back.
-            let handled = app.todayDrop(drags, on: day, meal: slot.id)
-            return handled
-        }
-    }
-
-    /// Emoji · name · kcal · protein pill · ✓ Eaten · ⊕ – the kcal and the pill go under the
-    /// name when the line gets tight (large text).
-    private var header: some View {
-        HStack(alignment: .center, spacing: NinaSpace.s) {
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .center, spacing: NinaSpace.s) {
-                    titleGroup
-                    details
-                }
-                VStack(alignment: .leading, spacing: NinaSpace.xs) {
-                    titleGroup
-                    HStack(spacing: NinaSpace.s) {
-                        details
-                    }
-                }
-            }
-            Spacer(minLength: NinaSpace.xs)
-            if !planned.isEmpty {
-                eatenButton
-            }
-            addMenu
-        }
-        .textCase(nil)
-    }
-
-    private var titleGroup: some View {
-        HStack(alignment: .center, spacing: NinaSpace.s) {
-            Text(slot.emoji)
-                .font(.title3)
-                .accessibilityHidden(true)
-            Text(slot.name)
-                .font(NinaFont.cardTitle)
-                .foregroundStyle(.primary)
-                .accessibilityAddTraits(.isHeader)
-        }
-    }
-
-    @ViewBuilder
-    private var details: some View {
-        if eatenEnergy > 0 {
-            Text(Fmt.energy(eatenEnergy))
-                .font(NinaFont.metricXS)
-                .foregroundStyle(.secondary)
-                .contentTransition(.numericText(value: eatenEnergy))
-                .lineLimit(1)
-        }
-        if let protein {
-            TodayCoachProteinPill(meal: protein)
-        }
-    }
-
-    /// "✓ Eaten": the planned foods of this meal, eaten.
-    private var eatenButton: some View {
-        Button {
-            app.confirm(planned)
-        } label: {
-            Label("Eaten", systemImage: "checkmark.circle")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(NinaColor.accent)
-                .frame(minHeight: NinaSpace.hitTarget)
-                .contentShape(.rect)
-        }
-        .buttonStyle(.borderless)
-        .help("Mark the planned foods of this meal as eaten")
-        .accessibilityLabel("Mark \(slot.name) as eaten")
-    }
-
-    /// ⊕: a tap opens the log sheet on this meal; touch and hold (the arrow on the Mac) for quick
-    /// calories, a barcode, a saved meal, Adjust & Log, yesterday's meal and the meal's own actions.
-    private var addMenu: some View {
-        Menu {
-            Button("Log Food…", systemImage: "magnifyingglass") { app.sheet = .addFood(day: day, meal: slot.id) }
-            Button("Quick Calories…", systemImage: "bolt") { app.sheet = .quickCalories(day: day, meal: slot.id) }
-            #if os(iOS)
-            Button("Scan Barcode…", systemImage: "barcode.viewfinder") { app.sheet = .scanBarcode(day: day, meal: slot.id) }
-            #endif
-            if !savedMeals.isEmpty {
-                Menu("Log a Saved Meal", systemImage: "takeoutbag.and.cup.and.straw") {
-                    ForEach(savedMeals) { recipe in
-                        Button("\(recipe.symbol) \(recipe.displayName)") { app.logRecipe(recipe, day: day, meal: slot.id) }
-                    }
-                }
-                MealAdjustLogMenu(meals: savedMeals, day: day, meal: slot.id) // "Adjust & Log" (MealAdjust+Menus.swift)
-            }
-            Button("Copy from Yesterday", systemImage: "arrow.uturn.down") { copyFromYesterday() }
-            if !entries.isEmpty {
-                Divider()
-                MealAdjustGroupMenu(entries: entries) // "Edit Meal…" on foods logged together (MealAdjust+Menus.swift)
-                Button("Save as Meal…", systemImage: "square.and.arrow.down.on.square") { app.sheet = .saveAsMeal(entries) }
-                Button("Copy to Today", systemImage: "doc.on.doc") { app.copy(entries.filter(\.isEaten), to: app.today) }
-                    .disabled(day == app.today || !entries.contains(where: \.isEaten))
-                Button("Delete All", systemImage: "trash", role: .destructive) { app.trash(entries) }
-            }
-        } label: {
-            Image(systemName: "plus.circle.fill")
-                .font(.title2)
-                .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(NinaColor.accent)
-                .frame(width: NinaSpace.hitTarget, height: NinaSpace.hitTarget)
-                .contentShape(.rect)
-        } primaryAction: {
-            app.sheet = .addFood(day: day, meal: slot.id)
-        }
-        .menuStyle(.button)
-        .buttonStyle(.borderless)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .accessibilityLabel("Add to \(slot.name)")
+    private var showsChips: Bool {
+        MealEmptyRow.showsChips(day: day, today: app.today, suggestions: suggestions, typeSize: typeSize)
     }
 
     /// Entries dropped here (from this day or another window's day) move to this meal and day, at
     /// their time of day, with Undo – the same move as "Move to Day…". ⌥ on the Mac copies them.
     private func moveDropped(_ drags: [NinaEntryDrag]) {
         app.todayDrop(drags, on: day, meal: slot.id)
-    }
-
-    /// Yesterday's eaten foods of this meal again (planned ones were never confirmed); planned
-    /// when this day is still ahead.
-    private func copyFromYesterday() {
-        let yesterday = app.store.entries(on: day.adding(days: -1)).filter { $0.meal == slot.id && $0.isEaten }
-        guard !yesterday.isEmpty else {
-            app.toasts.show("Nothing eaten for \(slot.name.lowercased()) yesterday", symbol: "info.circle")
-            return
-        }
-        app.copy(yesterday, to: day, status: day > app.today ? .planned : .eaten)
     }
 }
 

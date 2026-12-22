@@ -37,6 +37,23 @@ struct MacroMeter: Identifiable {
     let added: Double
     /// VoiceOver: "Protein, 96 of 125 g".
     let spoken: String
+    /// Dots after the label: Today's band shows the protein meals in the protein meter
+    /// ("Protein ● ● ○"); nil = none.
+    var dots: Dots? = nil
+
+    /// A row of dots: `filled` of `total` filled.
+    struct Dots: Equatable, Sendable {
+        var filled: Int
+        var total: Int
+        /// VoiceOver: "protein meals 1 of 3".
+        var spoken: String
+    }
+
+    /// VoiceOver: the value, then the dots.
+    var spokenText: String {
+        guard let dots else { return spoken }
+        return "\(spoken), \(dots.spoken)"
+    }
 
     init(id: String, title: String, value: Double, target: Double, fill: Color, ink: Color,
          valueText: String, targetText: String, overText: String? = nil, kind: Kind = .plain,
@@ -231,6 +248,9 @@ private struct MacroMeterColumn: View {
                     .font(NinaFont.label)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                if let dots = meter.dots {
+                    MacroMeterDots(dots: dots, color: meter.fill)
+                }
             }
             MacroMeterValue(meter: meter, font: compact ? NinaFont.metricXS : NinaFont.metricS)
             MeterBar(fraction: meter.fraction, added: meter.target > 0 ? meter.added / meter.target : 0,
@@ -238,7 +258,32 @@ private struct MacroMeterColumn: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(meter.spoken)
+        .accessibilityLabel(meter.spokenText)
+    }
+}
+
+/// The dots after a meter's label: a ring each, filled from the centre once reached.
+private struct MacroMeterDots: View {
+    let dots: MacroMeter.Dots
+    let color: Color
+
+    var body: some View {
+        HStack(spacing: 3) {
+            ForEach(0..<max(dots.total, 0), id: \.self) { (index: Int) in
+                let filled = index < dots.filled
+                ZStack {
+                    Circle()
+                        .strokeBorder(color.opacity(filled ? 0 : 0.55), lineWidth: 1.2)
+                    Circle()
+                        .fill(color)
+                        .scaleEffect(filled ? 1 : 0.3)
+                        .opacity(filled ? 1 : 0)
+                }
+                .frame(width: 7, height: 7)
+            }
+        }
+        .ninaAnimation(NinaMotion.settle, value: dots.filled)
+        .accessibilityHidden(true)
     }
 }
 
@@ -252,6 +297,9 @@ private struct MacroMeterRow: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text(meter.title)
                         .font(.subheadline.weight(.medium))
+                    if let dots = meter.dots {
+                        MacroMeterDots(dots: dots, color: meter.fill)
+                    }
                     Spacer(minLength: NinaSpace.xs)
                     MacroMeterValue(meter: meter, font: NinaFont.metricXS)
                 }
@@ -265,7 +313,7 @@ private struct MacroMeterRow: View {
                      fill: meter.barColor, height: 7)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(meter.spoken)
+        .accessibilityLabel(meter.spokenText)
     }
 }
 

@@ -86,6 +86,19 @@ final class AppModel {
     /// (FoodSearchView reads it on appear and sets it back to nil – quick add then shows its lines).
     var pendingSearchText: String? = nil
 
+    // MARK: Round 7 (Today)
+
+    /// The last change with Undo: Today's ⋯ offers it for 2 minutes after its toast
+    /// (`undoable`, `undoRecent`, NinaCore `RecentUndo`).
+    private(set) var recentUndo: RecentUndo?
+    @ObservationIgnored private var recentUndoAction: RunOnce?
+    @ObservationIgnored private var recentUndoToastID: UUID?
+    @ObservationIgnored private var recentUndoExpiry: Task<Void, Never>?
+    /// One clock for Today and the bottom bar (`TodayClock`, `clockTick`).
+    let clock: TodayClock
+    /// Today's caches: each day's coach parts, the suggestions, the week strip's kcal (`TodayCaches`).
+    let todayCaches: TodayCaches
+
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
     /// A change from another device waits in the debounced refresh (a local save in between
@@ -117,6 +130,8 @@ final class AppModel {
         self.isSandbox = isSandbox
         self.sync = SyncMonitor(mode: isSandbox ? .demo : mode, appName: AppInfo.name)
         self.toasts = ToastCenter()
+        self.clock = TodayClock()
+        self.todayCaches = TodayCaches()
         self.library = FoodLibrary()
         self.health = HealthService(enabled: !isSandbox && !launch.isDemo, storeIsSaved: AppModel.keepsData(mode))
         self.thalia = ThaliaDelivery(container: container, canWrite: !isSandbox && !launch.isDemo && AppModel.keepsData(mode))
@@ -152,6 +167,7 @@ final class AppModel {
         observeChanges(rebuildOnly: false)
         observeAppState()
         observeDayChanges()
+        clock.start(clockInput()) // TodayClock.swift
         thalia.start()
         applyLaunchOptions()
         if !launch.isDemo { startLaunchWork() }
@@ -243,6 +259,7 @@ final class AppModel {
         }
         dataVersion += 1
         lastRefresh = Date()
+        clock.update(clockInput())
         defer { AppLog.debug("Refresh (\(reason)): \(Int(Date().timeIntervalSince(started) * 1000)) ms", category: "perf") }
         // Nothing outside the store is touched by the practice page, the demo or a store that
         // isn't saved (an empty in-memory fallback would empty the widget, reminders and Health).
@@ -276,6 +293,8 @@ final class AppModel {
         let newDay = rollDay()
         if !newDay, launchPlansDone { store.materializePlans(today: today) }
         thalia.becameActive()
+        clock.fire()
+        offerExternalUndo() // a change from a widget, control or notification (TodayExternalUndo.swift)
         if launchSettled { ImportAutoBackup.shared.runIfDue(app: self) } // weekly backup, in the background
         checkClipboardForImport()
         let health = self.health
@@ -448,6 +467,8 @@ final class AppModel {
                 as? NSPersistentCloudKitContainer.Event, event.type == .import, event.endDate != nil else { return }
             let succeeded = event.succeeded
             MainActor.assumeIsolated {
+                // Changes from another device: an older Undo may not fit any more.
+                self?.forgetRecentUndo()
                 self?.runLaunchPlans()
                 if succeeded { self?.runLaunchPurge() }
             }
@@ -525,8 +546,8 @@ final class AppModel {
         let entry = store.log(record, amount: amount, day: day, meal: meal, time: time, status: chosen, source: source, language: language)
         let verb = chosen == .planned ? "Planned" : "Added"
         let undoLog = undoAdding([entry])
-        toasts.show("\(verb) \(entry.displayName) \(destination(day, meal, chosen)) · \(Fmt.energy(entry.energy))",
-                    symbol: "checkmark.circle.fill") { [weak self] in
+        undoable("\(verb) \(entry.displayName) \(destination(day, meal, chosen)) · \(Fmt.energy(entry.energy))",
+                 symbol: "checkmark.circle.fill") { [weak self] in
             undoLog()
             if let usual { self?.store.undo(usual) }
         }
@@ -551,8 +572,8 @@ final class AppModel {
         let energy = entries.map(\.energy).reduce(0, +)
         let verb = chosen == .planned ? "Planned" : "Added"
         let undo = undoAdding(entries)
-        toasts.show("\(verb) \(recipe.displayName) \(destination(day, meal, chosen)) · \(Fmt.energy(energy))",
-                    symbol: "checkmark.circle.fill", undo: undo)
+        undoable("\(verb) \(recipe.displayName) \(destination(day, meal, chosen)) · \(Fmt.energy(energy))",
+                 symbol: "checkmark.circle.fill", undo: undo)
     }
 
     /// Where something was logged, for its toast: "to Breakfast", "to yesterday's Lunch",
@@ -589,7 +610,7 @@ final class AppModel {
                                               missing: missing)
         let undoLog = undoAdding(logged.created)
         let plans = logged.plans
-        toasts.show(message, symbol: "checkmark.circle.fill") { [weak self] in
+        undoable(message, symbol: "checkmark.circle.fill") { [weak self] in
             for plan in plans.reversed() { self?.store.undo(plan) }
             undoLog()
         }
@@ -602,8 +623,8 @@ final class AppModel {
         let entry = store.logQuick(name: name, nutrients: nutrients, day: day, meal: meal, status: chosen)
         let undo = undoAdding([entry])
         let verb = chosen == .planned ? "Planned" : "Added"
-        toasts.show("\(verb) \(entry.displayName) \(destination(day, meal, chosen)) · \(Fmt.energy(entry.energy))",
-                    symbol: "checkmark.circle.fill", undo: undo)
+        undoable("\(verb) \(entry.displayName) \(destination(day, meal, chosen)) · \(Fmt.energy(entry.energy))",
+                 symbol: "checkmark.circle.fill", undo: undo)
     }
 
     func logAgain(_ entries: [LogEntry]) {
@@ -611,8 +632,8 @@ final class AppModel {
         let meal = entries.count == 1 ? store.suggestedMeal().id : nil
         let copies = store.copy(entries, to: today, meal: meal)
         let energy = copies.map(\.energy).reduce(0, +)
-        toasts.show("Logged again · \(Fmt.energy(energy))", symbol: "arrow.clockwise.circle.fill",
-                    undo: undoAdding(copies))
+        undoable("Logged again · \(Fmt.energy(energy))", symbol: "arrow.clockwise.circle.fill",
+                 undo: undoAdding(copies))
     }
 
     func trash(_ entries: [LogEntry]) {
@@ -620,7 +641,7 @@ final class AppModel {
         let label = entries.count == 1 ? "Deleted \u{201C}\(entries[0].displayName)\u{201D}" : "Deleted \(entries.count) entries"
         // Undo puts them back exactly (a routine's planned entry stays untouched).
         let change = store.trashEntries(entries)
-        toasts.show(label, symbol: "trash.fill") { [weak self] in
+        undoable(label, symbol: "trash.fill") { [weak self] in
             self?.store.undo(change)
         }
     }
@@ -629,7 +650,7 @@ final class AppModel {
         // Undo puts the meal and a planned entry's change date back (a routine's plan stays untouched).
         let previous = entries.map { ($0, $0.meal, $0.modifiedAt) }
         store.move(entries, to: meal)
-        toasts.show("Moved to \(settings.meal(meal).name)", symbol: "arrow.left.arrow.right") { [weak self] in
+        undoable("Moved to \(settings.meal(meal).name)", symbol: "arrow.left.arrow.right") { [weak self] in
             guard let self else { return }
             let now = Date()
             for (entry, meal, modified) in previous {
@@ -651,7 +672,7 @@ final class AppModel {
             return
         }
         let what = copies.count == 1 ? copies[0].displayName : "\(copies.count) entries"
-        toasts.show("Copied \(what) to \(dayPhrase(day))", symbol: "doc.on.doc.fill", undo: undoAdding(copies))
+        undoable("Copied \(what) to \(dayPhrase(day))", symbol: "doc.on.doc.fill", undo: undoAdding(copies))
     }
 
     /// "Plan the Week Like Last Week": what was eaten 7 days earlier, planned on each of `days`
@@ -670,7 +691,7 @@ final class AppModel {
             return
         }
         let what = created.count == 1 ? "1 food" : "\(created.count) foods"
-        toasts.show("Planned \(what) like last week", symbol: "calendar.badge.plus", undo: undoAdding(created))
+        undoable("Planned \(what) like last week", symbol: "calendar.badge.plus", undo: undoAdding(created))
     }
 
     /// Planned entries eaten, with Undo. `name`: a saved meal eaten as planned ("Usual breakfast
@@ -682,7 +703,7 @@ final class AppModel {
         // Undo puts status, time and change date back: a routine's planned entry stays untouched.
         let change = store.eat(planned)
         let message = name.map { "\($0) eaten as planned · \(Fmt.energy(energy))" } ?? "Eaten · \(Fmt.energy(energy))"
-        toasts.show(message, symbol: "checkmark.circle.fill") { [weak self] in
+        undoable(message, symbol: "checkmark.circle.fill") { [weak self] in
             self?.store.undo(change)
         }
     }
@@ -693,9 +714,58 @@ final class AppModel {
         guard !changing.isEmpty else { return }
         let change = store.mark(changing, status)
         let what = changing.count == 1 ? changing[0].displayName : "\(changing.count) entries"
-        toasts.show("Marked \(what) as \(status.rawValue)", symbol: status == .planned ? "circle.dashed" : "checkmark.circle") { [weak self] in
+        undoable("Marked \(what) as \(status.rawValue)", symbol: status == .planned ? "circle.dashed" : "checkmark.circle") { [weak self] in
             self?.store.undo(change)
         }
+    }
+
+    // MARK: Undo history
+
+    /// A toast with Undo whose Undo stays reachable for 2 minutes from Today's ⋯ (and VoiceOver's
+    /// Undo action) after the toast is gone. The undo runs once, whichever way it is reached.
+    func undoable(_ message: String, symbol: String = "checkmark.circle.fill", undo: @escaping () -> Void) {
+        let once = RunOnce(undo)
+        let recent = RecentUndo(message: message, symbol: symbol, createdAt: Date())
+        toasts.show(message, symbol: symbol) { [weak self] in
+            once.run()
+            if self?.recentUndo?.id == recent.id { self?.forgetRecentUndo() }
+        }
+        recentUndo = recent
+        recentUndoAction = once
+        recentUndoToastID = toasts.current?.id
+        recentUndoExpiry?.cancel()
+        recentUndoExpiry = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(RecentUndo.lifetime))
+            guard !Task.isCancelled, let self, self.recentUndo?.id == recent.id else { return }
+            self.forgetRecentUndo()
+        }
+    }
+
+    /// The last change's Undo, if it is still offered (Today's ⋯ → Undo "…").
+    var offeredUndo: RecentUndo? {
+        guard let recentUndo, recentUndo.isAvailable(now: Date()), recentUndoAction?.hasRun == false else { return nil }
+        return recentUndo
+    }
+
+    /// Today's ⋯ → Undo "…" and VoiceOver's Undo: undoes the last change (once) and takes its
+    /// toast away if it is still showing.
+    func undoRecent() {
+        guard offeredUndo != nil, let action = recentUndoAction else {
+            forgetRecentUndo()
+            return
+        }
+        if let id = recentUndoToastID, toasts.current?.id == id { toasts.dismiss() }
+        forgetRecentUndo()
+        action.run()
+    }
+
+    /// No Undo offered any more.
+    func forgetRecentUndo() {
+        recentUndoExpiry?.cancel()
+        recentUndoExpiry = nil
+        recentUndoAction = nil
+        recentUndoToastID = nil
+        if recentUndo != nil { recentUndo = nil }
     }
 
     /// The Undo of entries just added: they go for good, and what the Apple Health pass wrote of
@@ -720,7 +790,7 @@ final class AppModel {
         let log = store.addWater(milliliters, day: day ?? selectedDay, time: (day ?? selectedDay) == today ? Date() : (day ?? selectedDay).date(minutes: 12 * 60))
         let waterID = log.uuid.uuidString
         let health = self.health
-        toasts.show("+\(Fmt.milliliters(milliliters)) water", symbol: "drop.fill") { [weak self] in
+        undoable("+\(Fmt.milliliters(milliliters)) water", symbol: "drop.fill") { [weak self] in
             self?.store.purge([log])
             Task { await health.removeUndone(entryIDs: [], waterIDs: [waterID]) }
         }
@@ -729,7 +799,7 @@ final class AppModel {
     func removeLastWater(on day: DayKey) {
         guard let last = store.water(on: day).last else { return }
         let trashed = store.trash([last])
-        toasts.show("−\(Fmt.milliliters(last.amount)) water", symbol: "drop") { [weak self] in
+        undoable("−\(Fmt.milliliters(last.amount)) water", symbol: "drop") { [weak self] in
             self?.store.restore(trashed)
         }
     }
@@ -743,14 +813,14 @@ final class AppModel {
 
     func trash(_ food: Food) {
         let trashed = store.trash([food])
-        toasts.show("Deleted \u{201C}\(food.name)\u{201D}", symbol: "trash.fill") { [weak self] in
+        undoable("Deleted \u{201C}\(food.name)\u{201D}", symbol: "trash.fill") { [weak self] in
             self?.store.restore(trashed)
         }
     }
 
     func trash(_ recipe: Recipe) {
         let trashed = store.trash([recipe])
-        toasts.show("Deleted \u{201C}\(recipe.displayName)\u{201D}", symbol: "trash.fill") { [weak self] in
+        undoable("Deleted \u{201C}\(recipe.displayName)\u{201D}", symbol: "trash.fill") { [weak self] in
             self?.store.restore(trashed)
         }
     }
@@ -763,7 +833,7 @@ final class AppModel {
         let store = self.store
         let retired = store.retirePlans(store.untouchedPlans(of: rule, from: today), saveNow: false)
         let trashed = store.trash([rule])
-        toasts.show(retired.isEmpty ? "Routine deleted" : "Routine and its planned meals deleted", symbol: "trash.fill") { [weak self] in
+        undoable(retired.isEmpty ? "Routine deleted" : "Routine and its planned meals deleted", symbol: "trash.fill") { [weak self] in
             guard let self else { return }
             let store = self.store
             store.bringBack(retired, saveNow: false)
@@ -783,8 +853,8 @@ final class AppModel {
         }
         let retired = store.retirePlans(store.untouchedPlans(of: rule, from: today), saveNow: false)
         store.setActive(rule, false)
-        toasts.show(retired.isEmpty ? "Routine paused" : "Routine paused · its planned meals are gone",
-                    symbol: "pause.circle") { [weak self] in
+        undoable(retired.isEmpty ? "Routine paused" : "Routine paused · its planned meals are gone",
+                 symbol: "pause.circle") { [weak self] in
             guard let self else { return }
             let store = self.store
             store.bringBack(retired, saveNow: false)
@@ -812,7 +882,7 @@ final class AppModel {
             toasts.show("Routine saved · \(weekdays.summary)", symbol: "calendar.badge.clock")
             return
         }
-        toasts.show("Routine saved · planned meals updated", symbol: "calendar.badge.clock") { [weak self] in
+        undoable("Routine saved · planned meals updated", symbol: "calendar.badge.clock") { [weak self] in
             guard let self else { return }
             let store = self.store
             store.retirePlans(planned, saveNow: false)
@@ -845,7 +915,7 @@ final class AppModel {
     /// Shows a toast whose Undo puts back what a coach write changed (`store.undo`).
     func showUndo(_ change: CoachUndo, _ message: String, symbol: String = "checkmark.circle.fill") {
         guard !change.isEmpty else { return }
-        toasts.show(message, symbol: symbol) { [weak self] in
+        undoable(message, symbol: symbol) { [weak self] in
             self?.store.undo(change)
         }
     }
@@ -904,7 +974,7 @@ final class AppModel {
         let health = self.health
         let weight = entry.healthWeight
         let write: Task<Void, Never> = Task { await health.writeWeight(weight) }
-        toasts.show("Weight \(Fmt.kilograms(kilograms)) saved", symbol: "scalemass.fill") { [weak self] in
+        undoable("Weight \(Fmt.kilograms(kilograms)) saved", symbol: "scalemass.fill") { [weak self] in
             _ = self?.store.trash([entry])
             Task {
                 await write.value
@@ -921,7 +991,7 @@ final class AppModel {
         let trashed = store.trash([weight])
         let health = self.health
         let delete: Task<Bool, Never> = Task { await health.deleteWeight(before) }
-        toasts.show("Weigh-in deleted", symbol: "trash.fill") { [weak self] in
+        undoable("Weigh-in deleted", symbol: "trash.fill") { [weak self] in
             self?.store.restore(trashed)
             let restored = weight.healthWeight
             Task {
@@ -957,13 +1027,13 @@ final class AppModel {
         let noun = draft.kind == .assessment ? "Body fat" : "Measurements"
         if let measurement {
             let previous = store.update(measurement, to: draft)
-            toasts.show(message ?? "\(noun) updated", symbol: "checkmark.circle.fill") { [weak self] in
+            undoable(message ?? "\(noun) updated", symbol: "checkmark.circle.fill") { [weak self] in
                 _ = self?.store.update(measurement, to: previous)
             }
             return measurement
         }
         let added = store.addMeasurement(draft)
-        toasts.show("\(noun) saved", symbol: "ruler.fill") { [weak self] in
+        undoable("\(noun) saved", symbol: "ruler.fill") { [weak self] in
             _ = self?.store.trash([added])
         }
         return added
@@ -972,7 +1042,7 @@ final class AppModel {
     func trash(_ measurement: BodyMeasurement) {
         let trashed = store.trash([measurement])
         let label = measurement.recordKind == .assessment ? "Assessment deleted" : "Measurement deleted"
-        toasts.show(label, symbol: "trash.fill") { [weak self] in
+        undoable(label, symbol: "trash.fill") { [weak self] in
             self?.store.restore(trashed)
         }
     }
@@ -1329,6 +1399,7 @@ final class AppModel {
     private func applyLaunchOptions() {
         if launch.resetTour { TourSchedule().reset() }
         if launch.isDemo { BodyPhotosDemo.seed(container.mainContext, today: today) }
+        if launch.isDemo { TodayHeroStyle.prepareDemo(screen: launch.screen) } // the band, unless `today-full`
         switch launch.screen {
         case "foods":
             tab = .foods
@@ -1400,6 +1471,10 @@ final class AppModel {
         case "add-tomorrow":
             // The log sheet on tomorrow: "Plan Food" – what is added there is planned.
             sheet = .addFood(day: today.adding(days: 1), meal: "dinner")
+        case "today-full", "today-end", "today-morning":
+            // The full summary card, the end of the day (water, the day's tools), an empty morning
+            // with the usual meals as chips (TodayDemo.swift).
+            prepareTodayDemo(launch.screen ?? "")
         default:
             // "gallery", "gallery:<section>", "widgets" (ComponentGallery.swift).
             if let screen = launch.screen, let page = DemoPage.demo(screen) { sheet = .demo(page) }

@@ -210,7 +210,7 @@ struct TodayCoachSyncCard: View {
         withAnimation(.snappy) {
             dismissed = TodayCoachSync.dismissing(change, in: previous)
         }
-        app.toasts.show("Plan kept as it is", symbol: "eye.slash") {
+        app.undoable("Plan kept as it is", symbol: "eye.slash") {
             withAnimation(.snappy) {
                 stored.wrappedValue = previous
             }

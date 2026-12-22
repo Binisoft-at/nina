@@ -10,33 +10,68 @@ extension AppModel {
     /// The one-tap suggestions of `meals` on `day`, resolved to what they log (today only; Today
     /// asks for its empty meals, the iPhone's bottom bar for the meal of the hour). Foods and saved
     /// meals that are gone are left out. Meal id → up to two suggestions.
+    ///
+    /// Shared by Today and the bottom bar (round 7): kept per day, meal, data version and food
+    /// library version (`TodayCaches`), so they are worked out once per change; the 28 days they
+    /// count are fetched once per data version, and the saved meals among them in one fetch.
     func mealSuggestions(for meals: [String], on day: DayKey) -> [String: [TodayMealSuggestion]] {
         guard day == today, !meals.isEmpty else { return [:] }
-        let store = self.store
-        let library = self.library
-        var recipes: [FoodRef: Recipe] = [:]
-        let available: (FoodRef) -> Bool = { (ref: FoodRef) -> Bool in
-            if ref.kind == .recipe, let id = ref.uuid, let recipe = store.recipe(id), recipe.deletedAt == nil,
-               recipe.recipeKind == .meal, !(recipe.items ?? []).isEmpty {
-                recipes[ref] = recipe
-                return true
+        let version = dataVersion
+        let libraryVersion = library.version
+        var result: [String: [TodayMealSuggestion]] = [:]
+        var missing: [String] = []
+        for meal in meals {
+            let key = TodayCaches.SuggestionKey(day: day, meal: meal, version: version, library: libraryVersion)
+            if let cached = todayCaches.suggestions(key) {
+                if !cached.isEmpty { result[meal] = cached }
+            } else {
+                missing.append(meal)
             }
+        }
+        guard !missing.isEmpty else { return result }
+        let library = self.library
+        let logged = suggestionInput(before: day)
+        // Only saved meals with foods count as a saved meal; any other recipe (a dish logged as a
+        // whole) is a food of the library, as before round 7.
+        let recipes: [UUID: Recipe] = savedMeals(in: logged).filter { (pair: (key: UUID, value: Recipe)) -> Bool in
+            pair.value.recipeKind == .meal && !(pair.value.items ?? []).isEmpty
+        }
+        let available: (FoodRef) -> Bool = { (ref: FoodRef) -> Bool in
+            if ref.kind == .recipe, let id = ref.uuid, recipes[id] != nil { return true }
             return library.record(ref) != nil
         }
-        let found = MealSuggestions.byMeal(meals, today: day, logged: suggestionInput(before: day), calendar: store.calendar,
-                                           isAvailable: available)
-        var result: [String: [TodayMealSuggestion]] = [:]
-        for (meal, suggestions) in found {
-            let resolved: [TodayMealSuggestion] = suggestions.compactMap { (suggestion: MealSuggestions.Suggestion) -> TodayMealSuggestion? in
-                resolve(suggestion, recipe: recipes[suggestion.ref])
+        let found = MealSuggestions.byMeal(missing, today: day, logged: logged, calendar: store.calendar, isAvailable: available)
+        for meal in missing {
+            let resolved: [TodayMealSuggestion] = (found[meal] ?? []).compactMap { (suggestion: MealSuggestions.Suggestion) -> TodayMealSuggestion? in
+                let recipe: Recipe? = suggestion.ref.kind == .recipe ? suggestion.ref.uuid.flatMap { recipes[$0] } : nil
+                return resolve(suggestion, recipe: recipe)
             }
+            todayCaches.store(resolved, for: TodayCaches.SuggestionKey(day: day, meal: meal, version: version, library: libraryVersion))
             if !resolved.isEmpty { result[meal] = resolved }
         }
         return result
     }
 
-    /// The eaten entries of the days before `day` within `MealSuggestions.windowDays`.
+    /// The saved meals the logged entries name (logged as a whole, or a food of one), in one fetch.
+    private func savedMeals(in logged: [MealSuggestions.Logged]) -> [UUID: Recipe] {
+        var wanted = Set<UUID>()
+        for entry in logged {
+            if entry.ref.kind == .recipe, let id = entry.ref.uuid { wanted.insert(id) }
+            if let ref = SavedMealUse.mealRef(groupID: entry.groupID), let id = ref.uuid { wanted.insert(id) }
+        }
+        guard !wanted.isEmpty else { return [:] }
+        let ids: [UUID] = Array(wanted)
+        let descriptor = FetchDescriptor<Recipe>(predicate: #Predicate<Recipe> { ids.contains($0.uuid) && $0.deletedAt == nil })
+        let found: [Recipe] = (try? container.mainContext.fetch(descriptor)) ?? []
+        var result: [UUID: Recipe] = [:]
+        for recipe in found { result[recipe.uuid] = recipe }
+        return result
+    }
+
+    /// The eaten entries of the days before `day` within `MealSuggestions.windowDays` (fetched once
+    /// per day and data version).
     private func suggestionInput(before day: DayKey) -> [MealSuggestions.Logged] {
+        if let window = todayCaches.suggestionWindow, window.day == day, window.version == dataVersion { return window.logged }
         let first = day.adding(days: -MealSuggestions.windowDays, calendar: store.calendar).rawValue
         let last = day.rawValue
         let eaten = EntryStatus.eaten.rawValue
@@ -44,10 +79,12 @@ extension AppModel {
             predicate: #Predicate<LogEntry> { $0.day >= first && $0.day < last && $0.deletedAt == nil && $0.status == eaten && $0.foodRef != "" }
         )
         let entries: [LogEntry] = (try? container.mainContext.fetch(descriptor)) ?? []
-        return entries.map { (entry: LogEntry) -> MealSuggestions.Logged in
+        let logged = entries.map { (entry: LogEntry) -> MealSuggestions.Logged in
             MealSuggestions.Logged(ref: entry.ref, groupID: entry.groupID, meal: entry.meal, day: entry.dayKey, time: entry.time,
                                    amount: entry.amount)
         }
+        todayCaches.suggestionWindow = (day: day, version: dataVersion, logged: logged)
+        return logged
     }
 
     /// A suggestion with its title, detail and kcal: a saved meal's foods, or a food at its amount.
@@ -99,8 +136,11 @@ extension AppModel {
 
     /// The meal to log to now: the meal of the hour, or a main meal whose time has passed with
     /// nothing logged yet today – a late breakfast goes to breakfast, not to Snacks.
-    func suggestedMeal() -> MealSlot {
-        store.suggestedMeal()
+    func suggestedMeal(now: Date = Date()) -> MealSlot {
+        // The app's settings (not read again from the store each time).
+        let day = settings.today(now: now, calendar: store.calendar)
+        let logged = store.entries(on: day).filter { !$0.isPlanned }.map(\.meal)
+        return MealSlot.suggested(atMinutes: ClockTime.minutes(of: now, calendar: store.calendar), in: settings.meals, logged: logged)
     }
 
     /// "Reset to Built-in Values": the own version of a built-in food goes to Recently Deleted, so
@@ -114,7 +154,7 @@ extension AppModel {
         let uses = builtIn.map { store.updateUses(records: [$0]) } ?? FoodUseUpdate()
         refresh()
         let also = uses.text.map { " · \($0)" } ?? ""
-        toasts.show("\u{201C}\(name)\u{201D} is back to the built-in values\(also)", symbol: "arrow.uturn.backward.circle") { [weak self] in
+        undoable("\u{201C}\(name)\u{201D} is back to the built-in values\(also)", symbol: "arrow.uturn.backward.circle") { [weak self] in
             self?.store.undo(uses, saveNow: false)
             self?.store.restore(trashed)
             self?.refresh()

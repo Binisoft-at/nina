@@ -282,12 +282,13 @@ extension NinaSettings {
     }
 
     /// The day-type chip of any day, with its menu options (the week strip's touch-and-hold
-    /// menu); nil without a set-up plan with day types.
+    /// menu, the hero); nil without a set-up plan with day types. Only the chip is worked out
+    /// (`CoachBoard.chip`), not the whole board – the same chip, much less work.
     func todayCoachChip(for day: DayKey, today: DayKey, now: Date = Date()) -> CoachBoard.Chip? {
         guard todayCoachHasDayTypes else { return nil }
         let input = CoachBoard.Input(plan: plan, day: day, today: today, now: now, mealSlots: meals,
                                      fallback: legacyTargets(for: day), dayTypeMarks: dayTypeMarks)
-        return CoachBoard(input).chip
+        return CoachBoard.chip(input)
     }
 
     /// The protein-per-meal rule for the search hint ("+18 g protein to reach 35"), with the

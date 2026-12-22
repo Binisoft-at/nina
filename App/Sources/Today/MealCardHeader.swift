@@ -1,0 +1,445 @@
+import SwiftUI
+import BinisoftKit
+import NinaCore
+
+// A meal as a card of its own (round 7): the header is the first row inside the meal's section –
+// an emoji tile, the meal's name (a menu with everything for the meal), "3 items · P 34 g", the
+// kcal, "✓ Eaten" while planned food is there and a quiet ⊕ – with a thin protein meter under it
+// when the plan sets a minimum per meal. An empty meal offers the usual foods as one-tap chips
+// today, "Nothing logged" with "Copy from the Day Before" on a past day, and "Plan …" on a day
+// ahead. VoiceOver reads the header as a heading: "Dinner, 640 kcal, 3 items".
+
+/// The first row of a meal's section.
+struct MealCardHeader: View {
+    let slot: MealSlot
+    let day: DayKey
+    let entries: [LogEntry]
+    /// The meal's protein against the plan's minimum; nil = no pill and no meter.
+    var protein: ProteinMeals.Meal? = nil
+    var savedMeals: [Recipe] = []
+    /// The meal shows one-tap suggestions: its menus offer "Hide Suggestions for Today".
+    var hasSuggestions = false
+    var hideSuggestions: () -> Void = {}
+
+    @Environment(AppModel.self) private var app
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var eaten: [LogEntry] { entries.filter(\.isEaten) }
+    private var planned: [LogEntry] { entries.filter(\.isPlanned) }
+    private var eatenEnergy: Double { eaten.map(\.energy).reduce(0, +) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: NinaSpace.s) {
+            HStack(alignment: .center, spacing: NinaSpace.m) {
+                emojiTile
+                VStack(alignment: .leading, spacing: NinaSpace.xxs) {
+                    titleMenu
+                    subtitle
+                    if typeSize.isAccessibilitySize, eatenEnergy > 0 {
+                        energyText
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if !typeSize.isAccessibilitySize, eatenEnergy > 0 {
+                    energyText
+                }
+                if !planned.isEmpty {
+                    eatenButton
+                }
+                addMenu
+            }
+            if let protein, protein.minimum > 0 {
+                MeterBar(fraction: protein.eaten / protein.minimum,
+                         added: protein.planned / protein.minimum, fill: NinaColor.protein, height: 4)
+                    .padding(.leading, 36 + NinaSpace.m)
+                    .padding(.trailing, NinaSpace.xs)
+            }
+        }
+        .padding(.vertical, NinaSpace.xxs)
+        .textCase(nil)
+        .accessibilityElement(children: .contain)
+    }
+
+    // MARK: Parts
+
+    private var emojiTile: some View {
+        Text(slot.emoji)
+            .font(.title3)
+            .frame(width: 36, height: 36)
+            .background(NinaColor.inner, in: .rect(cornerRadius: NinaRadius.inner, style: .continuous))
+            .accessibilityHidden(true)
+    }
+
+    /// The meal's name with a small chevron: the same menu as ⊕ (touch and hold on ⊕ is hard to
+    /// find).
+    private var titleMenu: some View {
+        Menu {
+            MealMenuItems(slot: slot, day: day, entries: entries, savedMeals: savedMeals,
+                          hasSuggestions: hasSuggestions, hideSuggestions: hideSuggestions)
+        } label: {
+            HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs) {
+                Text(slot.name)
+                    .font(NinaFont.cardTitle)
+                    .foregroundStyle(.primary)
+                    .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+                Image(systemName: "chevron.down")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(.secondary)
+            }
+            .frame(minHeight: 28, alignment: .leading)
+            .contentShape(.rect)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.borderless)
+        .menuIndicator(.hidden)
+        .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
+        .accessibilityLabel(spokenTitle)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityHint("Shows what you can do with this meal")
+    }
+
+    /// "3 items · P 34 g", "2 planned"; with a protein minimum the pill instead of "P 34 g".
+    @ViewBuilder
+    private var subtitle: some View {
+        let text = subtitleParts.joined(separator: " · ")
+        if !text.isEmpty || protein != nil {
+            HStack(spacing: NinaSpace.s) {
+                if !text.isEmpty {
+                    Text(text)
+                        .font(NinaFont.note)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+                }
+                // Outside the title's menu, so a tap on it never opens the menu.
+                if let protein {
+                    TodayCoachProteinPill(meal: protein)
+                }
+            }
+        }
+    }
+
+    private var subtitleParts: [String] {
+        var parts: [String] = []
+        if !eaten.isEmpty { parts.append(eaten.count == 1 ? "1 item" : "\(eaten.count) items") }
+        if !planned.isEmpty { parts.append("\(planned.count) planned") }
+        let grams = eaten.map { $0.values.protein }.reduce(0, +)
+        if protein == nil, grams >= 0.5 { parts.append("P \(Fmt.number(grams.rounded())) g") }
+        return parts
+    }
+
+    private var energyText: some View {
+        Text(Fmt.energy(eatenEnergy))
+            .font(NinaFont.metricS)
+            .contentTransition(.numericText(value: eatenEnergy))
+            .lineLimit(1)
+            .accessibilityHidden(true)
+    }
+
+    /// "Dinner, 640 kcal, 3 items" (the heading VoiceOver lands on).
+    private var spokenTitle: String {
+        var parts = [slot.name]
+        if eatenEnergy > 0 { parts.append(Fmt.energy(eatenEnergy)) }
+        if !eaten.isEmpty { parts.append(eaten.count == 1 ? "1 item" : "\(eaten.count) items") }
+        if !planned.isEmpty { parts.append("\(planned.count) planned") }
+        if entries.isEmpty { parts.append("nothing logged") }
+        return parts.joined(separator: ", ")
+    }
+
+    /// "✓ Eaten": the planned foods of this meal, eaten. Accent text on its tint (`accentInk`).
+    private var eatenButton: some View {
+        Button {
+            app.confirm(planned)
+        } label: {
+            Label("Eaten", systemImage: "checkmark")
+                .font(NinaFont.label)
+                .foregroundStyle(NinaColor.accentInk)
+                .padding(.horizontal, NinaSpace.m)
+                .padding(.vertical, NinaSpace.xs + 2)
+                .background(NinaColor.accent.opacity(0.14), in: .capsule)
+                .frame(minHeight: NinaSpace.hitTarget)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .help("Mark the planned foods of this meal as eaten")
+        .accessibilityLabel("Mark \(slot.name) as eaten")
+    }
+
+    /// ⊕: a tap opens the log sheet on this meal; touch and hold (the arrow on the Mac) for the
+    /// meal's menu. Quiet: a plain glyph in the card, not a prominent button.
+    private var addMenu: some View {
+        Menu {
+            MealMenuItems(slot: slot, day: day, entries: entries, savedMeals: savedMeals,
+                          hasSuggestions: hasSuggestions, hideSuggestions: hideSuggestions)
+        } label: {
+            Image(systemName: "plus.circle")
+                .font(.title3.weight(.regular))
+                .foregroundStyle(NinaColor.accent)
+                .frame(width: NinaSpace.hitTarget, height: NinaSpace.hitTarget)
+                .contentShape(.rect)
+        } primaryAction: {
+            app.sheet = .addFood(day: day, meal: slot.id)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.borderless)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .padding(.trailing, -NinaSpace.s)
+        .accessibilityLabel("Add to \(slot.name)")
+        .accessibilityHint("Opens Log Food. More actions are in the actions rotor.")
+        .accessibilityAction(named: "Quick Calories") { app.sheet = .quickCalories(day: day, meal: slot.id) }
+        #if os(iOS)
+        .accessibilityAction(named: "Scan Barcode") { app.sheet = .scanBarcode(day: day, meal: slot.id) }
+        #endif
+        .accessibilityAction(named: day == app.today ? "Copy from Yesterday" : "Copy from the Day Before") {
+            app.copyMeal(slot, fromDayBefore: day)
+        }
+    }
+}
+
+/// Everything for one meal: the ⊕ menu and the meal title's menu.
+struct MealMenuItems: View {
+    let slot: MealSlot
+    let day: DayKey
+    let entries: [LogEntry]
+    var savedMeals: [Recipe] = []
+    var hasSuggestions = false
+    var hideSuggestions: () -> Void = {}
+
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        Button(day > app.today ? "Plan Food…" : "Log Food…", systemImage: "magnifyingglass") {
+            app.sheet = .addFood(day: day, meal: slot.id)
+        }
+        Button("Quick Calories…", systemImage: "bolt") { app.sheet = .quickCalories(day: day, meal: slot.id) }
+        #if os(iOS)
+        Button("Scan Barcode…", systemImage: "barcode.viewfinder") { app.sheet = .scanBarcode(day: day, meal: slot.id) }
+        #endif
+        if !savedMeals.isEmpty {
+            Menu("Log a Saved Meal", systemImage: "takeoutbag.and.cup.and.straw") {
+                ForEach(savedMeals) { recipe in
+                    Button("\(recipe.symbol) \(recipe.displayName)") { app.logRecipe(recipe, day: day, meal: slot.id) }
+                }
+            }
+            MealAdjustLogMenu(meals: savedMeals, day: day, meal: slot.id) // "Adjust & Log" (MealAdjust+Menus.swift)
+        }
+        Button(day == app.today ? "Copy from Yesterday" : "Copy from the Day Before", systemImage: "arrow.uturn.down") {
+            app.copyMeal(slot, fromDayBefore: day)
+        }
+        if hasSuggestions {
+            Button("Hide Suggestions for Today", systemImage: "eye.slash") { hideSuggestions() }
+        }
+        if !entries.isEmpty {
+            Divider()
+            MealAdjustGroupMenu(entries: entries) // "Edit Meal…" on foods logged together (MealAdjust+Menus.swift)
+            Button("Save as Meal…", systemImage: "square.and.arrow.down.on.square") { app.sheet = .saveAsMeal(entries) }
+            Button("Copy to Today", systemImage: "doc.on.doc") { app.copy(entries.filter(\.isEaten), to: app.today) }
+                .disabled(day == app.today || !entries.contains(where: \.isEaten))
+            Button("Delete All", systemImage: "trash", role: .destructive) { app.trash(entries) }
+        }
+    }
+}
+
+// MARK: - An empty meal
+
+/// The row of an empty meal: today the usual foods and saved meals as one-tap chips (and
+/// "Search…"), else "Add breakfast…"; a past day "Nothing logged" with "Copy from the Day Before";
+/// a day ahead "Plan breakfast…".
+struct MealEmptyRow: View {
+    let slot: MealSlot
+    let day: DayKey
+    var suggestions: [TodayMealSuggestion] = []
+    var hideSuggestions: () -> Void = {}
+
+    @Environment(AppModel.self) private var app
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// The chips' row runs from edge to edge of the card (its own margins): the section sets the
+    /// row's insets to zero then.
+    static func showsChips(day: DayKey, today: DayKey, suggestions: [TodayMealSuggestion], typeSize: DynamicTypeSize) -> Bool {
+        day >= today && !suggestions.isEmpty && !typeSize.isAccessibilitySize
+    }
+
+    var body: some View {
+        Group {
+            if day < app.today {
+                pastRow
+            } else if !suggestions.isEmpty {
+                chips
+            } else {
+                addRow
+            }
+        }
+        .dropDestination(for: NinaEntryDrag.self) { drags, _ in
+            // False when nothing changes (already in this meal on this day): the drag springs back.
+            app.todayDrop(drags, on: day, meal: slot.id)
+        }
+    }
+
+    /// The usual foods as chips in one row that scrolls sideways (wrapping at the accessibility
+    /// sizes), "Search…" at the end.
+    @ViewBuilder
+    private var chips: some View {
+        if typeSize.isAccessibilitySize {
+            NinaFlow(spacing: NinaSpace.s, lineSpacing: NinaSpace.s) {
+                chipItems
+            }
+            .padding(.vertical, NinaSpace.xs)
+        } else {
+            ScrollView(.horizontal) {
+                HStack(spacing: NinaSpace.s) {
+                    chipItems
+                }
+                .padding(.vertical, NinaSpace.xs)
+            }
+            .scrollIndicators(.hidden)
+            .contentMargins(.horizontal, NinaSpace.l, for: .scrollContent)
+        }
+    }
+
+    @ViewBuilder
+    private var chipItems: some View {
+        ForEach(suggestions) { (suggestion: TodayMealSuggestion) in
+            MealSuggestionChip(suggestion: suggestion, day: day, meal: slot.id, hide: hideSuggestions)
+        }
+        Button {
+            app.sheet = .addFood(day: day, meal: slot.id)
+        } label: {
+            Label("Search…", systemImage: "magnifyingglass")
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 14)
+                .frame(minHeight: NinaSpace.hitTarget)
+                .background(NinaColor.inner, in: .capsule)
+                .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Search for \(slot.name.lowercased())")
+        InfoButton(TodayInfo.suggestions.title, TodayInfo.suggestions.text)
+    }
+
+    /// "Add breakfast…" (today) or "Plan breakfast…" (a day ahead).
+    private var addRow: some View {
+        Button {
+            app.sheet = .addFood(day: day, meal: slot.id)
+        } label: {
+            Label(day > app.today ? "Plan \(slot.name.lowercased())…" : "Add \(slot.name.lowercased())…",
+                  systemImage: day > app.today ? "calendar.badge.plus" : "plus.circle")
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, minHeight: NinaSpace.hitTarget, alignment: .leading)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.borderless)
+    }
+
+    /// A past day: "Nothing logged" and "Copy from the Day Before".
+    private var pastRow: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: NinaSpace.s) {
+                nothingLogged
+                Spacer(minLength: NinaSpace.s)
+                copyButton
+            }
+            VStack(alignment: .leading, spacing: NinaSpace.xs) {
+                nothingLogged
+                copyButton
+            }
+        }
+    }
+
+    private var nothingLogged: some View {
+        Text("Nothing logged")
+            .font(NinaFont.rowDetail)
+            .foregroundStyle(.secondary)
+            .frame(minHeight: NinaSpace.hitTarget)
+    }
+
+    private var copyButton: some View {
+        Button("Copy from the Day Before", systemImage: "arrow.uturn.down") {
+            app.copyMeal(slot, fromDayBefore: day)
+        }
+        .font(.subheadline.weight(.medium))
+        .buttonStyle(.borderless)
+        .tint(NinaColor.accentInk)
+        .frame(minHeight: NinaSpace.hitTarget)
+    }
+}
+
+/// One usual food or saved meal as a chip: "🥣 Overnight Oats · 420" with ⊕. A tap logs it at the
+/// usual amount (⊕ turns ✓, Undo in the message); touch and hold for Adjust & Log, another amount
+/// and Not Today.
+struct MealSuggestionChip: View {
+    let suggestion: TodayMealSuggestion
+    let day: DayKey
+    let meal: String
+    let hide: () -> Void
+
+    @Environment(AppModel.self) private var app
+    @State private var confirmed = false
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            app.logSuggestion(suggestion, day: day, meal: meal)
+            confirmed = true
+            taps += 1
+        } label: {
+            HStack(spacing: NinaSpace.s) {
+                Text(suggestion.emoji)
+                    .accessibilityHidden(true)
+                Text(suggestion.title)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                Text(Fmt.energy(suggestion.energy, showUnit: false))
+                    .font(NinaFont.metricXS)
+                    .foregroundStyle(.secondary)
+                RowAddSymbol(confirmed: confirmed, size: 22)
+            }
+            .padding(.leading, 14)
+            .padding(.trailing, NinaSpace.xs + 2)
+            .frame(minHeight: NinaSpace.hitTarget)
+            .background(Color.secondary.opacity(0.12), in: .capsule)
+            .contentShape(.capsule)
+        }
+        .ninaPressable(.compact, plainOnMac: true)
+        .sensoryFeedback(NinaHaptic.success, trigger: taps)
+        .contextMenu {
+            Button("Log \(suggestion.title)", systemImage: "plus.circle") {
+                app.logSuggestion(suggestion, day: day, meal: meal)
+            }
+            Button(suggestion.isSavedMeal ? "Adjust & Log…" : "Choose Amount…", systemImage: "slider.horizontal.3") {
+                app.adjustSuggestion(suggestion, day: day, meal: meal)
+            }
+            Divider()
+            Button("Not Today", systemImage: "eye.slash") { hide() }
+        }
+        .accessibilityLabel("Log \(suggestion.title), \(suggestion.detail)")
+        .accessibilityHint(suggestion.isSavedMeal ? "Touch and hold for Adjust & Log" : "Touch and hold for another amount")
+        .accessibilityAction(named: suggestion.isSavedMeal ? "Adjust & Log" : "Choose Amount") {
+            app.adjustSuggestion(suggestion, day: day, meal: meal)
+        }
+        .task(id: taps) {
+            guard taps > 0 else { return }
+            try? await Task.sleep(for: RowAddSymbol.confirmation)
+            guard !Task.isCancelled else { return }
+            confirmed = false
+        }
+    }
+}
+
+extension AppModel {
+    /// The day before's eaten foods of this meal again (planned ones were never confirmed);
+    /// planned when the day is still ahead. With Undo.
+    func copyMeal(_ slot: MealSlot, fromDayBefore day: DayKey) {
+        let before = store.entries(on: day.adding(days: -1)).filter { $0.meal == slot.id && $0.isEaten }
+        guard !before.isEmpty else {
+            let when = day == today ? "yesterday" : "the day before"
+            toasts.show("Nothing eaten for \(slot.name.lowercased()) \(when)", symbol: "info.circle")
+            return
+        }
+        copy(before, to: day, status: day > today ? .planned : .eaten)
+    }
+}

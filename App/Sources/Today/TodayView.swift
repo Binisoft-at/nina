@@ -5,20 +5,23 @@ import UniformTypeIdentifiers
 import BinisoftKit
 import NinaCore
 
-/// The diary of the selected day. Rebuilt per day so its queries only load that day.
+/// The diary of the selected day. Rebuilt per day so its queries only load that day; the day's
+/// coach parts start from what was worked out for it before (`TodayCaches`), so going back and
+/// forth in the week strip shows the chip, the checks and the card on the first frame.
 struct TodayView: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        DayView(day: app.selectedDay)
+        DayView(day: app.selectedDay, coach: app.cachedCoachState(for: app.selectedDay))
             .id(app.selectedDay)
             .sensoryFeedback(NinaHaptic.selection, trigger: app.selectedDay)
     }
 }
 
-/// One day of the diary (round 6, §6 Today): the week strip, the hero (day type, phase, ring,
-/// macros, protein meals and today's checks in one card), the one coach card, the meals (with
-/// one-tap suggestions while empty), water and the day tools.
+/// One day of the diary (round 6, §6 Today; round 7): the week strip, the summary card (the band
+/// or the full card, `TodayHero`), a workout from Apple Health to answer, the one coach card, the
+/// meals as cards (with one-tap chips while empty), and the day's footer (water and the day tools
+/// in one card).
 ///
 /// On a wide Mac window or an iPad in regular width the day itself (hero, coach card, water, day
 /// tools) is a column of its own on the left and the meals list fills the rest; the week strip
@@ -40,10 +43,7 @@ struct DayView: View {
     @State private var showCalendar = false
     @State private var pickedDate = Date()
     /// The coach parts of the day (chip, checks, card, week average, protein rule).
-    @State private var coach = TodayCoachState.empty
-    /// Ticks every few minutes so time-bound coach parts (the weigh-in until the morning cutoff,
-    /// the check-in card from it) update without a data change.
-    @State private var clock = 0
+    @State private var coach: TodayCoachState
     /// The empty meals' one-tap suggestions (today only): meal id → suggestions.
     @State private var suggestions: [String: [TodayMealSuggestion]] = [:]
     /// The day's width: two columns on a wide Mac window or iPad, a readable width otherwise.
@@ -56,12 +56,14 @@ struct DayView: View {
     @State private var editMode: EditMode = .inactive
     #endif
 
-    init(day: DayKey) {
+    /// `coach`: the day's coach parts when they are cached (else they load right after).
+    init(day: DayKey, coach: TodayCoachState? = nil) {
         self.day = day
         let key = day.rawValue
         _entries = Query(filter: #Predicate<LogEntry> { $0.day == key && $0.deletedAt == nil },
                          sort: [SortDescriptor(\LogEntry.time), SortDescriptor(\LogEntry.sortOrder)])
         _water = Query(filter: #Predicate<WaterLog> { $0.day == key && $0.deletedAt == nil }, sort: \WaterLog.time)
+        _coach = State(initialValue: coach ?? .empty)
     }
 
     /// From this width the day gets its own column (the Mac's detail area in a 1,024 pt window is
@@ -76,6 +78,9 @@ struct DayView: View {
         return 0
         #endif
     }
+
+    /// The footer row's id (the `today-end` screenshot scrolls to it).
+    private static let footerID = "today-footer"
 
     private var settings: NinaSettings { app.settings }
 
@@ -101,16 +106,18 @@ struct DayView: View {
         entries.filter { selection.contains($0.uuid) }
     }
 
-    /// Protein by meal for the meal-header pills; nil without a protein rule.
+    /// Protein by meal for the meal-header pills; nil without a protein rule. Worked out once per
+    /// draw (`body`) and handed to both columns.
     private var proteinDay: ProteinMeals.Day? {
         guard let rule = coach.proteinRule else { return nil }
         return ProteinMeals.day(day, entries: entries.map(\.facts), rule: rule)
     }
 
-    private var coachKey: String { "\(app.dataVersion)-\(day.rawValue)-\(clock)" }
+    /// The day's coach parts change with the data, the clock (`AppModel.clockTick`) and "Later".
+    private var coachKey: TodayCaches.CoachKey { app.coachKey(for: day) }
 
     private var suggestionsKey: String {
-        "\(app.dataVersion)-\(app.library.version)-\(day.rawValue)-\(hiddenSuggestions)-\(clock)"
+        "\(app.dataVersion)-\(app.library.version)-\(day.rawValue)-\(hiddenSuggestions)-\(app.clockTick)"
     }
 
     /// The day-type chip, straight from the settings (the same chip as the board's): it is there
@@ -130,11 +137,30 @@ struct DayView: View {
         #endif
     }
 
+    /// iPhone (and iPad in compact width): the title sits inline with the toolbar.
+    private var isCompactWidth: Bool {
+        #if os(iOS)
+        return sizeClass == .compact
+        #else
+        return false
+        #endif
+    }
+
+    /// A workout from Apple Health waiting for an answer (today only).
+    private var workout: WorkoutSuggestion? {
+        TodayWorkoutCard.suggestion(app: app, day: day)
+    }
+
     var body: some View {
-        layout
+        let protein = proteinDay
+        layout(protein: protein)
             .navigationTitle(Fmt.dayTitle(day, today: app.today))
             #if os(macOS)
             .navigationSubtitle(subtitle)
+            #else
+            .navigationSubtitle(relativeSubtitle)
+            .toolbarTitleDisplayMode(isCompactWidth ? .inlineLarge : .automatic)
+            .toolbarTitleMenu { titleMenu }
             #endif
             .toolbar { toolbar }
             .onGeometryChange(for: CGFloat.self) { proxy in
@@ -146,33 +172,50 @@ struct DayView: View {
                 selection = selection.intersection(ids)
             }
             .task(id: coachKey) {
-                coach = TodayCoachState.load(app: app, day: day)
+                let state = app.coachState(for: day)
+                if state != coach { coach = state }
+            }
+            .task {
+                // The days on either side, once per day shown (not again after every change, which
+                // would load two more days' coach parts on the main thread each time).
+                app.todayCaches.prefetchNeighbours(of: day, app: app)
             }
             .task(id: suggestionsKey) {
                 loadSuggestions()
             }
-            .task {
-                await tickClock()
-            }
     }
 
     @ViewBuilder
-    private var layout: some View {
+    private func layout(protein: ProteinMeals.Day?) -> some View {
         if isTwoColumn {
-            twoColumns
+            twoColumns(protein: protein)
         } else {
-            diaryList(includesDay: true)
+            ScrollViewReader { proxy in
+                diaryList(includesDay: true, protein: protein)
+                    .task {
+                        // `-DemoScreen today-end`: the end of the day (water, the day's tools).
+                        guard app.launch.screen == "today-end" else { return }
+                        try? await Task.sleep(for: .milliseconds(600))
+                        proxy.scrollTo(DayView.footerID, anchor: .bottom)
+                    }
+            }
         }
     }
 
     // MARK: One column
 
     /// The diary as one list; `includesDay` false leaves the day's own parts to the day column.
-    private func diaryList(includesDay: Bool) -> some View {
-        let protein = proteinDay
-        return List(selection: $selection) {
+    private func diaryList(includesDay: Bool, protein: ProteinMeals.Day?) -> some View {
+        List(selection: $selection) {
             if includesDay {
                 summarySection(protein: protein)
+                if let workout {
+                    Section {
+                        TodayWorkoutCard(suggestion: workout)
+                            .ninaListCard()
+                    }
+                    .listSectionSeparator(.hidden)
+                }
                 if hasCoachCard {
                     Section {
                         coachCard
@@ -198,16 +241,17 @@ struct DayView: View {
 
             if includesDay {
                 Section {
-                    waterMeter
+                    dayFooter
                         .ninaListCard(vertical: NinaSpace.s - 2)
-                    dayTools
-                        .ninaListCard(vertical: NinaSpace.s - 2)
+                        .id(DayView.footerID)
                 }
                 .listSectionSeparator(.hidden)
             }
         }
         #if os(iOS)
         .listStyle(.insetGrouped)
+        .listSectionSpacing(.compact)
+        .scrollEdgeEffectStyle(.hard, for: .bottom)
         .environment(\.editMode, $editMode)
         .onChange(of: editMode.isEditing, initial: true) { _, editing in
             reportSelecting(editing)
@@ -225,6 +269,12 @@ struct DayView: View {
         } primaryAction: { ids in
             guard ids.count == 1, let id = ids.first, let entry = entries.first(where: { $0.uuid == id }) else { return }
             app.sheet = .editEntry(entry)
+        }
+        // VoiceOver: the last change's Undo, for 2 minutes after its message (also ⋯ → Undo).
+        .accessibilityActions {
+            if let undo = app.offeredUndo {
+                Button(undo.accessibilityName) { app.undoRecent() }
+            }
         }
     }
 
@@ -246,39 +296,63 @@ struct DayView: View {
         .listSectionSeparator(.hidden)
     }
 
+    /// Water and the day's tools in one card at the end of the day (round 7): one line of water,
+    /// then three small tools.
+    private var dayFooter: some View {
+        VStack(alignment: .leading, spacing: NinaSpace.m) {
+            if hasWater {
+                waterMeter(.compact)
+                Divider()
+            }
+            dayTools(.row)
+        }
+        .padding(.horizontal, NinaSpace.l)
+        .padding(.vertical, NinaSpace.m)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(NinaColor.card, in: .rect(cornerRadius: NinaRadius.card, style: .continuous))
+    }
+
+    /// The water line shows with a water goal or water logged (none without either).
+    private var hasWater: Bool {
+        settings.targets(for: day).water > 0 || !water.isEmpty
+    }
+
     // MARK: Two columns
 
     /// The week strip over both columns, the day on the left (it scrolls on its own), the meals on
     /// the right.
-    private var twoColumns: some View {
+    private func twoColumns(protein: ProteinMeals.Day?) -> some View {
         VStack(spacing: 0) {
             WeekStrip(selected: day, slide: app.weekStripSlide)
                 .frame(maxWidth: NinaSpace.diaryWidth)
                 .padding(.horizontal, NinaSpace.l)
             Divider()
             HStack(alignment: .top, spacing: 0) {
-                dayColumn
+                dayColumn(protein: protein)
                     .frame(width: width >= 1000 ? 360 : 340)
                 Divider()
-                diaryList(includesDay: false)
+                diaryList(includesDay: false, protein: protein)
             }
         }
         .background(NinaColor.screen)
     }
 
-    private var dayColumn: some View {
+    private func dayColumn(protein: ProteinMeals.Day?) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: NinaSpace.m) {
-                hero(protein: proteinDay, isWide: true)
+                hero(protein: protein, isWide: true)
                 #if os(macOS)
                 activityBonusNote
                 #endif
+                if let workout {
+                    TodayWorkoutCard(suggestion: workout)
+                }
                 if hasCoachCard {
                     coachCard
                 }
                 TodayCoachSyncSection(change: coach.missingChange, inList: false)
-                waterMeter
-                dayTools
+                waterMeter(.full)
+                dayTools(.tiles)
             }
             .padding(NinaSpace.l)
         }
@@ -290,7 +364,7 @@ struct DayView: View {
     private func hero(protein: ProteinMeals.Day?, isWide: Bool) -> some View {
         // Protein meals count what was eaten, so a day still ahead shows none; a past day's checks
         // are in the day tools.
-        DaySummaryCard(day: day, progress: progress, focus: settings.focus, isTrainingDay: settings.isTrainingDay(day),
+        TodayHero(day: day, progress: progress, focus: settings.focus, isTrainingDay: settings.isTrainingDay(day),
                        chip: chip, phase: coach.phaseLine, weekAverage: coach.weekAverageText,
                        protein: day <= app.today ? protein : nil, checks: day >= app.today ? coach.stripInput : nil,
                        isWide: isWide)
@@ -298,14 +372,19 @@ struct DayView: View {
             .modifier(TodayHeroVisibility(isToday: day == app.today))
     }
 
-    private var waterMeter: some View {
-        WaterMeter(day: day, logs: water, goal: settings.targets(for: day).water, glass: settings.waterGlass)
+    private func waterMeter(_ style: WaterMeter.Style) -> some View {
+        WaterMeter(day: day, logs: water, goal: settings.targets(for: day).water, glass: settings.waterGlass, style: style)
     }
 
-    private var dayTools: some View {
+    private func dayTools(_ style: TodayDayTools.Style) -> some View {
         TodayDayTools(day: day, entries: entries, dayChecks: coach.dayChecks,
-                      showsIncompleteLog: coach.offersIncompleteLog && (!entries.isEmpty || coach.isIncompleteLog),
-                      isIncompleteLog: incompleteLog)
+                      showsIncompleteLog: offersIncompleteLog, isIncompleteLog: incompleteLog, style: style)
+    }
+
+    /// "Not Everything Is Logged" is offered (a set-up plan, today or earlier, something logged or
+    /// already marked): the day tools' switch, ⋯ and Nutrients of the Day.
+    private var offersIncompleteLog: Bool {
+        coach.offersIncompleteLog && (!entries.isEmpty || coach.isIncompleteLog)
     }
 
     /// Selection mode's toolbar takes the bottom bar's place on iPhone, so the window shows the
@@ -392,15 +471,6 @@ struct DayView: View {
         TodayGoalCard.reason(settings: settings, choice: goalCardChoice, day: day, today: app.today, isSandbox: app.isSandbox)
     }
 
-    /// Bumps `clock` every 5 minutes while the day is shown.
-    private func tickClock() async {
-        while !Task.isCancelled {
-            try? await Task.sleep(for: .seconds(300))
-            guard !Task.isCancelled else { return }
-            clock += 1
-        }
-    }
-
     // MARK: Suggestions
 
     /// A meal's one-tap suggestions: today, while it is empty.
@@ -426,7 +496,7 @@ struct DayView: View {
         let previous = hiddenSuggestions
         let stored = $hiddenSuggestions
         hiddenSuggestions = MealSuggestions.Hidden(stored: previous).hiding(meal, on: day).stored
-        app.toasts.show("Suggestions hidden for today", symbol: "eye.slash") {
+        app.undoable("Suggestions hidden for today", symbol: "eye.slash") {
             stored.wrappedValue = previous
         }
     }
@@ -464,13 +534,69 @@ struct DayView: View {
         return MealAdjust.loggedTogether(chosen: indexes, groupIDs: all.map(\.groupID), meals: all.map(\.meal)).map { all[$0] }
     }
 
-    private var logFoodButton: some View {
-        Button {
-            app.sheet = .addFood(day: day, meal: nil)
+    // MARK: Toolbar
+
+    /// The + in the toolbar: a tap opens Log Food; touch and hold (its arrow on the Mac) for the
+    /// other ways in – Quick Calories, a barcode, water, a weigh-in, measurements, the check-in and
+    /// Create… (the same sheets as everywhere else).
+    private var logFoodMenu: some View {
+        Menu {
+            plusMenuItems
         } label: {
             Label("Log Food", systemImage: "plus")
+        } primaryAction: {
+            app.sheet = .addFood(day: day, meal: nil)
         }
+        .menuStyle(.button)
         .popoverTip(NinaTips.LogTip())
+        .accessibilityHint("Opens Log Food. Touch and hold for more ways to log.")
+        .accessibilityActions {
+            Button("Quick Calories") { app.sheet = .quickCalories(day: day, meal: nil) }
+            Button("Add Water") { app.addWater(settings.waterGlass, day: day) }
+            Button("Log Weight") { app.sheet = .weight(nil) }
+        }
+    }
+
+    @ViewBuilder
+    private var plusMenuItems: some View {
+        Button("Quick Calories…", systemImage: "bolt") { app.sheet = .quickCalories(day: day, meal: nil) }
+        #if os(iOS)
+        Button("Scan Barcode…", systemImage: "barcode.viewfinder") { app.sheet = .scanBarcode(day: day, meal: nil) }
+        #endif
+        Menu("Water", systemImage: "drop") {
+            ForEach(waterPresets, id: \.self) { (amount: Double) in
+                Button(amount == settings.waterGlass ? "\(Fmt.milliliters(amount)) (your glass)" : Fmt.milliliters(amount)) {
+                    app.addWater(amount, day: day)
+                }
+            }
+            Button("Other Amount…") { app.sheet = .water(day) }
+        }
+        Button("Log Weight…", systemImage: "scalemass") { app.sheet = .weight(nil) }
+        Button("Measurements…", systemImage: "ruler") { app.measureNow() }
+        if settings.plan.isSetUp {
+            Button("Check-in…", systemImage: "checkmark.seal") { app.sheet = .checkIn(app.currentCheckInWeek) }
+        }
+        Divider()
+        Button("Create…", systemImage: "plus.square.on.square") { app.sheet = .create }
+    }
+
+    /// The glass first, then a few common amounts.
+    private var waterPresets: [Double] {
+        var amounts: [Double] = [settings.waterGlass]
+        for amount in [250.0, 330, 500] where !amounts.contains(amount) { amounts.append(amount) }
+        return amounts
+    }
+
+    private var calendarButton: some View {
+        Button {
+            pickedDate = day.date()
+            showCalendar = true
+        } label: {
+            Label("Choose Day", systemImage: "calendar")
+        }
+        .popover(isPresented: $showCalendar) {
+            calendarPicker
+        }
     }
 
     @ToolbarContentBuilder
@@ -482,25 +608,25 @@ struct DayView: View {
                 Button("Done") { withAnimation { editMode = .inactive; selection = [] } }
             }
         }
-        ToolbarItem(placement: .topBarLeading) {
-            Button {
-                pickedDate = day.date()
-                showCalendar = true
-            } label: {
-                Label("Choose Day", systemImage: "calendar")
-            }
-            .popover(isPresented: $showCalendar) {
-                calendarPicker
+        if !isCompactWidth {
+            ToolbarItem(placement: .topBarLeading) {
+                calendarButton
             }
         }
         if !editMode.isEditing {
             // The screen's one prominent action, apart from the ••• menu.
             ToolbarItem(placement: .topBarTrailing) {
-                logFoodButton
+                logFoodMenu
                     .buttonStyle(.glassProminent)
                     .tint(NinaColor.actionFill)
             }
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
+        }
+        if isCompactWidth {
+            // iPhone: the title is inline, the calendar joins the ••• menu's group.
+            ToolbarItem(placement: .topBarTrailing) {
+                calendarButton
+            }
         }
         ToolbarItem(placement: .topBarTrailing) {
             moreMenu
@@ -528,18 +654,16 @@ struct DayView: View {
             }
         }
         ToolbarItem(placement: .primaryAction) {
-            logFoodButton
+            logFoodMenu
                 .help("Log Food (⌘N)")
         }
         ToolbarSpacer(.fixed, placement: .primaryAction)
         ToolbarItem(placement: .primaryAction) {
-            Button {
-                pickedDate = day.date()
-                showCalendar = true
-            } label: {
-                Label("Choose Day", systemImage: "calendar")
-            }
-            .popover(isPresented: $showCalendar) { calendarPicker }
+            calendarButton
+        }
+        ToolbarItem(placement: .primaryAction) {
+            shareDayLink
+                .help("Share this day as text")
         }
         ToolbarItem(placement: .primaryAction) {
             Button {
@@ -553,17 +677,28 @@ struct DayView: View {
     }
 
     #if os(iOS)
-    /// •••: select entries, create, the day's nutrients, Goals & Plan, the tour and Settings.
+    /// •••: Undo the last change (for 2 minutes), select entries, share the day, create, the day's
+    /// nutrients, "Not Everything Is Logged", Goals & Plan, the tour and Settings.
     private var moreMenu: some View {
         Menu {
+            if let undo = app.offeredUndo {
+                Button(undo.menuTitle, systemImage: "arrow.uturn.backward") { app.undoRecent() }
+                Divider()
+            }
             if editMode.isEditing {
                 Button("Done Selecting", systemImage: "checkmark") { withAnimation { editMode = .inactive; selection = [] } }
             } else {
                 Button("Select Entries", systemImage: "checkmark.circle") { withAnimation { editMode = .active } }
             }
+            shareDayLink
             Button("Create…", systemImage: "plus.square.on.square") { app.sheet = .create }
             Button("Import CSV…", systemImage: "doc.on.clipboard") { app.sheet = .quickImport(nil) }
             Button("Nutrients of the Day", systemImage: "list.bullet.rectangle") { app.sheet = .dayNutrition(day) }
+            if offersIncompleteLog {
+                Toggle(isOn: incompleteLog) {
+                    Label("Not Everything Is Logged", systemImage: "exclamationmark.circle")
+                }
+            }
             Divider()
             Button("Goals & Plan", systemImage: "target") { app.sheet = .goals }
             if !app.isSandbox {
@@ -574,30 +709,66 @@ struct DayView: View {
             Label("More", systemImage: "ellipsis")
         }
     }
+
+    /// Today, Yesterday or another day from the title (iPhone and iPad).
+    @ViewBuilder
+    private var titleMenu: some View {
+        Button("Today", systemImage: "sun.max") { app.selectedDay = app.today }
+            .disabled(day == app.today)
+        Button("Yesterday", systemImage: "arrow.uturn.backward") { app.selectedDay = app.today.adding(days: -1) }
+            .disabled(day == app.today.adding(days: -1))
+        Button("Pick a Date…", systemImage: "calendar") {
+            pickedDate = day.date()
+            showCalendar = true
+        }
+    }
+
+    /// The date under a relative title ("Today" → "Tuesday, 16 December"); none under a date.
+    private var relativeSubtitle: String {
+        guard abs(app.today.days(to: day)) <= 1 else { return "" }
+        return day.date().formatted(.dateTime.weekday(.wide).day().month(.wide))
+    }
     #endif
 
+    /// "Share Day…": the day as plain text (`DaySummaryText`) for a message, a note or a coach.
+    private var shareDayLink: some View {
+        ShareLink(item: daySummaryText, subject: Text("My day in \(AppInfo.name)"),
+                  preview: SharePreview("\(Fmt.dayTitle(day, today: app.today)) in \(AppInfo.name)", image: Image(systemName: "fork.knife"))) {
+            Label("Share Day…", systemImage: "square.and.arrow.up")
+        }
+    }
+
+    /// The day as text: each meal with its foods, the totals against the goal, water (TodayShare.swift).
+    private var daySummaryText: String {
+        app.daySummaryText(for: day, entries: entries, water: water)
+    }
+
+    /// The month calendar: picking a day shows it at once.
     private var calendarPicker: some View {
         VStack(spacing: NinaSpace.m) {
             DatePicker("Day", selection: $pickedDate, displayedComponents: .date)
                 .datePickerStyle(.graphical)
                 .labelsHidden()
+                .onChange(of: pickedDate) { _, date in
+                    show(DayKey(date: date))
+                }
             HStack {
-                Button("Today") {
-                    app.selectedDay = app.today
-                    showCalendar = false
-                }
+                Button("Today") { show(app.today) }
+                    .disabled(day == app.today)
                 Spacer()
-                Button("Show") {
-                    app.selectedDay = DayKey(date: pickedDate)
-                    showCalendar = false
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(NinaColor.actionFill)
             }
         }
         .padding()
         .frame(minWidth: 320)
         .presentationCompactAdaptation(.popover)
+    }
+
+    /// Shows `target` and closes the calendar; VoiceOver hears which day it is.
+    private func show(_ target: DayKey) {
+        showCalendar = false
+        guard target != day else { return }
+        app.selectedDay = target
+        AccessibilityNotification.Announcement("Showing \(Fmt.dayTitle(target, today: app.today))").post()
     }
 }
 

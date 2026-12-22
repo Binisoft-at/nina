@@ -47,7 +47,7 @@ extension AppModel {
                          status: entry.entryStatus)
         }
         let message = todayMoveMessage(moving, to: day, meal: meal, changesDay: changesDay)
-        toasts.show(message, symbol: "arrow.left.arrow.right") { [weak self] in
+        undoable(message, symbol: "arrow.left.arrow.right") { [weak self] in
             guard let self else { return }
             let store = self.store
             let restored = before.filter { $0.entry.modelContext != nil }

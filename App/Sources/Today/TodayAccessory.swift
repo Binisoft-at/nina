@@ -7,12 +7,16 @@ import UIKit
 #endif
 
 #if os(iOS)
-/// The Liquid Glass bar above the tab bar (round 6, §6 Today, Q1 A). It says one thing at a time:
+/// The Liquid Glass bar above the tab bar (round 6, §6 Today, Q1 A; round 7). It says one thing
+/// at a time:
 /// - a toast with Undo, right after something changed (it *is* the toast on iPhone – one floating
 ///   layer instead of a toast over the bar, `AppChrome.accessoryShowsToasts`);
-/// - on Today while the hero is on screen: the meal of the hour, "🍝 Dinner · Log usual?" with ⊕
-///   logging the usual meal in one tap, else "🍝 Log dinner" (the numbers are in the hero above);
-/// - everywhere else: what's left today and the first focus nutrient.
+/// - on Today while the hero is on screen: the day's next thing (NinaCore `NextUp`, the same answer
+///   as the widget's and the watch's) – planned food to confirm, the usual meal of the hour, a
+///   weigh-in, a workout's day type, the checks, a glass of water – with ⊕ doing it in one tap;
+///   nothing to do → the numbers;
+/// - everywhere else: one line, "890 kcal left · P 96/125 g" (the ring and the number when the bar
+///   is inline).
 /// 💧 adds a glass in every state but the toast.
 struct TodayAccessory: View {
     @Environment(AppModel.self) private var app
@@ -31,10 +35,10 @@ private struct TodayAccessoryContent: View {
     @Query private var entries: [LogEntry]
     /// "Not Today" on a meal's suggestions (the same device-only setting as Today's).
     @AppStorage(TodayMealSuggestion.hiddenKey) private var hiddenSuggestions = ""
-    /// The meal of the hour and its usual meal, loaded per data change and every few minutes.
-    @State private var meal: MealSlot?
+    /// The day's next thing and the meal suggestion behind a "usual" one, loaded per data change
+    /// and whenever the clock passes a moment that changes the answer (`AppModel.clockTick`).
+    @State private var next: NextUp.Item?
     @State private var usual: TodayMealSuggestion?
-    @State private var clock = 0
     /// Bumps the drop's bounce.
     @State private var waterTaps = 0
     /// Plays the soft Undo haptic.
@@ -49,7 +53,7 @@ private struct TodayAccessoryContent: View {
     /// What the bar shows now.
     private enum Mode: Equatable {
         case toast(UUID)
-        case meal
+        case next(String)
         case numbers
     }
 
@@ -60,12 +64,16 @@ private struct TodayAccessoryContent: View {
 
     private var mode: Mode {
         if let toast { return .toast(toast.id) }
-        if meal != nil, app.tab == .today, app.todayHeroVisible, app.selectedDay == day { return .meal }
+        if let next, next.kind != .none, app.tab == .today, app.todayHeroVisible, app.selectedDay == day {
+            return .next(next.id)
+        }
         return .numbers
     }
 
+    /// The next thing shows only on Today, so it is worked out there (not on every change made in
+    /// another tab).
     private var loadKey: String {
-        "\(app.dataVersion)-\(app.library.version)-\(hiddenSuggestions)-\(clock)"
+        "\(app.tab == .today)-\(app.dataVersion)-\(app.library.version)-\(hiddenSuggestions)-\(app.clockTick)-\(app.coachDismissals.count)-\(app.health.bodyData.version)"
     }
 
     var body: some View {
@@ -83,9 +91,6 @@ private struct TodayAccessoryContent: View {
             .task(id: loadKey) {
                 load()
             }
-            .task {
-                await tick()
-            }
     }
 
     @ViewBuilder
@@ -96,9 +101,9 @@ private struct TodayAccessoryContent: View {
                 toastView(toast)
                     .transition(.blurReplace)
             }
-        case .meal:
-            if let meal {
-                mealView(meal)
+        case .next:
+            if let next {
+                nextView(next)
                     .transition(.blurReplace)
             }
         case .numbers:
@@ -150,24 +155,23 @@ private struct TodayAccessoryContent: View {
         UIAccessibility.post(notification: .announcement, argument: toast.message + "." + undo)
     }
 
-    // MARK: Meal of the hour
+    // MARK: Next up
 
-    private func mealView(_ meal: MealSlot) -> some View {
+    /// "🍝 Dinner – your usual" over "Pasta · 650 kcal", 💧 and ⊕ (which does it).
+    private func nextView(_ item: NextUp.Item) -> some View {
         HStack(spacing: NinaSpace.m) {
             Button {
-                app.sheet = .addFood(day: day, meal: meal.id)
+                open(item)
             } label: {
                 HStack(spacing: NinaSpace.s + 2) {
-                    Text(meal.emoji)
-                        .font(.title3)
-                        .frame(width: 26)
+                    nextBadge(item)
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(mealTitle(meal))
+                        Text(item.title)
                             .font(.subheadline.weight(.semibold))
                             .lineLimit(1)
-                        if placement != .inline, let usual {
-                            Text("\(usual.title) · \(Fmt.energy(usual.energy))")
-                                .font(.caption)
+                        if placement != .inline, let subtitle = item.subtitle {
+                            Text(subtitle)
+                                .font(NinaFont.note)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                         }
@@ -176,32 +180,113 @@ private struct TodayAccessoryContent: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(mealLabel(meal))
-            .accessibilityHint("Opens Log Food for \(meal.name)")
+            .accessibilityLabel(item.spoken)
+            .accessibilityHint(openHint(item))
             Spacer(minLength: NinaSpace.xs)
             HStack(spacing: 0) {
-                waterButton
-                if let usual {
-                    plusButton(label: "Log \(usual.title)") {
-                        app.logSuggestion(usual, day: day, meal: meal.id)
-                    }
-                } else {
-                    plusButton(label: "Log \(meal.name)") {
-                        app.sheet = .addFood(day: day, meal: meal.id)
-                    }
+                if item.kind != .water {
+                    waterButton
+                }
+                plusButton(label: doLabel(item), symbol: doSymbol(item)) {
+                    perform(item)
                 }
             }
         }
     }
 
-    /// "Dinner · Log usual?" with a usual meal, else "Log dinner".
-    private func mealTitle(_ meal: MealSlot) -> String {
-        usual != nil ? "\(meal.name) · Log usual?" : "Log \(meal.name.lowercased())"
+    /// The meal's or food's emoji, else the action's symbol.
+    @ViewBuilder
+    private func nextBadge(_ item: NextUp.Item) -> some View {
+        if let emoji = item.emoji, !emoji.isEmpty {
+            Text(emoji)
+                .font(.title3)
+                .frame(width: 26)
+                .accessibilityHidden(true)
+        } else {
+            Image(systemName: item.symbol)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(item.kind == .water ? NinaColor.water : NinaColor.accent)
+                .frame(width: 26)
+                .accessibilityHidden(true)
+        }
     }
 
-    private func mealLabel(_ meal: MealSlot) -> String {
-        guard let usual else { return "Log \(meal.name)" }
-        return "\(meal.name): your usual is \(usual.title), \(Fmt.energy(usual.energy))"
+    /// ⊕ does the next thing in one tap.
+    private func perform(_ item: NextUp.Item) {
+        switch item.kind {
+        case .confirmPlanned(let id, _):
+            let planned = app.store.plannedEntries(nextUpID: id, on: day)
+            if planned.isEmpty { app.show(day: day) } else { app.confirm(planned) }
+        case .logUsual(let meal, _):
+            if let usual {
+                app.logSuggestion(usual, day: day, meal: meal)
+            } else {
+                app.sheet = .addFood(day: day, meal: meal)
+            }
+        case .logMeal(let meal):
+            app.sheet = .addFood(day: day, meal: meal)
+        case .answerDayType:
+            if let workout = TodayWorkoutCard.suggestion(app: app, day: day) {
+                _ = app.setDayType(workout.typeID, on: workout.day)
+            } else {
+                app.show(day: day)
+            }
+        case .weighIn:
+            app.sheet = .weight(nil)
+        case .tickChecks:
+            app.show(day: day)
+        case .water:
+            waterTaps += 1
+            app.addWater(app.settings.waterGlass, day: day)
+        case .none:
+            app.sheet = .addFood(day: day, meal: nil)
+        }
+    }
+
+    /// A tap on the text: the sheet behind the next thing (a meal's log sheet, the weigh-in), else
+    /// the same as ⊕.
+    private func open(_ item: NextUp.Item) {
+        switch item.kind {
+        case .confirmPlanned(_, let meal), .logUsual(let meal, _), .logMeal(let meal):
+            app.sheet = .addFood(day: day, meal: meal)
+        case .answerDayType, .tickChecks:
+            app.show(day: day)
+        default:
+            perform(item)
+        }
+    }
+
+    private func doLabel(_ item: NextUp.Item) -> String {
+        switch item.kind {
+        case .confirmPlanned: "Mark as eaten"
+        case .logUsual: "Log \(usual?.title ?? item.subtitle ?? "the usual")"
+        case .logMeal(let meal): "Log \(app.settings.meal(meal).name)"
+        case .answerDayType: "Change the day type"
+        case .weighIn: "Weigh in"
+        case .tickChecks: "Show the checks"
+        case .water: "Add \(Fmt.milliliters(app.settings.waterGlass)) water"
+        case .none: "Log Food"
+        }
+    }
+
+    private func doSymbol(_ item: NextUp.Item) -> String {
+        switch item.kind {
+        case .confirmPlanned, .answerDayType: "checkmark.circle.fill"
+        case .weighIn: "scalemass.fill"
+        case .tickChecks: "checklist.checked"
+        default: "plus.circle.fill"
+        }
+    }
+
+    private func openHint(_ item: NextUp.Item) -> String {
+        switch item.kind {
+        case .confirmPlanned(_, let meal), .logUsual(let meal, _), .logMeal(let meal):
+            "Opens Log Food for \(app.settings.meal(meal).name)"
+        case .answerDayType, .tickChecks:
+            "Shows today"
+        default:
+            ""
+        }
     }
 
     // MARK: Numbers
@@ -219,18 +304,22 @@ private struct TodayAccessoryContent: View {
                 HStack(spacing: NinaSpace.s + 2) {
                     ProgressRing(progress: fraction, lineWidth: 4, gapColor: .clear)
                         .frame(width: 26, height: 26)
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(TodayLeftText.text(remaining, emoji: app.settings.todayCoachEmoji(for: day)))
-                            .font(.subheadline.weight(.semibold).monospacedDigit())
-                            .foregroundStyle(remaining >= 0 ? Color.primary : NinaColor.outsideInk)
-                            .contentTransition(.numericText(value: remaining))
-                            .lineLimit(1)
-                        if placement != .inline, let first = app.settings.focus.first {
-                            Text("\(first.shortTitle) \(Fmt.number(eaten.value(first))) of \(Fmt.nutrient(targets.target(for: first), first))")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
+                    // One line: "890 kcal left · P 96/125 g"; the nutrient goes first when it
+                    // doesn't fit, and inline (the bar folded into the tab bar) only the number shows.
+                    let left = TodayLeftText.text(remaining, emoji: app.settings.todayCoachEmoji(for: day))
+                    if placement != .inline, let first = app.settings.focus.first {
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 0) {
+                                leftText(left, remaining: remaining)
+                                Text(" · " + focusText(first, eaten: eaten, targets: targets))
+                                    .font(NinaFont.note.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                            leftText(left, remaining: remaining)
                         }
+                    } else {
+                        leftText(left, remaining: remaining)
                     }
                 }
                 .contentShape(.rect)
@@ -247,6 +336,21 @@ private struct TodayAccessoryContent: View {
                 }
             }
         }
+    }
+
+    private func leftText(_ text: String, remaining: Double) -> some View {
+        Text(text)
+            .font(.subheadline.weight(.semibold).monospacedDigit())
+            .foregroundStyle(remaining >= 0 ? Color.primary : NinaColor.outsideInk)
+            .contentTransition(.numericText(value: remaining))
+            .lineLimit(1)
+    }
+
+    /// "P 96/125 g"
+    private func focusText(_ nutrient: Nutrient, eaten: NutrientValues, targets: DailyTargets) -> String {
+        let value = Fmt.number(eaten.value(nutrient))
+        guard let target = targets.target(for: nutrient), target > 0 else { return "\(nutrient.shortTitle) \(value)" }
+        return "\(nutrient.shortTitle) \(value)/\(Fmt.nutrient(target, nutrient))"
     }
 
     // MARK: Buttons
@@ -268,9 +372,9 @@ private struct TodayAccessoryContent: View {
     }
 
     /// ⊕: white on the action fill (no glass in the glass bar).
-    private func plusButton(label: String, action: @escaping () -> Void) -> some View {
+    private func plusButton(label: String, symbol: String = "plus.circle.fill", action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: "plus.circle.fill")
+            Image(systemName: symbol)
                 .font(.title3)
                 .symbolRenderingMode(.palette)
                 .foregroundStyle(Color.white, NinaColor.actionFill)
@@ -283,27 +387,43 @@ private struct TodayAccessoryContent: View {
 
     // MARK: Loading
 
-    /// The meal of the hour (`MealSlot.suggested`) and, while it is empty and not put away for
-    /// today, its usual meal (`MealSuggestions`).
+    /// The day's next thing (`NextUp`) with the coach's part from Today's cached coach state and
+    /// the usual meal from the shared suggestions (`AppModel.mealSuggestions`), so nothing is
+    /// worked out twice.
     private func load() {
-        let slot = app.suggestedMeal()
-        meal = slot
-        let hidden = MealSuggestions.Hidden(stored: hiddenSuggestions)
-        let isEmpty = !entries.contains { $0.meal == slot.id }
-        guard isEmpty, !hidden.isHidden(slot.id, on: day) else {
+        guard app.tab == .today else {
+            next = nil
             usual = nil
             return
         }
-        usual = app.mealSuggestions(for: [slot.id], on: day)[slot.id]?.first
+        let store = app.store
+        let water = store.water(on: day).map(\.amount).reduce(0, +)
+        let hour = app.suggestedMeal().id
+        let hidden = MealSuggestions.Hidden(stored: hiddenSuggestions)
+        var usualByMeal: [String: NextUp.Usual] = [:]
+        var found: TodayMealSuggestion?
+        if !entries.contains(where: { $0.meal == hour }), !hidden.isHidden(hour, on: day),
+           let suggestion = app.mealSuggestions(for: [hour], on: day)[hour]?.first {
+            found = suggestion
+            usualByMeal[hour] = NextUp.Usual(item: suggestion.id, name: suggestion.title, emoji: suggestion.emoji,
+                                             energy: suggestion.energy, isSavedMeal: suggestion.isSavedMeal)
+        }
+        let input = store.nextUpInput(day: day, settings: app.settings, entries: entries, water: water,
+                                      usual: usualByMeal, coach: coachPart())
+        let item = NextUp.first(input, energy: { Fmt.energy($0) })
+        usual = found
+        next = item
     }
 
-    /// The meal of the hour moves on with the clock.
-    private func tick() async {
-        while !Task.isCancelled {
-            try? await Task.sleep(for: .seconds(300))
-            guard !Task.isCancelled else { return }
-            clock += 1
-        }
+    /// The coach's part of the answer: the weigh-in and the open checks from Today's coach state
+    /// (cached), the workout waiting for an answer.
+    private func coachPart() -> NextUpCoach {
+        var coach = NextUpCoach()
+        let strip = (app.cachedCoachState(for: day) ?? app.coachState(for: day)).board.strip
+        coach.weighInDue = strip.contains { $0.kind == .weighIn && $0.state == .open }
+        coach.openChecks = strip.filter { $0.kind == .check && $0.state == .open }.count
+        coach.dayTypeSuggestion = TodayWorkoutCard.suggestion(app: app, day: day)?.typeName
+        return coach
     }
 }
 #endif

@@ -319,15 +319,19 @@ public struct CoachBoard: Equatable, Sendable {
 // MARK: - Chip
 
 extension CoachBoard {
-    static func chip(_ input: Input) -> Chip? {
+    /// The day-type chip alone – the same chip as `CoachBoard(input).chip`, without building the
+    /// checks strip, the card, the week average and the due cards (Today's week strip asks for it
+    /// per day). nil without a set-up plan with day types.
+    public static func chip(_ input: Input) -> Chip? {
         let plan = input.plan, day = input.day, calendar = input.calendar
         guard plan.isSetUp, let type = plan.dayType(on: day, marks: input.dayTypeMarks, calendar: calendar) else { return nil }
+        // Picking an option marks the day with it, so its kcal are that type's targets in the day's
+        // revision (else the fallback) – read once, without a copy of the marks per option.
+        let revision = plan.revision(on: day)
         let options = plan.dayTypes.map { option in
-            var marks = input.dayTypeMarks
-            marks[day.rawValue] = option.id
-            return ChipOption(id: option.id, name: option.name, emoji: emoji(of: option),
-                              energy: plan.targets(on: day, marks: marks, fallback: input.fallback, calendar: calendar).energy,
-                              quotaText: quota(of: option, input), isSelected: option.id == type.id)
+            ChipOption(id: option.id, name: option.name, emoji: emoji(of: option),
+                       energy: (revision?.targets(for: option.id) ?? input.fallback).energy,
+                       quotaText: quota(of: option, input), isSelected: option.id == type.id)
         }
         return Chip(id: type.id, name: type.name, emoji: emoji(of: type), title: "\(type.name) day",
                     isManual: plan.isManualDayType(on: day, marks: input.dayTypeMarks),

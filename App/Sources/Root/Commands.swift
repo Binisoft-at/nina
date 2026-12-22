@@ -131,6 +131,11 @@ private struct NinaDayCommands: View {
         NinaCommandButton(title: "Nutrients of the Day", shortcut: KeyboardShortcut("i"), isDisabled: busy) {
             target.sheet = .dayNutrition(target.selectedDay)
         }
+        // The day as text (TodayShare.swift); Today's toolbar has Share Day… too.
+        NinaCommandButton(title: "Copy Day as Text", shortcut: KeyboardShortcut("c", modifiers: [.command, .option]), isDisabled: busy) {
+            ImportClipboard.copy(target.daySummaryText(for: target.selectedDay))
+            target.toasts.show("Copied the day as text", symbol: "doc.on.doc")
+        }
         Divider()
         Menu("Day Type") {
             DayTypeCommands(app: app)
