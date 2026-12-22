@@ -1411,6 +1411,14 @@ final class AppModel {
             #endif
         case "aisettings":
             sheet = .aiSettings
+        // Round 8: nutrient markers, patterns and the "Your day" detail (of yesterday, a full day).
+        case "markers":
+            sheet = .markers(nil)
+        case "patterns":
+            sheet = .patterns(nil)
+        case "daysummary":
+            selectedDay = today.adding(days: -1)
+            sheet = .daySummary(today.adding(days: -1))
         default:
             // "gallery", "gallery:<section>", "widgets" (ComponentGallery.swift).
             if let screen = launch.screen, let page = DemoPage.demo(screen) { sheet = .demo(page) }
