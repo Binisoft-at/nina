@@ -47,7 +47,7 @@ struct BodyPageView: View {
     /// Reload on every data change, when the day changes, when Apple Health weigh-ins or body data
     /// arrive (read live, never stored) and when a tape formula is picked.
     private var loadKey: String {
-        "\(app.dataVersion)-\(app.today.rawValue)-\(app.health.weightSamples.count)-\(app.health.bodyData.version)-\(navyFormula)"
+        "\(app.dataVersion)-\(app.today.rawValue)-\(app.health.weightsVersion)-\(app.health.bodyData.version)-\(navyFormula)"
     }
 
     @ViewBuilder

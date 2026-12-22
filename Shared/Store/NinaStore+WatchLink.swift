@@ -69,9 +69,16 @@ extension NinaStore {
     /// as the iPhone's own ring counts it on today's diary day (kcal, before "Add to my budget").
     func watchLinkPhoneCoach(health: [WeightSignal.Reading], activeEnergy: Double, now: Date = Date()) -> WatchSnapshotRelay.PhoneCoach {
         let settings = self.settings
+        return watchLinkPhoneCoach(settings: settings, signal: weightSignal(adding: health, settings: settings),
+                                   activeEnergy: activeEnergy, now: now)
+    }
+
+    /// The same from settings and a weight signal already built (the app's refresh built both
+    /// over the same Health weigh-ins): nothing is built again.
+    func watchLinkPhoneCoach(settings: NinaSettings, signal: WeightSignal, activeEnergy: Double,
+                             now: Date = Date()) -> WatchSnapshotRelay.PhoneCoach {
         let calendar = self.calendar
         let today = settings.today(now: now, calendar: calendar)
-        let signal = weightSignal(adding: health, settings: settings)
         return WatchSnapshotRelay.phoneCoach(signal: signal, plan: settings.plan, checkIns: checkIns(), today: today,
                                              freshness: watchLinkCoachFreshness(), activeEnergy: activeEnergy,
                                              activeEnergyDay: today, calendar: calendar)

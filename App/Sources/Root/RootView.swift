@@ -200,6 +200,9 @@ private struct MacSidebar: View {
     @Environment(AppModel.self) private var app
     @State private var dueCount = 0
     @State private var trashCount = 0
+    /// The trash generation the count above belongs to (`StoreReads.trashGeneration`): a save
+    /// that didn't touch the trash (a new log, a glass of water) doesn't count it again.
+    @State private var countedTrash: Int?
 
     private static let sections: [SidebarItem] = [.search, .today, .foods, .recipes, .plan, .insights, .body]
 
@@ -254,6 +257,10 @@ private struct MacSidebar: View {
         // The schedule and this morning's weigh-in only, not a whole coach context (Today builds that).
         dueCount = CoachContext.dueCount(app: app)
         let context = app.container.mainContext
+        let trashGeneration = StoreReads.trashGeneration
+        guard trashGeneration != countedTrash else { return }
+        // Unsaved changes may still go either way: counted again next time.
+        countedTrash = context.hasChanges ? nil : trashGeneration
         var trashed = 0
         trashed += (try? context.fetchCount(FetchDescriptor<LogEntry>(predicate: #Predicate<LogEntry> { $0.deletedAt != nil }))) ?? 0
         trashed += (try? context.fetchCount(FetchDescriptor<Food>(predicate: #Predicate<Food> { $0.deletedAt != nil }))) ?? 0

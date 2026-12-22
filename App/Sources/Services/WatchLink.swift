@@ -36,6 +36,34 @@ final class PhoneWatchLink {
     /// reads nothing, so until then no coach part goes out – the watch keeps the last one.
     var healthRead = false // also set by a read after Health's background delivery (HealthService+Background.swift)
     private var observers: [NSObjectProtocol] = []
+    /// What the app's last refresh built for the widget and the coach (`refreshed(snapshot:…)`):
+    /// the send right after it uses them instead of building them again.
+    private var prepared: Prepared?
+    /// The coach part built last, with what it was built from: the same inputs aren't built again.
+    private var builtCoach: (inputs: CoachInputs, coach: WatchSnapshotRelay.PhoneCoach)?
+
+    private struct Prepared {
+        /// The store generation it was built in (`StoreReads.generation`): any change since makes it old.
+        var generation: Int
+        var day: DayKey
+        var builtAt: Date
+        var snapshot: TodaySnapshot
+        var settings: NinaSettings
+        var signal: WeightSignal
+        var health: [WeightSignal.Reading]
+    }
+
+    /// Everything the coach part depends on: the store (its generation), the day, today's active
+    /// energy and the live Health weigh-ins.
+    private struct CoachInputs: Equatable {
+        var generation: Int
+        var today: DayKey
+        var activeEnergy: Double
+        var health: [WeightSignal.Reading]
+    }
+
+    /// How long a refresh's snapshot may stand in for a new one (its planned meals follow the clock).
+    private static let preparedLifetime: TimeInterval = 60
     #endif
 
     /// Called once at launch: from then on every snapshot the app writes, and every change of the
@@ -49,10 +77,19 @@ final class PhoneWatchLink {
     }
 
     /// The app refreshed (after a save, an iCloud import or a new read of Apple Health): hand on
-    /// what changed. Nothing off the iPhone, or before `install` hooked in.
-    static func refreshed() {
+    /// what changed – the one send per change (saves and iCloud imports reach the watch through
+    /// this refresh, not through observers of their own). `snapshot`, `settings` and `signal`: what
+    /// the refresh built for the widget and the coach, with the Health weigh-ins it used, so the
+    /// send doesn't build them again. Nothing off the iPhone, or before `install` hooked in.
+    static func refreshed(snapshot: TodaySnapshot? = nil, settings: NinaSettings? = nil, signal: WeightSignal? = nil,
+                          health: [WeightSignal.Reading] = []) {
         #if os(iOS)
         guard !shared.observers.isEmpty else { return }
+        if let snapshot, let settings, let signal {
+            let now = Date()
+            shared.prepared = Prepared(generation: StoreReads.generation, day: settings.today(now: now), builtAt: now,
+                                       snapshot: snapshot, settings: settings, signal: signal, health: health)
+        }
         shared.scheduleSend()
         #endif
     }
@@ -67,15 +104,11 @@ final class PhoneWatchLink {
         guard observers.isEmpty else { return }
         let center = NotificationCenter.default
         // A save on this iPhone counts as its newest change, also when it deleted a record for
-        // good. A weigh-in or a check-in changes the coach part even when today's numbers stay.
+        // good. The send itself follows the app's refresh after the save (`refreshed`), as for a
+        // weigh-in or a plan change arriving through iCloud: one send per change, not one per
+        // observer.
         observers.append(center.addObserver(forName: .ninaDataChanged, object: nil, queue: .main) { _ in
             WatchLinkLocalChange.record()
-            MainActor.assumeIsolated { PhoneWatchLink.shared.scheduleSend() }
-        })
-        // A weigh-in or a plan change from the iPad, the Mac or the watch arriving through iCloud
-        // (after the app's own refresh of it).
-        observers.append(center.addObserver(forName: .ninaRemoteChange, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { PhoneWatchLink.shared.scheduleSend(milliseconds: 1_200) }
         })
         // In front, the app reads Apple Health again (weigh-ins, active energy).
         observers.append(center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
@@ -136,13 +169,21 @@ final class PhoneWatchLink {
         guard HealthService.savesData(Persistence.shared.mode) else { return }
         let store = NinaStore(context: Persistence.shared.container.mainContext)
         let now = Date()
+        let generation = StoreReads.generation
         let today = store.settings.today(now: now, calendar: store.calendar)
+        // The refresh's snapshot and signal while nothing changed since (same store generation,
+        // same day, a minute at most).
+        let ready = prepared.flatMap { prepared -> Prepared? in
+            guard prepared.generation == generation, prepared.day == today,
+                  now.timeIntervalSince(prepared.builtAt) < Self.preparedLifetime else { return nil }
+            return prepared
+        }
         let activeEnergy = Self.activeEnergy(today: today, now: now, calendar: store.calendar)
         // With the activity bonus exactly as the iPhone's own widget has it: the watch adds the
         // same bonus from the coach part to its ring and to the snapshots it writes itself.
-        let snapshot = store.todaySnapshot(now: now)
+        let snapshot = ready?.snapshot ?? store.todaySnapshot(now: now)
         let coach = healthIsCurrent
-            ? store.watchLinkPhoneCoach(health: CoachContext.latestHealthReadings, activeEnergy: activeEnergy, now: now)
+            ? coachPart(store: store, ready: ready, generation: generation, today: today, activeEnergy: activeEnergy, now: now)
             : nil
         let snapshotChanged = !snapshot.hasSameContent(as: lastSent)
         let coachChanged = coach != nil && coach != lastCoach
@@ -165,6 +206,23 @@ final class PhoneWatchLink {
         if let coach { lastCoach = coach }
     }
 
+    /// The coach part: the one built last while its inputs are the same, else built from the
+    /// refresh's settings and signal when they used the same Health weigh-ins, else from the store.
+    private func coachPart(store: NinaStore, ready: Prepared?, generation: Int, today: DayKey, activeEnergy: Double,
+                           now: Date) -> WatchSnapshotRelay.PhoneCoach {
+        let health = CoachContext.latestHealthReadings
+        let inputs = CoachInputs(generation: generation, today: today, activeEnergy: activeEnergy, health: health)
+        if let builtCoach, builtCoach.inputs == inputs { return builtCoach.coach }
+        let coach: WatchSnapshotRelay.PhoneCoach
+        if let ready, ready.health == health {
+            coach = store.watchLinkPhoneCoach(settings: ready.settings, signal: ready.signal, activeEnergy: activeEnergy, now: now)
+        } else {
+            coach = store.watchLinkPhoneCoach(health: health, activeEnergy: activeEnergy, now: now)
+        }
+        builtCoach = (inputs, coach)
+        return coach
+    }
+
     /// Starts the session; the snapshot goes out once it is active.
     private func start() {
         guard !started else { return }
@@ -179,6 +237,7 @@ final class PhoneWatchLink {
         if resend {
             lastSent = nil
             lastCoach = nil
+            builtCoach = nil
         }
         scheduleSend()
     }

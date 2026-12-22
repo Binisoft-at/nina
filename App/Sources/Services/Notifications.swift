@@ -36,6 +36,8 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
     private var pendingURL: URL?
     /// The request set handed to the system last (`fingerprint`): the same set again is skipped.
     private var lastFingerprint: String?
+    /// What the last reschedule was worked out from (`RescheduleInputs`): the same again is skipped.
+    private var lastInputs: RescheduleInputs?
     static let plannedPrefix = "nina.plan."
     static let reminderPrefix = "nina.remind."
 
@@ -61,6 +63,7 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
     func requestAuthorization() async -> Bool {
         // A request set handed over before permission may not have been taken: hand it over again.
         lastFingerprint = nil
+        lastInputs = nil
         return (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
     }
 
@@ -155,9 +158,10 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
     /// `signal`: the weight signal the caller built for these settings (AppModel's refresh), else
     /// it is built here.
     func reschedule(context: ModelContext, settings: NinaSettings, signal: WeightSignal? = nil) {
-        let store = NinaStore(context: context)
         let now = Date()
         let today = settings.today(now: now)
+        guard rescheduleNeeded(context: context, settings: settings, now: now, today: today) else { return }
+        let store = NinaStore(context: context)
         var requests: [UNNotificationRequest] = []
         /// Delivered meal notifications that still stand (the rest leave the Notification Center).
         var open: Set<String> = []
@@ -216,6 +220,39 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
 
     private static func slotKey(day: String, meal: String) -> String { day + "|" + meal }
 
+    // MARK: Lean reschedule (round 7)
+
+    /// Everything a reschedule is worked out from: the store (its generation moves with every save
+    /// and every change from another device), the day, the settings, this device's reminder
+    /// options, the live Health weigh-ins and the quarter hour (what has passed). A refresh that
+    /// changed none of these – most of the burst after one save – skips the reads and the system
+    /// calls; anything else reschedules as before.
+    private struct RescheduleInputs: Equatable {
+        var generation: Int
+        var context: ObjectIdentifier
+        var today: DayKey
+        var quarterHour: Int
+        var settings: NinaSettings
+        var planned: Bool
+        var meals: Set<String>
+        var delay: Int
+        var coachKinds: Set<CoachReminders.Kind>
+        var coachHere: Bool
+        var health: [WeightSignal.Reading]
+    }
+
+    /// False when the inputs are the same as at the last reschedule (it then stands as it is).
+    private func rescheduleNeeded(context: ModelContext, settings: NinaSettings, now: Date, today: DayKey) -> Bool {
+        let inputs = RescheduleInputs(generation: StoreReads.generation, context: ObjectIdentifier(context), today: today,
+                                      quarterHour: Int(now.timeIntervalSince1970 / 900), settings: settings,
+                                      planned: plannedEnabled, meals: reminderMeals, delay: reminderDelay,
+                                      coachKinds: coachKinds, coachHere: coachOnThisDevice,
+                                      health: CoachContext.latestHealthReadings)
+        guard inputs != lastInputs else { return false }
+        lastInputs = inputs
+        return true
+    }
+
     private func plannedRequest(_ id: String, entries: [LogEntry], first: LogEntry, settings: NinaSettings) -> UNNotificationRequest {
         let slot = settings.meal(first.meal)
         let content = UNMutableNotificationContent()
@@ -249,7 +286,10 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
             center.add(request) { error in
                 guard let error else { return }
                 AppLog.warning("Notification not scheduled: \(error.localizedDescription)", category: "notifications")
-                Task { @MainActor in NotificationScheduler.shared.lastFingerprint = nil }
+                Task { @MainActor in
+                    NotificationScheduler.shared.lastFingerprint = nil
+                    NotificationScheduler.shared.lastInputs = nil
+                }
             }
         }
     }

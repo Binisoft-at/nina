@@ -1157,8 +1157,8 @@ extension WeightSignal {
 // MARK: - Built once
 
 extension WeightSignal {
-    /// The signal of `readings` with these rules, built once: the last signal built here is kept,
-    /// and asking again with equal readings, cutoff, day start and calendar returns it. One refresh
+    /// The signal of `readings` with these rules, built once: the last few signals built here are
+    /// kept, and asking again with equal readings, cutoff, day start and calendar returns one. One refresh
     /// asks for the same signal several times (the app's settings and reminders, the widget, the
     /// watch, Today, the sidebar badge), and building it from years of weigh-ins takes tens of
     /// milliseconds. Different readings (a new weigh-in, a new read of Apple Health) build a new one.
@@ -1178,7 +1178,10 @@ extension WeightSignal {
     }
 }
 
-/// The last signal `WeightSignal.memoized` built, with what it was built from.
+/// The last few signals `WeightSignal.memoized` built, with what they were built from. A few, not
+/// one: callers take turns between the typed weigh-ins alone (launch, Siri, the watch link's
+/// freshness, the watch) and typed plus Apple Health (the refresh, Today's coach, the widget), and
+/// one slot would build the signal again at every turn. Comparing a key is cheap next to a build.
 final class WeightSignalMemo: @unchecked Sendable {
     struct Key: Equatable {
         var readings: [WeightSignal.Reading]
@@ -1187,30 +1190,25 @@ final class WeightSignalMemo: @unchecked Sendable {
         var calendar: Calendar
     }
 
+    /// How many signals are kept (typed only, typed + Health, and one more for a change on its way).
+    static let slots = 3
+
     static let shared = WeightSignalMemo()
 
-    private let lock = NSLock()
-    private var last: (key: Key, signal: WeightSignal)?
-    private var builds = 0
+    private let memo: RecentMemo<Key, WeightSignal>
+
+    init(slots: Int = WeightSignalMemo.slots) {
+        memo = RecentMemo(capacity: slots)
+    }
 
     func signal(for key: Key) -> WeightSignal? {
-        lock.lock()
-        defer { lock.unlock() }
-        guard let last, last.key == key else { return nil }
-        return last.signal
+        memo.lookUp(key)
     }
 
     func keep(_ signal: WeightSignal, for key: Key) {
-        lock.lock()
-        defer { lock.unlock() }
-        last = (key, signal)
-        builds += 1
+        memo.keep(signal, for: key)
     }
 
     /// Signals built so far (for tests).
-    var buildCount: Int {
-        lock.lock()
-        defer { lock.unlock() }
-        return builds
-    }
+    var buildCount: Int { memo.buildCount }
 }
