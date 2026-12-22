@@ -77,14 +77,21 @@ struct HealthSettingsView: View {
 }
 #endif
 
-/// Reminders for planned meals, for meals you tend to forget, and from the coach (this device only).
+/// Reminders for planned meals, for meals you tend to forget, water (round 7) and from the coach
+/// (this device only).
 struct RemindersView: View {
+    /// A sheet of its own (`-DemoScreen reminders`): a Done button.
+    var showsDone = false
+
     @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
     @State private var planned = NotificationScheduler.shared.plannedEnabled
     @State private var meals = NotificationScheduler.shared.reminderMeals
     @State private var delay = NotificationScheduler.shared.reminderDelay
     @State private var coachOn = NotificationScheduler.shared.coachOnThisDevice
     @State private var coachKinds = NotificationScheduler.shared.coachKinds
+    /// Water reminders (this device, off by default; Notifications+Water.swift).
+    @State private var water = NotificationScheduler.shared.waterRemindersOn
 
     var body: some View {
         Form {
@@ -114,11 +121,27 @@ struct RemindersView: View {
             } footer: {
                 Text("A reminder only comes while that meal is still empty – once you log it, on any device, it's gone. A planned meal asks its own question instead.")
             }
+            Section {
+                Toggle("Remind me to drink", isOn: $water)
+            } header: {
+                Text("Water")
+            } footer: {
+                Text(waterFooter)
+            }
             ReminderCoachSection(isOn: $coachOn, kinds: $coachKinds)
         }
         .formStyle(.grouped)
         .navigationTitle("Reminders")
+        .toolbar {
+            if showsDone {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                        .keyboardShortcut(.cancelAction)
+                }
+            }
+        }
         .onChange(of: planned) { _, _ in apply() }
+        .onChange(of: water) { _, _ in apply() }
         .onChange(of: meals) { _, _ in apply() }
         .onChange(of: delay) { _, _ in apply() }
         .onChange(of: coachOn) { _, _ in applyCoach() }
@@ -131,6 +154,12 @@ struct RemindersView: View {
     private var plannedTitle: String {
         if PlatformInfo.isPhone { return "Ask about planned meals" }
         return PlatformInfo.isMac ? "Also on this Mac" : "Also on this iPad"
+    }
+
+    /// Under Water.
+    private var waterFooter: String {
+        let glass = Fmt.milliliters(app.settings.waterGlass)
+        return "Only when you're behind on your water goal, between \(Fmt.clock(WaterReminders.windowStart)) and \(Fmt.clock(WaterReminders.windowEnd)), at most \(WaterReminders.limit) a day – quietly, except right after a meal. Add \(glass) straight from the notification. Gone as soon as you're on track again."
     }
 
     private var plannedFooter: String {
@@ -152,9 +181,10 @@ struct RemindersView: View {
         scheduler.plannedEnabled = planned
         scheduler.reminderMeals = meals
         scheduler.reminderDelay = delay
+        scheduler.waterRemindersOn = water
         let wantsCoach = coachOn && !coachKinds.isEmpty && app.settings.plan.isSetUp
         Task {
-            if planned || !meals.isEmpty || wantsCoach { _ = await scheduler.requestAuthorization() }
+            if planned || !meals.isEmpty || wantsCoach || water { _ = await scheduler.requestAuthorization() }
             scheduler.reschedule(context: app.container.mainContext, settings: app.settings)
         }
     }

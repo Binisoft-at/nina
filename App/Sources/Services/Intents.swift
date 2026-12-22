@@ -3,7 +3,9 @@ import Foundation
 import SwiftData
 import NinaCore
 
-// Siri, Shortcuts, Spotlight and the Action button. Every intent writes through the store with
+// Siri, Shortcuts, Spotlight and the Action button (round 7: the answers show the day's ring –
+// IntentSnippets.swift; more intents in Intents+Meals.swift, the entities in FoodEntities.swift).
+// Every intent writes through the store with
 // the app's rules: today is the diary day (Settings → Day starts at), a weigh-in passes the same
 // sanity check as the weigh-in sheet, water is 1–5,000 ml, day types and checks come from the
 // plan. Values read from Apple Health are only compared with, never stored. When the app is
@@ -11,7 +13,9 @@ import NinaCore
 // matches with the app's food library); otherwise the store does, and the app catches up on Apple
 // Health at its next refresh. The coach widget follows right away. Energy is always kcal.
 
-/// "Log food in Nina" – Siri, Shortcuts, the Action button. Understands the same text as quick add.
+/// "Log food in Nina" – Siri, Shortcuts, the Action button. Understands the same text as quick add
+/// (`QuickTypedOutcome`: a guessed amount isn't logged unseen, what wasn't found is named). The
+/// answer shows what was logged and the day's ring.
 struct LogFoodIntent: AppIntent {
     static let title: LocalizedStringResource = "Log Food"
     static let description = IntentDescription("Logs foods to today in Nina, e.g. \u{201C}2 eggs and a toast\u{201D} or \u{201C}200 g Skyr\u{201D}.")
@@ -19,59 +23,66 @@ struct LogFoodIntent: AppIntent {
     @Parameter(title: "What did you eat?")
     var text: String
 
+    @Parameter(title: "Meal", description: "The meal to log to – the meal of the hour when left out.")
+    var meal: NinaMealSlotEntity?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Log \(\.$text)") {
+            \.$meal
+        }
+    }
+
     @MainActor
-    func perform() async throws -> some IntentResult & ProvidesDialog {
+    func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
         let store = NinaIntentContext.store
         let settings = store.settings
         let all = await NinaIntentContext.quickMatches(text, store: store, language: settings.language)
-        // A line whose amount is only Nina's guess ("300 g" of a dish counted in servings) isn't
-        // logged unseen: Siri says so, and the app's search asks for the amount.
-        let matches = all.filter { $0.isResolved && !$0.amountIsGuess }
-        let unsure = all.filter { $0.isResolved && $0.amountIsGuess }.map(\.item.query).filter { !$0.isEmpty }
-        // What wasn't found is said, not dropped: the diary would be short without a word.
-        let missing = all.filter { !$0.isResolved }.map(\.item.query).filter { !$0.isEmpty }
-        guard !matches.isEmpty else {
-            if !unsure.isEmpty {
-                let quoted = unsure.map { "\u{201C}\($0)\u{201D}" }.joined(separator: ", ")
-                return .result(dialog: "I couldn't tell how much \(quoted) was. Open Nina to add it with the amount.")
-            }
-            return .result(dialog: "I couldn't find \u{201C}\(text)\u{201D} in Nina. Open the app to create it.")
+        let result = QuickTypedOutcome.sort(all.map { match in
+            QuickTypedOutcome.Line(isResolved: match.isResolved, isGuess: match.amountIsGuess, query: match.item.query)
+        })
+        guard !result.isEmpty else {
+            return .result(dialog: "\(QuickTypedOutcome.siriNothing(result, text: text))",
+                           view: NinaIntentSnippet(snapshot: store.todaySnapshot()))
         }
+        let matches = result.logged.map { all[$0] }
+        NinaSiriTips.close(.food) // Siri was used for it: no tip any more (SiriShortcutsView.swift)
         let day = settings.today()
-        // The meal now, knowing what today has: a late breakfast goes to breakfast (NinaStore+Diary).
-        let meal = store.suggestedMeal().id
+        // The meal named, else the meal now, knowing what today has: a late breakfast goes to
+        // breakfast (NinaStore+Diary).
+        let slot = NinaIntentContext.knownMeal(meal?.id, settings: settings) ?? store.suggestedMeal().id
         // A saved meal still planned there is eaten as planned, like one tap (NinaStore+Diary).
         let logged: QuickLogResult
         if let app = NinaIntentContext.app {
             // The running app logs it: its toast with Undo, as for quick add.
-            logged = app.logMatches(matches, day: day, meal: meal, source: "shortcut", missing: missing)
+            logged = app.logMatches(matches, day: day, meal: slot, source: "shortcut", missing: result.missing)
         } else {
-            logged = store.logQuickMatches(matches, day: day, meal: meal, source: "shortcut", language: settings.language)
+            logged = store.logQuickMatches(matches, day: day, meal: slot, source: "shortcut", language: settings.language)
         }
         NinaIntentContext.refreshWidgets(store)
-        var answer = "Logged \(logged.names.joined(separator: ", ")) to \(settings.meal(meal).name.lowercased()) – \(NinaIntentContext.kcal(logged.energy))."
-        if !missing.isEmpty {
-            let quoted = missing.map { "\u{201C}\($0)\u{201D}" }.joined(separator: ", ")
-            answer += " Couldn't find \(quoted) – open Nina to add it."
-        }
-        if !unsure.isEmpty {
-            let quoted = unsure.map { "\u{201C}\($0)\u{201D}" }.joined(separator: ", ")
-            answer += " Couldn't tell how much \(quoted) was – open Nina to add it with the amount."
-        }
-        return .result(dialog: "\(answer)")
+        let name = settings.meal(slot).name
+        let answer = QuickTypedOutcome.siriLogged(names: logged.names, meal: name, energy: NinaIntentContext.kcal(logged.energy),
+                                                  result: result)
+        let view = NinaIntentSnippet(snapshot: store.todaySnapshot(), title: "\(name) · \(NinaIntentContext.kcal(logged.energy))",
+                                     rows: logged.names)
+        return .result(dialog: "\(answer)", view: view)
     }
 }
 
-/// "Add a glass of water in Nina": your glass size from Settings unless you say how much.
+/// "Add a glass of water in Nina": your glass size from Settings unless you say how much. Returns
+/// today's water in ml for Shortcuts.
 struct LogWaterIntent: AppIntent {
     static let title: LocalizedStringResource = "Log Water"
-    static let description = IntentDescription("Adds a glass of water (your glass size in Nina) or the amount you say to today.")
+    static let description = IntentDescription("Adds a glass of water (your glass size in Nina) or the amount you say to today. Gives today's water in ml.")
 
     @Parameter(title: "Milliliters")
     var milliliters: Int?
 
+    static var parameterSummary: some ParameterSummary {
+        Summary("Add \(\.$milliliters) ml of water")
+    }
+
     @MainActor
-    func perform() async throws -> some IntentResult & ProvidesDialog {
+    func perform() async throws -> some IntentResult & ReturnsValue<Int> & ProvidesDialog & ShowsSnippetView {
         let store = NinaIntentContext.store
         let settings = store.settings
         let today = settings.today()
@@ -79,8 +90,12 @@ struct LogWaterIntent: AppIntent {
         // 1–5,000 ml (`WaterAmount`): "-250" never subtracts water.
         guard WaterAmount.isValid(amount) else {
             let said = milliliters.map { "\($0) ml" } ?? "Your glass size"
-            return .result(dialog: "\(said) isn't an amount of water Nina can add – anything from \(WaterAmount.rangeText) works. Nothing was added.")
+            let total = store.water(on: today).map(\.amount).reduce(0, +)
+            return .result(value: Int(total.rounded()),
+                           dialog: "\(said) isn't an amount of water Nina can add – anything from \(WaterAmount.rangeText) works. Nothing was added.",
+                           view: NinaIntentSnippet(snapshot: store.todaySnapshot()))
         }
+        NinaSiriTips.close(.water) // Siri was used for it: no tip any more (SiriShortcutsView.swift)
         if let app = NinaIntentContext.app {
             // The running app adds it: its toast with Undo.
             app.addWater(amount, day: today)
@@ -89,22 +104,23 @@ struct LogWaterIntent: AppIntent {
         }
         NinaIntentContext.refreshWidgets(store)
         let total = store.water(on: today).map(\.amount).reduce(0, +)
-        return .result(dialog: "Added \(Fmt.milliliters(amount)) – \(Fmt.volume(total)) today.")
+        return .result(value: Int(total.rounded()), dialog: "Added \(Fmt.milliliters(amount)) – \(Fmt.volume(total)) today.",
+                       view: NinaIntentSnippet(snapshot: store.todaySnapshot()))
     }
 }
 
+/// "Calories left in Nina": what's left of today's kcal (with today's day type), protein and
+/// water, and the day's ring. Returns the kcal left (negative when over) for Shortcuts.
 struct CaloriesLeftIntent: AppIntent {
     static let title: LocalizedStringResource = "Calories Left Today"
-    static let description = IntentDescription("Tells you what's left of today's calories and protein in Nina.")
+    static let description = IntentDescription("Tells you what's left of today's calories, protein and water in Nina. Gives the kcal left.")
 
     @MainActor
-    func perform() async throws -> some IntentResult & ProvidesDialog {
-        let snapshot = NinaStore(context: Persistence.shared.container.mainContext).todaySnapshot()
-        let remaining = snapshot.remaining
-        let energy = remaining >= 0
-            ? "\(NinaIntentContext.kcal(remaining)) left today"
-            : "\(NinaIntentContext.kcal(-remaining)) over today"
-        return .result(dialog: "\(energy). Protein \(Fmt.number(snapshot.protein)) of \(Fmt.number(snapshot.proteinGoal)) g.")
+    func perform() async throws -> some IntentResult & ReturnsValue<Int> & ProvidesDialog & ShowsSnippetView {
+        let snapshot = NinaIntentContext.store.todaySnapshot()
+        let answer = DayAnswer.caloriesLeft(remaining: snapshot.remaining, dayType: snapshot.dayTypeName, protein: snapshot.protein,
+                                            proteinGoal: snapshot.proteinGoal, water: snapshot.water, waterGoal: snapshot.waterGoal)
+        return .result(value: Int(snapshot.remaining.rounded()), dialog: "\(answer)", view: NinaIntentSnippet(snapshot: snapshot))
     }
 }
 
@@ -113,7 +129,7 @@ struct CaloriesLeftIntent: AppIntent {
 /// "Log weight in Nina": today's weigh-in in kilograms (Siri and Shortcuts read 74,2 and 74.2).
 /// The weigh-in sheet's sanity check first: outside 25–300 kg nothing is saved (a misplaced
 /// decimal point is offered instead, "742" → 74.2 kg), more than 3 kg from the 7-day average asks
-/// before it saves.
+/// before it saves. Returns the 7-day average in kg for Shortcuts (0 while there is none).
 struct LogWeightIntent: AppIntent {
     static let title: LocalizedStringResource = "Log Weight"
     static let description: IntentDescription? = IntentDescription("Saves today's weigh-in in Nina, in kilograms – e.g. 74.2.")
@@ -130,7 +146,7 @@ struct LogWeightIntent: AppIntent {
     }
 
     @MainActor
-    func perform() async throws -> some IntentResult & ProvidesDialog {
+    func perform() async throws -> some IntentResult & ReturnsValue<Double> & ProvidesDialog {
         let store = NinaIntentContext.store
         let settings = store.settings
         let now = Date()
@@ -145,7 +161,9 @@ struct LogWeightIntent: AppIntent {
         case .outOfRange:
             let reference = signal.average(on: today).value ?? signal.trend(on: today)
             guard let suggestion = WeightSignal.typoSuggestion(for: value, reference: reference) else {
-                return .result(dialog: "\(Fmt.kilograms(value)) isn't a weight Nina can save – anything from 25 to 300 kg works. Nothing was saved.")
+                let average: Double = signal.average(on: today).value ?? 0
+                return .result(value: average,
+                               dialog: "\(Fmt.kilograms(value)) isn't a weight Nina can save – anything from 25 to 300 kg works. Nothing was saved.")
             }
             try await requestConfirmation(actionName: .add,
                                           dialog: "\(Fmt.kilograms(value)) can't be right. Save \(Fmt.kilograms(suggestion)) instead?")
@@ -154,6 +172,7 @@ struct LogWeightIntent: AppIntent {
             try await requestConfirmation(actionName: .add,
                                           dialog: "\(Fmt.kilograms(value)) is more than 3 kg from your 7-day average of \(Fmt.kilograms(reference)). Save it anyway?")
         }
+        NinaSiriTips.close(.weighIn) // Siri was used for it: no tip any more (SiriShortcutsView.swift)
         if let app = NinaIntentContext.app {
             app.logWeight(value, day: today, time: now)
         } else {
@@ -162,9 +181,9 @@ struct LogWeightIntent: AppIntent {
         NinaIntentContext.refreshWidgets(store)
         let average = store.weightSignal(adding: health, settings: settings).average(on: today).value
         if let average {
-            return .result(dialog: "Saved \(Fmt.kilograms(value)). Your 7-day average is \(Fmt.kilograms(average)).")
+            return .result(value: average, dialog: "Saved \(Fmt.kilograms(value)). Your 7-day average is \(Fmt.kilograms(average)).")
         }
-        return .result(dialog: "Saved \(Fmt.kilograms(value)) for today.")
+        return .result(value: 0.0, dialog: "Saved \(Fmt.kilograms(value)) for today.")
     }
 }
 
@@ -382,8 +401,9 @@ enum NinaCoachEntities {
 /// Where the intents act and what they say.
 @MainActor
 enum NinaIntentContext {
-    /// The running app's model, when there is one (`CoachWidgetFeed`).
-    static var app: AppModel? { CoachWidgetFeed.app }
+    /// The running app's model, when there is one (`CoachWidgetFeed`; before its first refresh
+    /// the one launching, `NinaSystemHooks`).
+    static var app: AppModel? { CoachWidgetFeed.app ?? NinaSystemHooks.app }
 
     /// The app's store, else one on the shared container (a launch that only answers Siri).
     static var store: NinaStore {
@@ -399,15 +419,26 @@ enum NinaIntentContext {
     /// "2 eggs and a toast" → matches, from the running app's food library (built off the main
     /// thread, waited for), else from one built now for this request.
     static func quickMatches(_ text: String, store: NinaStore, language: FoodLanguage) async -> [QuickMatch] {
-        if let library = app?.library {
+        await readyLibrary(store: store, language: language).quickMatches(text)
+    }
+
+    /// The running app's food library, else one made for this request – built off the main
+    /// thread and waited for (right after a launch, or in the background where the app leaves it
+    /// out, the first build may not have started yet).
+    static func readyLibrary(store: NinaStore, language: FoodLanguage) async -> FoodLibrary {
+        let library = app?.library ?? FoodLibrary()
+        await library.ready()
+        if library.records.isEmpty {
+            library.rebuildInBackground(context: store.context, language: language)
             await library.ready()
-            // Right after a launch the first build may not have started yet.
-            if library.records.isEmpty { library.rebuild(context: store.context, language: language) }
-            return library.quickMatches(text)
         }
-        let library = FoodLibrary()
-        library.rebuild(context: store.context, language: language)
-        return library.quickMatches(text)
+        return library
+    }
+
+    /// A meal id the settings have; nil for any other (or none).
+    static func knownMeal(_ id: String?, settings: NinaSettings) -> String? {
+        guard let id else { return nil }
+        return settings.meals.contains(where: { $0.id == id }) ? id : nil
     }
 
     /// Writes the coach widget's snapshot right away (a Siri request can end before the app's own
@@ -456,5 +487,19 @@ struct NinaShortcuts: AppShortcutsProvider {
             "\(\.$check) done in \(.applicationName)",
             "Tick off a check in \(.applicationName)",
         ], shortTitle: "Mark Check Done", systemImageName: "checkmark.circle")
+        // Round 7 (Intents+Meals.swift). At most 10 App Shortcuts in all (9 now). A phrase only
+        // names a parameter that is always there: "Lunch eaten" is its own intent.
+        AppShortcut(intent: ConfirmPlannedMealIntent(), phrases: [
+            "Eaten as planned in \(.applicationName)",
+        ], shortTitle: "Eaten as Planned", systemImageName: "checkmark.circle.fill")
+        AppShortcut(intent: ConfirmMealEatenIntent(), phrases: [
+            "\(\.$meal) eaten in \(.applicationName)",
+            "I had my planned \(\.$meal) in \(.applicationName)",
+        ], shortTitle: "Meal Eaten", systemImageName: "fork.knife.circle")
+        AppShortcut(intent: LogSavedMealIntent(), phrases: [
+            "Log \(\.$savedMeal) in \(.applicationName)",
+            "I had \(\.$savedMeal) in \(.applicationName)",
+            "Log a saved meal in \(.applicationName)",
+        ], shortTitle: "Log Saved Meal", systemImageName: "takeoutbag.and.cup.and.straw")
     }
 }

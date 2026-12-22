@@ -1,7 +1,8 @@
 /*
   German phrases for Siri (App Shortcuts). One German phrase per English phrase in
   App/Sources/Services/Intents.swift (NinaShortcuts): the key is the English phrase with
-  ${applicationName} for "Nina" and ${dayType} / ${check} for the plan's day type or check.
+  ${applicationName} for "Nina" and ${dayType} / ${check} for the plan's day type or check,
+  ${meal} for a meal of the day and ${savedMeal} for a saved meal.
   Every phrase keeps ${applicationName}, and a phrase with a parameter keeps it too.
   Only Siri and Shortcuts read this file; Nina's own screens stay English.
 */
@@ -32,3 +33,15 @@
 "Mark ${check} done in ${applicationName}" = "${check} in ${applicationName} abhaken";
 "${check} done in ${applicationName}" = "${check} in ${applicationName} erledigt";
 "Tick off a check in ${applicationName}" = "Einen Check in ${applicationName} abhaken";
+
+/* Eaten as Planned ("Mittagessen in Nina gegessen": Siri also knows Frühstück, Abendessen, Jause …) */
+"Eaten as planned in ${applicationName}" = "Wie geplant gegessen in ${applicationName}";
+
+/* Meal Eaten (a named meal) */
+"${meal} eaten in ${applicationName}" = "${meal} in ${applicationName} gegessen";
+"I had my planned ${meal} in ${applicationName}" = "Ich hatte mein geplantes ${meal} in ${applicationName}";
+
+/* Log Saved Meal ("Overnight Oats in Nina eintragen") */
+"Log ${savedMeal} in ${applicationName}" = "${savedMeal} in ${applicationName} eintragen";
+"I had ${savedMeal} in ${applicationName}" = "Ich hatte ${savedMeal} in ${applicationName}";
+"Log a saved meal in ${applicationName}" = "Eine gespeicherte Mahlzeit in ${applicationName} eintragen";

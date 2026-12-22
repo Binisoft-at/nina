@@ -160,6 +160,9 @@ final class AppModel {
             // and the search index built off the main thread.
             Task { @MainActor [weak self] in
                 guard let self else { return }
+                // A launch in the background (a notification button, Apple Health, the nightly
+                // refresh) leaves it for the front (BackgroundRefresh.swift).
+                guard !NinaBackgroundLaunch.defersLibrary() else { return }
                 self.library.rebuildInBackground(context: self.container.mainContext, language: self.settings.language)
             }
         }
@@ -256,7 +259,10 @@ final class AppModel {
         rollDay()
         if libraryInBackground {
             // Reads what changed now; the search index follows off the main thread (`library.version`).
-            library.rebuildInBackground(context: container.mainContext, language: settings.language)
+            // In the background it waits for the front (BackgroundRefresh.swift).
+            if !NinaBackgroundLaunch.defersLibrary() {
+                library.rebuildInBackground(context: container.mainContext, language: settings.language)
+            }
         } else {
             library.rebuild(context: container.mainContext, language: settings.language)
         }
@@ -300,6 +306,7 @@ final class AppModel {
         offerExternalUndo() // a change from a widget, control or notification (TodayExternalUndo.swift)
         if launchSettled { ImportAutoBackup.shared.runIfDue(app: self) } // weekly backup, in the background
         checkClipboardForImport()
+        NinaSystemHooks.becameActive(self) // the library a background launch left, Spotlight, Siri's names
         let health = self.health
         Task { @MainActor [weak self] in
             let weights = health.weightsVersion
@@ -375,6 +382,7 @@ final class AppModel {
     /// waiting refresh would write goes out now.
     private func enteredBackground() {
         NinaStore.publishesWidgetOnSave = true
+        NinaSystemHooks.enteredBackground(self) // quick actions, the nightly refresh (BackgroundRefresh.swift)
         guard refreshPending else { return }
         WidgetBridge.publish(store.todaySnapshot())
     }
@@ -572,6 +580,7 @@ final class AppModel {
         }
         let entries = store.logRecipe(recipe, amount: amount, day: day, meal: meal, time: time, status: chosen,
                                       source: "recipe", language: language)
+        if chosen == .eaten { NinaDonations.savedMeal(recipe, app: self) } // Siri learns it (Intents+Meals.swift)
         let energy = entries.map(\.energy).reduce(0, +)
         let verb = chosen == .planned ? "Planned" : "Added"
         let undo = undoAdding(entries)
@@ -791,6 +800,7 @@ final class AppModel {
             return
         }
         let log = store.addWater(milliliters, day: day ?? selectedDay, time: (day ?? selectedDay) == today ? Date() : (day ?? selectedDay).date(minutes: 12 * 60))
+        NinaDonations.water(milliliters, app: self) // Siri learns it (Intents+Meals.swift)
         let waterID = log.uuid.uuidString
         let health = self.health
         undoable("+\(Fmt.milliliters(milliliters)) water", symbol: "drop.fill") { [weak self] in
@@ -936,6 +946,7 @@ final class AppModel {
     func setDayType(_ typeID: String?, on day: DayKey, toast: Bool = true) -> CoachUndo {
         let plan = settings.plan
         let change = store.setDayType(day: day, typeID: typeID)
+        if day == today { NinaDonations.dayType(typeID, app: self) } // Siri learns it (Intents+Meals.swift)
         guard toast else { return change }
         if let typeID, let type = plan.dayType(id: typeID) {
             let emoji = type.emoji.isEmpty ? CoachPlan.DayType.suggestedEmoji(for: type.name) : type.emoji
@@ -952,6 +963,7 @@ final class AppModel {
     func setCheck(_ checkID: String, on day: DayKey, state: CheckState?, toast: Bool = true) -> CoachUndo {
         let name = settings.plan.check(id: checkID)?.name ?? "Check"
         let change = store.setCheck(day: day, checkID: checkID, state: state)
+        if day == today, state == .done { NinaDonations.check(checkID, app: self) } // Siri learns it (Intents+Meals.swift)
         guard toast else { return change }
         switch state {
         case .done?: showUndo(change, "\(name) done", symbol: "checkmark.circle.fill")
@@ -1349,6 +1361,21 @@ final class AppModel {
             sidebar = .foods
         case .settings:
             present(.settings)
+        case .search:
+            // A quick action (QuickActions.swift): Search, its field ready to type.
+            sheet = nil
+            tab = .search
+            sidebar = .search
+            searchFocusRequest += 1
+        case .savedMeal(let id, let meal):
+            // A quick action's usual saved meal (QuickActions.swift): logged right away, with Undo.
+            show(day: today)
+            guard let uuid = UUID(uuidString: id), let recipe = store.recipe(uuid), recipe.deletedAt == nil,
+                  recipe.recipeKind == .meal else {
+                toasts.show("That saved meal isn't in Nina any more", symbol: "questionmark.circle")
+                return
+            }
+            logRecipe(recipe, day: today, meal: knownMeal(meal) ?? suggestedMeal().id)
         }
     }
 
@@ -1493,6 +1520,12 @@ final class AppModel {
             // `search:egg`: Search with "egg" typed in (GlobalSearchView reads the text).
             tab = .search
             sidebar = .search
+        case "siri":
+            // Settings → Siri & Shortcuts: the phrases and the snippets (SiriShortcutsView.swift).
+            sheet = .siriShortcuts
+        case "reminders":
+            // Settings → Reminders with the water reminders (HealthAndReminders.swift).
+            sheet = .reminders
         default:
             // "gallery", "gallery:<section>", "widgets" (ComponentGallery.swift).
             if let screen = launch.screen, let page = DemoPage.demo(screen) { sheet = .demo(page) }

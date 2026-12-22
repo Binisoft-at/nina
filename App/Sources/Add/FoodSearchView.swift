@@ -126,6 +126,7 @@ struct FoodSearchView: View {
                 // Each food added from here (a row's +, a meal card, the Portion page, quick add).
                 .sensoryFeedback(NinaHaptic.success, trigger: added)
                 .onAppear(perform: start)
+                .handoffLog(text: mode.isLogging ? text : "", meal: meal, day: day) // Handoff (Handoff.swift)
                 .task(id: proteinHintKey) {
                     proteinHint = loadProteinHint()
                 }

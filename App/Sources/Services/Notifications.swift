@@ -28,9 +28,12 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
     /// The same for a tape value ("Waist…").
     static let tapeCheckID = "nina.tape.check"
 
-    private var center: UNUserNotificationCenter { UNUserNotificationCenter.current() }
+    var center: UNUserNotificationCenter { UNUserNotificationCenter.current() }
     /// The coach categories registered last (they follow the plan).
     private var coachCategories: [CoachReminders.Category]?
+    /// The rest registered last: the glass size on the water buttons, the day types the workout
+    /// notification can pick (`categoryExtras`).
+    private var extraCategories: CategoryExtras?
     /// A nina:// link a notification asked to open that no window has opened yet: on a cold start
     /// the answer can come before the window listens, so RootView also takes it when it appears.
     private var pendingURL: URL?
@@ -191,6 +194,8 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
         // takes it away.
         let meals = reminderMeals
         if !meals.isEmpty {
+            // "Your usual: Pasta · 640 kcal" (Log My Usual in the banner logs it).
+            let usuals = store.usualMeals(settings.meals.map(\.id).filter { meals.contains($0) }, before: today, limit: 1)
             for offset in 0..<3 {
                 let day = today.adding(days: offset)
                 let eaten = Set(store.entries(on: day).filter(\.isEaten).map(\.meal))
@@ -201,21 +206,31 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
                     if offset == 0 { open.insert(id) }
                     let date = day.date(minutes: slot.minutes + reminderDelay)
                     guard date > now else { continue }
-                    requests.append(reminderRequest(id, slot: slot, day: day, at: date))
+                    requests.append(reminderRequest(id, slot: slot, day: day, at: date, usual: usuals[slot.id]?.first))
                 }
             }
         }
 
         // The coach: categories follow the plan (the morning's actions change from day to day).
         let coach = coachSchedule(store: store, settings: settings, now: now, today: today, signal: signal)
-        registerCategories(coach: coach.categories)
+        registerCategories(coach: coach.categories, extras: categoryExtras(settings: settings))
         rememberReviews(coach)
         for item in coach.pending(after: now) {
             requests.append(request(item))
         }
 
+        // Water while you're behind (Notifications+Water.swift), and the workout notification
+        // that still stands (Notifications+Workout.swift: posted when Apple Health delivers one).
+        requests += waterRequests(store: store, settings: settings, now: now, today: today)
+        let workouts = standingWorkouts(settings: settings, today: today)
+        open.formUnion(workouts)
+        // One waiting for 7:00 is part of the planned set, or the line below would drop it.
+        requests += waitingWorkoutRequests(standing: workouts, now: now)
+
         replacePending(with: requests)
-        removeDelivered(prefixes: [CoachReminders.idPrefix, Self.plannedPrefix, Self.reminderPrefix], keeping: coach.ids.union(open))
+        removeDelivered(prefixes: [CoachReminders.idPrefix, Self.plannedPrefix, Self.reminderPrefix, WorkoutNudge.idPrefix],
+                        keeping: coach.ids.union(open))
+        removeDeliveredWater(store: store, today: today)
     }
 
     private static func slotKey(day: String, meal: String) -> String { day + "|" + meal }
@@ -265,10 +280,14 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
         return request(id, content, at: first.time)
     }
 
-    private func reminderRequest(_ id: String, slot: MealSlot, day: DayKey, at date: Date) -> UNNotificationRequest {
+    private func reminderRequest(_ id: String, slot: MealSlot, day: DayKey, at date: Date, usual: NextUp.Usual?) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = "\(slot.emoji) \(slot.name) logged?"
-        content.body = "Type it like a message – \u{201C}2 eggs and a toast\u{201D} – and you're done."
+        if let usual {
+            content.body = "Your usual: \(usual.name) · \(Fmt.energy(usual.energy)). Or type what you had – \u{201C}2 eggs and a toast\u{201D}."
+        } else {
+            content.body = "Type it like a message – \u{201C}2 eggs and a toast\u{201D} – and you're done."
+        }
         content.categoryIdentifier = Self.reminderCategory
         content.userInfo = ["meal": slot.id, "day": day.rawValue]
         return request(id, content, at: date)
@@ -373,16 +392,21 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    private func registerCategories(coach: [CoachReminders.Category]) {
-        guard coachCategories != coach else { return }
+    /// Every category in one set: `setNotificationCategories` replaces them all, so the meal,
+    /// coach, typed-answer, water and workout ones are registered together – again whenever the
+    /// plan's coach actions, the glass size or the day types change.
+    private func registerCategories(coach: [CoachReminders.Category], extras: CategoryExtras) {
+        guard coachCategories != coach || extraCategories != extras else { return }
         coachCategories = coach
+        extraCategories = extras
         let eaten = UNNotificationAction(identifier: "eaten", title: "Eaten ✓", options: [])
         let skip = UNNotificationAction(identifier: "skip", title: "Skipped", options: [])
         let log = UNNotificationAction(identifier: "log", title: "Log Now", options: [.foreground])
         var categories: Set<UNNotificationCategory> = [
             UNNotificationCategory(identifier: Self.plannedCategory, actions: [eaten, skip], intentIdentifiers: []),
-            UNNotificationCategory(identifier: Self.reminderCategory, actions: [log], intentIdentifiers: []),
+            UNNotificationCategory(identifier: Self.reminderCategory, actions: reminderActions(log: log), intentIdentifiers: []),
         ]
+        categories.formUnion(systemCategories(extras))
         for category in coach {
             let actions = category.actions.map { notificationAction($0) }
             categories.insert(UNNotificationCategory(identifier: category.id, actions: actions, intentIdentifiers: []))
@@ -415,7 +439,7 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
         return request(item.id, content, at: item.date)
     }
 
-    private func request(_ id: String, _ content: UNNotificationContent, at date: Date) -> UNNotificationRequest {
+    func request(_ id: String, _ content: UNNotificationContent, at date: Date) -> UNNotificationRequest {
         let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: date)
         return UNNotificationRequest(identifier: id, content: content, trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false))
     }
@@ -436,6 +460,11 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
         let day = info["day"] as? String
         let category = response.notification.request.content.categoryIdentifier
         let text = (response as? UNTextInputNotificationResponse)?.userText
+        // Round 7 (Notifications+Actions.swift): Type It…, Log My Usual, the typed answer's Undo,
+        // water and the workout notification.
+        let system = SystemNotificationResponse(action: action, category: category, text: text, meal: meal, day: day, url: url,
+                                                logged: (info["logged"] as? [String]) ?? [], workout: info["workout"] as? String)
+        if await NotificationScheduler.shared.handleSystem(system) { return }
         await MainActor.run {
             if coach != nil {
                 NotificationScheduler.shared.handleCoach(action: action, text: text, url: url, day: day)
@@ -513,7 +542,7 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
     }
 
     /// `nina://add?meal=lunch&day=2030-03-14` (AppModel.open checks both).
-    private static func link(_ host: String, meal: String?, day: String?) -> String {
+    static func link(_ host: String, meal: String?, day: String?) -> String {
         var components = URLComponents()
         components.scheme = AppInfo.urlScheme
         components.host = host
@@ -556,7 +585,7 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
 
     /// After a write from a banner the notifications follow at once (the morning one loses its
     /// button, a done check its reminder), also when the app was started in the background for it.
-    private func followUp(_ store: NinaStore) {
+    func followUp(_ store: NinaStore) {
         reschedule(context: store.context, settings: store.coachSettings(adding: CoachContext.latestHealthReadings))
     }
 
@@ -631,7 +660,7 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
     /// Opens a nina:// URL in the app: kept as pending and announced after a moment, so a window
     /// that is just starting listens. Whoever takes it first opens it (RootView's `.task` on a cold
     /// start, else its `.onReceive`), so it opens once.
-    private func open(_ link: String) {
+    func open(_ link: String) {
         guard let url = URL(string: link) else { return }
         pendingURL = url
         Task { @MainActor in

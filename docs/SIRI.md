@@ -2,8 +2,10 @@
 
 Nothing needs setting up: Siri knows the phrases as soon as Nina is installed, and the controls
 and widgets are in the usual galleries. Open Nina once after installing (and after changing your
-plan): that is when Siri learns your plan's day types and checks, and when the Coach widget gets
-its numbers.
+plan, your meals or your saved meals): that is when Siri learns your plan's day types and checks,
+your meals and saved meals, and when the Coach widget gets its numbers.
+
+Everything below is also in the app: **Settings → Siri & Shortcuts** (on the Mac: Settings → Siri).
 
 ## Say it to Siri
 
@@ -18,6 +20,8 @@ Siri understands these in English and in German (whatever language Siri speaks o
 | Weigh-in in kg | "Log weight in Nina" | "Gewicht in Nina eintragen" |
 | Today's day type | "Today is a Tennis day in Nina" | "Heute ist ein Tennistag in Nina" |
 | Tick off a daily check | "Mark Creatine done in Nina" | "Creatine in Nina abhaken" |
+| A saved meal | "Log Overnight Oats in Nina" | "Overnight Oats in Nina eintragen" |
+| The planned meal, eaten as planned | "Lunch eaten in Nina" / "Eaten as planned in Nina" | "Mittagessen in Nina gegessen" / "Wie geplant gegessen in Nina" |
 
 - **Day types and checks** are the ones in your plan (My Plan), said with the name they have there.
   Siri learns the names when Nina opens after a change; a day type also works as "Tennis day" or
@@ -33,15 +37,86 @@ Siri understands these in English and in German (whatever language Siri speaks o
   nothing logged yet (a late breakfast still goes to breakfast). A saved meal already planned there
   (a routine) is eaten as planned, not logged a second time.
 - **Water**: 1 to 5,000 ml at a time; anything else adds nothing and Siri says so.
+- **What Siri shows**: under its sentence, today's ring – the small Today widget ("890 kcal left",
+  protein, water). After Log Food it shows what was just logged ("Lunch · 310 kcal", the foods) next
+  to the ring. Settings → Siri & Shortcuts shows both with today's numbers.
+- **Saved meals** work by the name they have in Meals & Recipes ("Overnight Oats"). Planned there
+  already (a routine): eaten as planned, not logged twice. "Log a saved meal in Nina" asks which.
+- **Eaten as planned**: the meal you name (Siri also knows Frühstück, Mittagessen, Abendessen,
+  Jause) – its planned food today is marked eaten. Without a meal: the next planned one Today offers
+  to confirm. Nothing planned: Siri says so and nothing changes.
+- **Log Food** can also go to a meal you name in Shortcuts ("to dinner"); without one it's the meal
+  that fits now.
 - **Locked iPhone**: "Log weight" asks you to unlock first, because Siri's answer says your
   7-day average.
 
 ## Shortcuts and the Action button
 
 All of the above are actions in the Shortcuts app (search "Nina"), plus three that open Nina:
-**Open Log Food**, **Open Weigh-In** and **Open Nina and Add Water**. On an iPhone with an Action
+**Open Log Food**, **Open Weigh-In** and **Open Nina and Add Water**, and these for your own
+shortcuts:
+
+- **Log a Food**: one food or saved meal from Nina, with an amount (grams, ml or servings – its
+  usual amount when left out) and a meal.
+- **Open Food**: a food's page in the log sheet, ready to log.
+- **Get My Day**: a day of the diary as values – kcal eaten, goal and left, protein, carbs, fat,
+  fiber, water (ml), the day type and the meals ("Breakfast 420 · Lunch 640").
+- **Log Water**, **Calories Left Today** and **Log Weight** hand their number on to the next action
+  (today's water in ml, the kcal left – negative when over –, the 7-day average in kg or 0).
+
+When you add water, pick a day type, tick off a check or log a saved meal in Nina, Siri learns it
+and may suggest it at the right time (Lock Screen, Spotlight, Shortcuts). On an iPhone with an Action
 button: Settings → Action Button → Controls → Nina → *Log Food*, *Weigh In* or *Add Water* – or
 choose Shortcut → Nina → *Log Water* to add a glass without opening the app.
+
+## Spotlight
+
+Your foods, saved meals and recipes are in Spotlight on iPhone, iPad and Mac: swipe down on the
+Home Screen (Mac: ⌘-Space) and type "Skyr" – it shows with its kcal ("63 kcal per 100 g · Milk &
+Yogurt"); a tap opens it in Nina, ready to log. Siri also finds them by their other names (the
+German name, Austrian names like Paradeiser, the brand). Only foods go to Spotlight, never the diary.
+Nina updates Spotlight a few seconds after it comes to the front, only when your foods changed.
+Turn it off per device: Settings → Diary → **Show Foods in Spotlight** (Mac: Settings → General) –
+Nina's foods then leave Spotlight.
+
+## Quick actions (iPhone and iPad)
+
+Touch and hold Nina's icon on the Home Screen:
+
+| Action | What it does |
+|---|---|
+| Log Food – "Lunch now" | The log sheet for the meal of the hour |
+| Log Overnight Oats – "Your usual lunch · 420 kcal" | Logs your usual for the meal of the hour right away (Undo in the message). While the meal already has food, or there's no usual yet: **Search** instead |
+| Add Water – "250 ml" | Adds a glass (your glass size), Undo in the message |
+| Weigh In | The weigh-in, while this morning's is missing (with a plan); otherwise **Quick Calories** |
+
+They follow the time of day: Nina updates them when it goes to the background, and once a night.
+
+## Answering notifications
+
+Touch and hold (or swipe down on) a notification to answer it without opening Nina:
+
+- **"Lunch logged?"** (Settings → Reminders → Remind me if nothing is logged): **Type It…** – type
+  "2 eggs and a toast" right there, it's logged like quick add, and a quiet message says what was
+  added ("Added to Lunch · 310 kcal", what's left today) with **Undo**. What Nina couldn't find or
+  couldn't tell the amount of is named; a tap opens the log sheet with it typed in. **Log My Usual**
+  logs the meal's usual (the one Today suggests), **Log Now** opens the log sheet. The reminder also
+  names your usual: "Your usual: Overnight Oats · 420 kcal".
+- **Water** (Settings → Reminders → Water, off by default): "💧 Time for a glass – 1.0 of 2.4 l so
+  far" with **+ 250 ml** and **+ 500 ml** (your glass size, and two). Only when you're behind your
+  water goal for the time of day, between 9:00 and 20:00, at most three a day, two hours apart –
+  quietly, except right after a meal. Gone as soon as you're on track again.
+- **A workout from Apple Health** (with a plan and Settings → Apple Health → Body → Workouts on):
+  "🎾 Tennis workout found – Make today a tennis day?" with **Make It Tennis** and **Not Now**. See
+  [BODY.md](BODY.md).
+
+## Handoff (iPhone, iPad, Mac)
+
+With the same Apple Account and Handoff on (iPhone: Settings → General → AirPlay & Continuity; Mac:
+System Settings → General → AirDrop & Handoff), what you're doing in Nina continues on the other
+device: the day you look at in Today, or a quick add you're typing in the log sheet ("2 eggs and a
+toast"). On the Mac, Nina's icon appears at the end of the Dock; on iPhone and iPad, in the app
+switcher. Only the day or the typed text travel, never the diary itself.
 
 ## Controls (Control Center and Lock Screen, iPhone)
 

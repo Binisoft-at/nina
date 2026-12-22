@@ -79,7 +79,7 @@ struct SettingsView: View {
         }
     }
 
-    /// Apple Health (iPhone and iPad) and Reminders.
+    /// Apple Health (iPhone and iPad), Reminders, and Siri & Shortcuts.
     private var healthSection: some View {
         Section {
             #if os(iOS)
@@ -93,6 +93,11 @@ struct SettingsView: View {
                 RemindersView()
             } label: {
                 SettingsTileRow("Reminders", symbol: "bell.fill", hue: .app)
+            }
+            NavigationLink {
+                SiriShortcutsView()
+            } label: {
+                SettingsTileRow("Siri & Shortcuts", symbol: "waveform", hue: .app)
             }
         }
     }
@@ -162,9 +167,11 @@ struct SettingsView: View {
 /// glass, each with its ⓘ.
 struct SettingsDiarySection: View {
     @Environment(AppModel.self) private var app
+    /// Show Foods in Spotlight (this device; `NinaSpotlight`).
+    @State private var spotlight = NinaSpotlight.isOn
 
     var body: some View {
-        Section("Diary") {
+        Section {
             SettingsInfoRow("Food names", info: SettingsInfo.foodNames) {
                 Picker("Food names", selection: Binding(get: { app.settings.language }, set: { value in
                     app.updateSettings { $0.foodLanguage = value.rawValue }
@@ -187,7 +194,26 @@ struct SettingsDiarySection: View {
                     ForEach([150.0, 200, 250, 300, 330, 500], id: \.self) { amount in Text(Fmt.milliliters(amount)).tag(amount) }
                 }
             }
+            Toggle("Show Foods in Spotlight", isOn: $spotlight)
+                .onChange(of: spotlight) { _, on in
+                    NinaSpotlight.isOn = on
+                    if on { NinaSpotlight.update(app: app) } else { NinaSpotlight.removeAll() }
+                }
+        } header: {
+            Text("Diary")
+        } footer: {
+            Text(SettingsDiarySection.spotlightFooter)
         }
+    }
+
+    /// Under the Diary section.
+    static var spotlightFooter: String {
+        #if os(macOS)
+        let how = "press ⌘-Space and type \u{201C}Skyr\u{201D}"
+        #else
+        let how = "swipe down on the Home Screen and type \u{201C}Skyr\u{201D}"
+        #endif
+        return "Spotlight finds your foods and saved meals on this device: \(how) – it opens in Nina, ready to log. Only foods go to Spotlight, never your diary."
     }
 }
 

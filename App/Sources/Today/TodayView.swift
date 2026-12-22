@@ -15,6 +15,7 @@ struct TodayView: View {
         DayView(day: app.selectedDay, coach: app.cachedCoachState(for: app.selectedDay))
             .id(app.selectedDay)
             .sensoryFeedback(NinaHaptic.selection, trigger: app.selectedDay)
+            .handoffDay(app.selectedDay) // Handoff: the day shown continues on the other devices (Handoff.swift)
     }
 }
 
