@@ -406,26 +406,28 @@ struct LogDayPickerSheet: View {
 
     var body: some View {
         NavigationStack {
-            DatePicker("Day", selection: date, in: range, displayedComponents: .date)
-                .datePickerStyle(.graphical)
-                .labelsHidden()
-                .tint(NinaColor.accent)
-                .padding(.horizontal, NinaSpace.l)
-                .frame(maxHeight: .infinity, alignment: .top)
-                .navigationTitle("Log to Another Day")
-                .inlineNavigationTitle()
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { dismiss() }
-                    }
-                    ToolbarItem(placement: .primaryAction) {
-                        Button("Today") {
-                            day = today
-                            dismiss()
-                        }
-                        .disabled(day == today)
-                    }
+            // Scrolls at large text sizes rather than cutting the calendar off.
+            ScrollView {
+                DatePicker("Day", selection: date, in: range, displayedComponents: .date)
+                    .datePickerStyle(.graphical)
+                    .labelsHidden()
+                    .tint(NinaColor.accent)
+                    .padding(.horizontal, NinaSpace.l)
+            }
+            .navigationTitle("Log to Another Day")
+            .inlineNavigationTitle()
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
                 }
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Today") {
+                        day = today
+                        dismiss()
+                    }
+                    .disabled(day == today)
+                }
+            }
         }
         .presentationDetents([.medium, .large])
         .sheetFrame(minWidth: 360, minHeight: 420)

@@ -1391,6 +1391,9 @@ final class AppModel {
         case "add-tomorrow":
             // The log sheet on tomorrow: "Plan Food" – what is added there is planned.
             sheet = .addFood(day: today.adding(days: 1), meal: "dinner")
+        case "add-notfound":
+            // The log sheet with a food Nina doesn't know: Create, Scan and Quick Calories right there.
+            sheet = .addFood(day: today, meal: "dinner")
         case "goalsetup":
             // The guided goal setup on its first page (GoalSetupFlow.swift).
             sheet = .goalSetup(start: .about)

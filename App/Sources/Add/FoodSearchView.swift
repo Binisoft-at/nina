@@ -879,6 +879,10 @@ struct FoodSearchView: View {
         if app.launch.isDemo, app.launch.screen == "add-quick", text.isEmpty, added == 0 {
             text = "2 eggs, 1 toast and 200 ml milk"
         }
+        // `-DemoScreen add-notfound`: a food Nina doesn't know, so "No food called …" and its actions show.
+        if app.launch.isDemo, app.launch.screen == "add-notfound", text.isEmpty, added == 0 {
+            text = "Zwetschkenfleck"
+        }
         searchFocused = true
     }
 

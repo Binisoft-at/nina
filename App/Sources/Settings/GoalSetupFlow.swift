@@ -502,11 +502,12 @@ extension AppModel {
         guard !isSandbox, !launch.isDemo, !defaults.bool(forKey: key) else { return }
         let choice = defaults.string(forKey: TodayGoalCard.storageKey) ?? ""
         guard TodayGoalCard.reason(settings: settings, choice: choice, day: today, today: today, isSandbox: isSandbox) != nil else { return }
-        defaults.set(true, forKey: key)
         Task { @MainActor [weak self] in
-            // Once the tour's sheet is gone.
+            // Once the tour is gone; something else that opened meanwhile (a CSV on the
+            // clipboard) goes first, and the offer waits for the next tour.
             try? await Task.sleep(for: .milliseconds(900))
-            guard let self, self.sheet == nil, self.tour == nil else { return }
+            guard let self, self.sheet == nil, self.tour == nil, self.tourModel == nil else { return }
+            defaults.set(true, forKey: key)
             self.sheet = .goalSetup(start: nil)
         }
     }
