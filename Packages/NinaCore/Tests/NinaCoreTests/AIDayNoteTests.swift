@@ -92,10 +92,15 @@ struct AIDayNoteTests {
         let facts = noteFacts()
         let print = AIDayNote.fingerprint(facts, calendar: noteCalendar)
         #expect(print == AIDayNote.fingerprint(noteFacts(), calendar: noteCalendar))
-        // It doesn't depend on whether the day is still today …
-        #expect(AIDayNote.factsJSON(facts, today: noteToday, calendar: noteCalendar)
-            != AIDayNote.factsJSON(facts, today: nil, calendar: noteCalendar))
-        // … but on what was eaten.
+        // Not on the rest of the week, the markers or the plan (they change the next morning, or
+        // with a weigh-in) …
+        var week = facts
+        week.markers = []
+        week.phase = nil
+        week.summary.planEffect = nil
+        week.summary.tip = "Something else."
+        #expect(AIDayNote.fingerprint(week, calendar: noteCalendar) == print)
+        // … but on the day's data: what was eaten, planned, its foods, water, checks.
         #expect(print != AIDayNote.fingerprint(noteFacts(energy: 2300), calendar: noteCalendar))
         var planned = facts
         planned.meals[1].plannedEnergy = 0
@@ -103,6 +108,12 @@ struct AIDayNoteTests {
         var renamed = facts
         renamed.meals[0].foods[0] = "Skyr natur, 250 g"
         #expect(print != AIDayNote.fingerprint(renamed, calendar: noteCalendar))
+        var water = facts
+        water.water = 2300
+        #expect(print != AIDayNote.fingerprint(water, calendar: noteCalendar))
+        var checks = facts
+        checks.summary.checksDone += 1
+        #expect(print != AIDayNote.fingerprint(checks, calendar: noteCalendar))
     }
 
     @Test func theAnswerIsCleaned() {

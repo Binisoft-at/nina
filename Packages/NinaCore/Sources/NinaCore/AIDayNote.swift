@@ -7,7 +7,7 @@ import BinisoftKitCore
 ///
 /// One request a day, no tools, a medium depth: Nina sends the day's facts as JSON – its
 /// `DaySummary`, what was eaten per meal, the 7-day markers and the plan's phase – and keeps the
-/// answer on this device (never iCloud), with a fingerprint of the facts. The card shows the note
+/// answer on this device (never iCloud), with a fingerprint of the day's own data. The card shows the note
 /// while the fingerprint matches; when the day's data changed it offers "Update", and only a tap
 /// writes it again. While a note is written, or without AI, the card shows Nina's own summary.
 ///
@@ -126,27 +126,13 @@ extension AIDayNote {
         public var day: DayKey { summary.day }
     }
 
-    /// The facts as JSON. `today` (when it is the facts' day) adds that the day isn't over; the
-    /// fingerprint is taken without it, so a note written in the evening stays current the next day.
+    /// The facts as JSON. `today` (when it is the facts' day) adds that the day isn't over.
     public static func factsJSON(_ facts: Facts, today: DayKey?, calendar: Calendar = .current) -> AIJSON {
         let day = facts.day
         var members: [AIJSON.Member] = [
             AIJSON.Member("day_summary", AIAssistant.daySummary(facts.summary, today: today, calendar: calendar)),
         ]
-        var macros: [AIJSON.Member] = []
-        for (key, nutrient, goal) in [("carbs", Nutrient.carbs, facts.goals.carbs), ("fat", Nutrient.fat, facts.goals.fat),
-                                      ("fiber", Nutrient.fiber, facts.goals.fiber)] {
-            guard facts.eaten.value(nutrient) > 0 || goal > 0 else { continue }
-            macros.append(AIJSON.Member(key + "_g", AIAssistant.number(facts.eaten.value(nutrient), decimals: 0)))
-            if goal > 0 { macros.append(AIJSON.Member(key + "_goal_g", AIAssistant.number(goal, decimals: 0))) }
-        }
-        if !macros.isEmpty { members.append(AIJSON.Member("macros", .object(macros))) }
-        if facts.water > 0 || facts.goals.water > 0 {
-            var water: [AIJSON.Member] = [AIJSON.Member("logged_ml", AIAssistant.number(facts.water, decimals: 0))]
-            if facts.goals.water > 0 { water.append(AIJSON.Member("goal_ml", AIAssistant.number(facts.goals.water, decimals: 0))) }
-            members.append(AIJSON.Member("water", .object(water)))
-        }
-        members.append(AIJSON.Member("meals", .array(facts.meals.map(mealJSON))))
+        members += dayMembers(facts)
         if !facts.markers.isEmpty {
             members.append(AIJSON.Member("markers_7_days", AIAssistant.markers(facts.markers, window: .week, through: day, current: day,
                                                                              currentName: "this_day")))
@@ -163,6 +149,26 @@ extension AIDayNote {
         members.append(AIJSON.Member("plan", .object(plan)))
         members.append(AIJSON.Member("food_names", .string(facts.language == .german ? "German" : "English")))
         return .object(members)
+    }
+
+    /// The day's own data: carbs, fat, fiber and water against the goals, and the meals.
+    static func dayMembers(_ facts: Facts) -> [AIJSON.Member] {
+        var members: [AIJSON.Member] = []
+        var macros: [AIJSON.Member] = []
+        for (key, nutrient, goal) in [("carbs", Nutrient.carbs, facts.goals.carbs), ("fat", Nutrient.fat, facts.goals.fat),
+                                      ("fiber", Nutrient.fiber, facts.goals.fiber)] {
+            guard facts.eaten.value(nutrient) > 0 || goal > 0 else { continue }
+            macros.append(AIJSON.Member(key + "_g", AIAssistant.number(facts.eaten.value(nutrient), decimals: 0)))
+            if goal > 0 { macros.append(AIJSON.Member(key + "_goal_g", AIAssistant.number(goal, decimals: 0))) }
+        }
+        if !macros.isEmpty { members.append(AIJSON.Member("macros", .object(macros))) }
+        if facts.water > 0 || facts.goals.water > 0 {
+            var water: [AIJSON.Member] = [AIJSON.Member("logged_ml", AIAssistant.number(facts.water, decimals: 0))]
+            if facts.goals.water > 0 { water.append(AIJSON.Member("goal_ml", AIAssistant.number(facts.goals.water, decimals: 0))) }
+            members.append(AIJSON.Member("water", .object(water)))
+        }
+        members.append(AIJSON.Member("meals", .array(facts.meals.map(mealJSON))))
+        return members
     }
 
     static func mealJSON(_ meal: Meal) -> AIJSON {
@@ -187,10 +193,24 @@ extension AIDayNote {
         return "<day_facts>\n\(json)\n</day_facts>\n\(ask)"
     }
 
-    /// The facts' fingerprint (FNV-1a and length): a note stays current while it matches. Taken
-    /// without "today", so the same data gives the same fingerprint on any day.
+    /// The fingerprint of the day's own data (FNV-1a and length): what was eaten and planned in
+    /// each meal, water, the checks and the day's goals and day type. A note stays current while
+    /// it matches – a change on another day of the week, a new weigh-in or the next morning's
+    /// date doesn't make it out of date, a new entry on the day does.
     public static func fingerprint(_ facts: Facts, calendar: Calendar = .current) -> String {
-        ClipboardImport.fingerprint(factsJSON(facts, today: nil, calendar: calendar).jsonString)
+        let summary = facts.summary
+        var members: [AIJSON.Member] = [
+            AIJSON.Member("day", .string(summary.day.rawValue)),
+            AIJSON.Member("day_type", .string(summary.dayType)),
+            AIJSON.Member("energy", .array([AIAssistant.number(summary.energy.eaten, decimals: 0),
+                                            AIAssistant.number(summary.energy.goal, decimals: 0)])),
+            AIJSON.Member("protein", .array([AIAssistant.number(summary.protein.eaten, decimals: 0),
+                                             AIAssistant.number(summary.protein.goal, decimals: 0)])),
+            AIJSON.Member("planned", .array([.number(Double(summary.plannedEaten)), .number(Double(summary.plannedTotal))])),
+            AIJSON.Member("checks", .array([.number(Double(summary.checksDone)), .number(Double(summary.checksDue))])),
+        ]
+        members += dayMembers(facts)
+        return ClipboardImport.fingerprint(AIJSON.object(members).jsonString)
     }
 
     // MARK: The answer
