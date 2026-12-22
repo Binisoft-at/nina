@@ -125,6 +125,14 @@ final class PhoneWatchLink {
         return max(onDiaryDay, WidgetBridge.activityBonus(on: calendarDay))
     }
 
+    /// Today's day-type suggestion from a Health workout, as Today's chip shows it ("Tennis workout
+    /// found"): the watch offers it in "Up next" (round 7). None once answered or dismissed here.
+    private static func workoutSuggestion(today: DayKey, now: Date) -> WorkoutSuggestion? {
+        guard let app = CoachWidgetFeed.app else { return nil }
+        return app.health.bodyData.workoutSuggestion(settings: app.settings, day: today, dismissed: Set(app.coachDismissals.keys),
+                                                     now: now)
+    }
+
     private func send() {
         let session = WCSession.default
         guard session.activationState == .activated else {
@@ -142,7 +150,8 @@ final class PhoneWatchLink {
         // same bonus from the coach part to its ring and to the snapshots it writes itself.
         let snapshot = store.todaySnapshot(now: now)
         let coach = healthIsCurrent
-            ? store.watchLinkPhoneCoach(health: CoachContext.latestHealthReadings, activeEnergy: activeEnergy, now: now)
+            ? store.watchLinkPhoneCoach(health: CoachContext.latestHealthReadings, activeEnergy: activeEnergy,
+                                        workout: Self.workoutSuggestion(today: today, now: now), now: now)
             : nil
         let snapshotChanged = !snapshot.hasSameContent(as: lastSent)
         let coachChanged = coach != nil && coach != lastCoach
