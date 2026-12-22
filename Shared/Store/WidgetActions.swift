@@ -139,7 +139,7 @@ enum NinaWidgetActions {
     }
 }
 
-/// "+ glass" on a widget or in Control Center: adds a glass of water (Settings → Water) without
+/// "+ glass" on a widget or in Control Center: adds a glass of water (Settings → Diary → Water glass) without
 /// opening Nina. Only for buttons – Siri's "Log Water" is `LogWaterIntent`.
 struct NinaWidgetAddWaterIntent: AppIntent, LiveActivityIntent {
     static let title: LocalizedStringResource = "Add a Glass of Water"
@@ -164,7 +164,7 @@ struct NinaWidgetAddWaterIntent: AppIntent, LiveActivityIntent {
 }
 
 /// "Add Water" in Control Center, on the Lock Screen or the Action button: a glass of water
-/// (Settings → Water) without opening Nina – the toast in the app says it came from Control Center.
+/// (Settings → Diary → Water glass) without opening Nina – the toast in the app says it came from Control Center.
 struct NinaControlAddWaterIntent: AppIntent, LiveActivityIntent {
     static let title: LocalizedStringResource = "Add Water"
     static let description: IntentDescription? = IntentDescription("Adds a glass of water (your glass size) without opening Nina.")

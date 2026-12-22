@@ -15,7 +15,7 @@ import AppIntents
 
 /// What a widget button does.
 enum WidgetFaceAction: Equatable {
-    /// A glass of water (Settings → Water).
+    /// A glass of water (Settings → Diary → Water glass).
     case addWater
     /// The day's last glass to the trash.
     case removeWater

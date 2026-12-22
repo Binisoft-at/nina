@@ -51,7 +51,7 @@ Open Control Center → tap **+** (top left) → **Add a Control** → search "N
 |---|---|
 | Log Food | Opens Nina at Log Food for the meal that fits the time |
 | Weigh In | Opens Nina at the weigh-in |
-| Add Water | Adds a glass of water (your glass size, Settings → Water) **without opening Nina**, and shows today's water |
+| Add Water | Adds a glass of water (your glass size, Settings → Diary → Water glass) **without opening Nina**, and shows today's water |
 | Scan Barcode | Opens Nina straight at the barcode scanner |
 | Quick Calories | Opens Nina at Quick Calories, to log a number of calories |
 

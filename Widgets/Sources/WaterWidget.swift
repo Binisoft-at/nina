@@ -4,7 +4,7 @@ import SwiftUI
 import NinaCore
 
 /// Water on the Home Screen and the Lock Screen (iPhone, iPad): how much today has, towards its
-/// goal, with "−" and "+ 250 ml" (the glass from Settings → Water) that work without opening
+/// goal, with "−" and "+ 250 ml" (the glass from Settings → Diary → Water glass) that work without opening
 /// Nina. The numbers come from today's snapshot like the Today widget's, with taps that wait for
 /// the app already counted (`TodaySnapshot.applying`). Faces: Shared/UI/WidgetFaces+Water.swift.
 struct WaterWidget: Widget {

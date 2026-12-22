@@ -5,7 +5,7 @@ import WidgetKit
 #endif
 
 // The Water widget (round 7, iPhone): a glass that fills towards the day's goal, with "−" (the
-// last glass to the trash) and "+ 250 ml" (a glass, Settings → Water) that work without opening
+// last glass to the trash) and "+ 250 ml" (a glass, Settings → Diary → Water glass) that work without opening
 // Nina; on the Lock Screen a round gauge that adds a glass on a tap. Also the water line of the
 // Today widget's medium face.
 
