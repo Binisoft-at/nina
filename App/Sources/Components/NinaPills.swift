@@ -11,6 +11,7 @@ import SwiftUI
 //     ProteinPill(grams: 40, goal: 25)
 //     FilterChip("Recent", isOn: scope == .recent) { scope = .recent }
 //     NinaFlow { ForEach(items) { … } }      // wraps chips onto the next line
+//     NinaPageTabs(selection: $app.foodsPage, pages: FoodsPage.allCases, title: { $0.title })  // iPhone page tabs
 
 /// A state in a pill: the tone's symbol, a word or two, the tone's ink on its 14 % / 22 % tint.
 /// Replaces `Chip(text:tint:)` for every status ("Slower than planned", "Gathering data",
@@ -326,6 +327,214 @@ struct FilterChip: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isOn ? [.isSelected] : [])
+    }
+}
+
+/// Page tabs (round 7, iPhone and compact iPad): the pages of a tab – Foods | Meals & Recipes,
+/// Body | Nutrition – as one capsule row that grows with the text size (a segmented control
+/// doesn't, and reads grey on grey in dark mode). The chosen page is filled in `actionFill` with
+/// white text; the fill slides to a newly chosen page (`NinaMotion.snappy`, a cross-fade with
+/// Reduce Motion) with a selection tap. Where the row doesn't fit – the accessibility sizes – it
+/// becomes a menu ("Body ⌄"). The Mac and the regular-width iPad keep their segmented pickers.
+struct NinaPageTabs<Page: Hashable & Identifiable>: View {
+    @Binding var selection: Page
+    let pages: [Page]
+    let label: String
+    let title: (Page) -> String
+    let symbol: (Page) -> String?
+
+    @Namespace private var namespace
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// - Parameters:
+    ///   - label: what VoiceOver calls the row ("Show").
+    ///   - title: a page's name.
+    ///   - symbol: an optional SF Symbol before the name.
+    init(selection: Binding<Page>, pages: [Page], label: String = "Show", title: @escaping (Page) -> String,
+         symbol: @escaping (Page) -> String? = { _ in nil }) {
+        _selection = selection
+        self.pages = pages
+        self.label = label
+        self.title = title
+        self.symbol = symbol
+    }
+
+    var body: some View {
+        Group {
+            if typeSize.isAccessibilitySize {
+                menu
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    tabs
+                    menu
+                }
+            }
+        }
+        .sensoryFeedback(NinaHaptic.selection, trigger: selection)
+    }
+
+    /// The capsules on a card-coloured track.
+    private var tabs: some View {
+        HStack(spacing: NinaSpace.xxs) {
+            ForEach(pages) { (page: Page) in
+                tab(page)
+            }
+        }
+        .padding(NinaSpace.xxs + 1)
+        .background(NinaColor.card, in: .capsule)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(label)
+    }
+
+    private func tab(_ page: Page) -> some View {
+        let isSelected = page == selection
+        return Button {
+            choose(page)
+        } label: {
+            tabLabel(page, isSelected: isSelected)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title(page))
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+        .accessibilityInputLabels([Text(title(page))])
+    }
+
+    private func tabLabel(_ page: Page, isSelected: Bool) -> some View {
+        HStack(spacing: NinaSpace.xs + 2) {
+            if let name = symbol(page) {
+                Image(systemName: name)
+            }
+            Text(title(page))
+                .lineLimit(1)
+        }
+        .font(NinaFont.pill)
+        .foregroundStyle(isSelected ? Color.white : Color.primary)
+        .padding(.horizontal, NinaSpace.pillHorizontal + 2)
+        .frame(maxWidth: .infinity, minHeight: NinaSpace.pillMinHeight)
+        .background {
+            if isSelected {
+                selectionFill
+            }
+        }
+        .contentShape(.capsule)
+    }
+
+    /// The fill under the chosen page: it slides there, or fades with Reduce Motion.
+    @ViewBuilder
+    private var selectionFill: some View {
+        if reduceMotion {
+            Capsule()
+                .fill(NinaColor.actionFill)
+                .transition(.opacity)
+        } else {
+            Capsule()
+                .fill(NinaColor.actionFill)
+                .matchedGeometryEffect(id: "selection", in: namespace)
+        }
+    }
+
+    /// "Body ⌄": the same choice as a menu where the row doesn't fit.
+    private var menu: some View {
+        Menu {
+            Picker(label, selection: $selection) {
+                ForEach(pages) { (page: Page) in
+                    Text(title(page)).tag(page)
+                }
+            }
+        } label: {
+            HStack(spacing: NinaSpace.s) {
+                Text(title(selection))
+                    .lineLimit(2)
+                Image(systemName: "chevron.down")
+                    .font(NinaFont.label)
+                    .accessibilityHidden(true)
+            }
+            .font(NinaFont.pill)
+            .foregroundStyle(Color.white)
+            .padding(.horizontal, NinaSpace.pillHorizontal + 4)
+            .padding(.vertical, NinaSpace.pillVertical)
+            .frame(minHeight: NinaSpace.pillMinHeight)
+            .background(NinaColor.actionFill, in: .capsule)
+            .contentShape(.capsule)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityLabel(label)
+        .accessibilityValue(title(selection))
+    }
+
+    private func choose(_ page: Page) {
+        guard page != selection else { return }
+        NinaMotion.animate(NinaMotion.snappy, reduceMotion: reduceMotion) {
+            selection = page
+        }
+    }
+}
+
+extension View {
+    /// A tab's page switcher under its navigation bar (with the bar's scroll edge): `NinaPageTabs`
+    /// at a compact width (iPhone, a narrow iPad window), the segmented picker at a regular width
+    /// and on the Mac.
+    func ninaPageBar<Page: Hashable & Identifiable>(selection: Binding<Page>, pages: [Page], label: String = "Show",
+                                                    title: @escaping (Page) -> String) -> some View {
+        modifier(NinaPageBar(selection: selection, pages: pages, label: label, title: title))
+    }
+}
+
+/// `ninaPageBar`: page tabs or the segmented picker, in a bar over the page's top edge.
+struct NinaPageBar<Page: Hashable & Identifiable>: ViewModifier {
+    @Binding var selection: Page
+    let pages: [Page]
+    let label: String
+    let title: (Page) -> String
+
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
+
+    init(selection: Binding<Page>, pages: [Page], label: String, title: @escaping (Page) -> String) {
+        _selection = selection
+        self.pages = pages
+        self.label = label
+        self.title = title
+    }
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        content.safeAreaBar(edge: .top, spacing: 0) { switcher }
+        #else
+        content.safeAreaInset(edge: .top, spacing: 0) { switcher }
+        #endif
+    }
+
+    private var isCompact: Bool {
+        #if os(iOS)
+        return sizeClass == .compact
+        #else
+        return false
+        #endif
+    }
+
+    @ViewBuilder
+    private var switcher: some View {
+        Group {
+            if isCompact {
+                NinaPageTabs(selection: $selection, pages: pages, label: label, title: title)
+            } else {
+                Picker(label, selection: $selection) {
+                    ForEach(pages) { (page: Page) in
+                        Text(title(page)).tag(page)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+            }
+        }
+        .padding(.horizontal, NinaSpace.l)
+        .padding(.bottom, NinaSpace.s)
     }
 }
 

@@ -4,7 +4,8 @@ import BinisoftKit
 import NinaCore
 
 /// iPhone: Foods and Meals & Recipes share a tab. Which one shows lives in `AppModel`, so links,
-/// the tour and launch screens can open Meals & Recipes directly.
+/// the tour and launch screens can open Meals & Recipes directly. Round 7: page tabs that grow
+/// with the text on the iPhone (`ninaPageBar`), the segmented picker on a wide iPad.
 struct FoodsHomeView: View {
     @Environment(AppModel.self) private var app
 
@@ -16,15 +17,7 @@ struct FoodsHomeView: View {
             case .recipes: RecipesView()
             }
         }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            Picker("Show", selection: $app.foodsPage) {
-                ForEach(FoodsPage.allCases) { page in Text(page.title).tag(page) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .padding(.horizontal)
-            .padding(.bottom, 6)
-        }
+        .ninaPageBar(selection: $app.foodsPage, pages: FoodsPage.allCases, title: { (page: FoodsPage) -> String in page.title })
     }
 }
 
@@ -553,6 +546,7 @@ struct FoodFilterSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .ninaEntrySheet()
         .sheetFrame(minWidth: 480, minHeight: 560)
     }
 
