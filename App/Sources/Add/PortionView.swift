@@ -17,6 +17,9 @@ struct PortionView: View {
     @Environment(AppModel.self) private var app
     @State private var amount: AmountText
     @State private var planLater = false
+    /// "Plan for Later" took its starting value (on for a day still ahead) – once, so switching it
+    /// back to eaten sticks.
+    @State private var didSetPlanDefault = false
     @State private var time = Date()
     /// Set once the person picks a time: then a meal change no longer moves it to the meal's time.
     @State private var timeEdited = false
@@ -80,6 +83,12 @@ struct PortionView: View {
         #endif
         .sheetActionBar(primary: SheetAction(addTitle, symbol: "plus", isDefault: true, action: add))
         .onAppear {
+            if !didSetPlanDefault {
+                didSetPlanDefault = true
+                // Food on a day still ahead is planned (`AppModel.defaultStatus`); the toggle can
+                // switch it back to eaten.
+                if mode.isLogging, app.defaultStatus(on: day) == .planned { planLater = true }
+            }
             amount = record.initialAmount(language: app.language)
             if !timeEdited { moveTimeToMeal() }
             loadDayProgress()
@@ -575,9 +584,11 @@ struct QuickCaloriesView: View {
         }
     }
 
-    /// "Add · 350 kcal" once there is a number.
+    /// "Add · 350 kcal" once there is a number; on a day still ahead "Plan · 350 kcal" (it is
+    /// planned there: `AppModel.defaultStatus`).
     private var addAction: SheetAction {
-        let title = kilocalories.map { "Add · \(Fmt.energy($0))" } ?? "Add"
+        let verb = app.defaultStatus(on: day) == .planned ? "Plan" : "Add"
+        let title = kilocalories.map { "\(verb) · \(Fmt.energy($0))" } ?? verb
         return SheetAction(title, symbol: "plus", isDisabled: kilocalories == nil, isDefault: true, action: add)
     }
 

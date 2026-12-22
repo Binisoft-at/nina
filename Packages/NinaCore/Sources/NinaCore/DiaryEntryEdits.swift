@@ -73,6 +73,23 @@ public enum DiaryEntryEdits {
         day > today ? .planned : .eaten
     }
 
+    /// How food logged on `day` lands when nobody chose: planned on a day still ahead (tomorrow's
+    /// dinner isn't eaten yet – it must not count, nor reach Apple Health), eaten up to today. The
+    /// default of every log path: the log sheet, a row's ⊕, quick add, Quick Calories, "Your
+    /// meals", a saved meal, a suggestion. "Plan for Later" still plans later today by hand, and
+    /// the Portion page can switch a future day back to eaten.
+    public static func logStatus(day: DayKey, today: DayKey) -> EntryStatus {
+        copyStatus(to: day, today: today)
+    }
+
+    /// Whether an entry of `day` (the stored "yyyy-MM-dd") may be written to Apple Health now: not
+    /// before its day – food on a day still ahead isn't eaten yet, also when it says so (logged
+    /// before this rule, or by another device). A day that doesn't read as one never goes.
+    public static func mayReachHealth(day: String, today: DayKey) -> Bool {
+        guard let key = DayKey(day) else { return false }
+        return key <= today
+    }
+
     /// The entries "Save as Meal…" takes (`statuses` in diary order, their indexes back): the eaten
     /// ones; with nothing eaten (a day or meal still ahead) the planned ones. Skipped food never.
     public static func mealParts(_ statuses: [EntryStatus]) -> [Int] {

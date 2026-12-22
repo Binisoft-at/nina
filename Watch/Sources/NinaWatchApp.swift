@@ -230,9 +230,12 @@ final class WatchModel {
     }
 
     // MARK: Logging (each with a short Undo)
+    // Each lands as the store's today sees it (`NinaStore.logStatus`): eaten on today, planned should
+    // the watch's day still be ahead of it (a day start changed on the iPhone) – never eaten early.
 
     func log(_ record: FoodRecord, amount: AmountText, meal: String) {
-        let entry = store.log(record, amount: amount, day: today, meal: meal, source: "watch", language: settings.language)
+        let entry = store.log(record, amount: amount, day: today, meal: meal, status: store.logStatus(on: today), source: "watch",
+                              language: settings.language)
         WKHaptics.success()
         offerAdded([entry], name: entry.displayName)
     }
@@ -262,7 +265,8 @@ final class WatchModel {
             confirm(planned)
             return
         }
-        let entries = store.logRecipe(recipe, day: today, meal: meal, source: "watch", language: settings.language)
+        let entries = store.logRecipe(recipe, day: today, meal: meal, status: store.logStatus(on: today), source: "watch",
+                                      language: settings.language)
         WKHaptics.success()
         offerAdded(entries, name: recipe.displayName)
     }
@@ -277,7 +281,7 @@ final class WatchModel {
 
     func quick(_ kilocalories: Double, meal: String) {
         let entry = store.logQuick(name: "Quick entry", nutrients: NutrientValues([.energy: kilocalories, .protein: 0, .carbs: 0, .fat: 0]),
-                                   day: today, meal: meal, source: "watch")
+                                   day: today, meal: meal, status: store.logStatus(on: today), source: "watch")
         WKHaptics.success()
         offerAdded([entry], name: entry.displayName)
     }

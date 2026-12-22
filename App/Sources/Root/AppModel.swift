@@ -483,20 +483,29 @@ final class AppModel {
 
     // MARK: Logging with Undo
 
+    /// How food logged on `day` lands when nobody chose (`DiaryEntryEdits.logStatus`): planned on
+    /// a day still ahead – tomorrow's dinner isn't eaten yet, so it doesn't count and never reaches
+    /// Apple Health early – eaten up to today. The default of every log path below.
+    func defaultStatus(on day: DayKey) -> EntryStatus {
+        DiaryEntryEdits.logStatus(day: day, today: today)
+    }
+
     /// Logs a food; a saved meal logs all its foods (with the time and amount given, if any).
+    /// `status` nil: `defaultStatus(on:)` – planned on a day ahead, eaten up to today.
     @discardableResult
     func log(_ record: FoodRecord, amount: AmountText, day: DayKey, meal: String, time: Date? = nil,
-             status: EntryStatus = .eaten, source: String = "search") -> LogEntry? {
+             status: EntryStatus? = nil, source: String = "search") -> LogEntry? {
         if record.ref.kind == .recipe, let id = record.recordID, let recipe = store.recipe(id), recipe.recipeKind == .meal {
             logRecipe(recipe, amount: amount, day: day, meal: meal, time: time, status: status)
             return nil
         }
+        let chosen = status ?? defaultStatus(on: day)
         // An own food remembers the amount as its usual one; Undo puts the old one back too.
         let usual = store.remember(usualAmount: amount.total, for: record)
-        let entry = store.log(record, amount: amount, day: day, meal: meal, time: time, status: status, source: source, language: language)
-        let verb = status == .planned ? "Planned" : "Added"
+        let entry = store.log(record, amount: amount, day: day, meal: meal, time: time, status: chosen, source: source, language: language)
+        let verb = chosen == .planned ? "Planned" : "Added"
         let undoLog = undoAdding([entry])
-        toasts.show("\(verb) \(entry.displayName) \(destination(day, meal, status)) · \(Fmt.energy(entry.energy))",
+        toasts.show("\(verb) \(entry.displayName) \(destination(day, meal, chosen)) · \(Fmt.energy(entry.energy))",
                     symbol: "checkmark.circle.fill") { [weak self] in
             undoLog()
             if let usual { self?.store.undo(usual) }
@@ -505,16 +514,24 @@ final class AppModel {
     }
 
     /// A saved meal (all its foods) or a recipe portion; `time` nil: the meal's usual time (now on today).
+    /// `status` nil: `defaultStatus(on:)` – planned on a day ahead, eaten up to today.
     func logRecipe(_ recipe: Recipe, amount: AmountText? = nil, day: DayKey, meal: String, time: Date? = nil,
-                   status: EntryStatus = .eaten) {
+                   status: EntryStatus? = nil) {
+        let chosen = status ?? defaultStatus(on: day)
         // Planned there already (a routine): eaten as planned, not logged twice (AppModel+MealAdjust).
-        if status == .eaten, confirmPlannedMeal(recipe, day: day, meal: meal) { return }
-        let entries = store.logRecipe(recipe, amount: amount, day: day, meal: meal, time: time, status: status,
+        if chosen == .eaten, confirmPlannedMeal(recipe, day: day, meal: meal) { return }
+        // A day ahead where its routine plans it already: not planned twice (as a planned copy).
+        if status == nil, chosen == .planned, recipe.recipeKind == .meal,
+           !store.plannedCopy(of: recipe.uuid, on: day, meal: meal).isEmpty {
+            toasts.show("\(recipe.displayName) is already planned \(destination(day, meal, .planned))", symbol: "calendar")
+            return
+        }
+        let entries = store.logRecipe(recipe, amount: amount, day: day, meal: meal, time: time, status: chosen,
                                       source: "recipe", language: language)
         let energy = entries.map(\.energy).reduce(0, +)
-        let verb = status == .planned ? "Planned" : "Added"
+        let verb = chosen == .planned ? "Planned" : "Added"
         let undo = undoAdding(entries)
-        toasts.show("\(verb) \(recipe.displayName) \(destination(day, meal, status)) · \(Fmt.energy(energy))",
+        toasts.show("\(verb) \(recipe.displayName) \(destination(day, meal, chosen)) · \(Fmt.energy(energy))",
                     symbol: "checkmark.circle.fill", undo: undo)
     }
 
@@ -539,14 +556,16 @@ final class AppModel {
     /// Logs every resolved line of a quick-add preview (NinaStore+Diary: a saved meal still planned
     /// there is eaten as planned) with one toast and one Undo for all of it. `missing`: the lines
     /// that found nothing, named in the toast. Returns what was logged.
+    /// `status` nil: `defaultStatus(on:)` – planned on a day ahead, eaten up to today.
     @discardableResult
-    func logMatches(_ matches: [QuickMatch], day: DayKey, meal: String, status: EntryStatus = .eaten,
+    func logMatches(_ matches: [QuickMatch], day: DayKey, meal: String, status: EntryStatus? = nil,
                     source: String = "quick", missing: [String] = []) -> QuickLogResult {
-        let logged = store.logQuickMatches(matches, day: day, meal: meal, status: status, source: source, language: language)
+        let chosen = status ?? defaultStatus(on: day)
+        let logged = store.logQuickMatches(matches, day: day, meal: meal, status: chosen, source: source, language: language)
         guard !logged.isEmpty else { return logged }
         let message = QuickAddOutcome.message(names: logged.names, plansEaten: logged.plans.count,
-                                              verb: status == .planned ? "Planned" : "Added",
-                                              destination: destination(day, meal, status), energy: Fmt.energy(logged.energy),
+                                              verb: chosen == .planned ? "Planned" : "Added",
+                                              destination: destination(day, meal, chosen), energy: Fmt.energy(logged.energy),
                                               missing: missing)
         let undoLog = undoAdding(logged.created)
         let plans = logged.plans
@@ -557,10 +576,13 @@ final class AppModel {
         return logged
     }
 
-    func logQuick(name: String, nutrients: NutrientValues, day: DayKey, meal: String) {
-        let entry = store.logQuick(name: name, nutrients: nutrients, day: day, meal: meal)
+    /// Quick Calories: kcal (and macros) without a food. `status` nil: `defaultStatus(on:)`.
+    func logQuick(name: String, nutrients: NutrientValues, day: DayKey, meal: String, status: EntryStatus? = nil) {
+        let chosen = status ?? defaultStatus(on: day)
+        let entry = store.logQuick(name: name, nutrients: nutrients, day: day, meal: meal, status: chosen)
         let undo = undoAdding([entry])
-        toasts.show("Added \(entry.displayName) \(destination(day, meal)) · \(Fmt.energy(entry.energy))",
+        let verb = chosen == .planned ? "Planned" : "Added"
+        toasts.show("\(verb) \(entry.displayName) \(destination(day, meal, chosen)) · \(Fmt.energy(entry.energy))",
                     symbol: "checkmark.circle.fill", undo: undo)
     }
 
@@ -1324,6 +1346,10 @@ final class AppModel {
             let week = currentCheckInWeek
             CheckInSheetDraft.byWeek[week] = CheckInSheetDraft(ratings: CheckInRatings(), note: "", page: 3, redo: false)
             sheet = .checkIn(week)
+        // Round 7.
+        case "add-tomorrow":
+            // The log sheet on tomorrow: "Plan Food" – what is added there is planned.
+            sheet = .addFood(day: today.adding(days: 1), meal: "dinner")
         default:
             // "gallery", "gallery:<section>", "widgets" (ComponentGallery.swift).
             if let screen = launch.screen, let page = DemoPage.demo(screen) { sheet = .demo(page) }

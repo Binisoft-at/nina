@@ -280,9 +280,11 @@ struct NinaStore {
         return entry
     }
 
-    /// "350 kcal" without a food.
+    /// "350 kcal" without a food (`status`: planned on a day ahead – the caller decides,
+    /// `logStatus(on:)`).
     @discardableResult
-    func logQuick(name: String, nutrients: NutrientValues, day: DayKey, meal: String, time: Date? = nil, source: String = "quick") -> LogEntry {
+    func logQuick(name: String, nutrients: NutrientValues, day: DayKey, meal: String, time: Date? = nil,
+                  status: EntryStatus = .eaten, source: String = "quick") -> LogEntry {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let entry = LogEntry(day: day, time: time ?? defaultTime(on: day, meal: meal), meal: meal, name: trimmed.isEmpty ? "Quick entry" : trimmed)
         entry.quantity = 1
@@ -290,6 +292,7 @@ struct NinaStore {
         entry.unitAmount = 0
         entry.baseUnit = BaseUnit.serving.rawValue
         entry.nutrients = nutrients.encoded
+        entry.status = status.rawValue
         entry.source = source
         entry.sortOrder = Date().timeIntervalSinceReferenceDate
         context.insert(entry)

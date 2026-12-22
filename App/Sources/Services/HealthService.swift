@@ -372,10 +372,14 @@ final class HealthService {
                            ledger: inout HealthLedger, cleanup: inout HealthCleanup) async -> (written: Int, removed: Int) {
         var written = 0
         var removed = 0
+        // Never a day still ahead: food there isn't eaten yet, also when it says so (logged before
+        // future days were planned, or synced from another device). Written once its day comes;
+        // one written earlier leaves Health until then (`HealthDiarySync.plan`: no longer wanted).
+        let today = DayKey.today(dayStartHour: dayStartHour)
         // Entries.
         let entryRecords = entries.map { entry -> HealthDiarySync.Record in
             let wanted = options.contains(.writeDiary) && entry.deletedAt == nil && entry.isEaten && entry.energy > 0
-                && entry.source != Self.skipHealthSource
+                && entry.source != Self.skipHealthSource && DiaryEntryEdits.mayReachHealth(day: entry.day, today: today)
             return HealthDiarySync.Record(id: entry.uuid.uuidString, version: HealthMapping.syncVersion(modifiedAt: entry.modifiedAt),
                                           wanted: wanted)
         }
@@ -400,6 +404,7 @@ final class HealthService {
         // Water (version 1: a glass is added or deleted, never edited).
         let waterRecords = waters.map { log -> HealthDiarySync.Record in
             let wanted = options.contains(.writeWater) && log.deletedAt == nil && WaterAmount.isValid(log.amount)
+                && DiaryEntryEdits.mayReachHealth(day: log.day, today: today)
             return HealthDiarySync.Record(id: log.uuid.uuidString, version: 1, wanted: wanted)
         }
         var waterVersions: [String: Int] = [:]

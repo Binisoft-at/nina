@@ -166,6 +166,37 @@ struct CopyAndSaveEntriesTests {
         #expect(DiaryEntryEdits.copyStatus(to: DayKey(year: 2030, month: 5, day: 1), today: today) == .eaten)
     }
 
+    @Test func foodLoggedOnADayAheadIsPlanned() {
+        // Every log path's default: tomorrow and later plan, today and before are eaten.
+        #expect(DiaryEntryEdits.logStatus(day: DayKey(year: 2030, month: 5, day: 15), today: today) == .planned)
+        #expect(DiaryEntryEdits.logStatus(day: DayKey(year: 2030, month: 6, day: 2), today: today) == .planned)
+        #expect(DiaryEntryEdits.logStatus(day: today, today: today) == .eaten)
+        #expect(DiaryEntryEdits.logStatus(day: DayKey(year: 2030, month: 5, day: 13), today: today) == .eaten)
+        // Across a year's end.
+        let newYearsEve = DayKey(year: 2030, month: 12, day: 31)
+        #expect(DiaryEntryEdits.logStatus(day: DayKey(year: 2031, month: 1, day: 1), today: newYearsEve) == .planned)
+    }
+
+    @Test func healthNeverReceivesADayAhead() {
+        #expect(DiaryEntryEdits.mayReachHealth(day: "2030-05-14", today: today))
+        #expect(DiaryEntryEdits.mayReachHealth(day: "2030-05-01", today: today))
+        // Tomorrow, also when it says eaten (logged before the rule, or on another device).
+        #expect(!DiaryEntryEdits.mayReachHealth(day: "2030-05-15", today: today))
+        #expect(!DiaryEntryEdits.mayReachHealth(day: "2031-01-01", today: today))
+        // A day that doesn't read as one.
+        #expect(!DiaryEntryEdits.mayReachHealth(day: "", today: today))
+        #expect(!DiaryEntryEdits.mayReachHealth(day: "soon", today: today))
+    }
+
+    @Test func plannedFoodSaysPlannedInItsToast() {
+        let one = QuickAddOutcome.message(names: ["Oatmeal"], plansEaten: 0, verb: "Planned",
+                                          destination: "for tomorrow's Breakfast", energy: "350 kcal", missing: [])
+        #expect(one == "Planned Oatmeal for tomorrow's Breakfast · 350 kcal")
+        let two = QuickAddOutcome.message(names: ["Egg", "Toast"], plansEaten: 0, verb: "Planned",
+                                          destination: "for tomorrow's Breakfast", energy: "240 kcal", missing: [])
+        #expect(two == "Planned 2 foods for tomorrow's Breakfast · 240 kcal")
+    }
+
     @Test func saveAsMealTakesEatenFood() {
         #expect(DiaryEntryEdits.mealParts([.eaten, .skipped, .planned, .eaten]) == [0, 3])
         // Nothing eaten yet (a day still ahead): the planned food.

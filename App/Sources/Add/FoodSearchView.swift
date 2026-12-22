@@ -199,7 +199,7 @@ struct FoodSearchView: View {
                 }
             } label: {
                 HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs) {
-                    Text("To \(slot.emoji) \(slot.name)")
+                    Text("\(plansAhead ? "For" : "To") \(slot.emoji) \(slot.name)")
                         .font(.subheadline.weight(.semibold))
                     Image(systemName: "chevron.down")
                         .font(.caption.weight(.bold))
@@ -223,11 +223,17 @@ struct FoodSearchView: View {
         }
     }
 
-    /// "Log to Dinner, yesterday".
+    /// "Log to Dinner, yesterday"; a day ahead: "Plan for Dinner, tomorrow".
     private var destinationSpoken: String {
         let name = app.settings.meal(meal).name
         guard day != app.today else { return "Log to \(name)" }
-        return "Log to \(name), \(Fmt.dayTitle(day, today: app.today))"
+        let verb = plansAhead ? "Plan for" : "Log to"
+        return "\(verb) \(name), \(Fmt.dayTitle(day, today: app.today))"
+    }
+
+    /// Logging on a day still ahead: what is added there is planned (`AppModel.defaultStatus`).
+    private var plansAhead: Bool {
+        mode.isLogging && day > app.today
     }
 
     @ViewBuilder
@@ -305,11 +311,12 @@ struct FoodSearchView: View {
     }
     #endif
 
-    /// "Log Food", "2 added"; picking an ingredient: "Add Ingredient". Where it goes is in the
-    /// context bar.
+    /// "Log Food", "2 added"; on a day ahead "Plan Food", "2 planned"; picking an ingredient:
+    /// "Add Ingredient". Where it goes is in the context bar.
     private var title: String {
         switch mode {
         case .log:
+            if plansAhead { return added > 0 ? "\(added) planned" : "Plan Food" }
             return added > 0 ? "\(added) added" : "Log Food"
         case .pick:
             return "Add Ingredient"

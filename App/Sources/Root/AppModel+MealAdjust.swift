@@ -33,18 +33,21 @@ extension AppModel {
     func logAdjustedMeal(_ parts: [MealAdjust.Part], recipeID: UUID, name: String, day: DayKey, meal: String,
                          remember: Bool) {
         let store = self.store
-        let planned = store.plannedCopy(of: recipeID, on: day, meal: meal)
+        // A day still ahead plans it (`defaultStatus`); a plan there is never eaten early.
+        let status = defaultStatus(on: day)
+        let planned = status == .eaten ? store.plannedCopy(of: recipeID, on: day, meal: meal) : []
         guard planned.isEmpty else {
             logAdjustedPlan(parts, onto: planned, recipeID: recipeID, name: name, remember: remember)
             return
         }
-        let entries = store.logAdjusted(parts, recipeID: recipeID, day: day, meal: meal, saveNow: false)
+        let entries = store.logAdjusted(parts, recipeID: recipeID, day: day, meal: meal, status: status, saveNow: false)
         let remembered = remember ? store.rememberAmounts(parts, in: recipeID, saveNow: false) : nil
         store.save()
         guard !entries.isEmpty || remembered != nil else { return }
         let undoLog = undoAdding(entries)
         let energy = entries.map(\.energy).reduce(0, +)
-        var message = "Added \(name) \(destination(day, meal)) · \(Fmt.energy(energy))"
+        let verb = status == .planned ? "Planned" : "Added"
+        var message = "\(verb) \(name) \(destination(day, meal, status)) · \(Fmt.energy(energy))"
         if remembered != nil { message += " · amounts remembered" }
         toasts.show(message, symbol: "checkmark.circle.fill") { [weak self] in
             undoLog()

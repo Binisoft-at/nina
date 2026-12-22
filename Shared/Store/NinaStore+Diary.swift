@@ -68,6 +68,15 @@ extension NinaStore {
         return MealSlot.suggested(atMinutes: ClockTime.minutes(of: now, calendar: calendar), in: settings.meals, logged: logged)
     }
 
+    // MARK: Planned or eaten
+
+    /// How food logged on `day` lands when nobody chose (`DiaryEntryEdits.logStatus`): planned on
+    /// a day still ahead of the diary's today, eaten up to today. The watch, Siri and quick add
+    /// use it; the app's `AppModel.defaultStatus(on:)` is the same rule with its own today.
+    func logStatus(on day: DayKey, now: Date = Date()) -> EntryStatus {
+        DiaryEntryEdits.logStatus(day: day, today: settings.today(now: now, calendar: calendar))
+    }
+
     // MARK: Status and trash with an exact Undo
 
     /// Planned → eaten (`confirm`), with what puts them back.
@@ -145,15 +154,18 @@ extension NinaStore {
     /// that found nothing are skipped (the caller names them). A saved meal still planned for that
     /// day and meal is eaten as planned, the way one tap eats it (`eatPlannedMeal`); another saved
     /// meal logs its foods (`logSavedMeal`). Foods logged together share a group id. Saves once.
-    func logQuickMatches(_ matches: [QuickMatch], day: DayKey, meal: String, status: EntryStatus = .eaten,
+    ///
+    /// `status` nil: `logStatus(on:)` – planned on a day still ahead, eaten up to today.
+    func logQuickMatches(_ matches: [QuickMatch], day: DayKey, meal: String, status chosen: EntryStatus? = nil,
                          source: String, language: FoodLanguage) -> QuickLogResult {
+        let status = chosen ?? logStatus(on: day)
         var result = QuickLogResult()
         let resolved = matches.filter(\.isResolved)
         let group = resolved.count > 1 ? UUID().uuidString : ""
         for match in resolved {
             if match.item.isEnergyOnly {
                 let name = match.item.query.isEmpty ? "Quick entry" : match.item.query
-                let entry = logQuick(name: name, nutrients: match.nutrients, day: day, meal: meal, source: source)
+                let entry = logQuick(name: name, nutrients: match.nutrients, day: day, meal: meal, status: status, source: source)
                 result.add([entry], name: entry.displayName)
             } else if let food = match.food, let amount = match.amountText {
                 if status == .eaten, let eaten = eatPlannedMeal(food, servings: amount.total, day: day, meal: meal, source: source) {
