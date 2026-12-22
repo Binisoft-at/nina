@@ -801,6 +801,11 @@ struct FoodSearchView: View {
             path = [.portion(demo, created: false)]
             return
         }
+        // nina://add?text=… (a Shortcut, a widget): typed into the search once, so quick add shows its lines.
+        if let typed = app.pendingSearchText {
+            app.pendingSearchText = nil
+            if mode.isLogging, text.isEmpty { text = typed }
+        }
         // `-DemoScreen add-quick` (screenshots): a typed meal, so the quick-add card and its bar show.
         if app.launch.isDemo, app.launch.screen == "add-quick", text.isEmpty, added == 0 {
             text = "2 eggs, 1 toast and 200 ml milk"

@@ -1,0 +1,134 @@
+import Foundation
+import Testing
+@testable import NinaCore
+
+// The nina:// route table: every link the app understands reads back to itself, the links the app
+// and its widgets, notifications and Shortcuts have always written read exactly as before, and
+// anything else is nil. All values are made up.
+
+@Suite("nina:// links")
+struct NinaLinkTests {
+    static let day = DayKey(year: 2030, month: 3, day: 14)
+
+    static let all: [NinaLink] = [
+        .today(day: nil), .today(day: day),
+        .add(meal: nil, day: nil, text: nil), .add(meal: "lunch", day: day, text: nil),
+        .add(meal: "meal-jause", day: nil, text: "2 eggs and a toast & 200 ml milk"),
+        .add(meal: nil, day: nil, text: "Café-Latte + 1/2 Semmel = 300 kcal?#"),
+        .log(item: "usda:09040", meal: nil), .log(item: "recipe:6A1E2F7B-7A2C-4D0B-9C1D-2B9C3E4F5A6B", meal: "dinner"),
+        .quick, .scan,
+        .water(ml: nil), .water(ml: "250"), .water(ml: "abc"), .water(ml: ""),
+        .weigh(value: nil, check: false), .weigh(value: "74.2", check: false), .weigh(value: "74,2 kg", check: true),
+        .weigh(value: nil, check: true),
+        .measure(mode: nil), .measure(mode: "weekly"), .measure(mode: "assessment"), .measure(mode: "arm_l"),
+        .checkIn,
+        .dayType(id: nil), .dayType(id: "gym"), .dayType(id: "rest day"),
+        .check(id: nil, state: .done), .check(id: "creatine", state: .done), .check(id: "steps", state: .skipped),
+        .check(id: "10k steps/walk", state: nil), .check(id: "Kreatin ✓", state: .done),
+        .importCSV, .plan, .progress,
+        .review(phase: nil), .review(phase: "cut-1"),
+        .foods, .settings,
+    ]
+
+    @Test(arguments: all)
+    func everyLinkReadsBackToItself(_ link: NinaLink) {
+        #expect(NinaLink.parse(link.url) == link)
+        #expect(NinaLink.parse(link.string) == link)
+        #expect(link.url.absoluteString == link.string)
+        #expect(link.string.hasPrefix("nina://\(link.host)"))
+    }
+
+    @Test func anotherSchemeWorksBothWays() {
+        let link = NinaLink.add(meal: "lunch", day: Self.day, text: nil)
+        #expect(link.string(scheme: "ninadev") == "ninadev://add?meal=lunch&day=2030-03-14")
+        #expect(NinaLink.parse(link.url(scheme: "ninadev"), scheme: "ninadev") == link)
+        // Nina's own scheme isn't the other one's.
+        #expect(NinaLink.parse(link.url(scheme: "ninadev")) == nil)
+    }
+
+    @Test func theLinksNinaHasAlwaysWrittenReadAsBefore() {
+        func parse(_ text: String) -> NinaLink? { NinaLink.parse(text) }
+        #expect(parse("nina://add") == .add(meal: nil, day: nil, text: nil))
+        // A reminder's "Log Now" (Notifications: meal, then day).
+        #expect(parse("nina://add?meal=lunch&day=2030-03-14") == .add(meal: "lunch", day: Self.day, text: nil))
+        #expect(parse("nina://add?day=garbage") == .add(meal: nil, day: nil, text: nil))
+        #expect(parse("nina://today") == .today(day: nil))
+        #expect(parse("nina://today?day=2030-03-14") == .today(day: Self.day))
+        #expect(parse("nina://water") == .water(ml: nil))
+        #expect(parse("nina://water?ml=250") == .water(ml: "250"))
+        // Not an amount: kept as written, so the app can say so.
+        #expect(parse("nina://water?ml=lots") == .water(ml: "lots"))
+        #expect(parse("nina://quick") == .quick)
+        #expect(parse("nina://weigh") == .weigh(value: nil, check: false))
+        #expect(parse("nina://weigh?value=74.2") == .weigh(value: "74.2", check: false))
+        #expect(parse("nina://weigh?value=74.25&check=1") == .weigh(value: "74.25", check: true))
+        #expect(parse("nina://measure?mode=weekly") == .measure(mode: "weekly"))
+        #expect(parse("nina://measure?mode=full") == .measure(mode: "full"))
+        #expect(parse("nina://measure?mode=assessment") == .measure(mode: "assessment"))
+        #expect(parse("nina://measure?mode=waist") == .measure(mode: "waist"))
+        #expect(parse("nina://measure") == .measure(mode: nil))
+        #expect(parse("nina://checkin") == .checkIn)
+        #expect(parse("nina://daytype/gym") == .dayType(id: "gym"))
+        #expect(parse("nina://daytype") == .dayType(id: nil))
+        #expect(parse("nina://daytype/") == .dayType(id: nil))
+        #expect(parse("nina://check/creatine") == .check(id: "creatine", state: .done))
+        #expect(parse("nina://check/creatine?state=done") == .check(id: "creatine", state: .done))
+        #expect(parse("nina://check/creatine?state=skipped") == .check(id: "creatine", state: .skipped))
+        #expect(parse("nina://check/creatine?state=open") == .check(id: "creatine", state: nil))
+        // A state Nina doesn't know ticks it, as before.
+        #expect(parse("nina://check/creatine?state=maybe") == .check(id: "creatine", state: .done))
+        #expect(parse("nina://check") == .check(id: nil, state: .done))
+        #expect(parse("nina://import") == .importCSV)
+        #expect(parse("nina://plan") == .plan)
+        #expect(parse("nina://progress") == .progress)
+        #expect(parse("nina://review/cut-1") == .review(phase: "cut-1"))
+        #expect(parse("nina://review") == .review(phase: nil))
+    }
+
+    @Test func theCoachWidgetsLinksAreTheSame() {
+        // CoachSnapshot.Link writes these; NinaLink reads each one.
+        let pairs: [(CoachSnapshot.Link, NinaLink)] = [
+            (.weighIn, .weigh(value: nil, check: false)),
+            (.measure(.weekly), .measure(mode: "weekly")),
+            (.measure(.full), .measure(mode: "full")),
+            (.measure(.assessment), .measure(mode: "assessment")),
+            (.check("creatine"), .check(id: "creatine", state: .done)),
+            (.check("10k steps"), .check(id: "10k steps", state: .done)),
+            (.progress, .progress), (.plan, .plan), (.today, .today(day: nil)),
+        ]
+        for (coach, link) in pairs {
+            #expect(NinaLink.parse(coach.url(scheme: "nina")) == link)
+        }
+    }
+
+    @Test func newRoutes() {
+        #expect(NinaLink.scan.string == "nina://scan")
+        #expect(NinaLink.foods.string == "nina://foods")
+        #expect(NinaLink.settings.string == "nina://settings")
+        #expect(NinaLink.log(item: "usda:09040", meal: "lunch").string == "nina://log?item=usda%3A09040&meal=lunch")
+        // A log link without its item opens the log sheet.
+        #expect(NinaLink.parse("nina://log?meal=lunch") == .add(meal: "lunch", day: nil, text: nil))
+        #expect(NinaLink.add(meal: nil, day: nil, text: "2 eggs & toast").string == "nina://add?text=2%20eggs%20%26%20toast")
+    }
+
+    @Test func numbersAreWrittenPlainly() {
+        #expect(NinaLink.water(milliliters: 250).string == "nina://water?ml=250")
+        #expect(NinaLink.water(milliliters: 330.4).string == "nina://water?ml=330")
+        #expect(NinaLink.weigh(kilograms: 74.25, check: true).string == "nina://weigh?value=74.25&check=1")
+        #expect(NinaLink.weigh(kilograms: 80).string == "nina://weigh?value=80")
+    }
+
+    @Test func anythingElseIsNil() {
+        #expect(NinaLink.parse("nina://") == nil)
+        #expect(NinaLink.parse("nina://unknown") == nil)
+        #expect(NinaLink.parse("https://example.com/add") == nil)
+        #expect(NinaLink.parse(URL(fileURLWithPath: "/tmp/foods.csv")) == nil)
+        #expect(NinaLink.parse("") == nil)
+        #expect(NinaLink.parse("not a link") == nil)
+    }
+
+    @Test func emptyPathIdsMeanNone() {
+        #expect(NinaLink.parse(NinaLink.check(id: "", state: .done).url) == .check(id: nil, state: .done))
+        #expect(NinaLink.parse(NinaLink.review(phase: "").url) == .review(phase: nil))
+    }
+}

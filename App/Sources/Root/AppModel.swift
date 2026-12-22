@@ -82,6 +82,9 @@ final class AppModel {
     /// `-DemoScreen portion`: the food the log sheet opens its Portion page for, once (FoodSearchView
     /// reads it on appear and sets it back to nil).
     var demoPortion: FoodRecord? = nil
+    /// nina://add?text=…: what the log sheet types into its search when it opens, once
+    /// (FoodSearchView reads it on appear and sets it back to nil – quick add then shows its lines).
+    var pendingSearchText: String? = nil
 
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
@@ -1150,90 +1153,13 @@ final class AppModel {
 
     // MARK: URLs
 
-    /// nina://add[?meal=<slot id>&day=<yyyy-mm-dd>] (a meal the settings have; a day up to today),
-    /// nina://water[?ml=250] (no ml: the glass size), nina://quick, nina://today[?day=<yyyy-mm-dd>],
-    /// nina://weigh[?value=74.2[&check=1]]
-    /// (check: always show the sheet first), nina://measure?mode=weekly|full|assessment|<site key>
-    /// (waist, arm_l …: that site only; assessment: the body-fat sheet), nina://checkin,
-    /// nina://daytype/<id> (no id: back to the schedule), nina://check/<id>[?state=done|skipped|open]
-    /// (an id the plan doesn't have only says so), nina://import (Import CSV), nina://plan, nina://progress,
-    /// nina://review/<phase id> (the phase review; an unknown phase shows Today), or a CSV opened
-    /// from Files.
+    /// A nina:// link (`NinaLink`, where every route is listed and tested; docs/SIRI.md lists them
+    /// for Shortcuts) or a CSV opened from Files. A nina:// host Nina doesn't know shows Today.
     func open(_ url: URL) {
         if url.scheme == AppInfo.urlScheme {
-            let parts = URLComponents(url: url, resolvingAgainstBaseURL: false)
-            func query(_ name: String) -> String? { parts?.queryItems?.first { $0.name == name }?.value }
-            let path = url.pathComponents.first { $0 != "/" }
-            switch url.host ?? "" {
-            case "add":
-                // A reminder's "Log Now" says which meal and day it was about.
-                let day = query("day").flatMap { DayKey($0) }.map { min($0, today) } ?? today
-                let meals = settings.meals
-                let meal: String? = query("meal").flatMap { id -> String? in meals.contains(where: { $0.id == id }) ? id : nil }
-                show(day: day)
-                present(.addFood(day: day, meal: meal))
-            case "today":
-                show(day: query("day").flatMap { DayKey($0) } ?? today)
-            case "water":
-                show(day: today)
-                // No ml: the glass size. One that isn't an amount of water adds nothing and says so.
-                guard let text = query("ml") else {
-                    addWater(settings.waterGlass, day: today)
-                    return
-                }
-                guard let amount = WaterAmount.parse(text) else {
-                    toasts.show("\u{201C}\(text)\u{201D} isn't an amount of water – \(WaterAmount.rangeText) works", symbol: "questionmark.circle")
-                    return
-                }
-                addWater(amount, day: today)
-            case "quick":
-                present(.quickCalories(day: today, meal: nil))
-            case "weigh":
-                openWeighIn(value: query("value"), confirm: query("check") != nil)
-            case "measure":
-                if query("mode") == "assessment" {
-                    present(.assessment(nil))
-                } else if let mode = query("mode").flatMap(MeasureMode.init(rawValue:)) {
-                    present(.measure(mode, nil))
-                } else {
-                    measureNow()
-                }
-            case "checkin":
-                present(.checkIn(currentCheckInWeek))
-            case "daytype":
-                show(day: today)
-                // A missing id means back to the schedule; an id the plan doesn't have writes nothing.
-                if let path, settings.plan.dayType(id: path) == nil {
-                    toasts.show("No day type \u{201C}\(path)\u{201D} in your plan", symbol: "questionmark.circle")
-                    return
-                }
-                setDayType(path, on: today)
-            case "check":
-                show(day: today)
-                guard let path else { return }
-                // An id the plan doesn't have (a typo in a Shortcut, a deleted check) writes nothing.
-                guard settings.plan.check(id: path) != nil else {
-                    toasts.show("No daily check \u{201C}\(path)\u{201D} in your plan", symbol: "questionmark.circle")
-                    return
-                }
-                switch query("state") ?? "done" {
-                case "skipped": setCheck(path, on: today, state: .skipped)
-                case "open": setCheck(path, on: today, state: nil)
-                default: setCheck(path, on: today, state: .done)
-                }
-            case "import":
-                present(.quickImport(nil))
-            case "plan":
-                present(.plan)
-            case "progress":
-                showProgress(.body)
-            case "review":
-                if let path, settings.plan.phase(id: path) != nil {
-                    present(.phaseReview(path))
-                } else {
-                    show(day: today)
-                }
-            default:
+            if let link = NinaLink.parse(url, scheme: AppInfo.urlScheme) {
+                open(link)
+            } else {
                 show(day: today)
             }
             return
@@ -1247,6 +1173,112 @@ final class AppModel {
         // The AI package is open: its answer goes there (AIPackageView picks it up).
         if case .aiPackage? = sheet { return }
         present(.importData(nil))
+    }
+
+    /// Opens a link: add (a meal the settings have; a day up to today; typed text goes into the
+    /// search), log (a food's page, a saved meal's Adjust & Log), water (no ml: the glass size),
+    /// weigh (check: always show the sheet first), measure (assessment: the body-fat sheet; a site
+    /// key: that site only), daytype (no id: back to the schedule), check (an id the plan doesn't
+    /// have only says so), review (an unknown phase shows Today) and the plain pages.
+    func open(_ link: NinaLink) {
+        switch link {
+        case .add(let meal, let linkDay, let text):
+            // A reminder's "Log Now" says which meal and day it was about.
+            let day = linkDay.map { min($0, today) } ?? today
+            if let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { pendingSearchText = text }
+            show(day: day)
+            present(.addFood(day: day, meal: knownMeal(meal)))
+        case .log(let item, let meal):
+            openLog(FoodRef(item), meal: knownMeal(meal))
+        case .today(let linkDay):
+            show(day: linkDay ?? today)
+        case .water(let ml):
+            show(day: today)
+            // No ml: the glass size. One that isn't an amount of water adds nothing and says so.
+            guard let text = ml else {
+                addWater(settings.waterGlass, day: today)
+                return
+            }
+            guard let amount = WaterAmount.parse(text) else {
+                toasts.show("\u{201C}\(text)\u{201D} isn't an amount of water – \(WaterAmount.rangeText) works", symbol: "questionmark.circle")
+                return
+            }
+            addWater(amount, day: today)
+        case .quick:
+            present(.quickCalories(day: today, meal: nil))
+        case .scan:
+            show(day: today)
+            present(.scanBarcode(day: today, meal: nil))
+        case .weigh(let value, let check):
+            openWeighIn(value: value, confirm: check)
+        case .measure(let raw):
+            if raw == "assessment" {
+                present(.assessment(nil))
+            } else if let mode = raw.flatMap(MeasureMode.init(rawValue:)) {
+                present(.measure(mode, nil))
+            } else {
+                measureNow()
+            }
+        case .checkIn:
+            present(.checkIn(currentCheckInWeek))
+        case .dayType(let typeID):
+            show(day: today)
+            // A missing id means back to the schedule; an id the plan doesn't have writes nothing.
+            if let id = typeID, settings.plan.dayType(id: id) == nil {
+                toasts.show("No day type \u{201C}\(id)\u{201D} in your plan", symbol: "questionmark.circle")
+                return
+            }
+            setDayType(typeID, on: today)
+        case .check(let checkID, let state):
+            show(day: today)
+            guard let id = checkID else { return }
+            // An id the plan doesn't have (a typo in a Shortcut, a deleted check) writes nothing.
+            guard settings.plan.check(id: id) != nil else {
+                toasts.show("No daily check \u{201C}\(id)\u{201D} in your plan", symbol: "questionmark.circle")
+                return
+            }
+            setCheck(id, on: today, state: state)
+        case .importCSV:
+            present(.quickImport(nil))
+        case .plan:
+            present(.plan)
+        case .progress:
+            showProgress(.body)
+        case .review(let phaseID):
+            if let phase = phaseID, settings.plan.phase(id: phase) != nil {
+                present(.phaseReview(phase))
+            } else {
+                show(day: today)
+            }
+        case .foods:
+            foodsPage = .foods
+            tab = .foods
+            sidebar = .foods
+        case .settings:
+            present(.settings)
+        }
+    }
+
+    /// A meal id the settings have; nil for any other.
+    private func knownMeal(_ id: String?) -> String? {
+        guard let id else { return nil }
+        return settings.meals.contains(where: { $0.id == id }) ? id : nil
+    }
+
+    /// nina://log: a saved meal opens Adjust & Log, a food its Portion page in the log sheet
+    /// (today, `meal` or the meal of the hour); one that is gone (or a library still loading at
+    /// launch) the log sheet.
+    private func openLog(_ ref: FoodRef, meal: String?) {
+        show(day: today)
+        let slot = meal ?? suggestedMeal().id
+        if ref.kind == .recipe, let id = ref.uuid, let recipe = store.recipe(id), recipe.deletedAt == nil,
+           recipe.recipeKind == .meal {
+            adjustAndLog(recipe, day: today, meal: slot)
+        } else if let record = library.record(ref) {
+            openPortion(record, day: today, meal: slot)
+        } else {
+            present(.addFood(day: today, meal: slot))
+        }
     }
 
     /// nina://weigh: a plausible value is saved right away (Undo in the toast); anything else

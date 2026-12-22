@@ -80,10 +80,31 @@ weight is hidden on the Lock Screen while the iPhone is locked. What goes where:
 
 ## Links
 
-The widget and the controls use Nina's links, which also work in your own Shortcuts ("Open URL"):
-`nina://weigh`, `nina://measure?mode=weekly` (or `full`, `assessment`), `nina://check/<id>`,
-`nina://daytype/<id>`, `nina://progress`, `nina://plan`, `nina://add`, `nina://water`, `nina://import`
-(Import CSV).
+The widgets, the controls and the reminders use Nina's links, which also work in your own
+Shortcuts (action "Open URL"). All of them open Nina; the ones marked ✎ also write something, with
+Undo in the message.
+
+| Link | What it opens or does |
+|---|---|
+| `nina://today` | Today (`?day=2030-03-14`: that day) |
+| `nina://add` | Log Food for the meal that fits now (`?meal=lunch`, `&day=2030-03-14`: that meal and day, up to today; `&text=2%20eggs`: typed into the search, ready to add) |
+| `nina://log?item=<food>` | Log Food straight at one food's amount page, or a saved meal's Adjust & Log (`&meal=lunch`) |
+| `nina://quick` | Quick Calories |
+| `nina://scan` | The barcode scanner |
+| `nina://water` ✎ | Adds a glass of water (`?ml=250`: that amount, 1 to 5,000 ml) |
+| `nina://weigh` ✎ | The weigh-in (`?value=74.2`: saves it when it looks right, else asks; `&check=1`: always asks) |
+| `nina://measure` | The tape measurement that is due (`?mode=weekly`, `full`, `assessment` or a site like `waist`) |
+| `nina://checkin` | The weekly check-in |
+| `nina://daytype/<id>` ✎ | Today's day type (without an id: back to the schedule) |
+| `nina://check/<id>` ✎ | Ticks a daily check (`?state=skipped`: not today, `?state=open`: open again) |
+| `nina://import` | Import CSV |
+| `nina://plan` | My Plan |
+| `nina://progress` | Progress → Body |
+| `nina://review/<phase id>` | A phase's review |
+| `nina://foods` | Foods |
+| `nina://settings` | Settings |
+
+Day type and check ids are the ones in your plan (My Plan). A link Nina doesn't know opens Today.
 
 ## German phrases and the app language
 
