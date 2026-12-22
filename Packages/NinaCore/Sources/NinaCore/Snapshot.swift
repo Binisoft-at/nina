@@ -83,9 +83,11 @@ public struct TodaySnapshot: Codable, Equatable, Sendable {
         public var target: String?
         /// The kcal of that planned food or usual (the widget shows the tap at once); nil otherwise.
         public var energy: Double?
+        /// Its name ("Usual breakfast", "Pasta + 2 more") for the message after the tap; nil otherwise.
+        public var name: String?
 
         public init(kind: String, title: String, subtitle: String? = nil, symbol: String? = nil, emoji: String? = nil,
-                    meal: String? = nil, link: String, target: String? = nil, energy: Double? = nil) {
+                    meal: String? = nil, link: String, target: String? = nil, energy: Double? = nil, name: String? = nil) {
             self.kind = kind
             self.title = title
             self.subtitle = subtitle
@@ -95,6 +97,7 @@ public struct TodaySnapshot: Codable, Equatable, Sendable {
             self.link = link
             self.target = target
             self.energy = energy
+            self.name = name
         }
 
         public init(_ item: NextUp.Item, energy: Double? = nil) {

@@ -163,3 +163,48 @@ struct WidgetDayTests {
         #expect(day.quickItem(oats.id) == nil)
     }
 }
+
+@Suite("Widget action line")
+struct WidgetCapsuleTests {
+    var day: TodaySnapshot {
+        var snapshot = TodaySnapshot(day: widgetDay.rawValue, energy: 456, energyGoal: 2100, protein: 30, proteinGoal: 140, carbs: 60,
+                                     carbsGoal: 230, fat: 12, fatGoal: 70, water: 0, waterGoal: 2400, updatedAt: dayTime(6 * 60))
+        snapshot.mealSlots = MealSlot.defaults
+        snapshot.loggedMeals = ["breakfast"]
+        return snapshot
+    }
+
+    let check = CoachSnapshot.Check(id: "creatine", name: "Creatine", emoji: "💊", dose: "", state: .open, isOptional: false)
+
+    @Test func undoComesFirstWhileItLasts() {
+        let offer = WidgetUndoOffer(actionID: UUID(), text: "Added Apple · 95 kcal", until: dayTime(12 * 60 + 2))
+        #expect(WidgetCapsule.at(dayTime(12 * 60), snapshot: day, undo: offer, weighIn: true, calendar: dayUTC) == .undo(offer))
+        #expect(WidgetCapsule.at(dayTime(12 * 60 + 2), snapshot: day, undo: offer, calendar: dayUTC) != .undo(offer))
+    }
+
+    @Test func theWeighInThenTheMealThenTheCheck() {
+        #expect(WidgetCapsule.at(dayTime(7 * 60), snapshot: day, weighIn: true, nextCheck: check, calendar: dayUTC) == .weighIn)
+        guard case .next(let lunch) = WidgetCapsule.at(dayTime(12 * 60 + 20), snapshot: day, weighIn: false, nextCheck: check,
+                                                       calendar: dayUTC) else {
+            Issue.record("Lunch should be next")
+            return
+        }
+        #expect(lunch.title == "Log Lunch")
+        var done = day
+        done.loggedMeals = ["breakfast", "lunch"]
+        #expect(WidgetCapsule.at(dayTime(13 * 60), snapshot: done, nextCheck: check, calendar: dayUTC) == .check(check))
+        #expect(WidgetCapsule.at(dayTime(13 * 60), snapshot: done, calendar: dayUTC) == .allDone)
+    }
+
+    @Test func theUsualBehindANextThing() {
+        let next = TodaySnapshot.Next(kind: "logUsual", title: "Lunch – your usual", emoji: "🥗", meal: "lunch",
+                                      link: "nina://log?item=usda%3A11251&meal=lunch", target: "usda:11251", energy: 30, name: "Lettuce")
+        let item = WidgetCapsule.usual(of: next, in: day)
+        #expect(item?.id == "usda:11251")
+        #expect(item?.name == "Lettuce")
+        #expect(item?.energy == 30)
+        #expect(item?.isSavedMeal == false)
+        let planned = TodaySnapshot.Next(kind: "confirmPlanned", title: "Eaten as planned?", link: "nina://today", target: "G1")
+        #expect(WidgetCapsule.usual(of: planned, in: day) == nil)
+    }
+}

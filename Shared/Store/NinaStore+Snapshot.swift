@@ -24,15 +24,21 @@ extension NinaStore {
             let quick = here.isEmpty ? usual[slot.id]?.first.map { TodaySnapshot.QuickItem($0, meal: slot.id) } : nil
             return TodaySnapshot.MealLine(id: slot.id, eaten: eaten, planned: planned, isLogged: isLogged, usual: quick)
         }
-        guard let next = snapshot.next else { return }
+        guard var next = snapshot.next else { return }
         switch next.kind {
         case "confirmPlanned":
-            snapshot.next?.energy = input.planned.first { $0.id == next.target }?.energy
+            let planned = input.planned.first { $0.id == next.target }
+            next.energy = planned?.energy
+            next.name = planned.map { $0.name.isEmpty ? settings.meal($0.meal).name : $0.name }
         case "logUsual":
-            snapshot.next?.energy = next.meal.flatMap { input.usual[$0]?.energy }
-                ?? next.target.flatMap { (target: String) -> Double? in snapshot.quickItem(target)?.energy }
+            let known = snapshot
+            let quick = next.target.flatMap { (target: String) -> TodaySnapshot.QuickItem? in known.quickItem(target) }
+            let usual = next.meal.flatMap { input.usual[$0] }
+            next.energy = usual?.energy ?? quick?.energy
+            next.name = usual?.name ?? quick?.name
         default:
-            break
+            return
         }
+        snapshot.next = next
     }
 }

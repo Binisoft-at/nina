@@ -104,7 +104,7 @@ extension TodaySnapshot {
         if let line, line.planned > 0 {
             return Next(kind: "confirmPlanned", title: "Eaten as planned?", subtitle: "\(slot.name) · \(NextUp.kcal(line.planned))",
                         symbol: "checkmark.circle", emoji: slot.emoji, meal: slot.id, link: NinaLink.today(day: nil).string,
-                        energy: line.planned)
+                        energy: line.planned, name: slot.name)
         }
         if (loggedMeals ?? []).contains(slot.id) || line?.isLogged == true { return nil }
         let usual = line?.usual ?? quick?.first { $0.meal == slot.id }
@@ -112,7 +112,7 @@ extension TodaySnapshot {
             let detail = [usual.name, usual.amount, NextUp.kcal(usual.energy)].compactMap { $0 }.filter { !$0.isEmpty }
             return Next(kind: "logUsual", title: "\(slot.name) – your usual", subtitle: detail.joined(separator: " · "),
                         symbol: "plus.circle", emoji: usual.emoji.isEmpty ? slot.emoji : usual.emoji, meal: slot.id,
-                        link: usual.link, target: usual.id, energy: usual.energy)
+                        link: usual.link, target: usual.id, energy: usual.energy, name: usual.name)
         }
         if slot.id == MealSlot.snack.id {
             // Snacks as the clock's filler (early morning, late evening) aren't a next thing.
@@ -128,5 +128,44 @@ extension TodaySnapshot {
     /// The one-tap item `id` of the snapshot (its usual of a meal or a one-tap item).
     public func quickItem(_ id: String) -> QuickItem? {
         quick?.first { $0.id == id } ?? meals?.compactMap(\.usual).first { $0.id == id }
+    }
+}
+
+/// What the medium and large widgets' action line shows at a moment: the Undo of a food just
+/// logged from a widget, the morning weigh-in, the day's next thing (`nextShown`), the coach's
+/// next open check, else "All done for now".
+public enum WidgetCapsule: Equatable, Sendable {
+    case undo(WidgetUndoOffer)
+    case weighIn
+    case next(TodaySnapshot.Next)
+    case check(CoachSnapshot.Check)
+    case allDone
+
+    /// `nextCheck`: the coach's first open check then (nil without a plan, while paused or
+    /// outdated); `weighIn`: the coach's weigh-in is open then (nil: the coach doesn't say).
+    public static func at(_ date: Date, snapshot: TodaySnapshot, undo: WidgetUndoOffer? = nil, weighIn: Bool? = nil,
+                          nextCheck: CoachSnapshot.Check? = nil, calendar: Calendar = .current) -> WidgetCapsule {
+        if let undo, date < undo.until { return .undo(undo) }
+        if weighIn == true { return .weighIn }
+        let next = snapshot.nextShown(at: date, weighInOpen: weighIn, calendar: calendar)
+        switch next?.kind {
+        case "tickChecks"?, "none"?, nil:
+            if let nextCheck { return .check(nextCheck) }
+            if let next, next.kind == "tickChecks" { return .next(next) }
+            return .allDone
+        case "weighIn"?:
+            return .weighIn
+        default:
+            return next.map(WidgetCapsule.next) ?? .allDone
+        }
+    }
+
+    /// The one-tap item behind a "logUsual" next thing (the usual of its meal), from the
+    /// snapshot's lists, else made from the next thing itself; nil for other kinds.
+    public static func usual(of next: TodaySnapshot.Next, in snapshot: TodaySnapshot) -> TodaySnapshot.QuickItem? {
+        guard next.kind == "logUsual", let target = next.target, !target.isEmpty else { return nil }
+        if let item = snapshot.quickItem(target) { return item }
+        return TodaySnapshot.QuickItem(id: target, name: next.name ?? next.title, emoji: next.emoji ?? "", energy: next.energy ?? 0,
+                                       meal: next.meal, isSavedMeal: target.hasPrefix("recipe:"), link: next.link)
     }
 }
