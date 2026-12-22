@@ -51,6 +51,12 @@ public enum NinaLink: Hashable, Sendable {
     case foods
     /// Settings. `nina://settings`
     case settings
+    /// Search (iPhone: the Search tab; Mac: the Search page). `nina://search`
+    case search
+    /// A saved meal logged at once, Undo in the message (`id`: the meal's UUID as written; `meal`:
+    /// a meal id, nil: the meal of the hour) – the Home Screen's "Log Overnight Oats". A meal
+    /// that is gone: Today. `nina://savedmeal?id=<uuid>[&meal=breakfast]`
+    case savedMeal(id: String, meal: String?)
 
     /// The app's URL scheme (`AppInfo.urlScheme`).
     public static let scheme = "nina"
@@ -103,6 +109,8 @@ public enum NinaLink: Hashable, Sendable {
         case .review(let phase): return ("review", phase, [])
         case .foods: return ("foods", nil, [])
         case .settings: return ("settings", nil, [])
+        case .search: return ("search", nil, [])
+        case .savedMeal(let id, let meal): return ("savedmeal", nil, [("id", id), ("meal", meal)])
         }
     }
 
@@ -146,6 +154,10 @@ public enum NinaLink: Hashable, Sendable {
         case "review": return .review(phase: path)
         case "foods": return .foods
         case "settings": return .settings
+        case "search": return .search
+        case "savedmeal":
+            guard let id = query("id"), !id.isEmpty else { return .add(meal: query("meal"), day: nil, text: nil) }
+            return .savedMeal(id: id, meal: query("meal"))
         default: return nil
         }
     }

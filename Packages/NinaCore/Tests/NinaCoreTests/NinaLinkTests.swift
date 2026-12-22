@@ -27,7 +27,9 @@ struct NinaLinkTests {
         .check(id: "10k steps/walk", state: nil), .check(id: "Kreatin ✓", state: .done),
         .importCSV, .plan, .progress,
         .review(phase: nil), .review(phase: "cut-1"),
-        .foods, .settings,
+        .foods, .settings, .search,
+        .savedMeal(id: "6A1E2F7B-7A2C-4D0B-9C1D-2B9C3E4F5A6B", meal: nil),
+        .savedMeal(id: "6A1E2F7B-7A2C-4D0B-9C1D-2B9C3E4F5A6B", meal: "breakfast"),
     ]
 
     @Test(arguments: all)
@@ -109,6 +111,15 @@ struct NinaLinkTests {
         // A log link without its item opens the log sheet.
         #expect(NinaLink.parse("nina://log?meal=lunch") == .add(meal: "lunch", day: nil, text: nil))
         #expect(NinaLink.add(meal: nil, day: nil, text: "2 eggs & toast").string == "nina://add?text=2%20eggs%20%26%20toast")
+    }
+
+    @Test func quickActionRoutes() {
+        #expect(NinaLink.search.string == "nina://search")
+        let id = "6A1E2F7B-7A2C-4D0B-9C1D-2B9C3E4F5A6B"
+        #expect(NinaLink.savedMeal(id: id, meal: "breakfast").string == "nina://savedmeal?id=\(id)&meal=breakfast")
+        // Without its id: the log sheet.
+        #expect(NinaLink.parse("nina://savedmeal?meal=lunch") == .add(meal: "lunch", day: nil, text: nil))
+        #expect(NinaLink.parse("nina://savedmeal?id=") == .add(meal: nil, day: nil, text: nil))
     }
 
     @Test func numbersAreWrittenPlainly() {
