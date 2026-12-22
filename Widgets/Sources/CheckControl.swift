@@ -59,6 +59,10 @@ struct CheckControlConfiguration: ControlConfigurationIntent {
     var check: WidgetCheckEntity?
 
     init() {}
+
+    func perform() async throws -> some IntentResult {
+        .result()
+    }
 }
 
 /// What the control shows: the check's name and today's state.
