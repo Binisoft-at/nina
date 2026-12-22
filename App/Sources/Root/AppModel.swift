@@ -95,9 +95,9 @@ final class AppModel {
     @ObservationIgnored private var recentUndoToastID: UUID?
     @ObservationIgnored private var recentUndoExpiry: Task<Void, Never>?
     /// One clock for Today and the bottom bar (`TodayClock`, `clockTick`).
-    let clock = TodayClock()
+    let clock: TodayClock
     /// Today's caches: each day's coach parts, the suggestions, the week strip's kcal (`TodayCaches`).
-    let todayCaches = TodayCaches()
+    let todayCaches: TodayCaches
 
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
@@ -130,6 +130,8 @@ final class AppModel {
         self.isSandbox = isSandbox
         self.sync = SyncMonitor(mode: isSandbox ? .demo : mode, appName: AppInfo.name)
         self.toasts = ToastCenter()
+        self.clock = TodayClock()
+        self.todayCaches = TodayCaches()
         self.library = FoodLibrary()
         self.health = HealthService(enabled: !isSandbox && !launch.isDemo, storeIsSaved: AppModel.keepsData(mode))
         self.thalia = ThaliaDelivery(container: container, canWrite: !isSandbox && !launch.isDemo && AppModel.keepsData(mode))

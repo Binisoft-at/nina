@@ -602,11 +602,15 @@ struct DayNutritionView: View {
                     .tint(NinaColor.actionFill)
                 }
             } footer: {
-                Text(offersSwitch ? "Week average: this week's finished days with a log, against their targets. "
-                        + "A day not fully logged stays out of it and out of your check-in."
-                     : "This week's finished days with a log, against their targets.")
+                Text(weekFooter(offersSwitch: offersSwitch))
             }
         }
+    }
+
+    private func weekFooter(offersSwitch: Bool) -> String {
+        guard offersSwitch else { return "This week's finished days with a log, against their targets." }
+        return "Week average: this week's finished days with a log, against their targets. "
+            + "A day not fully logged stays out of it and out of your check-in."
     }
 
     private var incompleteLog: Binding<Bool> {

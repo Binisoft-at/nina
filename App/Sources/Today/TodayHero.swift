@@ -173,15 +173,26 @@ struct TodayHero: View {
 
     /// The ring next to what's left and the line under it; at the accessibility sizes the ring
     /// stacks above. Tap: the full card; double tap: Nutrients of the Day.
+    /// Without a header row, ⓘ and the chevron sit next to the numbers – outside their one
+    /// VoiceOver element, so they stay reachable on their own.
+    @ViewBuilder
     private var bandNumbers: some View {
+        if hasHeader {
+            bandSummary
+        } else {
+            HStack(alignment: typeSize.isAccessibilitySize ? .top : .center, spacing: NinaSpace.xs) {
+                bandSummary
+                headerTools
+            }
+        }
+    }
+
+    /// The ring and the figures: one VoiceOver element with the day's actions.
+    private var bandSummary: some View {
         withDayActions(Group {
             if typeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: NinaSpace.m) {
-                    HStack(alignment: .top) {
-                        bandRing
-                        Spacer(minLength: 0)
-                        if !hasHeader { headerTools }
-                    }
+                    bandRing
                     bandFigures
                 }
             } else {
@@ -189,10 +200,10 @@ struct TodayHero: View {
                     bandRing
                     bandFigures
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    if !hasHeader { headerTools }
                 }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.rect)
         .onTapGesture(count: 2) { app.sheet = .dayNutrition(day) }
         .onTapGesture { switchStyle() })

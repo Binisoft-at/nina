@@ -31,19 +31,20 @@ extension AppModel {
         guard !missing.isEmpty else { return result }
         let library = self.library
         let logged = suggestionInput(before: day)
-        let recipes = savedMeals(in: logged)
+        // Only saved meals with foods count as a saved meal; any other recipe (a dish logged as a
+        // whole) is a food of the library, as before round 7.
+        let recipes: [UUID: Recipe] = savedMeals(in: logged).filter { (pair: (key: UUID, value: Recipe)) -> Bool in
+            pair.value.recipeKind == .meal && !(pair.value.items ?? []).isEmpty
+        }
         let available: (FoodRef) -> Bool = { (ref: FoodRef) -> Bool in
-            if ref.kind == .recipe, let id = ref.uuid {
-                return recipes[id].map { (recipe: Recipe) -> Bool in
-                    recipe.recipeKind == .meal && !(recipe.items ?? []).isEmpty
-                } ?? false
-            }
+            if ref.kind == .recipe, let id = ref.uuid, recipes[id] != nil { return true }
             return library.record(ref) != nil
         }
         let found = MealSuggestions.byMeal(missing, today: day, logged: logged, calendar: store.calendar, isAvailable: available)
         for meal in missing {
             let resolved: [TodayMealSuggestion] = (found[meal] ?? []).compactMap { (suggestion: MealSuggestions.Suggestion) -> TodayMealSuggestion? in
-                resolve(suggestion, recipe: suggestion.ref.uuid.flatMap { recipes[$0] })
+                let recipe: Recipe? = suggestion.ref.kind == .recipe ? suggestion.ref.uuid.flatMap { recipes[$0] } : nil
+                return resolve(suggestion, recipe: recipe)
             }
             todayCaches.store(resolved, for: TodayCaches.SuggestionKey(day: day, meal: meal, version: version, library: libraryVersion))
             if !resolved.isEmpty { result[meal] = resolved }

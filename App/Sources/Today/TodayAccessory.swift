@@ -70,8 +70,10 @@ private struct TodayAccessoryContent: View {
         return .numbers
     }
 
+    /// The next thing shows only on Today, so it is worked out there (not on every change made in
+    /// another tab).
     private var loadKey: String {
-        "\(app.dataVersion)-\(app.library.version)-\(hiddenSuggestions)-\(app.clockTick)-\(app.coachDismissals.count)-\(app.health.bodyData.version)"
+        "\(app.tab == .today)-\(app.dataVersion)-\(app.library.version)-\(hiddenSuggestions)-\(app.clockTick)-\(app.coachDismissals.count)-\(app.health.bodyData.version)"
     }
 
     var body: some View {
@@ -389,6 +391,11 @@ private struct TodayAccessoryContent: View {
     /// the usual meal from the shared suggestions (`AppModel.mealSuggestions`), so nothing is
     /// worked out twice.
     private func load() {
+        guard app.tab == .today else {
+            next = nil
+            usual = nil
+            return
+        }
         let store = app.store
         let water = store.water(on: day).map(\.amount).reduce(0, +)
         let hour = app.suggestedMeal().id

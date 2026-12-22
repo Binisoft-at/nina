@@ -174,6 +174,10 @@ struct DayView: View {
             .task(id: coachKey) {
                 let state = app.coachState(for: day)
                 if state != coach { coach = state }
+            }
+            .task {
+                // The days on either side, once per day shown (not again after every change, which
+                // would load two more days' coach parts on the main thread each time).
                 app.todayCaches.prefetchNeighbours(of: day, app: app)
             }
             .task(id: suggestionsKey) {
