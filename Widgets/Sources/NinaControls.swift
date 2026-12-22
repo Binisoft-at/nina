@@ -18,6 +18,8 @@ struct NinaControlsBundle: WidgetBundle {
         NinaAddWaterControl()
         NinaScanControl()
         NinaQuickCaloriesControl()
+        NinaCheckControl()
+        NinaFavoriteControl()
     }
 }
 

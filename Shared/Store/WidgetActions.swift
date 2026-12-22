@@ -106,6 +106,9 @@ extension WidgetBridge {
         #if os(iOS) || os(watchOS)
         WidgetCenter.shared.reloadTimelines(ofKind: WidgetKinds.coach)
         #endif
+        #if os(iOS)
+        ControlCenter.shared.reloadControls(ofKind: WidgetKinds.checkControl)
+        #endif
     }
 }
 

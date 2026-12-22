@@ -26,6 +26,16 @@ public struct CoachSnapshot: Codable, Equatable, Sendable {
     /// The next body measurement (weekly sites, full set or body-fat assessment); nil without one.
     public var measurement: NextMeasurement?
 
+    // Round 7 – optional, so a file of an older build still reads (and an older build skips them).
+
+    /// The valid 7-day averages of the last four weeks, oldest first (the large Coach widget's
+    /// trend line); nil with fewer than two, and in files of older builds. Device-only like the
+    /// rest: on the iPhone they can count Apple Health weigh-ins.
+    public var trend: [TrendPoint]?
+    /// Every daily check of the plan with its state on `day`, due that day or not, in the Today
+    /// strip's order (the Daily Check control); nil without a plan and in files of older builds.
+    public var allChecks: [Check]?
+
     public init(day: DayKey, updatedAt: Date, dayStartHour: Int, isSetUp: Bool, days: [Day], weight: Weight?,
                 measurement: NextMeasurement?) {
         v = CoachSnapshot.currentVersion
@@ -84,6 +94,20 @@ public struct CoachSnapshot: Codable, Equatable, Sendable {
         public var label: String { [emoji, name].filter { !$0.isEmpty }.joined(separator: " ") }
         /// "Tennis day" ("Rest day" and "Ruhetag" stay as they are).
         public var title: String { CoachSiriNames.dayTitle(name) }
+    }
+
+    /// One day's valid 7-day average (kg) on the trend line.
+    public struct TrendPoint: Codable, Equatable, Sendable {
+        /// The day (`DayKey` raw value).
+        public var day: String
+        public var average: Double
+
+        public init(day: DayKey, average: Double) {
+            self.day = day.rawValue
+            self.average = average
+        }
+
+        public var dayKey: DayKey? { DayKey(day) }
     }
 
     /// A daily check from the plan with its state that day.
@@ -331,6 +355,9 @@ extension CoachSnapshot {
         /// The saved check-ins (for "Off track").
         public var checkIns: [CheckInSnapshot]
         public var calendar: Calendar
+        /// The valid 7-day averages up to today, oldest first (`WeightSignal.averages`); only the
+        /// last `CoachSnapshot.trendDays` days are kept. Empty: no trend line.
+        public var trend: [WeightSignal.Point] = []
 
         public init(plan: CoachPlan, today: DayKey, now: Date, dayStartHour: Int = 0, dayTypeMarks: [String: String] = [:],
                     checkStates: [String: CheckState] = [:], mealSlots: [MealSlot] = MealSlot.defaults, energyToday: Double = 0,
@@ -369,6 +396,8 @@ extension CoachSnapshot {
         self.init(day: input.today, updatedAt: input.now, dayStartHour: input.dayStartHour, isSetUp: input.plan.isSetUp,
                   days: [today, second], weight: CoachSnapshot.makeWeight(input),
                   measurement: CoachSnapshot.makeMeasurement(input))
+        trend = CoachSnapshot.makeTrend(input)
+        allChecks = CoachSnapshot.makeAllChecks(input)
     }
 
     static func makeDay(_ day: DayKey, input: Input, states: [String: CheckState], energy: Double,
@@ -479,6 +508,8 @@ extension CoachSnapshot {
         public var checks: [Check]
         public var weight: Weight?
         public var measurement: NextMeasurement?
+        /// The 7-day averages of the last four weeks (empty without a trend).
+        public var trend: [TrendPoint] = []
 
         /// The checks still open, in order.
         public var openChecks: [Check] { checks.filter(\.isOpen) }
@@ -526,7 +557,7 @@ extension CoachSnapshot {
         let paused = stored?.isPaused ?? false
         return Shown(day: today, isSetUp: isSetUp, isOutdated: stored == nil, isPaused: paused, dayType: stored?.dayType,
                      needsWeighIn: stored?.weighInUntil.map { now < $0 } ?? false, checks: stored?.checks ?? [],
-                     weight: weight, measurement: paused ? nil : measurement)
+                     weight: weight, measurement: paused ? nil : measurement, trend: trend ?? [])
     }
 
     /// One widget timeline entry: what to show from `date` on.
@@ -582,8 +613,17 @@ extension CoachSnapshot {
         let weight = Weight(average: 74.6, rate: 0.15, word: WeightSignal.Status.inRange.title,
                             line: WeightSignal.Status.inRange.title, tone: .good, phaseName: "Lean gain",
                             pace: Pace(plannedLow: 0.1, plannedHigh: 0.2, corridorLow: 0.07, corridorHigh: 0.23))
-        return CoachSnapshot(day: day, updatedAt: Date(timeIntervalSince1970: 0), dayStartHour: 0, isSetUp: true, days: [today],
-                             weight: weight, measurement: NextMeasurement(kind: .weekly, title: "Waist", dueDay: day))
+        var snapshot = CoachSnapshot(day: day, updatedAt: Date(timeIntervalSince1970: 0), dayStartHour: 0, isSetUp: true,
+                                     days: [today], weight: weight,
+                                     measurement: NextMeasurement(kind: .weekly, title: "Waist", dueDay: day))
+        // Four weeks rising about 0.15 kg a week, with a little noise (made up).
+        let noise = [0.0, 0.04, -0.03, 0.02, 0.05, -0.02, 0.01]
+        snapshot.trend = (0..<28).map { (offset: Int) -> TrendPoint in
+            let point = day.adding(days: offset - 27)
+            return TrendPoint(day: point, average: 74.0 + 0.15 / 7 * Double(offset) + noise[offset % noise.count])
+        }
+        snapshot.allChecks = checks
+        return snapshot
     }()
 
     /// The placeholder as the widget shows it (on its own day, whatever the date).
@@ -592,7 +632,7 @@ extension CoachSnapshot {
         let day = DayKey(snapshot.day) ?? DayKey(year: 2030, month: 1, day: 14)
         return Shown(day: day, isSetUp: true, isOutdated: false, isPaused: false, dayType: snapshot.days.first?.dayType,
                      needsWeighIn: false, checks: snapshot.days.first?.checks ?? [], weight: snapshot.weight,
-                     measurement: snapshot.measurement)
+                     measurement: snapshot.measurement, trend: snapshot.trend ?? [])
     }
 }
 

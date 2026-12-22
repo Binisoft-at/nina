@@ -3,27 +3,57 @@ import BinisoftKit
 import NinaCore
 
 // `-Demo -DemoScreen widgets`: every widget and complication face in frames of its real size, so
-// CI screenshots show the widgets (they have no screenshots of their own). The faces are the
-// same views the widget extensions draw (Shared/UI/WidgetFaces.swift), fed with the demo store's
-// numbers – never written to the real widgets (`CoachWidgetFeed.input` only reads).
+// CI screenshots show the widgets (they have no screenshots of their own); `widgets:<section>`
+// shows one section (`WidgetGallerySection`, each about one iPhone screen). The faces are the
+// same views the widget extensions draw (Shared/UI/WidgetFaces*.swift), fed with the demo store's
+// numbers – never written to the real widgets (`CoachWidgetFeed.input` and `quickLogList` only
+// read). Round 7's sections (coach, more, watch) are in WidgetFacesPage+Sections.swift.
+
+/// A screen of the widget gallery: "widgets:<rawValue>".
+enum WidgetGallerySection: String, CaseIterable, Sendable {
+    case home, actions, large, coach, more, water, lock, tinted, clear, watch
+
+    var title: String {
+        switch self {
+        case .home: "Home Screen"
+        case .actions: "One Tap"
+        case .large: "Your Day"
+        case .coach: "Coach"
+        case .more: "Nutrient, Week, Quick Log"
+        case .water: "Water"
+        case .lock: "Lock Screen"
+        case .tinted: "Tinted"
+        case .clear: "StandBy and Glass"
+        case .watch: "Watch Face"
+        }
+    }
+}
 
 struct WidgetFacesPage: View {
+    /// The one section shown; nil: every section.
+    var section: WidgetGallerySection? = nil
+
     @Environment(\.dismiss) private var dismiss
     @Environment(AppModel.self) private var app
     @State private var today: TodaySnapshot = .placeholder
     @State private var coach: CoachSnapshot.Shown = CoachSnapshot.placeholderShown
+    @State private var quick: QuickLogList = .placeholder
+
+    init(section: WidgetGallerySection? = nil) {
+        self.section = section
+    }
+
+    private var sections: [WidgetGallerySection] {
+        section.map { [$0] } ?? WidgetGallerySection.allCases
+    }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: NinaSpace.xl) {
-                    homeScreen
-                    actions
-                    large
-                    water
-                    lockScreen
-                    tinted
-                    withoutBackground
+                    ForEach(sections, id: \.self) { (item: WidgetGallerySection) in
+                        sectionView(item)
+                    }
                 }
                 // The buttons on the faces would run the widgets' intents: here they only show.
                 .allowsHitTesting(false)
@@ -31,7 +61,7 @@ struct WidgetFacesPage: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .background(NinaColor.screen)
-            .navigationTitle("Widgets")
+            .navigationTitle(section?.title ?? "Widgets")
             .inlineNavigationTitle()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -43,12 +73,31 @@ struct WidgetFacesPage: View {
         .task { load() }
     }
 
-    /// Today's numbers and the coach from the store on screen (the demo's made-up day in CI).
+    /// Today's numbers, the coach and the Quick Log list from the store on screen (the demo's
+    /// made-up day in CI).
     private func load() {
         let store = app.store
         let now = Date()
         today = store.todaySnapshot(activityBonus: 0, now: now)
         coach = CoachSnapshot(CoachWidgetFeed.input(store: store, health: [], now: now)).shown(at: now)
+        let list = store.quickLogList(now: now)
+        quick = list.items.isEmpty ? .placeholder : list
+    }
+
+    @ViewBuilder
+    private func sectionView(_ item: WidgetGallerySection) -> some View {
+        switch item {
+        case .home: homeScreen
+        case .actions: actions
+        case .large: large
+        case .coach: WidgetGalleryCoach(coach: coach)
+        case .more: WidgetGalleryMore(today: today, quick: quick)
+        case .water: water
+        case .lock: lockScreen
+        case .tinted: tinted
+        case .clear: withoutBackground
+        case .watch: WidgetGalleryWatch(today: today, coach: coach)
+        }
     }
 
     private var nextCheck: CoachSnapshot.Check? {
@@ -180,10 +229,10 @@ struct WidgetFacesPage: View {
         }
     }
 
-    /// The Lock Screen (vibrant: white over the wallpaper) and the watch face (full colour on black).
+    /// The Lock Screen (vibrant: white over the wallpaper); the watch face has its own section.
     private var lockScreen: some View {
         VStack(alignment: .leading, spacing: NinaSpace.m) {
-            GalleryCaption("Lock Screen and watch face")
+            GalleryCaption("Lock Screen")
             VStack(alignment: .leading, spacing: NinaSpace.m) {
                 HStack(alignment: .top, spacing: NinaSpace.m) {
                     WidgetFaceFrame("Circular", width: 76, height: 76, style: .accessory) {
@@ -193,22 +242,27 @@ struct WidgetFacesPage: View {
                         TodayFace(snapshot: today, family: .rectangular, mode: .vibrant)
                     }
                 }
-                WidgetFaceFrame("Coach · rectangular", width: 172, height: 76, style: .accessory) {
-                    CoachFace(shown: coach, family: .rectangular, mode: .vibrant)
+                HStack(alignment: .top, spacing: NinaSpace.m) {
+                    WidgetFaceFrame("Coach", width: 76, height: 76, style: .accessory) {
+                        CoachFace(shown: coach, family: .circular, mode: .vibrant)
+                    }
+                    WidgetFaceFrame("Coach · rectangular", width: 172, height: 76, style: .accessory) {
+                        CoachFace(shown: coach, family: .rectangular, mode: .vibrant)
+                    }
+                }
+                HStack(alignment: .top, spacing: NinaSpace.m) {
+                    WidgetFaceFrame("Protein", width: 76, height: 76, style: .accessory) {
+                        NutrientFace(snapshot: today, nutrient: .protein, family: .circular, mode: .vibrant)
+                    }
+                    WidgetFaceFrame("Sugar · rectangular", width: 172, height: 76, style: .accessory) {
+                        NutrientFace(snapshot: today, nutrient: .sugar, family: .rectangular, mode: .vibrant)
+                    }
                 }
                 WidgetFaceFrame("Inline", width: 300, height: 24, style: .accessory) {
                     TodayFace(snapshot: today, family: .inline, mode: .vibrant)
                 }
                 WidgetFaceFrame("Coach · inline", width: 300, height: 24, style: .accessory) {
                     CoachFace(shown: coach, family: .inline, mode: .vibrant)
-                }
-                HStack(alignment: .top, spacing: NinaSpace.m) {
-                    WidgetFaceFrame("Watch · circular", width: 76, height: 76, style: .watch) {
-                        TodayFace(snapshot: today, family: .circular)
-                    }
-                    WidgetFaceFrame("Watch · rectangular", width: 172, height: 76, style: .watch) {
-                        TodayFace(snapshot: today, family: .rectangular)
-                    }
                 }
             }
             .padding(NinaSpace.l)
@@ -240,7 +294,7 @@ struct WidgetFacesPage: View {
 
 /// One face at its size: a caption, the face with the system's content margins, the background it
 /// gets there.
-private struct WidgetFaceFrame<Face: View>: View {
+struct WidgetFaceFrame<Face: View>: View {
     enum Style { case home, tinted, accessory, watch, standBy, clearGlass }
 
     let caption: String

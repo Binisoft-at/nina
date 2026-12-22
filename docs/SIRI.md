@@ -147,6 +147,8 @@ Open Control Center → tap **+** (top left) → **Add a Control** → search "N
 | Add Water | Adds a glass of water (your glass size, Settings → Diary → Water glass) **without opening Nina**, and shows today's water |
 | Scan Barcode | Opens Nina straight at the barcode scanner |
 | Quick Calories | Opens Nina at Quick Calories, to log a number of calories |
+| Daily Check | One of your plan's daily checks (you pick it when adding the control): shows whether it's done today and ticks it **without opening Nina**; tap again to open it again |
+| Log a Favorite | Logs one favorite food or saved meal (you pick it) to the meal that fits the time **without opening Nina** – a food at the amount you last ate it |
 
 On the Lock Screen: touch and hold it → **Customize** → Lock Screen → tap one of the two buttons
 at the bottom → choose a Nina control. On the Action button: Settings → Action Button → Controls
@@ -156,7 +158,10 @@ at the bottom → choose a Nina control. On the Action button: Settings → Acti
 and Smart Stack by themselves. Add Water works there too – the glass lands in Nina on the iPhone.
 
 When Nina comes to the front within ten minutes of a glass added from Control Center, the
-message at the bottom says so ("From Control Center: +250 ml water") with **Undo**.
+message at the bottom says so ("From Control Center: +250 ml water") with **Undo** – the same for
+a check ticked or a favorite logged there. Log a Favorite offers the foods you logged in the last
+four weeks and your saved meals; a favorite you haven't eaten lately has no amount to repeat, so
+log it once in Nina first.
 
 ## The Today and Water widgets (iPhone, iPad)
 
@@ -195,10 +200,12 @@ iOS 26's clear widgets) – the rings stay readable on black and on glass.
 If iOS doesn't start Nina for a tap (rare, e.g. right after a restart), the tap is kept and shown
 on the widget at once, and Nina adds it the next time it opens – never twice.
 
-## The coach widget (iPhone)
+## The coach widget (iPhone, Apple Watch)
 
-Touch and hold the Home Screen → **Edit** → **Add Widget** → Nina → **Coach** (small or medium),
-or on the Lock Screen → Customize → the widget row → Nina → Coach.
+Touch and hold the Home Screen → **Edit** → **Add Widget** → Nina → **Coach** (small, medium or
+large), or on the Lock Screen → Customize → the widget row → Nina → Coach (round, rectangular or
+one line). On the Apple Watch: touch and hold the watch face → **Edit** → Complications → Nina →
+Coach.
 
 It shows:
 - the **day type** with today's calories ("🏋️ Gym · 2,500 kcal"),
@@ -206,16 +213,46 @@ It shows:
   green, orange or red like in the app),
 - **Weigh in** until the morning cutoff of your plan, as long as there's no morning weigh-in,
 - the **next measurement** ("Waist · today", "Full measurement · Thu"),
-- the **checks** still open today (the medium widget lists them; a tap ticks one off).
+- the **checks** of today: the medium and large widgets list them with a ring each – a tap ticks
+  one off **without opening Nina** (tap again to open it again; when they don't all fit, the open
+  ones come first); the Lock Screen's rectangular widget shows them as dots ("●●○○ 2/4 checks"),
+- the large widget also draws your **trend** of the last four weeks (the 7-day averages) over the
+  corridor of your plan's pace, so you see at a glance whether you're inside it,
+- the round Lock Screen and watch widget shows what matters now: "Weigh" in the morning, then the
+  checks as a ring ("2/4"), a measurement that is due, else the day type.
 
-A tap opens the right place: the weigh-in, the measurement, the check, or the Body page. Without a
+A tap elsewhere opens the right place: the weigh-in, the measurement, or the Body page. Without a
 plan the widget offers "Set up your plan in Nina". It changes to the next day by itself at the
 time your day starts (Settings → Day starts at).
 
 **Privacy**: the widget's numbers come from a small file on this iPhone only (never in iCloud and
-not in device backups), because the 7-day average can include weigh-ins from Apple Health. The
-weight is hidden on the Lock Screen while the iPhone is locked. What goes where:
+not in device backups), because the 7-day average and the trend can include weigh-ins from Apple
+Health. The weight is hidden on the Lock Screen while the iPhone is locked. The watch writes its
+own file from the weigh-ins typed in Nina, and shows the iPhone's status line (Health weigh-ins
+included) while the iPhone has seen everything the watch has – it stays on the watch. What goes where:
 [HEALTH.md](HEALTH.md). All of it in the tour's "What's new": [TOUR.md](TOUR.md).
+
+## Nutrient, Week and Quick Log widgets (iPhone, Apple Watch)
+
+Touch and hold the Home Screen → **Edit** → **Add Widget** → Nina:
+
+| Widget | Where | What it shows and does |
+|---|---|---|
+| Nutrient | Home Screen (small), Lock Screen, watch face | One nutrient against your goal – touch and hold → **Edit Widget** to pick protein, carbs, fat, fiber, sugar, saturated fat, salt, caffeine or alcohol. Something to reach reads "34 g to go", then "✓ 125 g"; a limit reads "12 g left", then "+5 g over". Without a goal for it: "No goal set" (Goals in Nina) |
+| Week | Home Screen (small, medium) | Monday to Sunday as seven rings (planned food as dots ahead), the week's average against your goal over the finished days, and how many days were on target (within ±10 % of the goal, at least ±150 kcal). A day opens Today on that day |
+| Quick Log | Home Screen (small, medium) | Your favorites, saved meals and the foods you log most as tiles: a tap logs one to the meal that fits the time **without opening Nina**, with Undo on the widget. Touch and hold → **Edit Widget** to pick the tiles. A favorite you haven't eaten in four weeks opens Nina instead |
+
+## On the Apple Watch face
+
+Touch and hold the watch face → **Edit** → Complications → Nina:
+
+| Complication | What it does |
+|---|---|
+| Today | Calories left (round, corner, rectangular, one line) |
+| Coach | What matters now: weigh-in, the checks as a ring, a measurement, the day type |
+| Nutrient | The nutrient you pick (suggested: protein, fiber, sugar) |
+| Log Food | One tap opens the watch's log on the meal that fits the time |
+| Water | Today's water as a ring; a tap adds a glass, with Undo |
 
 ## Links
 

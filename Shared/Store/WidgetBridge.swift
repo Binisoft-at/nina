@@ -123,6 +123,10 @@ enum WidgetBridge {
             #if os(iOS) || os(watchOS)
             WidgetCenter.shared.reloadTimelines(ofKind: coachKind)
             #endif
+            #if os(iOS)
+            // The Daily Check control shows a check's state from this file.
+            ControlCenter.shared.reloadControls(ofKind: WidgetKinds.checkControl)
+            #endif
         } catch {
             AppLog.warning("Coach widget snapshot not written: \(error.localizedDescription)", category: "widgets")
         }

@@ -3,8 +3,10 @@ import NinaCore
 
 // The Coach widget's faces (round 6, see WidgetFaces.swift): the day type with its kcal, the 7-day
 // average with the pace gauge and the status, the weigh-in while it is open, the next body
-// measurement and the open checks. Every tap opens Nina (the widget never writes the diary:
-// nina://weigh, nina://measure, nina://check/<id>, nina://progress).
+// measurement and the day's checks. Round 7: a check ticks right on the medium and large faces
+// (`WidgetCheckToggle`: on the iPhone without opening Nina, elsewhere nina://check/<id>); the
+// weigh-in and a measurement open Nina (nina://weigh, nina://measure, nina://progress). The large
+// face, the round face and the trend line are in WidgetFaces+CoachLarge.swift.
 
 /// What a Coach face shows, from the snapshot as the widget shows it at one moment.
 struct CoachFaceText {
@@ -114,35 +116,40 @@ struct CoachFaceText {
         return shown.measurement?.symbol ?? "figure"
     }
 
-    /// The weigh-in, the next measurement, then the open checks – at most four lines.
-    var rows: [CoachFaceRow] {
-        guard shown.isSetUp, !shown.isPaused else { return [] }
+    /// The weigh-in while it is open and a measurement that is due (a measurement ahead too on a
+    /// day without checks): lines that open Nina there.
+    var bodyRows: [CoachFaceRow] {
+        guard shown.isSetUp, !shown.isPaused, !shown.isOutdated else { return [] }
         var rows: [CoachFaceRow] = []
         if shown.needsWeighIn {
             rows.append(CoachFaceRow(id: "weighIn", symbol: "scalemass", emoji: "", title: "Weigh in", detail: "this morning",
                                      link: .weighIn, isBody: true))
         }
-        if let measurement = shown.measurement {
+        if let measurement = shown.measurement, measurement.isDue(on: shown.day) || shown.checks.isEmpty {
             rows.append(CoachFaceRow(id: "measure", symbol: measurement.symbol, emoji: "", title: measurement.title,
                                      detail: shown.measurementWhen(), link: .measure(measurement.kind), isBody: true))
         }
-        for check in shown.openChecks {
-            rows.append(CoachFaceRow(id: "check." + check.id, symbol: "circle", emoji: check.emoji, title: check.name,
-                                     detail: check.dose.isEmpty ? nil : check.dose, link: .check(check.id), isBody: false))
-        }
-        return Array(rows.prefix(4))
+        return rows
     }
 
-    /// Under the lines: "All 4 checks done", "Open Nina for today", "Set up your plan in Nina".
-    var rowsSummary: String? {
+    /// What a face with `slots` lines lists: the body lines first, then the checks to tick (open
+    /// ones first when they don't all fit, `CoachSnapshot.Shown.checkRows`).
+    func faceRows(slots: Int) -> (body: [CoachFaceRow], checks: [CoachSnapshot.Check]) {
+        let body = Array(bodyRows.prefix(max(0, slots)))
+        guard shown.isSetUp, !shown.isPaused, !shown.isOutdated else { return (body, []) }
+        return (body, shown.checkRows(slots: slots - body.count))
+    }
+
+    /// Under the lines: "+2 more · 1 of 5 done", "Open Nina for today's checks", the plan's set-up;
+    /// nil when every check shows (their ticks say it). `checks`: how many checks show.
+    func rowsSummary(showingChecks checks: Int, rows: Int) -> String? {
         if !shown.isSetUp { return "Set up your plan in Nina to see your day type, checks and measurements here." }
         if shown.isPaused { return "Coaching is paused – nothing to tick off." }
         if shown.isOutdated { return "Open Nina for today's checks." }
-        let shownRows = rows
-        guard !shown.checks.isEmpty else { return shownRows.isEmpty ? "Nothing open today." : nil }
-        let hidden = shown.openChecks.count - shownRows.filter { $0.id.hasPrefix("check.") }.count
-        if hidden > 0 { return "+\(hidden) more \(hidden == 1 ? "check" : "checks") · \(shown.checksText ?? "")" }
-        return shown.openChecks.isEmpty ? "Checks: " + (shown.checksText ?? "").lowercased() : nil
+        guard !shown.checks.isEmpty else { return rows == 0 ? "Nothing open today." : nil }
+        let hidden = shown.checks.count - checks
+        guard hidden > 0 else { return nil }
+        return "+\(hidden) more · \(shown.checksText ?? "")"
     }
 
     /// "Gym · 74.6 kg".
@@ -204,11 +211,15 @@ struct CoachFace: View {
             switch family {
             case .medium:
                 CoachMediumFace(text: text, mode: mode)
+            case .large:
+                CoachLargeFace(text: text, mode: mode)
+            case .circular:
+                CoachCircularFace(text: text, mode: mode)
             case .rectangular:
                 CoachRectangularFace(text: text, mode: mode)
             case .inline:
                 CoachInlineFace(text: text, mode: mode)
-            case .small, .large, .circular:
+            case .small:
                 CoachSmallFace(text: text, mode: mode)
             }
         }
@@ -216,7 +227,7 @@ struct CoachFace: View {
 }
 
 /// "🏋️ Gym" over "2,500 kcal".
-private struct CoachDayHeader: View {
+struct CoachDayHeader: View {
     let text: CoachFaceText
     let mode: WidgetFaceMode
 
@@ -252,7 +263,7 @@ private struct CoachDayHeader: View {
 
 /// The 7-day average, big, the pace gauge (medium) and the status: "✓ In range" (the state's
 /// symbol in its colour, the words white).
-private struct CoachAverageBlock: View {
+struct CoachAverageBlock: View {
     let text: CoachFaceText
     let mode: WidgetFaceMode
     let showsGauge: Bool
@@ -330,7 +341,7 @@ private struct CoachAverageBlock: View {
 }
 
 /// "⚖︎ Weigh in this morning": the next thing to do; a measurement as its name over its day.
-private struct CoachNextLabel: View {
+struct CoachNextLabel: View {
     let text: CoachFaceText
     let mode: WidgetFaceMode
 
@@ -376,8 +387,8 @@ private struct CoachSmallFace: View {
     }
 }
 
-/// Home Screen, medium: the summary and the pace on the left, what is open on the right (each
-/// line opens Nina there – a check is ticked there, with Undo).
+/// Home Screen, medium: the summary and the pace on the left, the day's lines on the right – the
+/// weigh-in and a measurement open Nina, a check ticks right here.
 private struct CoachMediumFace: View {
     let text: CoachFaceText
     let mode: WidgetFaceMode
@@ -390,25 +401,38 @@ private struct CoachMediumFace: View {
                 CoachAverageBlock(text: text, mode: mode, showsGauge: true)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            rowsColumn
+            CoachRowsColumn(text: text, mode: mode, slots: 3)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
     }
+}
 
-    private var rowsColumn: some View {
-        let rows = text.rows
-        return VStack(alignment: .leading, spacing: NinaSpace.s) {
-            ForEach(rows) { (row: CoachFaceRow) in
+/// The weigh-in and measurement lines (links), the checks (toggles) and what didn't fit.
+struct CoachRowsColumn: View {
+    let text: CoachFaceText
+    let mode: WidgetFaceMode
+    /// Lines with room: 3 on the medium face, more on the large one.
+    let slots: Int
+
+    var body: some View {
+        let rows = text.faceRows(slots: slots)
+        return VStack(alignment: .leading, spacing: 0) {
+            ForEach(rows.body) { (row: CoachFaceRow) in
                 Link(destination: WidgetFace.url(row.link)) {
                     CoachFaceRowView(row: row, mode: mode)
+                        .frame(minHeight: 32)
                 }
             }
-            if let summary = text.rowsSummary {
+            ForEach(rows.checks) { (check: CoachSnapshot.Check) in
+                WidgetCheckToggle(check: check, mode: mode)
+            }
+            if let summary = text.rowsSummary(showingChecks: rows.checks.count, rows: rows.body.count) {
                 // Alone in the column without a plan: room for the whole sentence.
                 Text(summary)
                     .font(.caption2)
                     .foregroundStyle(mode.isFullColor ? ForestStyle.secondary : Color.secondary)
-                    .lineLimit(rows.isEmpty ? 4 : 2)
+                    .lineLimit(rows.body.isEmpty && rows.checks.isEmpty ? 4 : 2)
+                    .padding(.top, NinaSpace.xxs)
             }
             Spacer(minLength: 0)
         }
@@ -416,7 +440,7 @@ private struct CoachMediumFace: View {
 }
 
 /// "○ 💊 Creatine / 3–5 g", "📏 Waist / today".
-private struct CoachFaceRowView: View {
+struct CoachFaceRowView: View {
     let row: CoachFaceRow
     let mode: WidgetFaceMode
 
@@ -480,14 +504,26 @@ private struct CoachRectangularFace: View {
                     .lineLimit(1)
                     .privacySensitive()
             }
-            if let next = text.nextLine {
-                Text(next)
-                    .font(.caption2)
-                    .foregroundStyle(Color.secondary)
-                    .lineLimit(1)
-            }
+            footer
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The day's checks as dots ("●●○○ 2/4 checks") once the weigh-in is done – a measurement
+    /// due takes their place once they are all ticked (as on the round face); else the next thing.
+    @ViewBuilder
+    private var footer: some View {
+        let shown = text.shown
+        let measureDue = shown.measurement?.isDue(on: shown.day) ?? false
+        if shown.isSetUp, !shown.isPaused, !shown.isOutdated, !shown.needsWeighIn, !shown.checks.isEmpty,
+           !shown.openChecks.isEmpty || !measureDue {
+            CoachCheckDots(shown: shown, mode: mode)
+        } else if let next = text.nextLine {
+            Text(next)
+                .font(.caption2)
+                .foregroundStyle(Color.secondary)
+                .lineLimit(1)
+        }
     }
 
     @ViewBuilder
@@ -527,6 +563,15 @@ private struct CoachEmptyFace: View {
         switch family {
         case .inline:
             Text("Open Nina")
+        case .circular:
+            ZStack {
+                AccessoryWidgetBackdrop()
+                Image(systemName: "figure")
+                    .font(.title3.weight(.semibold))
+                    .faceAccentable()
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Coach. Open Nina once to fill this in.")
         case .rectangular:
             VStack(alignment: .leading, spacing: 1) {
                 Text("Coach")
