@@ -64,6 +64,12 @@ public struct TodaySnapshot: Codable, Equatable, Sendable {
     /// Every meal of the day with its eaten and planned kcal and its usual (the large widget); nil
     /// in files of older builds.
     public var meals: [MealLine]?
+    /// The Nutrient widget's nutrients (`WidgetNutrients.offered`) with the day's values and goals
+    /// (0 = no goal set); nil in files of older builds.
+    public var nutrients: [FocusItem]?
+    /// The other days of today's week, Monday to Sunday without today (its numbers are the
+    /// snapshot's own): the Week widget (`WidgetWeek`); nil in files of older builds.
+    public var week: [WeekDay]?
 
     /// The day's next thing as the file keeps it (`NextUp.Item`).
     public struct Next: Codable, Equatable, Sendable {
@@ -371,6 +377,9 @@ public struct TodaySnapshot: Codable, Equatable, Sendable {
         snapshot.loggedMeals = mealSlots == nil ? nil : []
         let day = snapshot
         snapshot.focus = focus.map { (items: [FocusItem]) -> [FocusItem] in items.map { day.emptied($0) } }
+        // The widget's nutrients start the day at 0 too; the day that ended joins the week.
+        snapshot.nutrients = nutrients.map { (items: [FocusItem]) -> [FocusItem] in items.map { day.emptied($0) } }
+        if let newDay = DayKey(day.day) { snapshot.week = shiftedWeek(to: newDay) }
         return snapshot
     }
 
