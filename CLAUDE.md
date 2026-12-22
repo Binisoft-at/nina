@@ -129,6 +129,16 @@ click below and the occasional account step you ask for.
   `DaySummaryDetail.swift`. AI Package request: `AIPackageRequest`, `AIPackage+Days` (`days/*.csv`),
   `DiaryImportMerge` (add-only: `ImportView.style == .answer` or `AIPackage.isAnswerFile`),
   `Import/AIPackageRequestBlock.swift`, `AIPackageDays.planning` (goals from the plan, never Health).
+- Ask Nina (round 8, docs/AI.md): the AI chat on the owner's own Anthropic key, built on the handbook
+  kit's BinisoftAI (`Vendor/BinisoftKit/.../AI`: key in the shared Keychain group – Info.plist
+  `BinisoftSharedKeychainGroup` –, consent, the model list from Anthropic, streaming, tools). NinaCore
+  `AIAssistant` (+Tools/+Proposal/+Results/+Transcript/+Insights/+Demo: the system prompt, tool schemas,
+  the proposal format and its checks), `AIMarkdown`, `AIDayNote`; app `App/Sources/AI/` – `AskNina`
+  (+Apply: a confirmed preview is one add-only batch with one Undo; +Files: chats device-only),
+  `NinaToolbox` (+Insights), `AIChatView`, `AIProposalCard`, `AIDayNotes` (the evening summary,
+  device-only), `Settings/AISettings.swift`; `nina://ask`, `AppSheet.aiChat`, Mac sidebar `.ask` (⌘J).
+  No model names or ids in the repo – the owner picks one in Settings → AI. Health values go to the AI
+  only with the device switch on; photos never. Never on the watch.
 - `project.yml` (XcodeGen) generates the Xcode project; never committed. All identifiers live in
   `Config/Base.xcconfig`; entitlements use its variables.
 - `cloudkit/schema.ckdb` is generated from the models: `python3 tools/cloudkit-schema.py`

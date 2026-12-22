@@ -416,6 +416,12 @@ public enum NinaTour {
                 goal: .none
             ),
             TourStep(
+                id: "aiSummaries", since: 11, symbol: "text.quote", title: "Your evening, summed up by Ask Nina",
+                body: "Turn on Settings → AI → Evening summary with AI, and after 7 pm the Your day card has a few sentences from Ask Nina on your plan and your health. Ask Nina about this day on the card, or Explain with Nina on Patterns, opens the chat with the question ready.",
+                macBody: "Turn on Settings (⌘,) → AI → Evening summary with AI, and after 7 pm the Your day card has a few sentences from Ask Nina on your plan and your health – Update writes it again after you log more. Ask Nina about this day on the card, and Explain with Nina on Progress → Nutrition → Patterns, open the chat with the question ready.",
+                goal: .none
+            ),
+            TourStep(
                 id: "everywhere", symbol: "applewatch", title: "Everywhere you are",
                 body: "Nina syncs through your iCloud with your Mac and Apple Watch. Log from the watch, see what's left in widgets, and send everything to Apple Health in Settings.",
                 macBody: "Nina syncs through your iCloud with your iPhone and Apple Watch. Settings (⌘,) has a tab for each topic: General, Goals, My Plan, Meals, Reminders, Siri, AI, Data and About.",
