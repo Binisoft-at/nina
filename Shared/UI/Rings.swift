@@ -134,3 +134,63 @@ struct ProgressRing: View {
         .rotationEffect(.degrees(-90))
     }
 }
+
+/// One ring language for every surface: concentric rings outside in – energy (the calorie ring:
+/// brand gradient, planned beads, the over lap), protein, then the third one (`RingSet`: the first
+/// other priority, else water) in their nutrient colours. Sized by the caller: the rings fill the
+/// square that fits the frame they get, with the line a share of its side, so the same view is a
+/// 40 pt complication, a widget face and the iPhone's day band. Tokens only (Shared/UI rules:
+/// compiles for the app, the watch and both widget extensions).
+struct ConcentricRings: View {
+    var rings: RingSet
+    /// The line width as a share of the side (0.1: 10 %); at least 2 pt.
+    var lineShare: CGFloat
+    /// The space between two rings as a share of the line width.
+    var spacingShare: CGFloat
+    /// The surface behind the rings (the over lap's gap; `.clear` on glass or a tinted face).
+    var gapColor: Color
+    /// Planned food as beads on the energy ring.
+    var showsPlanned: Bool
+
+    init(_ rings: RingSet, lineShare: CGFloat = 0.1, spacingShare: CGFloat = 0.25, gapColor: Color = NinaColor.card,
+         showsPlanned: Bool = true) {
+        self.rings = rings
+        self.lineShare = lineShare
+        self.spacingShare = spacingShare
+        self.gapColor = gapColor
+        self.showsPlanned = showsPlanned
+    }
+
+    /// The day's rings from a snapshot (`RingSet.today`): `count` 1…3, outside in.
+    init(_ snapshot: TodaySnapshot, count: Int = RingSet.maximum, lineShare: CGFloat = 0.1, spacingShare: CGFloat = 0.25,
+         gapColor: Color = NinaColor.card, showsPlanned: Bool = true) {
+        self.init(RingSet.today(snapshot, count: count), lineShare: lineShare, spacingShare: spacingShare, gapColor: gapColor,
+                  showsPlanned: showsPlanned)
+    }
+
+    var body: some View {
+        GeometryReader { (proxy: GeometryProxy) in
+            let side = min(proxy.size.width, proxy.size.height)
+            let line = max(2, side * lineShare)
+            ZStack {
+                ForEach(rings.rings.indices, id: \.self) { (index: Int) in
+                    ring(at: index, line: line)
+                }
+            }
+            .frame(width: side, height: side)
+            .frame(width: proxy.size.width, height: proxy.size.height)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(rings.spoken)
+    }
+
+    /// Ring `index` (0 = outside), inset so its stroke stays inside the square.
+    private func ring(at index: Int, line: CGFloat) -> some View {
+        let ring = rings.rings[index]
+        let step = line * (1 + spacingShare)
+        let isEnergy = ring.nutrient == .energy
+        return ProgressRing(progress: ring.progress, lineWidth: line, tint: isEnergy ? nil : NutrientStyle.color(ring.nutrient),
+                            planned: showsPlanned ? ring.plannedProgress : 0, gapColor: gapColor)
+            .padding(line / 2 + step * CGFloat(index))
+    }
+}
