@@ -216,7 +216,7 @@ enum AppSheet: Identifiable {
         case .markers(let id): "markers-" + (id?.rawValue ?? "all")
         case .markerSources: "marker-sources"
         case .patterns(let id): "patterns-" + (id ?? "all")
-        case .daySummary(let day): "day-summary-\(day)"
+        case .daySummary(let day): "day-summary-" + day.rawValue
         }
     }
 }

@@ -15,7 +15,7 @@ struct DaySummaryDetailView: View {
     var body: some View {
         NavigationStack {
             content
-                .navigationTitle(YourDayText.pageTitle(day, today: app.today))
+                .navigationTitle(YourDayText.pageTitle)
                 .inlineNavigationTitle()
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
@@ -57,13 +57,13 @@ struct DaySummaryDetailView: View {
                 }
                 Section {
                     Button {
-                        app.sheet = .dayNutrition(day)
+                        app.present(.dayNutrition(day))
                     } label: {
                         Label("All Nutrients of the Day", systemImage: "list.bullet")
                     }
                     .ninaLink()
                     Button {
-                        app.sheet = .markers(nil)
+                        app.present(.markers(nil))
                     } label: {
                         Label("Nutrient Markers", systemImage: "gauge.with.dots.needle.67percent")
                     }
@@ -84,7 +84,13 @@ struct DaySummaryDetailView: View {
     private func heroSection(_ summary: DaySummary.Summary) -> some View {
         Section {
             VStack(alignment: .leading, spacing: NinaSpace.s) {
-                summary.pill
+                HStack(alignment: .firstTextBaseline, spacing: NinaSpace.s) {
+                    summary.pill
+                    Spacer(minLength: NinaSpace.s)
+                    Text(Fmt.dayTitle(day, today: app.today))
+                        .font(NinaFont.label)
+                        .foregroundStyle(.secondary)
+                }
                 Text(summary.headline)
                     .font(NinaFont.metricS)
                     .fixedSize(horizontal: false, vertical: true)
@@ -137,7 +143,7 @@ struct DaySummaryDetailView: View {
         } header: {
             Text("This week")
         } footer: {
-            Text(effect.days == 1 ? "From 1 logged day this week." : "From \(effect.days) logged days this week, Monday on.")
+            Text(effect.days == 1 ? "From 1 logged day this week." : "From \(effect.days) logged days this week.")
         }
     }
 

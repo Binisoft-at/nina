@@ -31,21 +31,36 @@ public enum NutritionPatterns {
     /// One number behind a pattern, for the detail ("Weekends · 2,350 kcal · 16 days").
     public struct Figure: Equatable, Sendable, Identifiable {
         public var label: String
-        /// The value the bar is drawn with (same unit for all figures of a pattern).
+        /// The number itself (kcal, ml, a share 0–1, days or meals).
         public var value: Double
         /// The value as text: "2,350 kcal", "6 of 9 days".
         public var text: String
         /// What it rests on: "16 days", "+320 kcal vs goal".
         public var detail: String
+        /// How full the detail's bar is, 0–1: a share itself, or the value against the largest of
+        /// the pattern's figures in the same unit. nil draws no bar (a lone count, a mixed unit).
+        public var bar: Double?
 
-        public init(label: String, value: Double, text: String, detail: String = "") {
+        public init(label: String, value: Double, text: String, detail: String = "", bar: Double? = nil) {
             self.label = label
             self.value = value
             self.text = text
             self.detail = detail
+            self.bar = bar.map { min(1, max(0, $0)) }
         }
 
         public var id: String { label }
+    }
+
+    /// Figures in one unit: each bar is the value against the largest.
+    static func scaled(_ figures: [Figure]) -> [Figure] {
+        let largest = figures.map(\.value).max() ?? 0
+        guard largest > 0 else { return figures }
+        return figures.map { figure in
+            var scaled = figure
+            scaled.bar = min(1, max(0, figure.value / largest))
+            return scaled
+        }
     }
 
     public struct Pattern: Equatable, Sendable, Identifiable {

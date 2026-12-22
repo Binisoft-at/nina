@@ -126,7 +126,7 @@ struct PatternDetailView: View {
             if !pattern.figures.isEmpty {
                 Section("The numbers") {
                     ForEach(pattern.figures) { figure in
-                        PatternFigureRow(figure: figure, maximum: maximum, tone: pattern.tone)
+                        PatternFigureRow(figure: figure, tone: pattern.tone)
                     }
                 }
             }
@@ -167,10 +167,6 @@ struct PatternDetailView: View {
         .inlineNavigationTitle()
     }
 
-    private var maximum: Double {
-        max(pattern.figures.map(\.value).max() ?? 0, 1e-9)
-    }
-
     /// Newest first.
     private var shownDays: [DayKey] {
         let days = Array(pattern.evidenceDays.reversed())
@@ -178,10 +174,10 @@ struct PatternDetailView: View {
     }
 }
 
-/// A figure: its label and value, what it rests on, and a bar against the largest of the pattern.
+/// A figure: its label and value, what it rests on, and its bar (a share, or against the largest
+/// figure of the pattern – none for a lone count).
 struct PatternFigureRow: View {
     let figure: NutritionPatterns.Figure
-    let maximum: Double
     let tone: NinaTone
 
     @ScaledMetric(relativeTo: .footnote) private var height: CGFloat = 7
@@ -199,15 +195,20 @@ struct PatternFigureRow: View {
                     Text(figure.text).font(NinaFont.metricXS)
                 }
             }
-            GeometryReader { proxy in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(tone.fill.opacity(0.16))
-                    Capsule()
-                        .fill(tone.fill)
-                        .frame(width: max(height, proxy.size.width * min(1, max(0, figure.value / maximum))))
+            if let bar = figure.bar {
+                GeometryReader { proxy in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(tone.fill.opacity(0.16))
+                        if bar > 0 {
+                            Capsule()
+                                .fill(tone.fill)
+                                .frame(width: max(height, proxy.size.width * bar))
+                        }
+                    }
                 }
+                .frame(height: height)
+                .accessibilityHidden(true)
             }
-            .frame(height: height)
             if !figure.detail.isEmpty {
                 Text(figure.detail)
                     .font(NinaFont.note)

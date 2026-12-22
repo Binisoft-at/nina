@@ -43,12 +43,12 @@ extension NutritionPatterns {
         let endBalance = weekend.map(\.balance), dayBalance = weekdays.map(\.balance)
         let difference = mean(endBalance) - mean(dayBalance)
         let sameGoal = abs(mean(weekend.map(\.targets.energy)) - mean(weekdays.map(\.targets.energy))) < 50
-        let figures = [
+        let figures = scaled([
             Figure(label: "Weekends", value: mean(weekend.map(\.energy)), text: kcal(mean(weekend.map(\.energy))),
                    detail: "\(balanceText(mean(endBalance))) · \(daysText(weekend.count))"),
             Figure(label: "Weekdays", value: mean(weekdays.map(\.energy)), text: kcal(mean(weekdays.map(\.energy))),
                    detail: "\(balanceText(mean(dayBalance))) · \(daysText(weekdays.count))"),
-        ]
+        ])
         let method = "Average calories on Saturdays and Sundays against Monday to Friday, each measured against "
             + "that day's goal, over the last 8 weeks."
         let confidence = confidence(weekends, full: 8)
@@ -84,9 +84,9 @@ extension NutritionPatterns {
         guard shareDifference >= 0.25, balanceDifference >= 150 else { return [] }
         let figures = [
             Figure(label: "After 21:00", value: Double(lateOver) / Double(late.count), text: "\(ofText(lateOver, late.count)) days over",
-                   detail: balanceText(mean(late.map(\.balance)))),
+                   detail: balanceText(mean(late.map(\.balance))), bar: Double(lateOver) / Double(late.count)),
             Figure(label: "Other days", value: Double(otherOver) / Double(other.count), text: "\(ofText(otherOver, other.count)) days over",
-                   detail: balanceText(mean(other.map(\.balance)))),
+                   detail: balanceText(mean(other.map(\.balance))), bar: Double(otherOver) / Double(other.count)),
         ]
         let strength = (0.6 * clamp(balanceDifference / 500) + 0.4 * clamp(shareDifference)) * confidence(min(late.count, other.count), full: 10)
         return [Pattern(id: Kind.lateEating.rawValue, kind: .lateEating, isPositive: false, title: "Eating late",
@@ -107,12 +107,12 @@ extension NutritionPatterns {
         let difference = skippedEvening - normalEvening
         let balanceDifference = mean(skipped.map(\.balance)) - mean(normal.map(\.balance))
         guard difference >= 200, balanceDifference >= 100 else { return [] }
-        let figures = [
+        let figures = scaled([
             Figure(label: "No breakfast", value: skippedEvening, text: kcal(skippedEvening) + " in the evening",
                    detail: "\(balanceText(mean(skipped.map(\.balance)))) · \(daysText(skipped.count))"),
             Figure(label: "With breakfast", value: normalEvening, text: kcal(normalEvening) + " in the evening",
                    detail: "\(balanceText(mean(normal.map(\.balance)))) · \(daysText(normal.count))"),
-        ]
+        ])
         return [Pattern(id: Kind.skippedBreakfast.rawValue, kind: .skippedBreakfast, isPositive: false, title: "Skipped breakfast",
                         finding: "On the \(skipped.count) days without breakfast you ate \(kcal(difference)) more in the evening than on days with one.",
                         suggestion: "A breakfast with some protein makes the evening easier.",
@@ -131,7 +131,7 @@ extension NutritionPatterns {
         let minimums = Set(days.map { minimumProtein($0) })
         let gram = minimums.count == 1 ? "\(DisplayNumber.plain(minimums.first ?? 25, decimals: 0)) g" : "your minimum"
         let figures = [Figure(label: "3 protein meals", value: share, text: "\(ofText(hits.count, days.count)) days",
-                              detail: "Meals with \(gram) of protein or more")]
+                              detail: "Meals with \(gram) of protein or more", bar: share)]
         let method = "Days with at least 3 meals of \(gram) of protein or more (the plan's minimum per meal, else 25 g)."
         if share >= 0.6 {
             return [Pattern(id: Kind.proteinSpread.rawValue, kind: .proteinSpread, isPositive: true, title: "Protein over the day",
@@ -192,8 +192,9 @@ extension NutritionPatterns {
                                  strength: (0.3 + 0.6 * clamp((share - 0.25) / 0.5)) * confidence(span.count, full: 42),
                                  evidenceDays: missing,
                                  figures: [Figure(label: "Logged", value: Double(span.count - missing.count),
-                                                  text: daysText(span.count - missing.count)),
-                                           Figure(label: "Not logged", value: Double(missing.count), text: daysText(missing.count))],
+                                                  text: daysText(span.count - missing.count), bar: 1 - share),
+                                           Figure(label: "Not logged", value: Double(missing.count), text: daysText(missing.count),
+                                                  bar: share)],
                                  method: "Days without anything eaten logged, from the first logged day in the last 8 weeks; paused days left out."))
         }
         return found
@@ -212,7 +213,7 @@ extension NutritionPatterns {
         let share = Double(hits.count) / Double(known.count)
         let run = context.currentRun(reached)
         let method = "Days with at least 25 g of fiber (EFSA's reference), counting only days where most of the food lists fiber."
-        let figures = [Figure(label: "25 g or more", value: share, text: "\(ofText(hits.count, known.count)) days"),
+        let figures = [Figure(label: "25 g or more", value: share, text: "\(ofText(hits.count, known.count)) days", bar: share),
                        Figure(label: "In a row", value: Double(run.count), text: daysText(run.count))]
         if run.count >= 5 {
             return [Pattern(id: Kind.fiberDays.rawValue, kind: .fiberDays, isPositive: true, title: "Fiber streak",
@@ -237,7 +238,7 @@ extension NutritionPatterns {
         let hits = days.filter { $0.vegetableEntries > 0 }
         let share = Double(hits.count) / Double(days.count)
         let run = context.currentRun { $0.groupedEntries >= 3 && $0.vegetableEntries > 0 }
-        let figures = [Figure(label: "With vegetables", value: share, text: "\(ofText(hits.count, days.count)) days")]
+        let figures = [Figure(label: "With vegetables", value: share, text: "\(ofText(hits.count, days.count)) days", bar: share)]
         let method = "Days with a food from the vegetables or legumes group, counting days logged mostly as single foods "
             + "(recipes aren't looked inside)."
         if share >= 0.8 || run.count >= 7 {
@@ -267,10 +268,10 @@ extension NutritionPatterns {
         guard training.count >= 4, rest.count >= 4 else { return [] }
         let trainingWater = mean(training.map(\.water)), restWater = mean(rest.map(\.water))
         let difference = trainingWater - restWater
-        let figures = [
+        let figures = scaled([
             Figure(label: "Training days", value: trainingWater, text: milliliters(trainingWater), detail: daysText(training.count)),
             Figure(label: "Rest days", value: restWater, text: milliliters(restWater), detail: daysText(rest.count)),
-        ]
+        ])
         let method = "Average water logged on training days against rest days (days with water logged)."
         let strength = clamp(abs(difference) / 750) * confidence(min(training.count, rest.count), full: 12)
         if difference <= -250 {
@@ -306,12 +307,12 @@ extension NutritionPatterns {
         guard after.count >= 3, otherAfter.count >= 4 else { return [] }
         let difference = mean(after.map(\.balance)) - mean(otherAfter.map(\.balance))
         guard difference >= 200 else { return [] }
-        let figures = [
+        let figures = scaled([
             Figure(label: "After drinking", value: mean(after.map(\.energy)), text: kcal(mean(after.map(\.energy))),
                    detail: "\(balanceText(mean(after.map(\.balance)))) · \(daysText(after.count))"),
             Figure(label: "Other days", value: mean(otherAfter.map(\.energy)), text: kcal(mean(otherAfter.map(\.energy))),
                    detail: "\(balanceText(mean(otherAfter.map(\.balance)))) · \(daysText(otherAfter.count))"),
-        ]
+        ])
         return [Pattern(id: Kind.alcoholNextDay.rawValue, kind: .alcoholNextDay, isPositive: false, title: "The day after drinking",
                         finding: "The day after drinking you eat \(kcal(difference)) more against your goal (\(after.count) times).",
                         suggestion: "Plan the next morning's breakfast ahead, and have water before bed.",
@@ -330,9 +331,10 @@ extension NutritionPatterns {
         let skipped = meals.filter { $0.1.state == .skipped }.count
         let open = meals.count - eaten.count - skipped
         let share = Double(eaten.count) / Double(meals.count)
-        let figures = [Figure(label: "Eaten", value: Double(eaten.count), text: mealsText(eaten.count)),
-                       Figure(label: "Skipped", value: Double(skipped), text: mealsText(skipped)),
-                       Figure(label: "Left as planned", value: Double(open), text: mealsText(open))]
+        let total = Double(meals.count)
+        let figures = [Figure(label: "Eaten", value: Double(eaten.count), text: mealsText(eaten.count), bar: Double(eaten.count) / total),
+                       Figure(label: "Skipped", value: Double(skipped), text: mealsText(skipped), bar: Double(skipped) / total),
+                       Figure(label: "Left as planned", value: Double(open), text: mealsText(open), bar: Double(open) / total)]
         let method = "Meals your plan's routines put in the diary on logged days: eaten, skipped, or never confirmed."
         let confidence = confidence(meals.count, full: 20)
         if share >= 0.85 {
@@ -366,7 +368,8 @@ extension NutritionPatterns {
         }.sorted { $0.share != $1.share ? $0.share > $1.share : $0.id < $1.id }
         guard let best = rated.first, let worst = rated.last else { return [] }
         let figures = rated.map {
-            Figure(label: $0.name, value: $0.share, text: "\(ofText($0.hits, $0.days.count)) on target", detail: balanceText($0.balance))
+            Figure(label: $0.name, value: $0.share, text: "\(ofText($0.hits, $0.days.count)) on target", detail: balanceText($0.balance),
+                   bar: $0.share)
         }
         let method = "For each day type with at least 5 logged days: how often calories landed within 10 % of that day's goal."
         var found: [Pattern] = []
@@ -403,8 +406,9 @@ extension NutritionPatterns {
                                  finding: "Protein goal reached \(protein.count) days in a row.",
                                  suggestion: "Keep going – the same breakfast and snacks make it easy.",
                                  strength: 0.3 + 0.5 * clamp(Double(protein.count) / 14), evidenceDays: protein,
-                                 figures: [Figure(label: "In a row", value: Double(protein.count), text: daysText(protein.count)),
-                                           Figure(label: "Best in 8 weeks", value: Double(bestProtein.count), text: daysText(bestProtein.count))],
+                                 figures: scaled([Figure(label: "In a row", value: Double(protein.count), text: daysText(protein.count)),
+                                                  Figure(label: "Best in 8 weeks", value: Double(bestProtein.count),
+                                                         text: daysText(bestProtein.count))]),
                                  method: "Days in a row, up to yesterday, with at least 90 % of the protein goal."))
         } else if bestProtein.count >= 7 {
             found.append(Pattern(id: Kind.proteinStreak.rawValue, kind: .proteinStreak, isPositive: true, title: "Protein streak",

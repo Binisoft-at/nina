@@ -70,6 +70,8 @@ struct NutritionPatternsTests {
         #expect(weekend.evidenceDays.count == 16)
         #expect(weekend.figures.map(\.label) == ["Weekends", "Weekdays"])
         #expect(weekend.figures[0].text == "2,500 kcal")
+        // Bars in one unit: the larger is full, the other against it.
+        #expect(weekend.figures.map(\.bar) == [1, 2000.0 / 2500])
         #expect(weekend.strength > 0.7)
         // And the good news: logging every day.
         let streak = try #require(result.positive.first { $0.kind == .loggingStreak })
@@ -193,6 +195,8 @@ struct NutritionPatternsTests {
         #expect(!planned.isPositive)
         #expect(planned.finding == "You ate 23 of 56 planned meals.")
         #expect(planned.figures.map(\.text) == ["23 meals", "33 meals", "0 meals"])
+        // Shares of all planned meals.
+        #expect(planned.figures.map(\.bar) == [23.0 / 56, 33.0 / 56, 0])
 
         // Ranked and capped at three a side.
         let result = find(days)

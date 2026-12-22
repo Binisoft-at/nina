@@ -98,7 +98,7 @@ struct YourDayCard: View {
     @State private var summary: DaySummary.Summary?
 
     var body: some View {
-        NinaCard(YourDayText.title(day, today: app.today), symbol: "moon.stars.fill", status: summary?.pill) {
+        NinaCard(YourDayText.title, symbol: "moon.stars.fill", status: summary?.pill) {
             if let summary {
                 VStack(alignment: .leading, spacing: NinaSpace.xs) {
                     ForEach(Array(summary.cardLines.enumerated()), id: \.offset) { index, line in
@@ -144,16 +144,10 @@ extension DaySummary.Summary {
 }
 
 enum YourDayText {
-    /// "Your day" today, "Your Tuesday" on other days.
-    static func title(_ day: DayKey, today: DayKey) -> String {
-        guard day != today else { return "Your day" }
-        return "Your " + day.date().formatted(.dateTime.weekday(.wide))
-    }
-
-    /// The detail's title: "Your Day", "Your Tuesday".
-    static func pageTitle(_ day: DayKey, today: DayKey) -> String {
-        day == today ? "Your Day" : title(day, today: today)
-    }
+    /// The card's title (the day itself is in Today's header).
+    static let title = "Your day"
+    /// The detail's title; the day is named under it (`Fmt.dayTitle`).
+    static let pageTitle = "Your Day"
 
     /// "today", "Tuesday, 10 March".
     static func spokenDay(_ day: DayKey, today: DayKey) -> String {
