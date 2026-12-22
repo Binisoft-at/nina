@@ -61,6 +61,11 @@ struct NinaStore {
     /// device before its first sync) is carried over first, with the goals it mirrors, so it
     /// isn't lost on every device.
     func profile() -> NinaProfile? {
+        // Read once per change of the store (`StoreReads`): every settings read asks for it.
+        kept("profile") { readProfile() }
+    }
+
+    private func readProfile() -> NinaProfile? {
         let all = (try? context.fetch(FetchDescriptor<NinaProfile>(sortBy: [SortDescriptor(\.createdAt)]))) ?? []
         guard let first = all.first else { return nil }
         guard all.count > 1, let merge = NinaProfile.merge(all) else { return first }
@@ -93,7 +98,10 @@ struct NinaStore {
     }
 
     /// The profile's settings with the live day-type marks, so every day's targets follow the plan.
-    var settings: NinaSettings { NinaSettings(profile(), dayTypeMarks: dayTypeMarks()) }
+    /// Worked out once per change of the store (`StoreReads`).
+    var settings: NinaSettings {
+        kept("settings") { NinaSettings(profile(), dayTypeMarks: dayTypeMarks()) }
+    }
 
     /// Goals & settings from an import: the profile, the coach plan (through `updatePlan`, so the
     /// profile mirrors it), today's body records (baseline assessment and tape) and today's weight
@@ -180,11 +188,15 @@ struct NinaStore {
 
     func entries(on day: DayKey) -> [LogEntry] {
         let key = day.rawValue
-        let descriptor = FetchDescriptor<LogEntry>(
-            predicate: #Predicate<LogEntry> { $0.day == key && $0.deletedAt == nil },
-            sortBy: [SortDescriptor(\.time), SortDescriptor(\.sortOrder)]
-        )
-        return (try? context.fetch(descriptor)) ?? []
+        // Today's entries are read by the widget snapshot, the watch link and the reminders after
+        // every save: once per change of the store.
+        return kept("entries|" + key) {
+            let descriptor = FetchDescriptor<LogEntry>(
+                predicate: #Predicate<LogEntry> { $0.day == key && $0.deletedAt == nil },
+                sortBy: [SortDescriptor(\.time), SortDescriptor(\.sortOrder)]
+            )
+            return (try? context.fetch(descriptor)) ?? []
+        }
     }
 
     func entries(from start: DayKey, through end: DayKey) -> [LogEntry] {
@@ -198,11 +210,13 @@ struct NinaStore {
 
     func water(on day: DayKey) -> [WaterLog] {
         let key = day.rawValue
-        let descriptor = FetchDescriptor<WaterLog>(
-            predicate: #Predicate<WaterLog> { $0.day == key && $0.deletedAt == nil },
-            sortBy: [SortDescriptor(\.time)]
-        )
-        return (try? context.fetch(descriptor)) ?? []
+        return kept("water|" + key) {
+            let descriptor = FetchDescriptor<WaterLog>(
+                predicate: #Predicate<WaterLog> { $0.day == key && $0.deletedAt == nil },
+                sortBy: [SortDescriptor(\.time)]
+            )
+            return (try? context.fetch(descriptor)) ?? []
+        }
     }
 
     func water(from start: DayKey, through end: DayKey) -> [WaterLog] {
@@ -213,12 +227,16 @@ struct NinaStore {
         return (try? context.fetch(descriptor)) ?? []
     }
 
+    /// Every live weigh-in, oldest first. Read once per change of the store (`StoreReads`): the
+    /// weight signal, the body page and the badges all start here.
     func weights() -> [WeightEntry] {
-        let descriptor = FetchDescriptor<WeightEntry>(
-            predicate: #Predicate<WeightEntry> { $0.deletedAt == nil },
-            sortBy: [SortDescriptor(\.time)]
-        )
-        return (try? context.fetch(descriptor)) ?? []
+        kept("weights") {
+            let descriptor = FetchDescriptor<WeightEntry>(
+                predicate: #Predicate<WeightEntry> { $0.deletedAt == nil },
+                sortBy: [SortDescriptor(\.time)]
+            )
+            return (try? context.fetch(descriptor)) ?? []
+        }
     }
 
     func foods() -> [Food] {
@@ -933,6 +951,12 @@ struct NinaStore {
     /// see `publishesWidgetOnSave`) and tells the app that data changed. A failed save says so
     /// (`ninaSaveFailed`, the app shows it) instead of looking like a change.
     func save() {
+        // Kept reads (`StoreReads`) are dropped with this save; the trash count only when the
+        // save may have moved something into or out of the trash.
+        let generation = StoreGeneration.shared
+        let touchesTrash = StoreReads.touchesTrash(context)
+        generation.storeSave(began: true)
+        defer { generation.storeSave(began: false) }
         do {
             try context.save()
         } catch {
@@ -940,6 +964,7 @@ struct NinaStore {
             NotificationCenter.default.post(name: .ninaSaveFailed, object: nil)
             return
         }
+        generation.bump(trash: touchesTrash)
         if Self.publishesWidgetOnSave, !isInMemory {
             WidgetBridge.publish(todaySnapshot())
         }

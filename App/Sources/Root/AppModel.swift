@@ -94,7 +94,7 @@ final class AppModel {
     @ObservationIgnored private var lastRefresh: Date?
     /// The Health weigh-ins as weight-signal readings, made once per new read of Apple Health
     /// (`healthWeightReadings`), with the samples and the day start they were made from.
-    @ObservationIgnored private var readingsCache: (samples: [HealthWeightSample], dayStartHour: Int, readings: [WeightSignal.Reading])?
+    @ObservationIgnored private var readingsCache: (version: Int, dayStartHour: Int, readings: [WeightSignal.Reading])?
     /// Wakes the app at the next diary day start.
     @ObservationIgnored private var dayTask: Task<Void, Never>?
     @ObservationIgnored private var nextDayStart: Date?
@@ -253,6 +253,8 @@ final class AppModel {
         guard !isSandbox, !launch.isDemo else { return }
         // Apple Health is read again now: its weigh-ins are made into readings once more.
         readingsCache = nil
+        // Belt and braces: whatever another process wrote while Nina was away is read afresh.
+        StoreReads.forgetAll()
         let newDay = rollDay()
         if !newDay, launchPlansDone { store.materializePlans(today: today) }
         thalia.becameActive()
@@ -260,12 +262,12 @@ final class AppModel {
         checkClipboardForImport()
         let health = self.health
         Task { @MainActor [weak self] in
-            let weights = health.weightSamples
+            let weights = health.weightsVersion
             let active = health.activeEnergyToday
             await health.refreshReadings()
             // New Health weigh-ins change the body weight, the weight signal and the coach board;
             // new active energy the budget on the widget.
-            if health.weightSamples != weights || health.activeEnergyToday != active { self?.scheduleRefresh() }
+            if health.weightsVersion != weights || health.activeEnergyToday != active { self?.scheduleRefresh() }
         }
         if newDay || !refreshedRecently { scheduleRefresh() }
     }
@@ -787,15 +789,16 @@ final class AppModel {
     /// cache goes when the samples change – whoever read them again – and when the app comes to
     /// the front.
     var healthWeightReadings: [WeightSignal.Reading] {
-        let samples = health.weightSamples
+        // Keyed on Health's version number, not by comparing up to 2,000 samples on every access.
+        let version = health.weightsVersion
         let dayStartHour = settings.dayStartHour
-        if let cache = readingsCache, cache.dayStartHour == dayStartHour, cache.samples == samples {
+        if let cache = readingsCache, cache.dayStartHour == dayStartHour, cache.version == version {
             return cache.readings
         }
-        let readings = samples.map {
+        let readings = health.weightSamples.map {
             WeightSignal.Reading(time: $0.date, kilograms: $0.kilograms, source: .health, dayStartHour: dayStartHour)
         }
-        readingsCache = (samples: samples, dayStartHour: dayStartHour, readings: readings)
+        readingsCache = (version: version, dayStartHour: dayStartHour, readings: readings)
         return readings
     }
 

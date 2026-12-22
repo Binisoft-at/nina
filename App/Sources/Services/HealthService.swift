@@ -60,6 +60,10 @@ final class HealthService {
     /// first. Read live for the weight signal (`AppModel.healthWeightReadings`), never stored.
     private(set) var weightSamples: [HealthWeightSample] = []
     private(set) var latestWeight: Double?
+    /// Moves on whenever the weigh-ins above change – views and caches key on it instead of comparing
+    /// up to 2,000 samples (or only their count, which misses an edited weigh-in). Each read of
+    /// Health assigns the weigh-ins only when they changed, so nothing redraws for an equal read.
+    private(set) var weightsVersion = 0
     private(set) var lastSync: Date?
     private(set) var lastError: String?
     /// Body fat, lean mass, waist, height and today's workouts, read live (HealthService+Body.swift).
@@ -213,20 +217,27 @@ final class HealthService {
                     let day = DayKey(date: sample.endDate)
                     if byDay[day] == nil { byDay[day] = sample.quantity.doubleValue(for: .gramUnit(with: .kilo)) }
                 }
-                weights = byDay
-                latestWeight = samples.first?.quantity.doubleValue(for: .gramUnit(with: .kilo))
                 let own = HKSource.default()
-                weightSamples = samples.compactMap { sample -> HealthWeightSample? in
+                let read = samples.compactMap { sample -> HealthWeightSample? in
                     guard sample.metadata?["NinaWeight"] == nil, sample.sourceRevision.source != own else { return nil }
                     return HealthWeightSample(date: sample.endDate, kilograms: sample.quantity.doubleValue(for: .gramUnit(with: .kilo)))
                 }
+                setWeights(byDay, latest: samples.first?.quantity.doubleValue(for: .gramUnit(with: .kilo)), samples: read)
             }
         } else {
-            weights = [:]
-            weightSamples = []
-            latestWeight = nil
+            setWeights([:], latest: nil, samples: [])
         }
         await bodyData.refresh()
+    }
+
+    /// Sets the weigh-ins only where they changed: an equal read of Health redraws nothing and
+    /// rebuilds no weight signal. Any change moves `weightsVersion` on.
+    private func setWeights(_ byDay: [DayKey: Double], latest: Double?, samples: [HealthWeightSample]) {
+        var changed = false
+        if byDay != weights { weights = byDay; changed = true }
+        if latest != latestWeight { latestWeight = latest; changed = true }
+        if samples != weightSamples { weightSamples = samples; changed = true }
+        if changed { weightsVersion += 1 }
     }
 
     /// Sets the observed value only when it changed (Today and the menu bar follow it).
