@@ -66,7 +66,8 @@ struct WatchRingHero: View {
             } else {
                 ConcentricRings(rings, lineShare: 0.075, spacingShare: 2 / line, gapColor: NinaColor.forestDeep)
                     .scaleEffect(1 + 0.04 * glow)
-                    .shadow(color: NinaColor.lime.opacity(0.55 * glow), radius: 10)
+                    // The one-time glow; no shadow at rest.
+                    .shadow(color: NinaColor.lime.opacity(0.55 * glow), radius: 10 * glow)
             }
             centre(diameter: diameter, inset: inset(rings: rings, line: line))
         }

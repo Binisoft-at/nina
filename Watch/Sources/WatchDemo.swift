@@ -25,7 +25,7 @@ extension WatchModel {
         case .measure:
             let sites = coach.flatMap { (data: WatchCoachData) -> [BodySite]? in
                 for tile in data.tiles {
-                    if case .measure(let sites)? = WatchCoach.act(for: tile) { return sites }
+                    if case .measure(let due)? = WatchCoach.act(for: tile) { return due }
                 }
                 return nil
             }
@@ -45,10 +45,14 @@ extension WatchModel {
         }
     }
 
-    /// A made-up workout for `today:workout`: the plan's first day type besides the default one.
+    /// A made-up workout for `today:workout`: a day type other than today's (the demo plan's days
+    /// follow the weekday, and CI takes the shot on any day), one that lists workouts first – tennis
+    /// in the demo plan.
     private func demoWorkoutSuggestion() -> WatchSnapshotRelay.PhoneCoach.Workout? {
         let plan = settings.plan
-        guard let type = plan.dayTypes.first(where: { $0.schedule != .default }) else { return nil }
+        let current = coach?.chip?.id
+        let others = plan.dayTypes.filter { $0.schedule != .default && $0.id != current }
+        guard let type = others.first(where: { !$0.workouts.isEmpty }) ?? others.first else { return nil }
         let emoji = type.emoji.isEmpty ? CoachPlan.DayType.suggestedEmoji(for: type.name) : type.emoji
         let energy = coach?.chip?.options.first { $0.id == type.id }?.energy ?? settings.targets(for: homeDay).energy
         return WatchSnapshotRelay.PhoneCoach.Workout(day: homeDay.rawValue, typeID: type.id, typeName: type.name, emoji: emoji,

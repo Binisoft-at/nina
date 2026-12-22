@@ -131,6 +131,10 @@ final class WatchModel {
     @ObservationIgnored private var warmUpTask: Task<Void, Never>?
     /// A change came from iCloud since the last refresh (its snapshot isn't written yet).
     @ObservationIgnored private var pendingRemote = false
+    /// The next look at the coach reads it whatever its token says: a change from iCloud can edit
+    /// an older record (a check opened again on the iPhone before the last tick here), which the
+    /// token's counts and newest dates don't see.
+    @ObservationIgnored private var coachReloadPending = false
     /// Saves of the main context and saves through NinaStore since the last refresh: a save that
     /// didn't go through NinaStore (which writes the snapshot itself) has the refresh write it.
     @ObservationIgnored private var contextSaves = 0
@@ -206,11 +210,15 @@ final class WatchModel {
         page = .today
     }
 
-    /// The Log page on `meal` (nil: the meal of the hour), as Up next's "Log Lunch" or a link asks.
+    /// The Log page on `meal` (nil or a meal the settings don't have: the meal of the hour, so an
+    /// earlier pick doesn't linger), as Up next's "Log Lunch", the + button or a link asks.
     func openLog(meal: String?) {
         if let meal, settings.meals.contains(where: { $0.id == meal }) {
             logMeal = meal
             logMealPickedAt = Date()
+        } else {
+            logMeal = nil
+            logMealPickedAt = nil
         }
         route = nil
         page = .log
@@ -225,11 +233,12 @@ final class WatchModel {
         refreshTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(remote ? 600 : 150))
             guard !Task.isCancelled, let self else { return }
-            let publish = self.pendingRemote || self.contextSaves > self.storeSaves
+            let fromICloud = self.pendingRemote
+            let publish = fromICloud || self.contextSaves > self.storeSaves
             self.pendingRemote = false
             self.contextSaves = 0
             self.storeSaves = 0
-            self.refresh(publish: publish)
+            self.refresh(publish: publish, forceCoach: fromICloud)
         }
     }
 
@@ -242,10 +251,11 @@ final class WatchModel {
         }
         inactiveSince = nil
         refreshTask?.cancel()
+        let fromICloud = pendingRemote
         pendingRemote = false
         contextSaves = 0
         storeSaves = 0
-        refresh(publish: true)
+        refresh(publish: true, forceCoach: fromICloud)
         warmUpLibrary()
     }
 
@@ -256,8 +266,9 @@ final class WatchModel {
     }
 
     /// Settings, the coach and Up next (`refreshDerived`), the library when the Log screen needs
-    /// it, and – after an import or at activation – the complications' snapshot.
-    func refresh(publish: Bool = true) {
+    /// it, and – after an import or at activation – the complications' snapshot. `forceCoach`: a
+    /// change from iCloud – the coach is read again whatever its token says.
+    func refresh(publish: Bool = true, forceCoach: Bool = false) {
         let store = self.store
         let newSettings = store.settings
         if newSettings != settings { settings = newSettings }
@@ -275,22 +286,26 @@ final class WatchModel {
             libraryIsStale = true
         }
         if publish { publishSnapshot(store: store, activeEnergy: activeEnergy) }
-        scheduleDerived()
+        scheduleDerived(forceCoach: forceCoach)
     }
 
     /// The coach (only when what it rests on changed) and Up next, 200 ms after the last refresh.
+    /// A forced coach read stays asked for when a later call replaces this one.
     func scheduleDerived(forceCoach: Bool = false) {
+        if forceCoach { coachReloadPending = true }
         derivedTask?.cancel()
         derivedTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(200))
             guard !Task.isCancelled, let self else { return }
-            self.refreshDerived(forceCoach: forceCoach)
+            self.refreshDerived()
         }
     }
 
     /// The coach and Up next now (the pages' clock calls it every minute while the screen is up).
     func refreshDerived(forceCoach: Bool = false) {
-        reloadCoachIfChanged(force: forceCoach)
+        let force = forceCoach || coachReloadPending
+        coachReloadPending = false
+        reloadCoachIfChanged(force: force)
         updateNextUp()
         applyDemoRouteOnce()
     }
@@ -497,7 +512,8 @@ enum WKHaptics {
     }
 }
 
-/// The demo screens' look: dimmed as with the wrist down (`:aod`), a large text size (`:ax`).
+/// The demo screens' look: dimmed as with the wrist down (`:aod`, with the weights hidden as the
+/// watch hides `privacySensitive` views then), a large text size (`:ax`).
 struct WatchDemoLook: ViewModifier {
     let demo: WatchDemoScreen?
 
@@ -507,9 +523,12 @@ struct WatchDemoLook: ViewModifier {
         case (true, true):
             content
                 .environment(\.isLuminanceReduced, true)
+                .redacted(reason: .privacy)
                 .dynamicTypeSize(.accessibility2)
         case (true, false):
-            content.environment(\.isLuminanceReduced, true)
+            content
+                .environment(\.isLuminanceReduced, true)
+                .redacted(reason: .privacy)
         case (false, true):
             content.dynamicTypeSize(.accessibility2)
         case (false, false):

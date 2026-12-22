@@ -45,7 +45,8 @@ extension WatchModel {
     /// The workout the iPhone found, while the day still follows its default type here.
     private func currentWorkoutOffer() -> WatchSnapshotRelay.PhoneCoach.Workout? {
         guard let coach, coach.day == homeDay else { return nil }
-        if let demoWorkout { return coach.followsDefaultType ? demoWorkout : nil }
+        // The demo's made-up one shows whatever the demo day's type is, until that type is picked.
+        if let demoWorkout { return demoWorkout.typeID == coach.chip?.id ? nil : demoWorkout }
         return WatchSnapshotRelay.workoutOffer(WatchPhoneLink.phoneCoach, watchToday: homeDay.rawValue,
                                                currentTypeID: coach.chip?.id, currentIsDefault: coach.followsDefaultType)
     }

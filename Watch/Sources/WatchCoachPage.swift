@@ -75,19 +75,24 @@ private struct WatchChecksHeader: View {
         .accessibilityAddTraits(.isHeader)
     }
 
+    /// A 28 pt ring with the number handled in it (drawn here rather than an accessory gauge,
+    /// whose own size differs from watch to watch), then "of 4 done".
     private var progress: some View {
         let counts = WatchCoach.progress(tiles)
+        let fraction = counts.total > 0 ? Double(counts.handled) / Double(counts.total) : 0
         return HStack(spacing: NinaSpace.xs) {
-            Gauge(value: Double(counts.handled), in: 0...Double(max(counts.total, 1))) {
-                EmptyView()
-            } currentValueLabel: {
+            ZStack {
+                Circle()
+                    .stroke(ForestStyle.track, lineWidth: 3)
+                Circle()
+                    .trim(from: 0, to: min(max(fraction, 0), 1))
+                    .stroke(ForestStyle.brand, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
                 Text("\(counts.handled)")
+                    .font(.system(.caption2, design: .rounded, weight: .bold).monospacedDigit())
                     .foregroundStyle(ForestStyle.primary)
+                    .minimumScaleFactor(0.6)
             }
-            .gaugeStyle(.accessoryCircularCapacity)
-            .tint(ForestStyle.brand)
-            // The accessory gauge's own size is about 50 pt: drawn at 28 pt.
-            .scaleEffect(28 / 50)
             .frame(width: 28, height: 28)
             Text("of \(counts.total) done")
                 .font(.footnote.weight(.semibold))
