@@ -117,15 +117,18 @@ struct EntryEditor: View {
                         Text("Amount")
                             .info(LogInfo.amount.title, LogInfo.amount.text)
                     }
+                    .ninaRowSurface()
                 }
                 Section {
                     NutritionPreview(values: previewValues, targets: app.settings.targets(for: editedDay))
                 }
+                .ninaRowSurface()
                 whenSection
                 noteSection
                 actionsSection
             }
             .formStyle(.grouped)
+            .ninaListSurface()
             #if os(iOS)
             .scrollDismissesKeyboard(.interactively)
             #endif
@@ -165,6 +168,7 @@ struct EntryEditor: View {
                 }
             }
         }
+        .ninaRowSurface()
     }
 
     private var quickSection: some View {
@@ -181,6 +185,7 @@ struct EntryEditor: View {
                     .foregroundStyle(.red)
             }
         }
+        .ninaRowSurface()
     }
 
     private var whenSection: some View {
@@ -203,6 +208,7 @@ struct EntryEditor: View {
                     .info(LogInfo.status.title, LogInfo.status.text)
             }
         }
+        .ninaRowSurface()
     }
 
     private var noteSection: some View {
@@ -213,6 +219,7 @@ struct EntryEditor: View {
         } footer: {
             Text("Tags group entries in Search and Nutrition, e.g. \u{201C}restaurant\u{201D} or \u{201C}holiday\u{201D}.")
         }
+        .ninaRowSurface()
     }
 
     /// Actions that leave the editor. With unsaved changes they ask first (`leave`): nothing typed
@@ -229,6 +236,7 @@ struct EntryEditor: View {
                 dismiss()
             }
         }
+        .ninaRowSurface()
     }
 
     @ViewBuilder
@@ -376,8 +384,10 @@ struct CopyEntriesView: View {
                 } footer: {
                     Text(footer)
                 }
+                .ninaRowSurface()
             }
             .formStyle(.grouped)
+            .ninaListSurface()
             .navigationTitle(isMove ? "Move to Day" : "Copy to Day")
             .inlineNavigationTitle()
             .toolbar {
@@ -460,14 +470,17 @@ struct SaveAsMealView: View {
                          ? "Log this food again with one tap from any meal's + menu or the search."
                          : "Log all \(parts.count) foods again with one tap from any meal's + menu or the search.")
                 }
+                .ninaRowSurface()
                 partsSection(parts)
                 Section {
                     Toggle("Plan it as a routine next", isOn: $planRoutine)
                 } footer: {
                     Text("A routine puts this meal into your diary on chosen weekdays as planned – you just confirm it.")
                 }
+                .ninaRowSurface()
             }
             .formStyle(.grouped)
+            .ninaListSurface()
             .navigationTitle("Save as Meal")
             .inlineNavigationTitle()
             .toolbar {
@@ -511,6 +524,7 @@ struct SaveAsMealView: View {
                 Text(leftOut == 1 ? "1 planned or skipped food is left out." : "\(leftOut) planned or skipped foods are left out.")
             }
         }
+        .ninaRowSurface()
     }
 }
 
@@ -555,6 +569,7 @@ struct DayNutritionView: View {
                 let shares = totals.macroShares
                 Text("Energy from protein / carbs / fat: \(shares.percentText) %")
             }
+            .ninaRowSurface()
             weekSection
             nutrientSection("Energy & macros", [.energy, .protein, .carbs, .sugar, .fiber, .fat], totals: totals, targets: targets)
             nutrientSection("Fats", Nutrient.fats, totals: totals, targets: targets)
@@ -566,7 +581,9 @@ struct DayNutritionView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
+            .ninaRowSurface()
         }
+        .ninaListSurface()
         .navigationTitle("Nutrients · \(Fmt.dayTitle(day, today: app.today))")
         .inlineNavigationTitle()
         .task(id: "\(app.dataVersion)-\(app.clockTick)") {
@@ -619,6 +636,7 @@ struct DayNutritionView: View {
                 Text(weekFooter(offersSwitch: offersSwitch))
                 #endif
             }
+            .ninaRowSurface()
         }
     }
 
@@ -666,5 +684,6 @@ struct DayNutritionView: View {
                 }
             }
         }
+        .ninaRowSurface()
     }
 }

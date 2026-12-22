@@ -45,7 +45,7 @@ struct BodySheetSitePage: View {
         #if os(iOS)
         .scrollDismissesKeyboard(.interactively)
         #endif
-        .background(Color.groupedBackground)
+        .background(NinaColor.screen)
     }
 
     // MARK: Header

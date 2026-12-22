@@ -149,6 +149,7 @@ struct ImportBackupSection: View {
         } footer: {
             Text(footer)
         }
+        .ninaRowSurface()
     }
 
     /// Short: what is in it is the ⓘ's (`ImportInfo.backup`) and Where Your Data Lives'.
@@ -194,6 +195,7 @@ struct ImportRestoreSection: View {
         } footer: {
             Text("Nothing Nina has is changed or deleted: only what is missing is added, with its original dates. One Undo takes it back.")
         }
+        .ninaRowSurface()
     }
 
     private var profileToggle: some View {

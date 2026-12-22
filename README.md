@@ -285,8 +285,9 @@ caption fonts out of the app's views (`DesignLintTests`).
 design system. The green is an emerald: `#126B4D` in light, `#3DBE8C` in dark (it stays readable as
 text on the dark cards), with the mint `#8DDDC0` for green text on tinted pills in dark and for the
 watch's titles. Buttons with white labels – also the ✓ and Save buttons at the top of sheets – sit
-on `#126B4D` (light) and the brand green `#16835F` (dark). Screens, cards and text stay the
-system's own colours, so Nina's cards match the lists and forms around them. Widgets, the watch's
+on `#126B4D` (light) and the brand green `#16835F` (dark). On iPhone and iPad, screens are Unison's
+warm paper white and navy, and cards and list rows white and `#1B2438`, so Nina's cards match the
+lists and forms around them (the Mac keeps the system's window colours). Widgets, the watch's
 pages and celebrations use the icon's emerald (`#0B6250` → `#07463A`), the calorie ring runs from a
 leaf green to the emerald (in dark from the buddy's pear green), and fiber moved a little towards
 cyan so it doesn't look like the green. The watch keeps its black screen. Every coloured text

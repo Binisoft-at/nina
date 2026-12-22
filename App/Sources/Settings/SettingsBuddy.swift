@@ -16,6 +16,7 @@ struct SettingsLookSection: View {
         } footer: {
             Text(BuddyPresencePicker.footer)
         }
+        .ninaRowSurface()
     }
 }
 

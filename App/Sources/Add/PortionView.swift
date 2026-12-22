@@ -64,6 +64,7 @@ struct PortionView: View {
                     Text("Everything below follows the amount.")
                         .info(LogInfo.amount.title, LogInfo.amount.text)
                 }
+                .ninaRowSurface()
             }
             if mode.isLogging {
                 mealSection
@@ -74,8 +75,10 @@ struct PortionView: View {
                     NutritionLabel(record: record, amount: isSavedMeal ? nil : amount)
                 }
             }
+            .ninaRowSurface()
         }
         .formStyle(.grouped)
+        .ninaListSurface()
         .navigationTitle(isSavedMeal ? "Saved Meal" : "Amount")
         .inlineNavigationTitle()
         #if !os(macOS)
@@ -170,6 +173,7 @@ struct PortionView: View {
         } header: {
             Text("In this meal")
         }
+        .ninaRowSurface()
     }
 
     // MARK: What it does to your day
@@ -182,10 +186,12 @@ struct PortionView: View {
             } header: {
                 Text("What it does to your day")
             }
+            .ninaRowSurface()
         } else {
             Section {
                 NutritionPreview(values: added, targets: app.settings.targets(for: day))
             }
+            .ninaRowSurface()
         }
     }
 
@@ -243,6 +249,7 @@ struct PortionView: View {
         } footer: {
             Text(planLater ? plannedFooter : "Logged to \(Fmt.dayTitle(day, today: app.today).lowercased()).")
         }
+        .ninaRowSurface()
     }
 
     /// "To 🍝 Dinner · now", "To 🍝 Dinner · Yesterday"; planned: "For 🍝 Dinner · Tomorrow".
@@ -581,18 +588,22 @@ struct QuickCaloriesView: View {
                 .padding(.vertical, NinaSpace.xs)
                 TextField("What was it? (optional)", text: $name)
             }
+            .ninaRowSurface()
             Section("Macros (optional)") {
                 field("Protein", $protein)
                 field("Carbs", $carbs)
                 field("Fat", $fat)
             }
+            .ninaRowSurface()
             Section {
                 Picker("Meal", selection: $chosenMeal) {
                     ForEach(app.settings.meals) { slot in Text("\(slot.emoji) \(slot.name)").tag(slot.id) }
                 }
             }
+            .ninaRowSurface()
         }
         .formStyle(.grouped)
+        .ninaListSurface()
         #if os(iOS)
         .scrollDismissesKeyboard(.interactively)
         #endif

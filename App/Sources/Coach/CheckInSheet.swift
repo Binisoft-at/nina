@@ -94,6 +94,7 @@ struct CheckInSheet: View {
         } else {
             ProgressView()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .ninaListSurface()
         }
     }
 
@@ -114,9 +115,11 @@ struct CheckInSheet: View {
                                        onSkip: { skipToDecision() })
                 }
             }
+            .ninaRowSurface()
             pageContent(facts)
         }
         .formStyle(.grouped)
+        .ninaListSurface()
         // A new step starts at its top.
         .id(page)
         // Back and Next (on the last step the decision) stay at the bottom edge, outside the
@@ -165,6 +168,7 @@ struct CheckInSheet: View {
                                  canRedo: facts.state == .ready, onRedo: startRedo, onCopy: copyForAI)
         }
         .formStyle(.grouped)
+        .ninaListSurface()
     }
 
     // MARK: Action bar
@@ -452,6 +456,7 @@ private struct CheckInHowItWent: View {
         } footer: {
             Text(footer)
         }
+        .ninaRowSurface()
     }
 
     @ViewBuilder
@@ -591,6 +596,7 @@ private struct CheckInWeightSection: View {
         } footer: {
             Text(footer)
         }
+        .ninaRowSurface()
     }
 
     /// The range with the plan's tolerance on each side: what counts as in range.
@@ -662,6 +668,7 @@ private struct CheckInWaistStep: View {
         } footer: {
             Text(footer)
         }
+        .ninaRowSurface()
         if !facts.bodyHints.isEmpty {
             CheckInHintsSection(hints: facts.bodyHints)
         }
@@ -801,6 +808,7 @@ private struct CheckInHintsSection: View {
         } footer: {
             Text("Only hints: your targets change only when you choose.")
         }
+        .ninaRowSurface()
     }
 }
 
@@ -835,6 +843,7 @@ private struct CheckInFeelings: View {
         } footer: {
             Text(footer)
         }
+        .ninaRowSurface()
     }
 
     private func binding(_ key: String) -> Binding<Int?> {
@@ -919,6 +928,7 @@ private struct CheckInNextWeek: View {
                 Text("Your targets stay as they are.")
             }
         }
+        .ninaRowSurface()
         if result.hasProposal {
             proposalSection
         } else if facts.needsPhoneForWeighIns {
@@ -1019,6 +1029,7 @@ private struct CheckInNextWeek: View {
         } footer: {
             Text(proposalFooter)
         }
+        .ninaRowSurface()
     }
 
     private var proposalFooter: String {
@@ -1043,6 +1054,7 @@ private struct CheckInPhoneOnlySection: View {
                 .font(NinaFont.rowDetail)
                 .foregroundStyle(.secondary)
         }
+        .ninaRowSurface()
     }
 }
 
@@ -1066,6 +1078,7 @@ private struct CheckInSavedSections: View {
         } header: {
             Text("Saved for \(CheckInSheetText.day(saved.day))")
         }
+        .ninaRowSurface()
         Section {
             if let average {
                 ValueRow(label: "7-day average", value: Fmt.number(average, decimals: 1), unit: "kg")
@@ -1087,6 +1100,7 @@ private struct CheckInSavedSections: View {
         } header: {
             Text("Weight and body")
         }
+        .ninaRowSurface()
         Section {
             if let days = saved.days {
                 countRow("Days logged", saved.logged ?? 0, of: days)
@@ -1104,6 +1118,7 @@ private struct CheckInSavedSections: View {
         } header: {
             Text("How it went")
         }
+        .ninaRowSurface()
         if !saved.ratings.isEmpty || !note.isEmpty {
             Section {
                 if !saved.ratings.isEmpty {
@@ -1115,6 +1130,7 @@ private struct CheckInSavedSections: View {
             } header: {
                 Text("How you felt")
             }
+            .ninaRowSurface()
         }
         if !facts.bodyHints.isEmpty {
             CheckInHintsSection(hints: facts.bodyHints)
@@ -1126,6 +1142,7 @@ private struct CheckInSavedSections: View {
             } footer: {
                 Text("Goes through this week again and saves over it. Targets you already changed stay as they are.")
             }
+            .ninaRowSurface()
         }
     }
 
@@ -1167,6 +1184,7 @@ private struct CheckInCopySection: View {
         } footer: {
             Text("Your plan, the last 4 weeks and your body numbers as text to paste into your AI. Its answer can be imported in My Plan.")
         }
+        .ninaRowSurface()
     }
 }
 
@@ -1187,5 +1205,8 @@ private struct CheckInCalmView: View {
             Button(button, action: action)
                 .ninaPrimaryAction()
         }
+        // On the page colour of the check-in's Forms, edge to edge.
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .ninaListSurface()
     }
 }

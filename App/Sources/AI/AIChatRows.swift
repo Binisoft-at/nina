@@ -123,7 +123,9 @@ struct AIActivityChips: View {
                 .font(NinaFont.note)
                 .padding(.horizontal, NinaSpace.m)
                 .padding(.vertical, NinaSpace.xs)
-                .background(NinaColor.inner, in: .capsule)
+                // On the chat's page, not in a card: the card colour (inner would all but vanish
+                // on paper white with Increase Contrast).
+                .background(NinaColor.card, in: .capsule)
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(chip.failed ? "\(chip.title), didn't work" : chip.title)
             }
@@ -205,7 +207,9 @@ private struct AIAnswerBlock: View {
                     .font(.system(.callout, design: .monospaced))
                     .fixedSize()
             }
-            .ninaInner()
+            .padding(NinaSpace.m)
+            // On the chat's page: the card colour, in an inner panel's shape.
+            .background(NinaColor.card, in: .rect(cornerRadius: NinaRadius.inner, style: .continuous))
         case .table(let rows):
             AIAnswerTable(rows: rows)
         case .rule:
@@ -238,7 +242,8 @@ private struct AIAnswerTable: View {
             }
             .padding(NinaSpace.m)
         }
-        .background(NinaColor.inner, in: .rect(cornerRadius: NinaRadius.inner, style: .continuous))
+        // On the chat's page: the card colour, in an inner panel's shape.
+        .background(NinaColor.card, in: .rect(cornerRadius: NinaRadius.inner, style: .continuous))
     }
 }
 

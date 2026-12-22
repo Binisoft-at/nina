@@ -64,6 +64,7 @@ public struct AIConsentSheet: View {
                 .frame(maxWidth: 560, alignment: .leading)
                 .frame(maxWidth: .infinity)
             }
+            .kitPageSurface()
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 10) {
                     Button {

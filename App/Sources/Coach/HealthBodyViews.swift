@@ -166,6 +166,7 @@ struct BodyDetailsHealthWaistSection: View {
             } footer: {
                 Text("Waist from Apple Health, read live and never stored in Nina. It's a series of its own – never mixed with your tape readings, so changes only compare Health values with each other.")
             }
+            .ninaRowSurface()
         }
     }
 
@@ -258,6 +259,7 @@ struct PlanEditorHealthWorkoutsSection: View {
         } footer: {
             Text("When today is a default day and Apple Health has a finished workout of one of these kinds, Today asks whether to make it this day type – nothing changes until you tap. Separate kinds with commas: strength, tennis, running, cycling, swimming, hiit …")
         }
+        .ninaRowSurface()
     }
 
     private var textBinding: Binding<String> {

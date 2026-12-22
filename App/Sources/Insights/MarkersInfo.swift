@@ -21,11 +21,13 @@ struct MarkerSourcesView: View {
                         .foregroundStyle(NinaColor.accent)
                 }
             }
+            .ninaRowSurface()
             Section("How it works") {
                 Text(NutrientMarkers.method)
                     .font(NinaFont.rowDetail)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            .ninaRowSurface()
             Section {
                 ForEach(NutrientMarkers.sources(person: person)) { source in
                     VStack(alignment: .leading, spacing: NinaSpace.xs) {
@@ -44,6 +46,7 @@ struct MarkerSourcesView: View {
             } footer: {
                 Text(MarkerSourcesText.footer(person))
             }
+            .ninaRowSurface()
             Section("Sources") {
                 ForEach(MarkerSourcesText.documents, id: \.self) { document in
                     Text(document)
@@ -51,7 +54,9 @@ struct MarkerSourcesView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            .ninaRowSurface()
         }
+        .ninaListSurface()
         #if os(iOS)
         .listStyle(.insetGrouped)
         #else

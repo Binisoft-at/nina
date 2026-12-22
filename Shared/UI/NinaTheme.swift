@@ -17,9 +17,11 @@ import AppKit
 // - Colours have a light, a dark and (where it matters) an Increase Contrast value. The watch has
 //   no appearance traits and always uses the dark value.
 // - Unison Buddy (1.7.0): the brand greens and the surfaces are the suite's semantic tokens for Nina
-//   (Unison Buddy Design System 1.0: brand #16835F, accent text #126B4D / #8DDDC0). Text and the
-//   surfaces stay the system's (vibrancy, Increase Contrast, and cards that match the List and
-//   Form rows). The buddy's own colours (the pear) never become text or button colours.
+//   (Unison Buddy Design System 1.0: brand #16835F, accent text #126B4D / #8DDDC0). Text stays the
+//   system's (vibrancy, Increase Contrast). The surfaces are Unison's paper white and navy on
+//   iPhone and iPad – every List and Form takes them through `.ninaListSurface()` /
+//   `.ninaRowSurface()`, so cards match the rows next to them – and the system's on the Mac and
+//   the watch. The buddy's own colours (the pear) never become text or button colours.
 // - Words in SF Pro, numbers in SF Pro Rounded with monospaced digits (NinaFont).
 // - The gallery (`-Demo -DemoScreen gallery`, App/Sources/Components/ComponentGallery.swift)
 //   shows every token; CI screenshots review it in light and dark.
@@ -100,13 +102,14 @@ enum NinaPalette {
     // Brand (Unison: accent text and action fill #126B4D light, accent text #8DDDC0 dark, brand
     // #16835F). The accent is also the app's tint, and iOS fills its own prominent controls with the
     // tint under a white label (a sheet's ✓, swipe actions, a selected date), so dark takes an
-    // emerald between the brand and the mint: 7.25 : 1 on a card, 5.93 on an inner panel, white on
-    // it 2.35 (the mint would leave 1.59; prominent buttons take `actionFill` instead). Light: 6.49
-    // on a card, 5.82 on the screen, white on it 6.49. Increase Contrast: 8.25 light, 8.92 dark.
+    // emerald between the brand and the mint: 6.59 : 1 on the navy card, 5.53 on an inner panel,
+    // white on it 2.35 (the mint would leave 1.59; prominent buttons take `actionFill` instead).
+    // Light: 6.49 on a card, 6.06 on the screen, white on it 6.49. Increase Contrast on a card:
+    // 8.25 light, 8.11 dark.
     static let accent = NinaHex(light: 0x126B4D, dark: 0x3DBE8C, lightHC: 0x0B5A3E, darkHC: 0x5BD0A4)
     /// Accent text on an accent-tinted background (pill, chip), and the watch's tint: Unison's
-    /// accent text – 5.26 : 1 on the 14 % accent tint over a card (4.76 over the screen), the mint
-    /// 7.12 on the 22 % tint in dark (10.72 on a card).
+    /// accent text – 5.26 : 1 on the 14 % accent tint over a card (4.93 over the screen), the mint
+    /// 6.48 on the 22 % tint over the navy card in dark (9.76 on the card).
     static let accentInk = NinaHex(light: 0x126B4D, dark: 0x8DDDC0, lightHC: 0x0B5A3E, darkHC: 0xA9EBD3)
     /// White labels only (Nina's rule), so dark takes Unison's brand green, not its mint action
     /// fill (which carries dark text): white on it 6.49 : 1 light, 4.72 dark (HC 8.25 / 6.49).
@@ -118,7 +121,8 @@ enum NinaPalette {
     static let forestDeep = NinaHex(light: 0x07463A, dark: 0x07463A)
     static let lime = NinaHex(light: 0xC8F25A, dark: 0xC8F25A)
     /// The calorie ring runs from a leaf green to the accent (light: 4.04 → 6.49 : 1 on a card), in
-    /// dark from the buddy's pear green to the emerald (9.79 → 7.25 on a card, 4.20 → 3.11 on forest).
+    /// dark from the buddy's pear green to the emerald (8.91 → 6.59 on the navy card, 4.20 → 3.11 on
+    /// forest).
     static let ringStart = NinaHex(light: 0x3F8F3A, dark: 0xAAD25B)
     static let ringEnd = accent
     static let ringTrack = NinaHex(light: accent.light, dark: accent.dark, lightHC: accent.lightHC, darkHC: accent.darkHC,
@@ -129,7 +133,7 @@ enum NinaPalette {
     static let outside = NinaHex(light: 0xC25A08, dark: 0xFF9F45)
     static let outsideInk = NinaHex(light: 0x8F4A00, dark: 0xFFAA59)
     static let under = NinaHex(light: 0x6B7C99, dark: 0x9BAAC6)
-    static let underInk = NinaHex(light: 0x4D5B73, dark: 0xA3B1CB)
+    static let underInk = NinaHex(light: 0x4D5B73, dark: 0xB1BDD3)
     static let alert = NinaHex(light: 0xD92D20, dark: 0xFF6961)
     static let alertInk = NinaHex(light: 0xA2190F, dark: 0xFF958F)
     static let body = NinaHex(light: 0x4B48C6, dark: 0x8E8CFF)
@@ -139,40 +143,45 @@ enum NinaPalette {
     static let favorite = NinaHex(light: 0xA87400, dark: 0xFFC83D, lightHC: 0x7F5700, darkHC: 0xFFD76A)
 
     // Nutrients: the fill (rings, bars, chart marks) and the ink (text of the same hue). 1.7.0: the
-    // inks of states and nutrients a step lighter in dark (fat and water a step deeper in light): each
-    // reaches 4.5 : 1 on its own tint over a card and the screen, and none lost ground on an inner
-    // panel.
+    // inks of states and nutrients a step lighter in dark (fat and water a step deeper in light), and
+    // under, protein, fat, sugar, saturated fat and salt one more step in dark for Unison's navy:
+    // each reaches 4.5 : 1 on its own tint over a card, the screen and an inner panel (dark: 4.56 or
+    // more over the navy inner panel, 5.3 over the card).
     static let protein = NinaHex(light: 0x2F6BEA, dark: 0x6EA2FF)
-    static let proteinInk = NinaHex(light: 0x1F4FB8, dark: 0x84B0FF)
+    static let proteinInk = NinaHex(light: 0x1F4FB8, dark: 0x95BBFF)
     static let carbs = NinaHex(light: 0xC27C00, dark: 0xFFBA3B)
     static let carbsInk = NinaHex(light: 0x8A5300, dark: 0xFFBA3B)
     static let fat = NinaHex(light: 0xE5534B, dark: 0xFF7B70)
-    static let fatInk = NinaHex(light: 0xAD342D, dark: 0xFF8A80)
+    static let fatInk = NinaHex(light: 0xAD342D, dark: 0xFF9C93)
     /// Teal shifted toward cyan (1.7.0) so it stays apart from the new emerald accent next to it in
     /// the rings (ΔE2000 20.5 light, 20.1 dark; the old teal would have been 17.1 / 12.4) and from
     /// the mint text, while water stays bluer.
     static let fiber = NinaHex(light: 0x0A9396, dark: 0x22CFD8)
     static let fiberInk = NinaHex(light: 0x086B70, dark: 0x38D4DC)
     static let sugar = NinaHex(light: 0xD9468F, dark: 0xFF7EC0)
-    static let sugarInk = NinaHex(light: 0xA8326C, dark: 0xFF87C4)
+    static let sugarInk = NinaHex(light: 0xA8326C, dark: 0xFF9ACD)
     /// The only purple: saturated and trans fat.
     static let saturatedFat = NinaHex(light: 0x8B5CF6, dark: 0xB69CFF)
-    static let saturatedFatInk = NinaHex(light: 0x6D3FD9, dark: 0xBBA3FF)
+    static let saturatedFatInk = NinaHex(light: 0x6D3FD9, dark: 0xC6B2FF)
     static let salt = NinaHex(light: 0x727B8A, dark: 0xA3ABB8)
-    static let saltInk = NinaHex(light: 0x4D5563, dark: 0xAAB2BE)
+    static let saltInk = NinaHex(light: 0x4D5563, dark: 0xB6BDC7)
     static let water = NinaHex(light: 0x0B8BC0, dark: 0x45C8F5)
     static let waterInk = NinaHex(light: 0x08668D, dark: 0x5BCFF6)
     static let alcohol = NinaHex(light: 0x9E59BF, dark: 0x9E59BF)
     static let caffeine = NinaHex(light: 0x8C6140, dark: 0x8C6140)
 
-    // Surfaces (system colours; these are the values they have, for the gallery's contrast). 1.7.0
-    // keeps them: Nina's screens are mostly system Lists and Forms, whose rows and backgrounds
-    // follow the system, and a card has to match the row beside it (and get the system's lighter
-    // dark variants in sheets). Unison's paper white and navy would only fit if every List and Form
-    // took them over.
-    static let screen = NinaHex(light: 0xF2F2F7, dark: 0x000000)
-    static let card = NinaHex(light: 0xFFFFFF, dark: 0x1C1C1E)
-    static let inner = NinaHex(light: 0xF2F2F7, dark: 0x2C2C2E)
+    // Surfaces. iPhone and iPad (1.7.0, Unison): warm paper white and navy – the page, a card or
+    // list row, a raised panel inside a card. Every List and Form takes them over through
+    // `.ninaListSurface()` and `.ninaRowSurface()` (App/Sources/Components/NinaSurfaces.swift), so a
+    // card always matches the row beside it. Increase Contrast only darkens the page. The Mac keeps
+    // its window and control colours and the watch its black (the values below are what they are,
+    // for the gallery's contrast).
+    static let screen = NinaHex(light: 0xF8F7F4, dark: 0x111727, lightHC: 0xEFEDE8, darkHC: 0x0B101D)
+    static let card = NinaHex(light: 0xFFFFFF, dark: 0x1B2438)
+    static let inner = NinaHex(light: 0xEFEEE9, dark: 0x25314A)
+    static let systemScreen = NinaHex(light: 0xF2F2F7, dark: 0x000000)
+    static let systemCard = NinaHex(light: 0xFFFFFF, dark: 0x1C1C1E)
+    static let systemInner = NinaHex(light: 0xF2F2F7, dark: 0x2C2C2E)
 
     // Icon tiles (Create, Settings): white symbol on a solid tile (food: the action fill)
     static let tileFood = NinaHex(light: 0x126B4D, dark: 0x16835F)
@@ -231,7 +240,7 @@ extension Color {
 enum NinaColor {
     // Brand
     /// Tint, links, selection, "on track", energy: emerald #126B4D light (6.49 : 1 on a card),
-    /// #3DBE8C dark (7.25 : 1). White labels go on `actionFill`, never on the accent.
+    /// #3DBE8C dark (6.59 : 1 on the navy card). White labels go on `actionFill`, never on the accent.
     static let accent = Color.dynamic(NinaPalette.accent)
     /// Accent text on an accent-tinted background (pills, the schedule day-type chip): Unison's
     /// accent text, #126B4D light, mint #8DDDC0 dark.
@@ -295,38 +304,40 @@ enum NinaColor {
     static let alcohol = Color.dynamic(NinaPalette.alcohol)
     static let caffeine = Color.dynamic(NinaPalette.caffeine)
 
-    // Surfaces (the kit's `Color.groupedBackground` / `Color.cardBackground`, for Shared/UI): the
-    // system's, so cards match the List and Form rows next to them.
-    /// The screen behind cards.
-    static var screen: Color {
+    // Surfaces: Unison paper white / navy on iPhone and iPad (Lists and Forms take them through
+    // `.ninaListSurface()` / `.ninaRowSurface()`), the system's window and control colours on the
+    // Mac, black on the watch.
+    /// The screen behind cards: Unison paper white / navy on iPhone and iPad (every List and Form
+    /// shows it through `.ninaListSurface()`), the window on the Mac, black on the watch.
+    static let screen: Color = {
         #if os(iOS)
-        Color(uiColor: .systemGroupedBackground)
+        Color.dynamic(NinaPalette.screen)
         #elseif os(macOS)
         Color(nsColor: .windowBackgroundColor)
         #else
         Color.black
         #endif
-    }
+    }()
 
-    /// A content card.
-    static var card: Color {
+    /// A content card or list row (`.ninaRowSurface()`): white / navy on iPhone and iPad.
+    static let card: Color = {
         #if os(iOS)
-        Color(uiColor: .secondarySystemGroupedBackground)
+        Color.dynamic(NinaPalette.card)
         #elseif os(macOS)
         Color(nsColor: .controlBackgroundColor)
         #else
-        Color(hex: NinaPalette.card.dark)
+        Color(hex: NinaPalette.systemCard.dark)
         #endif
-    }
+    }()
 
     /// An element inside a card (tile, inner panel, a meal card in a row).
-    static var inner: Color {
+    static let inner: Color = {
         #if os(iOS)
-        Color(uiColor: .tertiarySystemGroupedBackground)
-        #else
         Color.dynamic(NinaPalette.inner)
+        #else
+        Color.dynamic(NinaPalette.systemInner)
         #endif
-    }
+    }()
 
     // Icon tiles (Create, Settings): four hues only.
     static let tileFood = Color.dynamic(NinaPalette.tileFood)

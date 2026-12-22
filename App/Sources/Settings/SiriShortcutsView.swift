@@ -57,6 +57,7 @@ struct SiriShortcutsView: View {
                 Section {
                     SiriTipView(intent: LogFoodIntent(), isVisible: $tipVisible)
                 }
+                .ninaRowSurface()
             }
             #endif
             Section {
@@ -68,6 +69,7 @@ struct SiriShortcutsView: View {
             } footer: {
                 Text(Self.phrasesFooter)
             }
+            .ninaRowSurface()
             Section {
                 SiriSnippetPreview(snapshot: app.store.todaySnapshot())
                     .listRowInsets(EdgeInsets())
@@ -91,8 +93,10 @@ struct SiriShortcutsView: View {
             } header: {
                 Text("Also")
             }
+            .ninaRowSurface()
         }
         .formStyle(.grouped)
+        .ninaListSurface()
         .navigationTitle("Siri & Shortcuts")
         .inlineNavigationTitle()
         .toolbar {
@@ -114,8 +118,10 @@ struct SiriShortcutsView: View {
                 .frame(maxWidth: .infinity)
                 .listRowBackground(Color.clear)
             #endif
+            // On the card per row: the Shortcuts link above sits on the page (clear).
             SiriPlainRow(symbol: "square.stack.3d.up", title: "Get My Day",
                          text: "For your own shortcuts: a day's kcal, goal, protein, carbs, fat, fiber, water and meals as values.")
+                .ninaRowSurface()
         } header: {
             Text("Shortcuts")
         } footer: {

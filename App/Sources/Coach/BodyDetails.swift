@@ -32,6 +32,7 @@ struct BodyDetailsSiteView: View {
             }
             BodyDetailsHealthWaistSection(site: site, since: since)
         }
+        .ninaListSurface()
         .navigationTitle(site.title)
         .task(id: "\(app.dataVersion)-\(includeAll)") {
             detail = BodyDetailsSiteData.load(site: site, store: app.store, since: since, includeAll: includeAll)
@@ -46,6 +47,7 @@ struct BodyDetailsSiteView: View {
         } footer: {
             Text(site.landmark)
         }
+        .ninaRowSurface()
     }
 
     private func chartSection(_ detail: BodyDetailsSiteData) -> some View {
@@ -74,6 +76,7 @@ struct BodyDetailsSiteView: View {
         } footer: {
             Text(footer)
         }
+        .ninaRowSurface()
     }
 
     /// Opens the measure sheet for this site only (and the other side when both are measured).
@@ -104,6 +107,7 @@ struct BodyDetailsSiteView: View {
                 }
             }
         }
+        .ninaRowSurface()
     }
 
     /// Deletes this site's reading only: the other sites measured in the same session stay. The
@@ -299,7 +303,9 @@ struct BodyDetailsMeasurementsView: View {
                     Button("Delete", systemImage: "trash", role: .destructive) { app.trash(measurement) }
                 }
             }
+            .ninaRowSurface()
         }
+        .ninaListSurface()
         .overlay {
             if measurements.isEmpty {
                 ContentUnavailableView {
@@ -430,7 +436,9 @@ struct BodyDetailsCheckInsView: View {
                 }
                 .buttonStyle(.plain)
             }
+            .ninaRowSurface()
         }
+        .ninaListSurface()
         .overlay {
             if rows.isEmpty {
                 ContentUnavailableView("No check-ins yet", systemImage: "checkmark.seal",

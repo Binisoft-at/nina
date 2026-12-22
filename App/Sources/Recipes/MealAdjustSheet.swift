@@ -68,11 +68,13 @@ struct MealAdjustSheet: View {
             } header: {
                 Text(session.isLogging ? "Total" : "Meal total")
             }
+            .ninaRowSurface()
             if session.isLogging {
                 rememberSection
             }
         }
         .formStyle(.grouped)
+        .ninaListSurface()
         #if os(iOS)
         .scrollDismissesKeyboard(.interactively)
         #endif
@@ -129,6 +131,7 @@ struct MealAdjustSheet: View {
         } footer: {
             Text(session.isLogging ? "Untick a food to leave it out today." : "Untick a food to remove it from your diary.")
         }
+        .ninaRowSurface()
     }
 
     /// "Foods", or "Foods · Yesterday" for another day than today (not while logging on iPhone and
@@ -154,6 +157,7 @@ struct MealAdjustSheet: View {
         } footer: {
             Text(rememberFooter)
         }
+        .ninaRowSurface()
     }
 
     private var rememberFooter: String {

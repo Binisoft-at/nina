@@ -124,7 +124,8 @@ private struct StorageBannerRow: View {
             Color(hex: NinaPalette.alert.light)
         } else {
             ZStack {
-                Rectangle().fill(.background)
+                // The page's colour (the Mac: its window colour, as before).
+                Rectangle().fill(NinaColor.screen)
                 NinaColor.outside.opacity(0.18)
             }
         }

@@ -141,6 +141,17 @@ click below and the occasional account step you ask for.
   device-only), `Settings/AISettings.swift`; `nina://ask`, `AppSheet.aiChat`, Mac sidebar `.ask` (⌘J).
   No model names or ids in the repo – the owner picks one in Settings → AI. Health values go to the AI
   only with the device switch on; photos never. Never on the watch.
+- Unison Buddy (1.7.0, the suite design; README → Design): the app icon is the approved Nina render
+  (`design/export.sh` only makes NinaMark now); `NinaBuddy` image (app targets only) with
+  `Components/NinaBuddy.swift` (`NinaBuddyAvatar`, states, `BuddyPresence.isOnTodayToolbar` /
+  `showsInTodayCards`: one Nina per screen), `Components/BuddyCard.swift`, `ComponentGallery+Buddy.swift`
+  (`gallery:buddy`, `gallery:buddyCards`), `Settings/SettingsBuddy.swift` (Nina on screen: NinaCore
+  `BuddyPresence`, `SyncedSettings` key `buddyPresence`, no schema change). Surfaces on iPhone/iPad are
+  Unison paper white / navy: every List and Form takes `.ninaListSurface()` and its rows
+  `.ninaRowSurface()` (`Components/NinaSurfaces.swift`; never a Section-level and a row-level row
+  background together); the Mac keeps system colours, the watch black. `ninaConfirmTint()` for white
+  labels on system-tinted fills. Ask Nina's persona and limits are in `AIAssistant`'s system prompt;
+  `VoiceLintTests` keeps shaming words out of UI text (`// voice-lint: allow <reason>`).
 - `project.yml` (XcodeGen) generates the Xcode project; never committed. All identifiers live in
   `Config/Base.xcconfig`; entitlements use its variables.
 - `cloudkit/schema.ckdb` is generated from the models: `python3 tools/cloudkit-schema.py`

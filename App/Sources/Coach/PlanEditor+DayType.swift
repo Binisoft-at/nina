@@ -30,9 +30,11 @@ struct PlanEditorDayTypeView: View {
             } else {
                 Text("This day type isn't in your plan any more.")
                     .foregroundStyle(.secondary)
+                    .ninaRowSurface()
             }
         }
         .formStyle(.grouped)
+        .ninaListSurface()
         .navigationTitle(title)
         .inlineNavigationTitle()
         .onAppear(perform: load)
@@ -53,6 +55,7 @@ struct PlanEditorDayTypeView: View {
         } footer: {
             Text(emojiHint)
         }
+        .ninaRowSurface()
     }
 
     private var emojiHint: String {
@@ -77,6 +80,7 @@ struct PlanEditorDayTypeView: View {
         } footer: {
             Text(scheduleFooter)
         }
+        .ninaRowSurface()
     }
 
     @ViewBuilder
@@ -137,11 +141,13 @@ struct PlanEditorDayTypeView: View {
                 PlanEditorWeekFooter(plan: draftPlan, day: app.today,
                                      note: "Changes start today; earlier days keep their targets.")
             }
+            .ninaRowSurface()
         } else {
             Section {
                 Text("Targets per day type belong to a phase. Start a phase to set them.")
                     .foregroundStyle(.secondary)
             }
+            .ninaRowSurface()
         }
     }
 
@@ -159,6 +165,7 @@ struct PlanEditorDayTypeView: View {
         } footer: {
             Text("Days you marked with it go back to the schedule. Daily checks only on these days are due every day again.")
         }
+        .ninaRowSurface()
     }
 
     /// The plan with this page's changes, for the live week line.
@@ -212,12 +219,15 @@ struct PlanEditorBaselineView: View {
                 } footer: {
                     Text("For days without targets of their own. Changes start today; earlier days keep their targets.")
                 }
+                .ninaRowSurface()
             } else {
                 Text("Targets belong to a phase. Start a phase to set them.")
                     .foregroundStyle(.secondary)
+                    .ninaRowSurface()
             }
         }
         .formStyle(.grouped)
+        .ninaListSurface()
         .navigationTitle("Baseline")
         .inlineNavigationTitle()
         .onAppear(perform: load)

@@ -54,9 +54,11 @@ struct BarcodeLookupView: View {
                 } footer: {
                     Text("Products come from Open Food Facts, a free database anyone can improve (data under the ODbL licence).")
                 }
+                .ninaRowSurface()
                 resultSection
             }
             .formStyle(.grouped)
+            .ninaListSurface()
             .navigationTitle("Barcode")
             .inlineNavigationTitle()
             .navigationDestination(for: BarcodeRoute.self) { route in
@@ -94,6 +96,7 @@ struct BarcodeLookupView: View {
         } footer: {
             Text("Hold the barcode inside the frame.")
         }
+        .ninaRowSurface()
     }
 
     /// The camera runs while the scanner shows and nothing is pushed over it.
@@ -165,6 +168,7 @@ struct BarcodeLookupView: View {
             EmptyView()
         case .searching:
             Section { HStack { ProgressView(); Text("Looking up \(code)…").foregroundStyle(.secondary) } }
+                .ninaRowSurface()
         case .found(let draft):
             Section {
                 VStack(alignment: .leading, spacing: 6) {
@@ -184,6 +188,7 @@ struct BarcodeLookupView: View {
             } footer: {
                 Text("Values come from the community and can be wrong – a quick look at the package helps.")
             }
+            .ninaRowSurface()
         case .notFound(let message), .problem(let message):
             Section {
                 Text(message)
@@ -194,6 +199,7 @@ struct BarcodeLookupView: View {
                 }
                 scanAgainButton
             }
+            .ninaRowSurface()
         }
     }
 

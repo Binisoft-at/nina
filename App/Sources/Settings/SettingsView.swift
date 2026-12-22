@@ -53,6 +53,7 @@ struct SettingsView: View {
             aboutSection
         }
         .formStyle(.grouped)
+        .ninaListSurface()
         .navigationTitle("Settings")
         #if os(iOS)
         .toolbar {
@@ -78,6 +79,7 @@ struct SettingsView: View {
                 SettingsTileRow("Meals", symbol: "fork.knife", hue: .food)
             }
         }
+        .ninaRowSurface()
     }
 
     /// Apple Health (iPhone and iPad), Reminders, and Siri & Shortcuts.
@@ -107,11 +109,13 @@ struct SettingsView: View {
                 SettingsTileRow("AI", symbol: "sparkles", hue: .app, value: AskNina.isOn(app) ? "On" : "Off")
             }
         }
+        .ninaRowSurface()
     }
 
     private var diagnosticsSection: some View {
         Section {
             NavigationLink {
+                // The kit's page, on Nina's surfaces through BinisoftSurfaces (NinaApp.init).
                 LogView(appName: AppInfo.name, mode: app.mode)
             } label: {
                 SettingsTileRow("App Log", symbol: "doc.text.magnifyingglass", hue: .app)
@@ -121,6 +125,7 @@ struct SettingsView: View {
         } footer: {
             Text(SettingsView.diagnosticsFooter)
         }
+        .ninaRowSurface()
     }
 
     /// Nina, "Your Nutrition Buddy" and the version on top (`SettingsAboutHeader`).
@@ -135,6 +140,7 @@ struct SettingsView: View {
                 SettingsTileRow("Food data and licences", symbol: "books.vertical.fill", hue: .app)
             }
         }
+        .ninaRowSurface()
     }
 
     /// Under iCloud & Data.
@@ -212,6 +218,7 @@ struct SettingsDiarySection: View {
         } footer: {
             Text(SettingsDiarySection.spotlightFooter)
         }
+        .ninaRowSurface()
     }
 
     /// Under the Diary section.
@@ -248,6 +255,7 @@ struct SettingsHelpSection: View {
         } footer: {
             Text("The tour runs on a practice day, so nothing you do there touches your diary. Basics takes about 2 minutes.")
         }
+        .ninaRowSurface()
     }
 
     /// A row that opens the chapters; on the Mac drawn like the Show Hints Again row under it
@@ -365,8 +373,10 @@ struct MealsSettingsView: View {
             } footer: {
                 Text("The four standard meals can be renamed but not removed. Times are used to suggest the meal when you log and for reminders.")
             }
+            .ninaRowSurface()
         }
         .formStyle(.grouped)
+        .ninaListSurface()
         .navigationTitle("Meals")
         .onAppear { meals = app.settings.meals }
         .onDisappear(perform: save)
@@ -549,7 +559,9 @@ struct HiddenFoodsView: View {
                     .buttonStyle(.borderless)
                 }
             }
+            .ninaRowSurface()
         }
+        .ninaListSurface()
         .overlay {
             if hidden.isEmpty {
                 ContentUnavailableView("No hidden foods", systemImage: "eye", description: Text("Foods you hide from search show up here."))
@@ -566,6 +578,7 @@ struct AboutDataView: View {
             AboutDataSections()
         }
         .formStyle(.grouped)
+        .ninaListSurface()
         .navigationTitle("Food Data")
     }
 }
@@ -579,12 +592,15 @@ struct AboutDataSections: View {
         Section("Built-in foods") {
             Text("\(app.library.catalog.foods.count) everyday foods with English and German names. Most values are from the USDA National Nutrient Database for Standard Reference, Release 28 (U.S. Department of Agriculture, Agricultural Research Service) – public domain. A few Austrian and German staples use typical label values or are calculated from USDA ingredients; their detail page says so.")
         }
+        .ninaRowSurface()
         Section("Barcodes") {
             Text("Barcode lookups use Open Food Facts (openfoodfacts.org), a free, collaborative database. Its data is available under the Open Database License (ODbL); © Open Food Facts contributors. Values entered by volunteers can be wrong – check the package.")
         }
+        .ninaRowSurface()
         Section("Methods") {
             Text("Goals: Mifflin–St Jeor equation × activity factor (PAL), ±7,700 kcal per kg. Reference intakes: EU Regulation 1169/2011. Limits for sugar, saturated fat and salt: WHO. Badges: EU nutrition claims (Regulation 1924/2006), simplified.")
         }
+        .ninaRowSurface()
     }
 }
 

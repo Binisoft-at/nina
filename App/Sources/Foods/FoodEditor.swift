@@ -153,6 +153,7 @@ struct FoodEditor: View {
             }
         }
         .formStyle(.grouped)
+        .ninaListSurface()
         #if os(iOS)
         .scrollDismissesKeyboard(.interactively)
         #endif
@@ -170,6 +171,7 @@ struct FoodEditor: View {
                 }
             }
         }
+        .ninaRowSurface()
     }
 
     private var nutritionSection: some View {
@@ -206,6 +208,7 @@ struct FoodEditor: View {
                 Text("Copy the values from the label. Empty fields count as unknown, not zero.")
             }
         }
+        .ninaRowSurface()
     }
 
     private var portionsSection: some View {
@@ -243,6 +246,7 @@ struct FoodEditor: View {
         } footer: {
             Text("The first portion is offered first when you log it. Grams and ml always work.")
         }
+        .ninaRowSurface()
     }
 
     private var moreSection: some View {
@@ -256,6 +260,7 @@ struct FoodEditor: View {
             TextField("Notes", text: $notes, axis: .vertical)
                 .lineLimit(1...4)
         }
+        .ninaRowSurface()
     }
 
     /// Delete an own food; an own version of a built-in food goes back to the built-in values.
@@ -268,6 +273,7 @@ struct FoodEditor: View {
                     dismiss()
                 }
             }
+            .ninaRowSurface()
         } else {
             Section {
                 Button("Reset to Built-in Values", systemImage: "arrow.uturn.backward", role: .destructive) {
@@ -277,6 +283,7 @@ struct FoodEditor: View {
             } footer: {
                 Text("Your changes to it go, its tags and favorite star too; the built-in food stays.")
             }
+            .ninaRowSurface()
         }
     }
 

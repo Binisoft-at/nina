@@ -513,6 +513,7 @@ struct ImportAutoBackupSection: View {
         } footer: {
             Text(footer)
         }
+        .ninaRowSurface()
         if !auto.state.made.isEmpty {
             ImportAutoBackupList(onRestore: onRestore, access: access)
         }

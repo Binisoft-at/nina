@@ -170,8 +170,10 @@ struct FoodLibraryView: View {
                         }
                     }
                 }
+                .ninaRowSurface()
             }
         }
+        .ninaListSurface()
     }
 
     /// Food detail; on iPhone it zooms out of the row's badge.
@@ -474,6 +476,7 @@ struct FoodFilterSheet: View {
                     }
                     .pickerStyle(.segmented)
                 }
+                .ninaRowSurface()
                 Section("Highlights") {
                     ForEach(FoodHighlight.allCases, id: \.self) { highlight in
                         Toggle(isOn: binding(highlight, in: $highlights)) {
@@ -484,6 +487,7 @@ struct FoodFilterSheet: View {
                         }
                     }
                 }
+                .ninaRowSurface()
                 Section("Categories") {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 8)], spacing: 8) {
                         ForEach(FoodCategory.allCases) { category in
@@ -499,15 +503,18 @@ struct FoodFilterSheet: View {
                     }
                     .padding(.vertical, 4)
                 }
+                .ninaRowSurface()
                 if !allTags.isEmpty {
                     Section("Tags") {
                         ForEach(allTags, id: \.self) { tag in
                             Toggle("#" + tag, isOn: binding(tag, in: $tags))
                         }
                     }
+                    .ninaRowSurface()
                 }
             }
             .formStyle(.grouped)
+            .ninaListSurface()
             .navigationTitle("Filters")
             .inlineNavigationTitle()
             .toolbar {

@@ -31,6 +31,7 @@ struct AISettingsView: View {
             } footer: {
                 Text(isOn ? Self.onFooter : Self.offFooter)
             }
+            .ninaRowSurface()
             if isOn {
                 AISettingsSection(service: ask.service, appName: AIAssistant.appName, sent: AIAssistant.sent, notSent: AIAssistant.notSent) {
                     Toggle("Share Apple Health values", isOn: $shareHealth)
@@ -40,6 +41,7 @@ struct AISettingsView: View {
                         app.store.updateSyncedSettings { $0.aiEveningSummary = on }
                     }))
                 }
+                .ninaRowSurface()
                 Section {
                     let canDelete = !(ask.chats.isEmpty && ask.chat.isEmpty && notes.notes.isEmpty)
                     Button("Delete Chat History", role: .destructive) { confirmDelete = true }
@@ -54,6 +56,7 @@ struct AISettingsView: View {
                 } footer: {
                     Text(Self.chatsFooter)
                 }
+                .ninaRowSurface()
                 // Explains the two switches, which the kit shows only once there is a key.
                 if ask.service.hasKey {
                     Section {
@@ -61,10 +64,12 @@ struct AISettingsView: View {
                             .font(NinaFont.note)
                             .foregroundStyle(.secondary)
                     }
+                    .ninaRowSurface()
                 }
             }
         }
         .formStyle(.grouped)
+        .ninaListSurface()
         .navigationTitle("AI")
         .confirmationDialog("Delete all chats?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete Chat History", role: .destructive) {

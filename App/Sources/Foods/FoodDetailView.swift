@@ -36,6 +36,7 @@ struct FoodDetailView: View {
             } header: {
                 Text("Nutrition facts")
             }
+            .ninaRowSurface()
             highlightsSection(food)
             historySection(food)
             tagsSection(food)
@@ -47,8 +48,10 @@ struct FoodDetailView: View {
                     .font(NinaFont.note)
                     .foregroundStyle(.secondary)
             }
+            .ninaRowSurface()
         }
         .formStyle(.grouped)
+        .ninaListSurface()
         .navigationTitle(food.displayName(app.language))
         .inlineNavigationTitle()
         #if !os(macOS)
@@ -114,6 +117,7 @@ struct FoodDetailView: View {
         } header: {
             Text("Energy")
         }
+        .ninaRowSurface()
     }
 
     /// "105 kcal" for the chosen serving, with what it is for.
@@ -154,6 +158,7 @@ struct FoodDetailView: View {
                     .accessibilityElement(children: .combine)
                 }
             }
+            .ninaRowSurface()
         }
     }
 
@@ -169,6 +174,7 @@ struct FoodDetailView: View {
                     LabeledContent("Usually", value: "\(Fmt.number(usage.lastAmount.rounded())) \(food.unit.symbol)")
                 }
             }
+            .ninaRowSurface()
         }
     }
 
@@ -197,6 +203,7 @@ struct FoodDetailView: View {
         } footer: {
             Text("Group and filter foods by your own labels in the Foods tab.")
         }
+        .ninaRowSurface()
     }
 
     /// The Mac: favorites, customize, hide and delete as rows (iPhone and iPad: ★ and ••• in the

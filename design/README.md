@@ -17,18 +17,18 @@ reference; `export.sh` no longer writes any app icon.
 |---|---|
 | Icon backdrop (from the render) | deep emerald, about `#0B6250` → `#07463A` – the same values as `forest` → `forestDeep` |
 | Buddy body (never text or buttons) | pear green `#AAD25B`, highlight `#D7E797`, shadow `#6DA241` |
-| **Accent, light** (AccentColor) | `#126B4D`, 6.49 : 1 against white, 5.82 : 1 against `#F2F2F7` |
-| **Accent, dark** (AccentColor) | `#3DBE8C`, 7.25 : 1 against `#1C1C1E`, 5.93 : 1 against `#2C2C2E` |
+| **Accent, light** (AccentColor) | `#126B4D`, 6.49 : 1 against white, 6.06 : 1 against the paper white `#F8F7F4` |
+| **Accent, dark** (AccentColor) | `#3DBE8C`, 6.59 : 1 against the navy card `#1B2438`, 5.53 : 1 against the inner panel `#25314A` |
 | **Accent, Increase Contrast** (AccentColor) | `#0B5A3E` light, `#5BD0A4` dark |
-| **Accent text on tints** (`accentInk`) | `#126B4D` light, the mint `#8DDDC0` dark (7.12 : 1 on its tint) |
+| **Accent text on tints** (`accentInk`) | `#126B4D` light, the mint `#8DDDC0` dark (6.48 : 1 on its tint over the navy card) |
 | **Action fill** (white labels: buttons, chips, the toolbar's ✓ and Save) | `#126B4D` light, `#16835F` dark (white on it 6.49 / 4.72 : 1) |
 | **Forest** (widget, watch and celebration backgrounds) | `#0B6250` → `#07463A`; white text 7.30 : 1, lime `#C8F25A` 5.67 : 1, the mint 4.60 : 1 |
 | **Calorie ring** | `#3F8F3A` → `#126B4D` light, `#AAD25B` → `#3DBE8C` dark (the buddy's pear green to the emerald) |
-| Screens and cards | the system's grouped colours (`#F2F2F7` / white light, black / `#1C1C1E` dark) |
+| Screens, cards, inner panels (iPhone, iPad) | Unison's: `#F8F7F4` page / white cards / `#EFEEE9` light, `#111727` / `#1B2438` / `#25314A` dark – every List and Form takes them (`.ninaListSurface()`, `.ninaRowSurface()`); the Mac keeps the system's window colours, the watch black |
 
 The accent is the emerald of Unison's Nina (its accent text and action fill `#126B4D`, brand
 `#16835F`). Dark takes `#3DBE8C`, between the brand and Unison's mint: the accent is also the app's
-tint, and as text it reaches 7.25 : 1 on a dark card; buttons with a white label take the action
+tint, and as text it reaches 6.59 : 1 on the navy card; buttons with a white label take the action
 fill instead (`.ninaConfirmTint()` for the toolbar's confirm buttons and filled swipe actions).
 
 ## Design system (in the app)

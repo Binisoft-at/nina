@@ -30,7 +30,7 @@ struct BodyPageBaselineView: View {
             .padding()
             .readableWidth(760)
         }
-        .background(Color.groupedBackground)
+        .background(NinaColor.screen)
         .navigationTitle("Baseline")
     }
 

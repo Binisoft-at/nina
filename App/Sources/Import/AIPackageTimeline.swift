@@ -278,18 +278,22 @@ struct AIPackageItemSheet: View {
             } footer: {
                 Text(AIPackageText.kindHint(item.kind))
             }
+            .ninaRowSurface()
             Section("Note") {
                 TextField("Note", text: noteBinding(item), prompt: Text("What is it? Amounts?"), axis: .vertical)
                     .lineLimit(3...8)
             }
+            .ninaRowSurface()
             Section {
                 Button("Remove", systemImage: "trash", role: .destructive) {
                     dismiss()
                     onRemove()
                 }
             }
+            .ninaRowSurface()
         }
         .formStyle(.grouped)
+        .ninaListSurface()
     }
 
     private func noteBinding(_ item: AIPackageItem) -> Binding<String> {

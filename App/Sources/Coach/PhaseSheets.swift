@@ -130,9 +130,11 @@ struct PhaseSheet: View {
                 Section {
                     Button("Delete Phase", systemImage: "trash", role: .destructive, action: requestDelete)
                 }
+                .ninaRowSurface()
             }
         }
         .formStyle(.grouped)
+        .ninaListSurface()
     }
 
     // MARK: Targets
@@ -158,6 +160,7 @@ struct PhaseSheet: View {
         } footer: {
             Text(targetsFooter)
         }
+        .ninaRowSurface()
     }
 
     /// "Targets", with an ⓘ on Calculate while it is offered.
@@ -212,6 +215,7 @@ struct PhaseSheet: View {
                  ? "Mark as Done ends the phase today. Every change can be undone right after."
                  : "Start Now starts the phase today; the running phase ends yesterday. Every change can be undone right after.")
         }
+        .ninaRowSurface()
     }
 
     // MARK: Values
@@ -425,6 +429,7 @@ private struct PhaseSheetBasics: View {
         } footer: {
             Text(footer)
         }
+        .ninaRowSurface()
     }
 
     private var datesText: String {
@@ -534,6 +539,7 @@ private struct PhaseSheetRate: View {
         } footer: {
             Text(footer)
         }
+        .ninaRowSurface()
     }
 
     private var sign: String { draft.goal == .lose ? "−" : "+" }
@@ -784,6 +790,7 @@ private struct PhaseSheetGoals: View {
         } footer: {
             Text(goalsFooter)
         }
+        .ninaRowSurface()
         if draft.goal == .gain {
             limitsSection
         }
@@ -793,6 +800,7 @@ private struct PhaseSheetGoals: View {
         } header: {
             Text("Note")
         }
+        .ninaRowSurface()
     }
 
     /// A gain phase's ceilings: the waist check and the body-fat ceiling (`BodyCeiling`).
@@ -809,6 +817,7 @@ private struct PhaseSheetGoals: View {
         } footer: {
             Text("The review also opens when your waist grows that much since the start, or once your tracked body fat reaches the ceiling (empty = off, at most 60 %).")
         }
+        .ninaRowSurface()
     }
 
     private var waistTitle: String {
@@ -954,6 +963,8 @@ struct PhaseReviewSheet: View {
         if let facts {
             if facts.mode == .missing {
                 ContentUnavailableView("Phase Not Found", systemImage: "flag.slash", description: Text(facts.message))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .ninaListSurface()
             } else if hasChoices(facts) {
                 form(facts)
                     .sheetActionBar(primary: primaryAction(facts), secondary: laterAction(facts), cancel: macClose)
@@ -963,6 +974,7 @@ struct PhaseReviewSheet: View {
         } else {
             ProgressView()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .ninaListSurface()
         }
     }
 
@@ -980,6 +992,7 @@ struct PhaseReviewSheet: View {
                 } header: {
                     Text("Your plan")
                 }
+                .ninaRowSurface()
             }
             PhaseReviewStanding(facts: facts, tolerance: context?.plan.adjust.tolerance ?? 0)
             if facts.needsFullSet {
@@ -987,6 +1000,7 @@ struct PhaseReviewSheet: View {
                     Text("Measure first: a full set gives this review its waist, arm and chest numbers.")
                     Button("Full Measurement", systemImage: "ruler") { app.present(.measure(.full, nil)) }
                 }
+                .ninaRowSurface()
             }
             choices(facts)
             Section {
@@ -997,8 +1011,10 @@ struct PhaseReviewSheet: View {
                 }
                 Button("Edit the Plan", systemImage: "list.bullet.rectangle") { app.present(.plan) }
             }
+            .ninaRowSurface()
         }
         .formStyle(.grouped)
+        .ninaListSurface()
         .sensoryFeedback(NinaHaptic.selection, trigger: choice)
     }
 
@@ -1086,6 +1102,7 @@ struct PhaseReviewSheet: View {
         } footer: {
             Text("Choose one, then confirm it below. It saves right away and can be undone from the message that follows.")
         }
+        .ninaRowSurface()
     }
 
     /// What the choices of a running phase do, and when Decide Later asks again (the review card
@@ -1131,6 +1148,7 @@ struct PhaseReviewSheet: View {
         } footer: {
             Text(facts.active == nil ? "Nothing changes until you confirm." : "Until you confirm, the running phase keeps its targets.")
         }
+        .ninaRowSurface()
     }
 
     /// The targets before → after starting the next (or the due) phase.
@@ -1404,6 +1422,7 @@ private struct PhaseReviewStanding: View {
         } footer: {
             Text("Changes since the phase start. Tape and body-fat changes within the measuring error read \"no clear change\".")
         }
+        .ninaRowSurface()
     }
 
     /// The running phase's rate range (signed), for the gauge.

@@ -87,27 +87,96 @@ public extension View {
     }
 }
 
+/// An app's own surfaces in place of the system's grouped colours – e.g. Unison's paper white and
+/// navy on iPhone and iPad. Set both once at launch, before the first view appears (only for the
+/// platforms that should have them); nil, the default, keeps the system's colours. The kit's pages,
+/// cards, Lists and Forms (Create sheet, App Log, Where Your Data Lives, the AI settings, consent
+/// and model list) then sit on them, so they match the app's own screens.
+public enum BinisoftSurfaces {
+    /// The page behind cards and list rows.
+    nonisolated(unsafe) public static var page: Color?
+    /// A card or list row.
+    nonisolated(unsafe) public static var card: Color?
+}
+
 public extension Color {
-    /// Grouped screen background on every platform.
+    /// Grouped screen background on every platform (the app's `BinisoftSurfaces.page` if set).
     static var groupedBackground: Color {
+        if let page = BinisoftSurfaces.page { return page }
         #if os(iOS)
-        Color(uiColor: .systemGroupedBackground)
+        return Color(uiColor: .systemGroupedBackground)
         #elseif os(macOS)
-        Color(nsColor: .windowBackgroundColor)
+        return Color(nsColor: .windowBackgroundColor)
         #else
-        Color.black
+        return Color.black
         #endif
     }
 
-    /// Background of a content card.
+    /// Background of a content card (the app's `BinisoftSurfaces.card` if set).
     static var cardBackground: Color {
+        if let card = BinisoftSurfaces.card { return card }
         #if os(iOS)
-        Color(uiColor: .secondarySystemGroupedBackground)
+        return Color(uiColor: .secondarySystemGroupedBackground)
         #elseif os(macOS)
-        Color(nsColor: .controlBackgroundColor)
+        return Color(nsColor: .controlBackgroundColor)
         #else
-        Color.gray.opacity(0.2)
+        return Color.gray.opacity(0.2)
         #endif
+    }
+}
+
+extension View {
+    /// A kit List or Form on the app's surfaces (`BinisoftSurfaces`); as the system draws it when
+    /// none are set.
+    func kitListSurface() -> some View {
+        modifier(KitListSurface())
+    }
+
+    /// A kit Section's rows on the app's card colour; unchanged when none is set.
+    func kitRowSurface() -> some View {
+        modifier(KitRowSurface())
+    }
+
+    /// A kit page that is not a List (a ScrollView sheet) on the app's page colour; unchanged when
+    /// none is set.
+    func kitPageSurface() -> some View {
+        modifier(KitPageSurface())
+    }
+}
+
+private struct KitListSurface: ViewModifier {
+    func body(content: Content) -> some View {
+        #if os(iOS) || os(macOS)
+        if let page = BinisoftSurfaces.page {
+            content
+                .scrollContentBackground(.hidden)
+                .background(page.ignoresSafeArea())
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
+    }
+}
+
+private struct KitRowSurface: ViewModifier {
+    func body(content: Content) -> some View {
+        if let card = BinisoftSurfaces.card {
+            content.listRowBackground(card)
+        } else {
+            content
+        }
+    }
+}
+
+private struct KitPageSurface: ViewModifier {
+    func body(content: Content) -> some View {
+        if let page = BinisoftSurfaces.page {
+            content.background(page.ignoresSafeArea())
+        } else {
+            content
+        }
     }
 }
 

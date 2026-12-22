@@ -64,6 +64,7 @@ struct DaySummaryDetailView: View {
                             .foregroundStyle(NinaColor.accent)
                     }
                 }
+                .ninaRowSurface()
                 Section {
                     Button {
                         app.present(.dayNutrition(day))
@@ -78,15 +79,18 @@ struct DaySummaryDetailView: View {
                     }
                     .ninaLink()
                 }
+                .ninaRowSurface()
             }
             #if os(iOS)
             .listStyle(.insetGrouped)
             #else
             .listStyle(.inset)
             #endif
+            .ninaListSurface()
         } else {
             ProgressView()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .ninaListSurface()
         }
     }
 
@@ -107,6 +111,7 @@ struct DaySummaryDetailView: View {
             .padding(.vertical, NinaSpace.xs)
             .accessibilityElement(children: .combine)
         }
+        .ninaRowSurface()
     }
 
     @ViewBuilder
@@ -129,6 +134,7 @@ struct DaySummaryDetailView: View {
         } header: {
             Text("The day")
         }
+        .ninaRowSurface()
     }
 
     private func energyTone(_ summary: DaySummary.Summary) -> NinaTone? {
@@ -154,6 +160,7 @@ struct DaySummaryDetailView: View {
         } footer: {
             Text(effect.days == 1 ? "From 1 logged day this week." : "From \(effect.days) logged days this week.")
         }
+        .ninaRowSurface()
     }
 
     private func notesSection(_ notes: [DaySummary.Note]) -> some View {
@@ -182,5 +189,6 @@ struct DaySummaryDetailView: View {
             Text(NutrientMarkers.notADiagnosis)
             #endif
         }
+        .ninaRowSurface()
     }
 }

@@ -310,6 +310,7 @@ struct PlanEditorPauseSection: View {
         } footer: {
             Text("For a holiday or while you're ill: no check pills, no check-ins and no coach reminders, and paused days stay out of your averages. Meal reminders keep going.")
         }
+        .ninaRowSurface()
     }
 
     private func pause() {

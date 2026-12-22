@@ -148,7 +148,7 @@ struct MeasureSheet: View {
         } else if context != nil {
             pagerView
         } else {
-            Color.groupedBackground
+            NinaColor.screen
         }
     }
 
@@ -201,6 +201,7 @@ struct MeasureSheet: View {
             deleteSection
         }
         .formStyle(.grouped)
+        .ninaListSurface()
     }
 
     private var modeSection: some View {
@@ -215,6 +216,7 @@ struct MeasureSheet: View {
         } footer: {
             Text(modeFooter)
         }
+        .ninaRowSurface()
     }
 
     private var modeFooter: String {
@@ -233,7 +235,7 @@ struct MeasureSheet: View {
             pages
             bottomBar
         }
-        .background(Color.groupedBackground)
+        .background(NinaColor.screen)
         .onChange(of: page) { _, new in pageChanged(to: new) }
     }
 
@@ -273,6 +275,7 @@ struct MeasureSheet: View {
             detailsSection
         }
         .formStyle(.grouped)
+        .ninaListSurface()
     }
 
     private var noSitesSection: some View {
@@ -280,6 +283,7 @@ struct MeasureSheet: View {
             Text("There are no sites in this set. Choose them in My Plan under Measuring.")
                 .foregroundStyle(.secondary)
         }
+        .ninaRowSurface()
     }
 
     private func sitePage(_ site: BodySite) -> some View {
@@ -472,6 +476,7 @@ struct MeasureSheet: View {
         } footer: {
             Text(lastTimeText)
         }
+        .ninaRowSurface()
     }
 
     private var lastTimeText: String {
@@ -494,6 +499,7 @@ struct MeasureSheet: View {
         } footer: {
             Text("Skip a site by leaving it empty. Values to 0.1 cm.")
         }
+        .ninaRowSurface()
     }
 
     private func texts(for site: BodySite) -> Binding<[String]> {
@@ -519,6 +525,7 @@ struct MeasureSheet: View {
             } footer: {
                 Text(line.footer)
             }
+            .ninaRowSurface()
         }
     }
 
@@ -566,6 +573,7 @@ struct MeasureSheet: View {
                 Text("A body-fat check is due as well.")
             }
         }
+        .ninaRowSurface()
     }
 
     /// A new full set can be followed by progress photos (BodyPhotosSession.swift); not in the tour.
@@ -584,6 +592,7 @@ struct MeasureSheet: View {
                 dismiss()
             }
         }
+        .ninaRowSurface()
     }
 
     // MARK: Loading and saving

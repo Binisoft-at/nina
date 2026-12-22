@@ -60,6 +60,7 @@ struct SearchRecentsSection: View {
                     .textCase(nil)
             }
         }
+        .ninaRowSurface()
     }
 }
 
@@ -121,6 +122,9 @@ struct SearchFoodMenu: View {
 /// For Today's rows (DayView): `.diaryHighlight(entry.uuid)` on each entry row, plus `.id(entry.uuid)`
 /// and, in its `ScrollViewReader`, `.onChange(of: app.highlightedEntry) { if let id = $1 {
 /// withAnimation { proxy.scrollTo(id, anchor: .center) } } }` – the list then shows the entry.
+/// It sets the row's background itself (Nina's card, the tint over it: `ninaRowSurface(_:)`), so it
+/// replaces the row's own `.ninaRowSurface()`; `MealSection` puts the card on each row, never on the
+/// Section, so the two never meet.
 struct DiaryHighlight: ViewModifier {
     let id: UUID
 
@@ -130,7 +134,7 @@ struct DiaryHighlight: ViewModifier {
     func body(content: Content) -> some View {
         let isOn = app.highlightedEntry == id
         content
-            .listRowBackground(isOn ? NinaColor.accent.opacity(0.14) : nil)
+            .ninaRowSurface(isOn ? NinaColor.accent.opacity(0.14) : nil)
             .animation(NinaMotion.pick(NinaMotion.snappy, reduceMotion: reduceMotion), value: isOn)
     }
 }

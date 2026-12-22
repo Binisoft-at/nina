@@ -72,6 +72,7 @@ struct WeighInSheet: View {
                 if entry != nil { deleteSection }
             }
             .formStyle(.grouped)
+            .ninaListSurface()
             .navigationTitle(entry == nil ? "Weigh In" : "Weigh-in")
             .inlineNavigationTitle()
             .toolbar { toolbar }
@@ -104,6 +105,7 @@ struct WeighInSheet: View {
         } footer: {
             Text(numberFooter)
         }
+        .ninaRowSurface()
     }
 
     /// The big number. It appears once the last weigh-ins are read, so the keypad comes up only
@@ -190,6 +192,7 @@ struct WeighInSheet: View {
         } footer: {
             Text(checkFooter(check))
         }
+        .ninaRowSurface()
     }
 
     private func checkTitle(_ check: BodySheetWeightCheck) -> String {
@@ -220,6 +223,7 @@ struct WeighInSheet: View {
                 DatePicker("When", selection: $time)
             }
         }
+        .ninaRowSurface()
     }
 
     private var tags: [WeightSignal.Tag] { WeightSignal.Tag.parse(note) }
@@ -260,6 +264,7 @@ struct WeighInSheet: View {
                 dismiss()
             }
         }
+        .ninaRowSurface()
     }
 
     // MARK: Loading and saving
@@ -390,6 +395,7 @@ struct BodySheetConditionsSection: View {
         } footer: {
             Text(BodySheetConditions.summary(conditions))
         }
+        .ninaRowSurface()
     }
 }
 

@@ -281,6 +281,9 @@ struct MealSection: View {
                 .dropDestination(for: NinaEntryDrag.self) { drags, _ in
                     app.todayDrop(drags, on: day, meal: slot.id)
                 }
+                .ninaRowSurface()
+            // Each row takes its card itself, not the Section: an entry row may bring its own
+            // background (`.diaryHighlight(_:)`, which then replaces its `.ninaRowSurface()`).
             ForEach(entries) { entry in
                 EntryRow(entry: entry) { app.confirm([entry]) }
                     .tag(entry.uuid)
@@ -299,6 +302,7 @@ struct MealSection: View {
                         Button("Edit", systemImage: "slider.horizontal.3") { app.sheet = .editEntry(entry) }
                             .tint(.gray)
                     }
+                    .ninaRowSurface()
             }
             .dropDestination(for: NinaEntryDrag.self) { drags, _ in
                 moveDropped(drags)
@@ -307,6 +311,7 @@ struct MealSection: View {
                 MealEmptyRow(slot: slot, day: day, suggestions: suggestions, hideSuggestions: hideSuggestions)
                     .selectionDisabled()
                     .listRowInsets(showsChips ? EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0) : nil)
+                    .ninaRowSurface()
             }
         }
     }
@@ -544,8 +549,10 @@ struct WaterAmountView: View {
                 } footer: {
                     Text("Counts towards today's water goal. Coffee, tea and other drinks with calories are better logged as food.")
                 }
+                .ninaRowSurface()
             }
             .formStyle(.grouped)
+            .ninaListSurface()
             .navigationTitle("Add Water")
             .inlineNavigationTitle()
             .toolbar {

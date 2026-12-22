@@ -109,6 +109,7 @@ private struct GoalSetupFlowForm: View {
             }
         }
         .formStyle(.grouped)
+        .ninaListSurface()
         #if os(iOS)
         .scrollDismissesKeyboard(.interactively)
         #endif
@@ -171,6 +172,7 @@ private struct GoalSetupFlowForm: View {
         } footer: {
             Text("Skip uses a value in between.")
         }
+        .ninaRowSurface()
         Section("Born") {
             Picker("Born", selection: birthYear) {
                 ForEach(model.birthYears, id: \.self) { (year: Int) in
@@ -186,6 +188,7 @@ private struct GoalSetupFlowForm: View {
             .labelsHidden()
             #endif
         }
+        .ninaRowSurface()
         Section {
             BigNumberEntry(text: $heightText, unit: "cm", label: "Height in centimetres", step: 1, placeholder: "170",
                            isInvalid: model.problems(on: .about).contains(.heightOutOfRange), focusOnAppear: false) { delta in
@@ -197,6 +200,7 @@ private struct GoalSetupFlowForm: View {
         } footer: {
             problemText(for: [.heightOutOfRange])
         }
+        .ninaRowSurface()
         Section {
             BigNumberEntry(text: $weightText, unit: "kg", label: "Weight in kilograms", step: 0.5, stepText: "0.5", placeholder: "70",
                            isInvalid: model.problems(on: .about).contains(.weightOutOfRange), focusOnAppear: false) { delta in
@@ -210,6 +214,7 @@ private struct GoalSetupFlowForm: View {
                 problemText(for: [.weightOutOfRange])
             }
         }
+        .ninaRowSurface()
         .onChange(of: heightText) { _, text in
             model.form.heightCm = NumberText.parse(text).flatMap { $0 > 0 ? $0 : nil }
         }
@@ -301,6 +306,7 @@ private struct GoalSetupFlowForm: View {
                     problemText(for: [.targetWeightOutOfRange, .targetWeightWrongSide(model.form.goal), .paceOutOfRange])
                 }
             }
+            .ninaRowSurface()
         }
     }
 
@@ -335,6 +341,7 @@ private struct GoalSetupFlowForm: View {
                     Text("Your targets now: \(Fmt.energy(model.base.targets.energy)). Use these instead, or keep yours.")
                 }
             }
+            .ninaRowSurface()
             Section {
                 Picker("Macro split", selection: split) {
                     ForEach(MacroSplit.presets) { (preset: MacroSplit) in
@@ -345,6 +352,7 @@ private struct GoalSetupFlowForm: View {
             } footer: {
                 Text("Protein / carbs / fat as % of the calories. Balanced suits most people.")
             }
+            .ninaRowSurface()
             Section {
                 DisclosureGroup("How it\u{2019}s calculated", isExpanded: $showsSteps) {
                     ForEach(Array(plan.steps.enumerated()), id: \.offset) { (item: (offset: Int, element: GoalStep)) in
@@ -359,11 +367,13 @@ private struct GoalSetupFlowForm: View {
             } footer: {
                 Text("The standard method dietitians use (Mifflin–St Jeor). A starting point – after a few weeks, your weigh-ins tell.")
             }
+            .ninaRowSurface()
         } else {
             Section {
                 Label("Something from About you is missing.", systemImage: "exclamationmark.circle")
                     .foregroundStyle(.secondary)
             }
+            .ninaRowSurface()
         }
     }
 
@@ -482,7 +492,8 @@ private struct GoalSetupChoiceRow: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .listRowBackground(isSelected ? NinaColor.accent.opacity(0.10) : nil)
+        // The tint laid over Nina's card colour (a plain card when not chosen).
+        .ninaRowSurface(isSelected ? NinaColor.accent.opacity(0.10) : nil)
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
     }
 }

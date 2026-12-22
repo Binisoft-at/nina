@@ -187,6 +187,7 @@ struct YourDayNoteSection: View {
             }
             #endif
         }
+        .ninaRowSurface()
     }
 }
 

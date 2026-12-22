@@ -31,7 +31,7 @@ struct BodyPageView: View {
                 .padding(.vertical, NinaSpace.m)
                 .readableWidth(1100)
         }
-        .background(Color.groupedBackground)
+        .background(NinaColor.screen)
         .navigationTitle(title)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {

@@ -21,6 +21,7 @@ struct ThaliaSettingsSection: View {
         } footer: {
             Text("Thalia übernimmt die Werte, sobald Thalia auf diesem Gerät geöffnet wird.")
         }
+        .ninaRowSurface()
         // Switched on another device: shows (and empties or writes) right away.
         .onAppear { thalia.checkSwitch() }
     }

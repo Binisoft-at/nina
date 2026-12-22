@@ -75,6 +75,7 @@ public struct AISettingsSection<ExtraRows: View>: View {
                  ? "The key is stored in your iCloud Keychain and shared by all Binisoft apps. Anthropic bills your Claude Console account for what you use."
                  : "AI answers come from Claude, by Anthropic, and are billed to your own Claude Console account. Create an API key there and paste it here – once, for all Binisoft apps.")
         }
+        .kitRowSurface()
     }
 
     @ViewBuilder
@@ -143,6 +144,7 @@ public struct AISettingsSection<ExtraRows: View>: View {
                  ? "Turn off \u{201C}Send data to Anthropic\u{201D} to stop all AI features in \(appName). Nothing is sent while it's off."
                  : "Nothing from \(appName) is sent until you turn on \u{201C}Send data to Anthropic\u{201D}.")
         }
+        .kitRowSurface()
     }
 }
 
@@ -195,6 +197,7 @@ public struct AIUsageSection: View {
         } footer: {
             Text("Counted on this device for \(service.appName). The Claude Console shows the exact costs for all apps and devices.")
         }
+        .kitRowSurface()
     }
 
     static func tokens(_ count: Int) -> String {

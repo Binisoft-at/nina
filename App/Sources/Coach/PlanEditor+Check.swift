@@ -25,9 +25,11 @@ struct PlanEditorCheckView: View {
             } else {
                 Text("This check isn't in your plan any more.")
                     .foregroundStyle(.secondary)
+                    .ninaRowSurface()
             }
         }
         .formStyle(.grouped)
+        .ninaListSurface()
         .navigationTitle(title)
         .inlineNavigationTitle()
         .onAppear(perform: load)
@@ -49,6 +51,7 @@ struct PlanEditorCheckView: View {
         } footer: {
             Text("As your plan writes it. Nina only shows it – it never suggests a supplement or a dose.")
         }
+        .ninaRowSurface()
     }
 
     private var timingSection: some View {
@@ -60,6 +63,7 @@ struct PlanEditorCheckView: View {
             }
             timingDetail
         }
+        .ninaRowSurface()
     }
 
     @ViewBuilder
@@ -91,6 +95,7 @@ struct PlanEditorCheckView: View {
         } footer: {
             Text("Nothing ticked means every day.")
         }
+        .ninaRowSurface()
     }
 
     /// "Day types" only once the plan has day types (or the check already uses them).
@@ -123,6 +128,7 @@ struct PlanEditorCheckView: View {
         } footer: {
             Text("Optional checks never count as missed. Can move the scale (like creatine): for 28 days after the first tick, a check-in waits before calling your weight “faster than planned”.")
         }
+        .ninaRowSurface()
     }
 
     private var deleteSection: some View {
@@ -133,6 +139,7 @@ struct PlanEditorCheckView: View {
                 dismiss()
             }
         }
+        .ninaRowSurface()
     }
 
     // MARK: Bindings

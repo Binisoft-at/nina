@@ -155,6 +155,7 @@ struct FoodSearchView: View {
                     actionsSection
                 }
             }
+            .ninaListSurface()
             // Over the list, not in a row: a row squeezed it (its sentence cut, its buttons gone).
             .overlay {
                 if showsNotFound {
@@ -538,7 +539,7 @@ struct FoodSearchView: View {
         #if os(macOS)
         .pointerStyle(.link)
         #endif
-        .listRowBackground(rowBackground(record))
+        .ninaRowSurface(rowBackground(record))
         .id(record.ref)
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             Button("Add", systemImage: "plus") { quickAdd(record) }
@@ -700,6 +701,7 @@ struct FoodSearchView: View {
                     text = query
                 }
             }
+            .ninaRowSurface()
             #if os(macOS)
             Button {
                 logMatches()
@@ -758,6 +760,7 @@ struct FoodSearchView: View {
         } header: {
             Text("Can\u{2019}t find it?")
         }
+        .ninaRowSurface()
     }
 
     @ViewBuilder

@@ -62,6 +62,7 @@ struct GoalsView: View {
     var body: some View {
         sections
             .formStyle(.grouped)
+            .ninaListSurface()
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(title ?? (showsPlanLink ? "Goals & Plan" : "Body & Calculator"))
             .toolbar { saveToolbar }
@@ -148,6 +149,7 @@ struct GoalsView: View {
         Section {
             GoalsResultCard(title: resultTitle, detail: resultDetail, targets: resultTargets)
         }
+        .ninaRowSurface()
     }
 
     private var resultTargets: DailyTargets {
@@ -176,6 +178,7 @@ struct GoalsView: View {
         } footer: {
             Text("Phases with dates, day types with their own calories, daily checks, measuring and a weekly check-in. Set it up here or import it from your AI.")
         }
+        .ninaRowSurface()
     }
 
     private var planDetail: String {
@@ -219,6 +222,7 @@ struct GoalsView: View {
         } footer: {
             Text(calculateFooter)
         }
+        .ninaRowSurface()
     }
 
     @ViewBuilder
@@ -278,6 +282,7 @@ struct GoalsView: View {
                 Text("From today, as your phase's baseline. Every day type moves by the same calories, so the differences between them stay.")
             }
         }
+        .ninaRowSurface()
     }
 
     private var targetsSection: some View {
@@ -291,6 +296,7 @@ struct GoalsView: View {
         } footer: {
             Text("Type any number; − and + join it while you do. The calculator is just a starting point.")
         }
+        .ninaRowSurface()
     }
 
     private var trainingSection: some View {
@@ -306,6 +312,7 @@ struct GoalsView: View {
         } footer: {
             Text("On these weekdays your calories go up and the extra comes 70 % from carbs, 30 % from protein. A plan's day types (My Plan) replace this.")
         }
+        .ninaRowSurface()
     }
 
     private var focusSection: some View {
@@ -316,6 +323,7 @@ struct GoalsView: View {
         } footer: {
             Text("Up to four nutrients, in this order, on Today, the watch and the widgets.")
         }
+        .ninaRowSurface()
     }
 
     #if os(iOS)
@@ -337,6 +345,7 @@ struct GoalsView: View {
             } footer: {
                 Text("Watches tend to overestimate burned calories, so adding half is the usual choice.")
             }
+            .ninaRowSurface()
         } else if app.health.isAvailable || app.health.isDemo {
             Section {
                 NavigationLink {
@@ -347,6 +356,7 @@ struct GoalsView: View {
             } footer: {
                 Text("Turn on Active energy there to add what you burn to your budget.")
             }
+            .ninaRowSurface()
         }
     }
     #endif

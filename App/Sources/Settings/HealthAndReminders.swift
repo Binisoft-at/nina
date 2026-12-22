@@ -15,6 +15,7 @@ struct HealthSettingsView: View {
                     Text("Apple Health isn't available on this device.")
                         .foregroundStyle(.secondary)
                 }
+                .ninaRowSurface()
             } else {
                 Section {
                     ForEach(HealthService.Option.allCases, id: \.self) { option in
@@ -28,6 +29,7 @@ struct HealthSettingsView: View {
                 } footer: {
                     Text("Meals are written as food entries with every nutrient (energy, protein, carbs, fat, fiber, sugar, vitamins …). Edits, deletions and Undo in Nina update Health. iOS asks you once per kind of data.")
                 }
+                .ninaRowSurface()
                 if app.health.isOn(.activity) {
                     Section {
                         LabeledContent("Active energy today", value: Fmt.energy(app.health.activeEnergyToday))
@@ -43,6 +45,7 @@ struct HealthSettingsView: View {
                     } footer: {
                         Text("Watches tend to overestimate burned calories, so adding half is the usual choice.")
                     }
+                    .ninaRowSurface()
                 }
                 HealthBodySettingsSection()
                 Section {
@@ -61,9 +64,11 @@ struct HealthSettingsView: View {
                 } footer: {
                     Text(writerFooter)
                 }
+                .ninaRowSurface()
             }
         }
         .formStyle(.grouped)
+        .ninaListSurface()
         .navigationTitle("Apple Health")
     }
 
@@ -104,6 +109,7 @@ struct RemindersView: View {
             } footer: {
                 Text(plannedFooter)
             }
+            .ninaRowSurface()
             Section {
                 ForEach(app.settings.meals) { slot in
                     Toggle("\(slot.emoji) \(slot.name) (\(Fmt.clock(slot.minutes + delay)))", isOn: Binding(
@@ -121,6 +127,7 @@ struct RemindersView: View {
             } footer: {
                 Text("A reminder only comes while that meal is still empty – once you log it, on any device, it's gone. A planned meal asks its own question instead.")
             }
+            .ninaRowSurface()
             Section {
                 Toggle("Remind me to drink", isOn: $water)
             } header: {
@@ -128,9 +135,11 @@ struct RemindersView: View {
             } footer: {
                 Text(waterFooter)
             }
+            .ninaRowSurface()
             ReminderCoachSection(isOn: $coachOn, kinds: $coachKinds)
         }
         .formStyle(.grouped)
+        .ninaListSurface()
         .navigationTitle("Reminders")
         .toolbar {
             if showsDone {
@@ -226,6 +235,7 @@ private struct ReminderCoachSection: View {
             } footer: {
                 Text(footer)
             }
+            .ninaRowSurface()
         } else {
             Section {
                 Text("The coach reminds you to weigh in, measure and check in once your plan is set up.")
@@ -234,6 +244,7 @@ private struct ReminderCoachSection: View {
             } header: {
                 Text("Coach")
             }
+            .ninaRowSurface()
         }
     }
 

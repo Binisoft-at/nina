@@ -50,7 +50,7 @@ struct BodyPhotoCompareSheet: View {
                     .padding(.vertical, NinaSpace.m)
                     .readableWidth(920)
             }
-            .background(Color.groupedBackground)
+            .background(NinaColor.screen)
             .navigationTitle("Compare")
             .inlineNavigationTitle()
             .toolbar {

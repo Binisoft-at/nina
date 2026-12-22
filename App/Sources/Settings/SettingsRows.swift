@@ -167,10 +167,14 @@ struct SettingsICloudPage: View {
     var body: some View {
         Form {
             SyncStatusSection(monitor: app.sync, footer: SettingsView.syncFooter) {
+                // The kit's page, on Nina's surfaces through BinisoftSurfaces (NinaApp.init).
                 DataLocationView(sections: SettingsView.dataSections, monitor: app.sync)
             }
+            // The kit's section: its rows on Nina's card colour too.
+            .ninaRowSurface()
         }
         .formStyle(.grouped)
+        .ninaListSurface()
         .navigationTitle("iCloud & Data")
     }
 }
@@ -219,6 +223,7 @@ struct SettingsDataSection: View {
         } footer: {
             Text(SettingsView.syncFooter)
         }
+        .ninaRowSurface()
         .task { await monitor.refreshAccount() }
     }
 }

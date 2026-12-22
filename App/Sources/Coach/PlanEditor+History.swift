@@ -31,6 +31,7 @@ struct PlanEditorHistoryView: View {
                     Text("No earlier versions yet. Nina keeps one each time your plan changes.")
                         .foregroundStyle(.secondary)
                 }
+                .ninaRowSurface()
             } else {
                 Section {
                     ForEach(versions) { (version: PlanEditorVersion) in
@@ -39,9 +40,11 @@ struct PlanEditorHistoryView: View {
                 } footer: {
                     Text("Each version is your plan just before a change. Restoring one replaces the plan you have now – the message that follows can undo it.")
                 }
+                .ninaRowSurface()
             }
         }
         .formStyle(.grouped)
+        .ninaListSurface()
         .navigationTitle("Earlier Versions")
         .inlineNavigationTitle()
         .confirmationDialog("Restore this version?", isPresented: restoreBinding, titleVisibility: .visible,

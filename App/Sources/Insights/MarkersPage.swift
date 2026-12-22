@@ -64,6 +64,7 @@ struct MarkersPage: View {
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                .ninaRowSurface()
                 ForEach(NutrientMarkers.Group.allCases) { group in
                     Section(group.title) {
                         ForEach(insights.markers.filter { $0.group == group }) { marker in
@@ -73,6 +74,7 @@ struct MarkersPage: View {
                             }
                         }
                     }
+                    .ninaRowSurface()
                 }
                 Section {
                     Text(NutrientMarkers.notADiagnosis)
@@ -80,7 +82,9 @@ struct MarkersPage: View {
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                .ninaRowSurface()
             }
+            .ninaListSurface()
             #if os(iOS)
             .listStyle(.insetGrouped)
             #else
@@ -89,6 +93,7 @@ struct MarkersPage: View {
         } else {
             ProgressView()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .ninaListSurface()
         }
     }
 
@@ -131,6 +136,7 @@ struct MarkerDetailView: View {
                 }
                 .padding(.vertical, NinaSpace.xs)
             }
+            .ninaRowSurface()
             Section {
                 averageRow(.week, marker.week)
                 averageRow(.month, marker.month)
@@ -144,6 +150,7 @@ struct MarkerDetailView: View {
             } footer: {
                 Text(MarkersPageText.coverageNote(marker))
             }
+            .ninaRowSurface()
             Section {
                 if !marker.rangeText.isEmpty {
                     ValueRow(label: "Reference", value: marker.rangeText)
@@ -176,14 +183,17 @@ struct MarkerDetailView: View {
             } footer: {
                 Text(NutrientMarkers.notADiagnosis)
             }
+            .ninaRowSurface()
             if marker.status.isOut {
                 Section("What helps") {
                     Text(NutrientMarkers.advice(marker.id))
                         .font(NinaFont.rowDetail)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                .ninaRowSurface()
             }
         }
+        .ninaListSurface()
         #if os(iOS)
         .listStyle(.insetGrouped)
         #else

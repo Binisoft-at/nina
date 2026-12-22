@@ -184,6 +184,7 @@ struct ImportView: View {
             case .hub: hub
             }
         }
+        .ninaListSurface()
     }
 
     @ViewBuilder
@@ -205,6 +206,7 @@ struct ImportView: View {
                 Label(problem, systemImage: NinaTone.alert.symbol)
                     .foregroundStyle(NinaColor.alertInk)
             }
+            .ninaRowSurface()
         }
     }
 
@@ -223,18 +225,21 @@ struct ImportView: View {
                 .clipShape(RoundedRectangle(cornerRadius: NinaRadius.inner, style: .continuous))
                 .listRowSeparator(.hidden)
             #else
+            // The strip brings its own row background: a surface on each row, none on the Section.
             ImportAIPackageStrip()
                 .listRowInsets(EdgeInsets())
-                .listRowBackground(NinaColor.forestGradient)
+                .ninaRowSurface { NinaColor.forestGradient }
             #endif
             Text("Ask for a plan or add photos of labels and meals → your AI → import its answer.")
                 .font(NinaFont.row)
                 .fixedSize(horizontal: false, vertical: true)
                 .info(ImportInfo.aiPackageTitle, ImportInfo.aiPackage)
+                .ninaRowSurface()
             Button(action: openAIPackage) {
                 NinaButtonLabel("Open AI Package", symbol: "shippingbox")
             }
             .ninaCardAction()
+            .ninaRowSurface()
         }
     }
 
@@ -256,6 +261,7 @@ struct ImportView: View {
         } footer: {
             Text(importFooter)
         }
+        .ninaRowSurface()
         previewSections
         problemSection
         Section {
@@ -267,6 +273,7 @@ struct ImportView: View {
         } footer: {
             Text("Prompts for your AI, the formats, exports, backups and the AI Package.")
         }
+        .ninaRowSurface()
     }
 
     /// "Check the Clipboard When Nina Opens", with what it does in the ⓘ.
@@ -297,6 +304,7 @@ struct ImportView: View {
         } footer: {
             Text("Nothing changes until you import, and entries you logged are never changed. One Undo takes it all back.")
         }
+        .ninaRowSurface()
         previewSections
         problemSection
     }
@@ -335,6 +343,7 @@ struct ImportView: View {
         } header: {
             Text("Set Up Nina with Your AI").info(ImportInfo.setupTitle, ImportInfo.setup)
         }
+        .ninaRowSurface()
     }
 
     /// 3. The drop zone: paste the AI's answer, choose its file or drop one; the format is found
@@ -349,6 +358,7 @@ struct ImportView: View {
         } footer: {
             Text(importFooter)
         }
+        .ninaRowSurface()
     }
 
     /// 5. Formats & prompts: the format chips, what the format holds, its prompt and its export.
@@ -370,6 +380,7 @@ struct ImportView: View {
         } footer: {
             Text("Each format has its own prompt and a CSV export in the same columns: edit it in Numbers (in Excel: Data → From Text/CSV, with the barcode column as Text) and import it again – rows keep their id, so only what you changed changes.")
         }
+        .ninaRowSurface()
     }
 
     @ViewBuilder
@@ -480,6 +491,7 @@ struct ImportView: View {
                     Text("Reading…").foregroundStyle(.secondary)
                 }
             }
+            .ninaRowSurface()
         }
         if !unrecognised.isEmpty {
             Section {
@@ -489,6 +501,7 @@ struct ImportView: View {
             } header: {
                 Text("Not Recognised").info(ImportInfo.unrecognisedTitle, ImportInfo.unrecognised)
             }
+            .ninaRowSurface()
         }
         let headline = answerHeadline
         if let headline {
@@ -542,6 +555,7 @@ struct ImportView: View {
             Text(importButtonFooter)
                 .info(ImportInfo.undoTitle, ImportInfo.undo)
         }
+        .ninaRowSurface()
         #endif
     }
 
@@ -1044,6 +1058,7 @@ private struct ImportRowsPreview: View {
         } header: {
             Text("Preview · \(preview.kind.title)").info(ImportInfo.previewTitle, infoText)
         }
+        .ninaRowSurface()
         if byDay {
             ForEach(preview.diaryDays) { day in
                 ImportDiaryDaySection(day: day)
@@ -1094,6 +1109,7 @@ private struct ImportDiaryDaySection: View {
             }
             .accessibilityElement(children: .combine)
         }
+        .ninaRowSurface()
     }
 }
 
@@ -1119,6 +1135,7 @@ private struct ImportAnswerHeadline: View {
                 }
             }
         }
+        .ninaRowSurface()
     }
 }
 
@@ -1166,6 +1183,7 @@ private struct ImportSettingsPreview: View {
         } header: {
             Text("Preview · \(ImportKind.settings.title)").info(ImportInfo.previewTitle, ImportInfo.settingsPreview)
         }
+        .ninaRowSurface()
         ForEach(result.sections) { section in
             ImportSettingsGroup(section: section, unticked: $unticked)
         }
@@ -1196,6 +1214,7 @@ private struct ImportSettingsGroup: View {
                 Text("Today's body values become your starting point. Switch off any you don't want saved.")
             }
         }
+        .ninaRowSurface()
     }
 
     /// The group's title; Body with its switches gets an ⓘ.

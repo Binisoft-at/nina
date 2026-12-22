@@ -60,6 +60,7 @@ private struct PlanWeekView: View {
         #if os(iOS)
         .listStyle(.insetGrouped)
         #endif
+        .ninaListSurface()
         .navigationTitle("Plan")
         .toolbar { toolbar }
     }
@@ -114,6 +115,7 @@ private struct PlanWeekView: View {
             }
             .buttonStyle(.plain)
         }
+        .ninaRowSurface()
     }
 
     /// "Lean gain · week 4 of 15" – the running phase, else what the plan holds.
@@ -143,6 +145,7 @@ private struct PlanWeekView: View {
             } footer: {
                 Text(weekFooter(summary))
             }
+            .ninaRowSurface()
         }
     }
 
@@ -179,6 +182,7 @@ private struct PlanWeekView: View {
             Text("Next 7 days")
                 .info(daysInfo.title, daysInfo.text)
         }
+        .ninaRowSurface()
     }
 
     /// A day: tap to open it; with plan day types its type on the right sets the type. Swipe right
@@ -269,6 +273,7 @@ private struct PlanWeekView: View {
             Text("Plan quickly")
                 .info(PlanInfo.quick.title, PlanInfo.quick.text)
         }
+        .ninaRowSurface()
     }
 
     /// Today's foods (not the skipped ones) planned for tomorrow; a routine's meal that tomorrow
@@ -306,6 +311,7 @@ private struct PlanWeekView: View {
         } footer: {
             Text("A routine plans a saved meal on chosen weekdays, e.g. your usual breakfast Mon–Fri at 7:30.")
         }
+        .ninaRowSurface()
     }
 
     private func routineRow(_ rule: PlanRule) -> some View {
@@ -677,6 +683,7 @@ struct PlanRuleEditor: View {
                         }
                     }
                 }
+                .ninaRowSurface()
                 Section {
                     Picker("At", selection: $meal) {
                         ForEach(app.settings.meals) { slot in Text("\(slot.emoji) \(slot.name)").tag(slot.id) }
@@ -703,6 +710,7 @@ struct PlanRuleEditor: View {
                 } footer: {
                     Text(footer)
                 }
+                .ninaRowSurface()
                 if let rule {
                     Section {
                         Button("Delete Routine", systemImage: "trash", role: .destructive) {
@@ -710,9 +718,11 @@ struct PlanRuleEditor: View {
                             dismiss()
                         }
                     }
+                    .ninaRowSurface()
                 }
             }
             .formStyle(.grouped)
+            .ninaListSurface()
             .navigationTitle(rule == nil ? "New Routine" : "Routine")
             .inlineNavigationTitle()
             .toolbar {

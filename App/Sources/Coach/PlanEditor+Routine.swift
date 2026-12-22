@@ -21,6 +21,7 @@ struct PlanEditorMeasuringView: View {
             optionsSection
         }
         .formStyle(.grouped)
+        .ninaListSurface()
         .navigationTitle("Measuring")
         .inlineNavigationTitle()
         .onAppear(perform: load)
@@ -47,6 +48,7 @@ struct PlanEditorMeasuringView: View {
         } footer: {
             Text("Weigh-ins before the cutoff count as morning weights: after the bathroom, before eating or drinking. The weekly sites are due on the check-in day.")
         }
+        .ninaRowSurface()
     }
 
     private var weeklySection: some View {
@@ -59,6 +61,7 @@ struct PlanEditorMeasuringView: View {
         } footer: {
             Text("Usually the waist: one reading, a second one when it moved more than 1 cm.")
         }
+        .ninaRowSurface()
     }
 
     private var fullSection: some View {
@@ -76,6 +79,7 @@ struct PlanEditorMeasuringView: View {
         } footer: {
             Text("Also when a phase starts or ends and at its review weight. A full set counts as that week's weekly measurement.")
         }
+        .ninaRowSurface()
     }
 
     private var bodyFatSection: some View {
@@ -92,6 +96,7 @@ struct PlanEditorMeasuringView: View {
         } footer: {
             Text("Pick one method you can repeat under the same conditions. Automatic follows the most accurate method with at least two values.")
         }
+        .ninaRowSurface()
     }
 
     private var optionsSection: some View {
@@ -107,6 +112,7 @@ struct PlanEditorMeasuringView: View {
         } footer: {
             Text("Always the same side and the same spot. Without a landmark the thigh is measured halfway between hip crease and kneecap.")
         }
+        .ninaRowSurface()
     }
 
     private var fullEveryTitle: String { PlanEditorMeasuringView.everyTitle(routine.fullEveryWeeks) }
@@ -195,6 +201,7 @@ struct PlanEditorAdjustView: View {
             } footer: {
                 Text("One change moves every day type by the same calories, so the differences between them stay.")
             }
+            .ninaRowSurface()
             Section {
                 Stepper(firstTitle, value: $adjust.windowMinDays, in: 7...35, step: 7)
                 Stepper(windowTitle, value: $adjust.windowMaxDays, in: windowMaxRange, step: 7)
@@ -205,8 +212,10 @@ struct PlanEditorAdjustView: View {
             } footer: {
                 Text("A change is only proposed after two check-ins in a row outside your range, when you logged most days – and you always decide.")
             }
+            .ninaRowSurface()
         }
         .formStyle(.grouped)
+        .ninaListSurface()
         .navigationTitle("Adjustments")
         .inlineNavigationTitle()
         .onAppear(perform: load)
@@ -259,6 +268,7 @@ struct PlanEditorProteinView: View {
             } footer: {
                 Text(automaticHint)
             }
+            .ninaRowSurface()
             Section {
                 ForEach(app.settings.meals) { (meal: MealSlot) in
                     Toggle("\(meal.emoji) \(meal.name)", isOn: mealBinding(meal.id))
@@ -268,8 +278,10 @@ struct PlanEditorProteinView: View {
             } footer: {
                 Text("None ticked: every meal counts. A meal header shows a protein pill, filled once it reaches the minimum.")
             }
+            .ninaRowSurface()
         }
         .formStyle(.grouped)
+        .ninaListSurface()
         .navigationTitle("Protein per Meal")
         .inlineNavigationTitle()
         .onAppear(perform: load)
@@ -340,6 +352,7 @@ struct PlanEditorLongTermView: View {
             } footer: {
                 Text("0 = no goal for that number. This is separate from the target weight of your current phase.")
             }
+            .ninaRowSurface()
             Section {
                 Toggle("By a date", isOn: $hasDate)
                 if hasDate {
@@ -347,9 +360,11 @@ struct PlanEditorLongTermView: View {
                 }
                 TextField("In your words, e.g. leaner and stronger", text: $goal.note, axis: .vertical)
             }
+            .ninaRowSurface()
             issuesSection
         }
         .formStyle(.grouped)
+        .ninaListSurface()
         .navigationTitle("Long-Term Goal")
         .inlineNavigationTitle()
         .onAppear(perform: load)
@@ -369,6 +384,7 @@ struct PlanEditorLongTermView: View {
             } footer: {
                 Text("A goal with a number out of range isn't saved.")
             }
+            .ninaRowSurface()
         }
     }
 

@@ -152,6 +152,7 @@ struct ImportAutoBackupList: View {
                 .info(Self.infoTitle, Self.info)
                 .onAppear { auto.reloadList() }
         }
+        .ninaRowSurface()
     }
 
     /// Opens the backup's folder (a chosen one stays open) and hands it to the restore preview.

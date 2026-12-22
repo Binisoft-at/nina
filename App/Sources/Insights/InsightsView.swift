@@ -259,7 +259,7 @@ struct InsightsView: View {
             .padding(.vertical, NinaSpace.m)
             .readableWidth(920)
         }
-        .background(Color.groupedBackground)
+        .background(NinaColor.screen)
         .navigationTitle(title)
         .toolbar { toolbar }
         .task(id: loadKey) {

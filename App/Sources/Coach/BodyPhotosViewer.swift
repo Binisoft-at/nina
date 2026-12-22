@@ -265,7 +265,7 @@ struct BodyPhotosGallery: View {
             .padding(.vertical, NinaSpace.m)
             .readableWidth(920)
         }
-        .background(Color.groupedBackground)
+        .background(NinaColor.screen)
         .navigationTitle("Progress Photos")
         .toolbar { toolbar }
         .bodyPhotoViewer(item: $viewing, zoom: zoom)

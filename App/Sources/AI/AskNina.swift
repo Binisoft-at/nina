@@ -116,9 +116,16 @@ final class AskNina {
         AIAssistant.demoChat(today: today, goals: DailyTargets(energy: 2400, protein: 160, carbs: 260, fat: 75, fiber: 32, water: 2500))
     }
 
+    /// `-DemoScreen aichat:new`: the demo's chat starts empty, to show Nina's greeting.
+    static var demoStartsEmpty = false
+
     /// Reads the chat list (and the chat used last) once; the demo's chat follows the demo's day.
     func loadIfNeeded(today: DayKey) {
         if isDemo {
+            if Self.demoStartsEmpty {
+                if !chat.messages.isEmpty { chat = AIChat() }
+                return
+            }
             if chat.proposals.first?.days.first?.day != today.adding(days: 1) { chat = AskNina.demoChat(today: today) }
             return
         }

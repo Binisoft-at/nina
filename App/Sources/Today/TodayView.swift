@@ -252,6 +252,10 @@ struct DayView: View {
                 } else {
                     Section {
                         TipView(NinaTips.TypeItTip())
+                            #if os(iOS)
+                            // On the page like Today's cards, so in their colour.
+                            .tipBackground(NinaColor.card)
+                            #endif
                             .listRowBackground(Color.clear)
                     }
                 }
@@ -300,6 +304,7 @@ struct DayView: View {
                 Button(undo.accessibilityName) { app.undoRecent() }
             }
         }
+        .ninaListSurface()
     }
 
     /// The week strip and the hero.

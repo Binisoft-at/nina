@@ -20,6 +20,7 @@ struct HealthBodySettingsSection: View {
         } footer: {
             Text("Read live from Apple Health and never stored in Nina or its iCloud. Body fat and waist show as series of their own in Progress → Body, next to what you measure in Nina, and your height from Health as a hint in Goals & Plan. A workout only suggests the day type on Today – nothing changes until you tap.")
         }
+        .ninaRowSurface()
         if app.health.bodyData.isOn(.bodyFat) {
             HealthBodySourcesSection()
         }
@@ -78,6 +79,7 @@ private struct HealthBodySourcesSection: View {
         } footer: {
             Text("Each app is its own series, never mixed with your own values. Tell Nina how an app measures – a smart scale, a DEXA scan, a body scanner – so its values get the right error band. On this iPhone only.")
         }
+        .ninaRowSurface()
     }
 
     private func methodBinding(_ source: String) -> Binding<BodyMethod> {
@@ -128,6 +130,7 @@ private struct HealthBodyWorkoutTypesSection: View {
         } footer: {
             Text("When today follows your schedule's default day and Apple Health has a finished workout of one of these kinds, Today asks whether to switch. Only your tap changes the day.")
         }
+        .ninaRowSurface()
     }
 
     private func title(of type: CoachPlan.DayType) -> String {

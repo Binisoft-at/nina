@@ -50,7 +50,9 @@ struct WeightView: View {
                     Text(footer)
                 }
             }
+            .ninaRowSurface()
         }
+        .ninaListSurface()
         .overlay {
             if rows.isEmpty {
                 ContentUnavailableView {
@@ -190,6 +192,7 @@ struct TrashView: View {
             if !measurements.isEmpty { measurementsSection }
             if !photos.isEmpty { photosSection }
         }
+        .ninaListSurface()
         .overlay {
             if isEmpty {
                 ContentUnavailableView("Recently Deleted is empty", systemImage: "trash", description: Text("Deleted entries, foods, meals, routines, water, weigh-ins, measurements and photos stay here for 30 days."))
@@ -277,6 +280,7 @@ struct TrashView: View {
                               deleteNow: { ask("Delete \u{201C}\(entry.displayName)\u{201D} for good?") { app.store.purge([entry]) } })
             }
         }
+        .ninaRowSurface()
     }
 
     private var foodsSection: some View {
@@ -287,6 +291,7 @@ struct TrashView: View {
                                   deleteNow: { ask("Delete \u{201C}\(food.name)\u{201D} for good?") { app.store.purge([food]) } })
             }
         }
+        .ninaRowSurface()
     }
 
     private var recipesSection: some View {
@@ -297,6 +302,7 @@ struct TrashView: View {
                                   deleteNow: { ask("Delete \u{201C}\(recipe.displayName)\u{201D} for good?") { app.store.purge([recipe]) } })
             }
         }
+        .ninaRowSurface()
     }
 
     /// Deleted routines: Restore brings the routine back and plans its next meals again.
@@ -312,6 +318,7 @@ struct TrashView: View {
                               deleteNow: { ask("Delete this routine for good?") { app.store.purge([rule]) } })
             }
         }
+        .ninaRowSurface()
     }
 
     /// Deleted water: a glass taken back with "−" stays here too.
@@ -328,6 +335,7 @@ struct TrashView: View {
                               deleteNow: { ask("Delete \(Fmt.milliliters(log.amount)) of water for good?") { app.store.purge([log]) } })
             }
         }
+        .ninaRowSurface()
     }
 
     /// Deleted weigh-ins: Restore also puts the weight back into Apple Health (`app.restore`).
@@ -343,6 +351,7 @@ struct TrashView: View {
                               deleteNow: { ask("Delete this weigh-in for good?") { app.store.purge([weight]) } })
             }
         }
+        .ninaRowSurface()
     }
 
     /// Deleted tape measurements and body-fat values: restore or delete for good.
@@ -358,6 +367,7 @@ struct TrashView: View {
                               deleteNow: { ask("Delete this measurement for good?") { app.store.purge([measurement]) } })
             }
         }
+        .ninaRowSurface()
     }
 
     /// Deleted progress photos: restore or delete for good. The thumbnails stay blurred while the
@@ -381,6 +391,7 @@ struct TrashView: View {
                               deleteNow: { ask("Delete this photo for good?") { app.store.purge([photo]) } })
             }
         }
+        .ninaRowSurface()
     }
 
     private func restore(_ rule: PlanRule) {
@@ -450,11 +461,13 @@ struct GlobalSearchView: View {
                     Section {
                         SearchQuickLogRow(text: trimmedQuery) { logTyped() }
                     }
+                    .ninaRowSurface()
                 }
                 foodsSection
                 historySection
             }
         }
+        .ninaListSurface()
         .overlay { emptyState }
         .searchable(text: $query, prompt: "Foods, diary, #tags")
         .searchFocused($isSearchFocused)
@@ -481,6 +494,7 @@ struct GlobalSearchView: View {
                     foodRow(record)
                 }
             }
+            .ninaRowSurface()
         }
     }
 
@@ -520,6 +534,7 @@ struct GlobalSearchView: View {
                     .accessibilityHint("Opens the day with this entry")
                 }
             }
+            .ninaRowSurface()
         }
     }
 

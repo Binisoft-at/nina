@@ -332,9 +332,11 @@ struct CheckInDoneView: View {
                 } header: {
                     Text("What changes tomorrow")
                 }
+                .ninaRowSurface()
             }
         }
         .formStyle(.grouped)
+        .ninaListSurface()
         .sheetActionBar(primary: SheetAction("Done", symbol: "checkmark", action: onDone))
     }
 }

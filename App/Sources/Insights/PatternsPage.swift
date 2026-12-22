@@ -61,6 +61,7 @@ struct PatternsPage: View {
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                    .ninaRowSurface()
                 }
                 section(PatternsText.good, result.positive)
                 section(PatternsText.worthALook, result.negative)
@@ -68,6 +69,7 @@ struct PatternsPage: View {
                     Section {
                         PatternsExplainButton(question: AIAssistant.patternsQuestion, note: AIAssistant.patternsNote(result))
                     }
+                    .ninaRowSurface()
                 }
                 Section {
                     Text(PatternsText.info)
@@ -75,7 +77,9 @@ struct PatternsPage: View {
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                .ninaRowSurface()
             }
+            .ninaListSurface()
             #if os(iOS)
             .listStyle(.insetGrouped)
             #else
@@ -84,6 +88,7 @@ struct PatternsPage: View {
         } else {
             ProgressView()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .ninaListSurface()
         }
     }
 
@@ -98,6 +103,7 @@ struct PatternsPage: View {
                     }
                 }
             }
+            .ninaRowSurface()
         }
     }
 }
@@ -128,6 +134,7 @@ struct PatternDetailView: View {
                 }
                 .padding(.vertical, NinaSpace.xs)
             }
+            .ninaRowSurface()
             Section(pattern.isPositive ? "Keep it up" : "Try this") {
                 Text(pattern.suggestion)
                     .font(NinaFont.rowDetail)
@@ -136,12 +143,14 @@ struct PatternDetailView: View {
                     PatternsExplainButton(question: AIAssistant.patternQuestion(pattern), note: AIAssistant.patternNote(pattern))
                 }
             }
+            .ninaRowSurface()
             if !pattern.figures.isEmpty {
                 Section("The numbers") {
                     ForEach(pattern.figures) { figure in
                         PatternFigureRow(figure: figure, tone: pattern.tone)
                     }
                 }
+                .ninaRowSurface()
             }
             if !pattern.evidenceDays.isEmpty {
                 Section {
@@ -159,6 +168,7 @@ struct PatternDetailView: View {
                 } header: {
                     Text(pattern.evidenceDays.count == 1 ? "1 day" : "\(pattern.evidenceDays.count) days")
                 }
+                .ninaRowSurface()
             }
             Section {
                 Text(pattern.method)
@@ -170,7 +180,9 @@ struct PatternDetailView: View {
             } footer: {
                 Text("From your food log of the last 8 weeks – a pattern, not a diagnosis.")
             }
+            .ninaRowSurface()
         }
+        .ninaListSurface()
         #if os(iOS)
         .listStyle(.insetGrouped)
         #else

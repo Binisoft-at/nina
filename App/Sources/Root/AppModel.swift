@@ -1544,7 +1544,9 @@ final class AppModel {
             selectedDay = today.adding(days: -1)
             sheet = .daySummary(today.adding(days: -1))
         // Round 8: Ask Nina's made-up chat (no network) and Settings → AI.
-        case "aichat":
+        case "aichat", "aichat:new":
+            // aichat:new – an empty chat: Nina's greeting and the suggestions (Unison Buddy).
+            AskNina.demoStartsEmpty = launch.screen == "aichat:new"
             #if os(macOS)
             sidebar = .ask
             #else

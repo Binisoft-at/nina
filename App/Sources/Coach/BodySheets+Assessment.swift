@@ -114,6 +114,7 @@ struct AssessmentSheet: View {
                 if record != nil { deleteSection }
             }
             .formStyle(.grouped)
+            .ninaListSurface()
             .navigationTitle("Body Fat")
             .inlineNavigationTitle()
             .toolbar { toolbar }
@@ -160,6 +161,7 @@ struct AssessmentSheet: View {
                     .foregroundStyle(NinaColor.alertInk)
             }
         }
+        .ninaRowSurface()
     }
 
     private var methodSection: some View {
@@ -178,6 +180,7 @@ struct AssessmentSheet: View {
         } footer: {
             methodFooter
         }
+        .ninaRowSurface()
     }
 
     private var methodFooter: some View {
@@ -206,6 +209,7 @@ struct AssessmentSheet: View {
             } footer: {
                 Text(BodySheetAssessment.weightText(point.weight))
             }
+            .ninaRowSurface()
         } else if bodyFatValue != nil, context != nil {
             Section {
                 Text("Log a weigh-in to see your fat and lean mass.")
@@ -213,6 +217,7 @@ struct AssessmentSheet: View {
             } header: {
                 Text("Body composition")
             }
+            .ninaRowSurface()
         }
     }
 
@@ -226,6 +231,7 @@ struct AssessmentSheet: View {
         } footer: {
             Text("When your scan shows lean and fat mass, Nina uses them instead of working them out from your weight. Bone mass only when the scan lists it apart from lean mass (DEXA).")
         }
+        .ninaRowSurface()
     }
 
     private var detailsSection: some View {
@@ -233,6 +239,7 @@ struct AssessmentSheet: View {
             DatePicker("When", selection: $time)
             TextField("Note", text: $note, prompt: Text("Note"), axis: .vertical)
         }
+        .ninaRowSurface()
     }
 
     private var deleteSection: some View {
@@ -242,6 +249,7 @@ struct AssessmentSheet: View {
                 dismiss()
             }
         }
+        .ninaRowSurface()
     }
 
     // MARK: Loading and saving

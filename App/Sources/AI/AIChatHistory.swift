@@ -16,6 +16,7 @@ struct AIChatHistory: View {
                 if ask.chats.isEmpty {
                     Text("No chats yet.")
                         .foregroundStyle(.secondary)
+                        .ninaRowSurface()
                 } else {
                     Section {
                         ForEach(ask.chats, id: \.id) { summary in
@@ -36,8 +37,10 @@ struct AIChatHistory: View {
                     } footer: {
                         Text("Chats are kept on this \(AIPackageText.device) only. What you confirmed in a chat stays in your diary when you delete it.")
                     }
+                    .ninaRowSurface()
                 }
             }
+            .ninaListSurface()
             .navigationTitle("Chats")
             .inlineNavigationTitle()
             .toolbar {

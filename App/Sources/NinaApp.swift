@@ -20,6 +20,13 @@ struct NinaApp: App {
     init() {
         AppLog.bootstrap(appName: AppInfo.name)
         BinisoftTips.configure()
+        #if os(iOS)
+        // Unison's paper white and navy for the kit's pages, lists and cards too (Create sheet, App
+        // Log, Where Your Data Lives, the AI settings, consent and model list). The Mac keeps the
+        // system's colours, as Nina's own screens do there.
+        BinisoftSurfaces.page = NinaColor.screen
+        BinisoftSurfaces.card = NinaColor.card
+        #endif
         NotificationScheduler.shared.activate()
         #if os(macOS)
         // One window: no tab bar (and no tab "+" that would open a second window on the same state).

@@ -72,7 +72,7 @@ struct BodyPhotoSessionSheet: View {
                 page
                 bottomBar
             }
-            .background(Color.groupedBackground)
+            .background(NinaColor.screen)
             .navigationTitle(title)
             .inlineNavigationTitle()
             .toolbar {
@@ -116,18 +116,22 @@ struct BodyPhotoSessionSheet: View {
             } footer: {
                 Text(introFooter)
             }
+            .ninaRowSurface()
             if let last = photos.last {
                 Section {
                     LabeledContent("Last photos", value: Fmt.dayTitle(last.dayKey, today: app.today))
                 }
+                .ninaRowSurface()
             }
             if start.afterMeasuring {
                 Section {
                     Toggle("Offer after every full set", isOn: $offerAfterFullSet)
                 }
+                .ninaRowSurface()
             }
         }
         .formStyle(.grouped)
+        .ninaListSurface()
     }
 
     private var introFooter: String {
@@ -210,14 +214,17 @@ struct BodyPhotoSessionSheet: View {
                     #endif
                 }
             }
+            .ninaRowSurface()
             Section {
                 DatePicker("When", selection: timeBinding)
                 TextField("Note", text: $note, prompt: Text("Note"), axis: .vertical)
             } footer: {
                 Text("Saved to your iCloud only – location and camera details are left out.")
             }
+            .ninaRowSurface()
         }
         .formStyle(.grouped)
+        .ninaListSurface()
     }
 
     private func reviewTile(_ pose: PhotoPose) -> some View {

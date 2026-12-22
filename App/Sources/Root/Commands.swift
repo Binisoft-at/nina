@@ -299,6 +299,7 @@ struct NinaCreateSheet: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
+        // The kit's sheet, on Nina's surfaces through BinisoftSurfaces (NinaApp.init).
         CreateSheet(
             options: options,
             footnote: "Tip: on the Mac and iPad, ⌘N logs a food right away; ⌥⌘N adds quick calories."

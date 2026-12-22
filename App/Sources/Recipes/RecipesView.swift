@@ -60,6 +60,7 @@ struct RecipesView: View {
                 }
             }
         }
+        .ninaListSurface()
         .overlay {
             if recipes.isEmpty {
                 emptyState
@@ -434,6 +435,7 @@ struct RecipeEditor: View {
                 } footer: {
                     Text(kind == .meal ? "Logging a meal adds each food separately – you can still change one later." : "Logging a recipe adds one entry: a portion or a weight of the cooked dish.")
                 }
+                .ninaRowSurface()
 
                 Section {
                     ForEach(lines) { line in
@@ -460,6 +462,7 @@ struct RecipeEditor: View {
                 } header: {
                     Text("Foods")
                 }
+                .ninaRowSurface()
 
                 if kind == .recipe {
                     Section {
@@ -481,6 +484,7 @@ struct RecipeEditor: View {
                     } footer: {
                         Text("Weigh the pot after cooking (minus the pot) to log by weight – water evaporates, so raw weights overstate portions.")
                     }
+                    .ninaRowSurface()
                 }
 
                 Section("Totals") {
@@ -502,6 +506,7 @@ struct RecipeEditor: View {
                         }
                     }
                 }
+                .ninaRowSurface()
 
                 Section {
                     Picker("Usually at", selection: $defaultMeal) {
@@ -511,6 +516,7 @@ struct RecipeEditor: View {
                     TextField(kind == .recipe ? "Preparation, notes" : "Notes", text: $notes, axis: .vertical)
                         .lineLimit(2...8)
                 }
+                .ninaRowSurface()
 
                 if let recipe {
                     Section {
@@ -528,9 +534,11 @@ struct RecipeEditor: View {
                             dismiss()
                         }
                     }
+                    .ninaRowSurface()
                 }
             }
             .formStyle(.grouped)
+            .ninaListSurface()
             .navigationTitle(recipe == nil ? (kind == .meal ? "New Meal" : "New Recipe") : name)
             .inlineNavigationTitle()
             .toolbar {
@@ -633,11 +641,14 @@ struct LineAmountEditor: View {
                     AmountEntry(record: record, language: app.language, amount: $amount)
                         .padding(.vertical, NinaSpace.xs)
                 }
+                .ninaRowSurface()
                 Section {
                     NutritionPreview(values: record.nutrients(forAmount: amount.total), targets: app.settings.targets)
                 }
+                .ninaRowSurface()
             }
             .formStyle(.grouped)
+            .ninaListSurface()
             .navigationTitle("Amount")
             .inlineNavigationTitle()
             .toolbar {

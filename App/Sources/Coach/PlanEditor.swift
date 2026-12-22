@@ -65,6 +65,7 @@ struct PlanEditorView: View {
             historySection
         }
         .formStyle(.grouped)
+        .ninaListSurface()
         .navigationTitle("My Plan")
         .inlineNavigationTitle()
         .toolbar {
@@ -134,6 +135,7 @@ struct PlanEditorView: View {
                 Text("Add your height and birth year – they're needed for the tape estimate, FFMI and the calorie formula.")
             }
         }
+        .ninaRowSurface()
     }
 
     /// At the accessibility sizes the title wraps beside the figure, not back under it.
@@ -168,6 +170,7 @@ struct PlanEditorView: View {
         } footer: {
             Text("Set Up My Plan starts one phase today from your goal; Add a Phase lets you describe it first. Both turn your training days into day types, with the calories you have now. Or let your AI write the whole plan: Import from My AI, below.")
         }
+        .ninaRowSurface()
     }
 
     private var phasesSection: some View {
@@ -186,6 +189,7 @@ struct PlanEditorView: View {
         } footer: {
             Text(PlanEditorWording.phasesFooter)
         }
+        .ninaRowSurface()
     }
 
     private var sortedPhases: [CoachPlan.Phase] {
@@ -244,6 +248,7 @@ struct PlanEditorView: View {
         } footer: {
             Text("Nina keeps the plan as it was before a change (up to 30 versions), so you can go back.")
         }
+        .ninaRowSurface()
     }
 
     private var dayTypesSection: some View {
@@ -272,6 +277,7 @@ struct PlanEditorView: View {
             PlanEditorWeekFooter(plan: plan, day: today,
                                  note: "Up to 4 kinds of day with their own calories, like Gym, Tennis and Rest. Target changes start today.")
         }
+        .ninaRowSurface()
     }
 
     private var baselineTitle: String {
@@ -300,6 +306,7 @@ struct PlanEditorView: View {
         } footer: {
             Text("What your plan names, like a supplement: a pill on Today to tick off. Nina never suggests one.")
         }
+        .ninaRowSurface()
     }
 
     @ViewBuilder
@@ -321,6 +328,7 @@ struct PlanEditorView: View {
         } footer: {
             Text("Weigh-in time, tape sites, body fat and the weekly check-in, and how calories are adjusted after it.")
         }
+        .ninaRowSurface()
         Section {
             NavigationLink {
                 PlanEditorProteinView()
@@ -330,6 +338,7 @@ struct PlanEditorView: View {
         } footer: {
             if let proteinRatio { Text(proteinRatio) }
         }
+        .ninaRowSurface()
         Section {
             NavigationLink {
                 PlanEditorLongTermView()
@@ -337,6 +346,7 @@ struct PlanEditorView: View {
                 LabeledContent("Long-Term Goal", value: PlanEditorData.longTermSummary(plan.longTerm))
             }
         }
+        .ninaRowSurface()
     }
 
     @ViewBuilder
@@ -353,6 +363,7 @@ struct PlanEditorView: View {
             } footer: {
                 Text(PlanEditorWording.notesFooter)
             }
+            .ninaRowSurface()
         }
     }
 
@@ -374,6 +385,7 @@ struct PlanEditorView: View {
         } footer: {
             Text(aiFooter)
         }
+        .ninaRowSurface()
     }
 
     private var aiFooter: String {
