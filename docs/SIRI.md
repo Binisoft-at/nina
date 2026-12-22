@@ -36,6 +36,24 @@ Siri understands these in English and in German (whatever language Siri speaks o
 - **Locked iPhone**: "Log weight" asks you to unlock first, because Siri's answer says your
   7-day average.
 
+## Siri on Apple Watch
+
+The same phrases work on the watch, in English and German, without the iPhone nearby: raise your
+wrist and say "Log food in Nina", "Add a glass of water in Nina", "How many calories are left in
+Nina", "Log weight in Nina", "Today is a Tennis day in Nina" or "Mark Creatine done in Nina". The
+watch writes to its own diary, which reaches the iPhone through iCloud.
+
+- **Food** goes to the meal that fits now – or to the meal you picked on the watch's Log page in
+  the last 45 minutes. A line whose amount Nina would only guess isn't logged; Siri says so.
+- **Weight**: the watch saves a weigh-in in 25–300 kg that is within 3 kg of your 7-day average.
+  Something like "742" names 74.2 kg instead, and a weight further from your average isn't saved –
+  use the weigh-in on the watch's Coach page, which asks "sure?" first.
+- **Apple Health**: the watch never writes to Apple Health or Thalia. The iPhone does, once the
+  entries reach it.
+- **Day types and checks**: the watch learns your plan's names when Nina opens on the watch after a
+  change.
+- When Nina is open on the watch, a Siri request shows the Undo bar, as a tap does.
+
 ## Shortcuts and the Action button
 
 All of the above are actions in the Shortcuts app (search "Nina"), plus three that open Nina:
@@ -108,8 +126,8 @@ Day type and check ids are the ones in your plan (My Plan). A link Nina doesn't 
 
 ## German phrases and the app language
 
-So that Siri can understand German phrases, Nina now tells iOS that it supports German as well as
-English. Nina's own screens stay English, but on an iPhone, iPad or Mac set to German, the parts
+So that Siri can understand German phrases, Nina now tells iOS and watchOS that it supports German
+as well as English. Nina's own screens stay English, but on an iPhone, iPad or Mac set to German, the parts
 the system draws for Nina follow German (for example "Abbrechen" in system dialogs, the photo
 picker, and dates written as "Mo., 10. Nov."). To have everything in English: Settings → Apps →
 Nina → Language → English.

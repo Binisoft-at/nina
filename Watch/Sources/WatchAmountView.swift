@@ -186,11 +186,16 @@ struct WatchAmountEditor: View {
         return parts.joined(separator: ", ")
     }
 
+    /// "Use g" while the Crown counts portions, "Use portions" while it counts grams.
+    private var switchTitle: String {
+        steps.countsPortions ? "Use \(record.unit.symbol)" : "Use portions"
+    }
+
     /// "Use g" / "Use portions" for a food with both (never for one counted in servings only).
     @ViewBuilder
     private var switchButton: some View {
         if CrownSteps.canSwitch(record) {
-            Button(steps.countsPortions ? "Use \(record.unit.symbol)" : "Use portions") {
+            Button(switchTitle) {
                 guard let switched = steps.switched(at: steps.clamped(index), record: record) else { return }
                 steps = switched.steps
                 index = Double(switched.index)

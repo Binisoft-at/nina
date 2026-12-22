@@ -383,13 +383,15 @@ final class WatchModel {
     }
 
     /// Logs the dictated lines found (NinaStore+Diary: a saved meal still planned there is eaten as
-    /// planned); lines not found are named in the Undo bar. One Undo takes it all back.
-    func logMatches(_ matches: [QuickMatch], meal: String) {
+    /// planned); lines not found are named in the Undo bar. One Undo takes it all back. Returns
+    /// what was logged (Siri says it, `WatchIntents`).
+    @discardableResult
+    func logMatches(_ matches: [QuickMatch], meal: String) -> QuickLogResult {
         let before = goalTotals()
         let logged = store.logQuickMatches(matches, day: today, meal: meal, source: "watch", language: settings.language)
         guard !logged.isEmpty else {
             WatchHaptics.play(.success)
-            return
+            return logged
         }
         let reached = reachedGoals(since: before)
         WatchHaptics.play(reached.isEmpty ? .success : .goal)
@@ -402,6 +404,7 @@ final class WatchModel {
             for plan in plans.reversed() { self?.store.undo(plan) }
             self?.store.purge(created)
         }
+        return logged
     }
 
     func logRecipe(_ recipe: Recipe, meal: String) {

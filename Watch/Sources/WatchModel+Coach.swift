@@ -172,6 +172,8 @@ extension WatchModel {
     func reloadCoachIfChanged(force: Bool = false) {
         let store = self.store
         let day = homeDay
+        // Siri on the watch hears the plan's day types and checks by name (`WatchIntents`).
+        WatchShortcutNames.update(plan: settings.plan)
         guard settings.plan.isSetUp else {
             if coach != nil { coach = nil }
             coachToken = nil

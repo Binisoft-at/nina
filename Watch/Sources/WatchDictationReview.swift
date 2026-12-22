@@ -287,7 +287,7 @@ struct WatchQuickFixView: View {
                 WatchAmountPick(record: food, start: amount, remaining: remaining) { (picked: AmountText) in
                     var changed = line
                     changed.amount = CrownSteps.quickAmount(picked, record: food)
-                    set(changed)
+                    apply(changed)
                 }
             } label: {
                 VStack(alignment: .leading, spacing: 1) {
@@ -333,7 +333,7 @@ struct WatchQuickFixView: View {
         var changed = line
         changed.amount = CrownSteps.carry(line.amount, from: line.food, to: record)
         changed.food = record
-        set(changed)
+        apply(changed)
         dismiss()
     }
 
@@ -357,7 +357,7 @@ struct WatchQuickFixView: View {
         Section {
             NavigationLink {
                 WatchQuickCaloriesView(meal: meal, remaining: remaining, choose: { (kilocalories: Double) in
-                    set(WatchQuickLine.asCalories(line, kilocalories: kilocalories))
+                    apply(WatchQuickLine.asCalories(line, kilocalories: kilocalories))
                 })
             } label: {
                 Label("Log as Calories\u{2026}", systemImage: "bolt.fill")
@@ -376,7 +376,7 @@ struct WatchQuickFixView: View {
                     var changed = line
                     changed.item.quantity = kilocalories
                     changed.item.unit = .kilocalories
-                    set(changed)
+                    apply(changed)
                 })
             } label: {
                 Text(Fmt.energy(energy))
@@ -386,7 +386,7 @@ struct WatchQuickFixView: View {
         }
     }
 
-    private func set(_ changed: QuickMatch) {
+    private func apply(_ changed: QuickMatch) {
         line = changed
         update(changed)
     }
