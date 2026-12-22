@@ -16,7 +16,7 @@ One value per day and metric – the same number Today shows:
 | `protein_g` | g | Protein | eaten entries of the day that have a protein value |
 | `carbs_g` | g | Kohlenhydrate | eaten entries of the day that have a carbs value |
 | `fat_g` | g | Fett | eaten entries of the day that have a fat value |
-| `water_ml` | ml | Wasser | the day's water logs (the number on Today's water card) |
+| `water_ml` | ml | Wasser | the day's water logs (the number on Today's water line) |
 | `body_weight_kg` | kg | Gewicht | the day's morning weigh-in in Nina (see below) |
 
 - **A metric no entry of the day has a value for is left out that day.** Example: you log only
@@ -43,7 +43,7 @@ Per day, the checks the coach already counts (week view, check-in), each as a `h
 | `kcal_in_band` | Kalorien im Zielbereich | logged, eaten kcal within ±10 % (at least ±150 kcal) of the day's target |
 | `protein_target` | Protein-Ziel erreicht | logged, at least 90 % of the day's protein target |
 | `on_plan` | Nach Plan | logged, kcal in the band and protein reached |
-| `water_target` | Wasser-Ziel erreicht | the day's water reached its target (Today's water card) |
+| `water_target` | Wasser-Ziel erreicht | the day's water reached its target (Today's water line) |
 
 - The targets are the day's own, as Today shows them: the day type in your plan's phase, else
   your goals (training days included).
@@ -135,7 +135,7 @@ If you had turned it off on a device before this update, that "off" now counts f
 4. **What counts** (your choice B): eaten entries only (`EntryStatus.eaten`, as Today's totals count
    them: not planned, not skipped, not deleted). Per metric only the entries that have a value for it
    (`NutrientValues` keeps "no value" apart from 0); a metric no entry of the day has a value for is
-   left out. Water = the sum of the day's water logs (Today's water card). A record from Apple Health
+   left out. Water = the sum of the day's water logs (Today's water line). A record from Apple Health
    never counts.
 5. **Body weight** (your choice "A am besten auch immer abgleich"): `body_weight_kg` (Thalia sums
    nothing here: the latest value of the day counts, and Nina sends one). Nina's morning rule as for

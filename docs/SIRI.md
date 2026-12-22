@@ -241,9 +241,17 @@ Undo in the message.
 | `nina://progress` | Progress → Body |
 | `nina://review/<phase id>` | A phase's review |
 | `nina://foods` | Foods |
+| `nina://search` | Search |
+| `nina://savedmeal?id=<id>` ✎ | Logs a saved meal at once (`&meal=breakfast`: to that meal; without it, the meal that fits now) – the Home Screen's "Log Overnight Oats" |
 | `nina://settings` | Settings |
 
 Day type and check ids are the ones in your plan (My Plan). A link Nina doesn't know opens Today.
+
+**On Apple Watch** the same links open the watch app (from a complication, the Smart Stack or a
+Shortcut on the watch): water, the day type and a check write at once, with the watch's Undo;
+add, log, quick, scan and a saved meal open the Log page (the saved meal itself is logged only on
+the iPhone); weigh, measure, the check-in, plan, progress and review open the Coach page (Today
+without a plan). The others open Today.
 
 ## German phrases and the app language
 

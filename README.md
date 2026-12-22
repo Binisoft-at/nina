@@ -14,6 +14,56 @@ once a week, body fat every few weeks, and a two-minute check-in every week that
 calorie change only when your numbers call for it. Nothing changes without your tap. Training
 itself stays in your training app.
 
+## What's new (after 1.6.0)
+
+- **Plan tomorrow by logging on it** – tap tomorrow in the week strip, or pick Tomorrow in Log
+  Food's meal menu, and log as usual: the food is planned, not eaten. Apple Health gets it only on
+  its day, once you mark it eaten.
+- **A calmer Today** – the summary is one compact band (tap the ring for the full card, double-tap
+  for the day's nutrients). Each meal is a card: its name opens everything for that meal, ✓ Eaten
+  confirms its planned food, and an empty meal offers your usual foods as one-tap chips. The bar at
+  the bottom shows the next thing to do, with one ⊕. ⋯ → Undo "…" works for two minutes after the
+  message is gone, and Share Day… sends the day as text. A workout from Apple Health asks in its own
+  card.
+- **Faster logging** – Log Food has the barcode and Quick Calories next to the meal, picks the day
+  (Yesterday, Today, Tomorrow, Other Day…) and can close after each add. Touch and hold + at the
+  top of Today for Quick Calories, water, a weigh-in, measurements and the check-in. The Search tab
+  logs a food with ⊕ and remembers your last searches.
+- **Your goal in four steps** – Set Your Goal on Today (or Goals & Plan → Guided Setup…): you, your
+  activity, your goal, then your targets. Use These Targets saves them, with Undo.
+- **Plan's week at a glance** – each day's type and how full its plan is; swipe a day to plan food
+  there, or + → Plan Tomorrow Like Today.
+- **Nutrition** – opens with your average against your goal, with Week, Month, 3 Months and Year at
+  the top. **Nutrient markers**: your 7-day average of fiber, salt, iron, vitamin D and more against
+  EFSA and WHO reference values for healthy adults – a guide from your food log, not a diagnosis
+  ("Not enough data" with fewer than 4 logged days, or when foods with values make up less than
+  60 % of your calories). **Patterns**: what repeats over the last 8 weeks, once 14 days count.
+- **Your day** – from 19:00 (or 30 minutes after your last meal time), a card on Today sums up the
+  day: on plan or not, calories and protein, what the week means for your plan, one tip for
+  tomorrow.
+- **Apple Watch** – Today shows the same rings as your iPhone, with Up next under them: one tap (or
+  a double tap of finger and thumb) does the next thing. The Log page puts foods first with a
+  one-tap ⊕, dictation you can correct line by line, Quick Calories and water. Siri works on the
+  watch without your iPhone.
+- **Widgets and controls with buttons** – the medium and large Today widgets log your usual,
+  confirm planned food and add a glass without opening Nina, with Undo on the widget. A new Water
+  widget; Add Water in Control Center adds the glass without opening Nina; new controls Scan
+  Barcode and Quick Calories. The Smart Stack brings Today up at meal times and Coach at the
+  weigh-in.
+- **Siri, reminders, Spotlight** – "Lunch eaten in Nina", "Log Overnight Oats in Nina"; Settings →
+  Siri & Shortcuts lists every phrase. Answer "Lunch logged?" right in the notification (Type It…,
+  Log My Usual). Water reminders come only when you're behind; a workout notification offers the
+  day type. Your foods in Spotlight, quick actions on Nina's icon, Handoff between iPhone, iPad and
+  Mac: [docs/SIRI.md](docs/SIRI.md).
+- **The AI Package fills your days** – tell the AI what to do ("Plan the next 3 days", Fill Today)
+  and pick the days; its answer only adds what's missing, day by day, with one Undo.
+- **Looks and speed** – food tiles in the food's own colour, badges that grow with the text size,
+  one gold star for favourites, page tabs on iPhone, empty screens that suggest the next step.
+  Saving, syncing and opening do less work while you look; over more than six months the weight
+  chart shows weekly values.
+
+The tour's "What's new" shows all of it in 18 steps ([docs/TOUR.md](docs/TOUR.md)).
+
 ## Highlights
 
 - **Coach & Body** – a plan with dated phases (gain, maintain, lose) and a pace range, up to four
@@ -25,16 +75,19 @@ itself stays in your training app.
   how the check-in decides: [docs/BODY.md](docs/BODY.md).
 - **Progress** – **Body**: the 7-day average weight against your plan's corridor, the pace, tape
   tiles with a chart per site, body fat per method with lean and fat mass, the body goal, your
-  phases on a timeline, check-ins and all weigh-ins and measurements. **Nutrition**: calories
-  against your goal, consistency streaks, macros, fiber/sugar/salt limits, top foods, eating
-  rhythm, weekday pattern and your *measured* maintenance calories.
+  phases on a timeline, check-ins and all weigh-ins and measurements. **Nutrition**: your average
+  against your goal first, consistency streaks, macros, fiber/sugar/salt limits, nutrient markers
+  against reference values, top foods, eating rhythm, patterns over 8 weeks and your *measured*
+  maintenance calories.
 - **Progress photos** – front, side and back, with your last photo shown faintly over the camera so
   you stand the same way, and Compare: two days side by side, faded or with a slider, next to your
   weight and waist. Kept only in Nina's private iCloud, with an optional Face ID lock.
-- **Coach on Apple Watch** – three pages you scroll with the Digital Crown: Today (the ring, your
-  day type, your priorities), Coach (your checks as big tiles, weigh-in and waist with the Crown,
-  your pace) and Log; each write with Undo – with your iPhone's numbers, Apple Health weigh-ins
-  included.
+- **Coach on Apple Watch** – three pages you scroll with the Digital Crown: Today (the rings –
+  calories, protein and water or your next priority – what's left, and Up next: one tap or a
+  double tap does the next thing), Log, and Coach (your checks as tiles with how many are done,
+  weigh-in and waist with the Crown, your pace); each write with Undo – with your iPhone's numbers,
+  Apple Health weigh-ins and workouts included. Back after a few minutes, the watch opens on Today;
+  nina:// links open the watch too.
 - **Body data from Apple Health** – body fat, lean mass and waist from your scale as series of their
   own, your height as a hint, and "Make it a tennis day?" after a matching workout. Read live, never
   stored: [docs/HEALTH.md](docs/HEALTH.md).
@@ -46,14 +99,17 @@ itself stays in your training app.
   met – logged, calories in range, protein target, on plan, water target – never anything from Apple Health;
   Settings → Thalia → An Thalia liefern (one switch for all your devices):
   [docs/THALIA.md](docs/THALIA.md).
-- **Siri, Shortcuts and controls** – Siri and Shortcuts in English and German ("Log weight in
-  Nina", "Heute ist ein Tennistag in Nina"), Control Center / Lock Screen / Action button controls
-  (Log Food, Weigh In, Add Water) and a Coach widget – see [docs/SIRI.md](docs/SIRI.md).
+- **Siri, Shortcuts, widgets and controls** – Siri and Shortcuts in English and German ("Log weight
+  in Nina", "Lunch eaten in Nina", "Heute ist ein Tennistag in Nina"), also on the watch;
+  Control Center / Lock Screen / Action button controls (Log Food, Weigh In, Add Water, Scan
+  Barcode, Quick Calories); Today widgets with buttons, a Water widget and a Coach widget – see
+  [docs/SIRI.md](docs/SIRI.md).
 
 - **Explained where it matters** – a small ⓘ next to numbers, cards and settings says in one or two
   sentences what it means and what to do (Today, Body, the check-in, My Plan, import and backup).
-- **Today** – a calorie ring with what's left (swipe it for other days), your priority nutrients,
-  meals with their totals, water in one tap. Planned food starts with a dashed circle; tap it when you've eaten it.
+- **Today** – a compact band with what's left (swipe it for other days; tap the ring for the full
+  card), your priority nutrients, each meal as a card with its menu, water in one tap at the bottom.
+  Planned food starts with a dashed circle; tap it when you've eaten it, or ✓ Eaten for the meal.
 - **Log in seconds** – search ~1,000 foods (USDA data, names in English and German, "Paradeiser",
   "Topfen", "Erdäpfel" welcome) or type `2 eggs, 1 toast and 200 ml milk`, `10 dag Extrawurst`,
   `ein Achtel Rotwein`, `1/4 Wein`, `ein Krügerl` – Nina understands amounts and units and logs
@@ -71,8 +127,8 @@ itself stays in your training app.
   Built-in Values takes it back).
 - **Plan** – routines ("usual breakfast, Mon–Fri 07:30") plan themselves; "plan tomorrow like today";
   the notification asks "Lunch planned – eaten?" with ✓ right in the banner.
-- **Your usual meal, one tap** – an empty meal on Today offers what you usually have there; its +
-  logs it, holding it gives Adjust & Log and Not Today.
+- **Your usual meal, one tap** – an empty meal on Today offers what you usually have there as
+  chips; a tap logs one, holding it gives Adjust & Log (or another amount) and Not Today.
 - **Meals & recipes** – each saved meal is a card with a Log button; meals log their foods in one tap; recipes compute per serving and per 100 g
   from the cooked weight. **Adjust & Log…** (hold a meal under "Your meals", its row in Meals &
   Recipes, or a meal's + menu on Today) shows the meal's foods with their usual amounts: − and + in
@@ -130,13 +186,15 @@ Progress → Body), Search and Recently Deleted. Nina opens on the page you used
   Add a Glass of Water ⌃⌘W, Log Weight…, Log Measurements… ⇧⌘M, Log Body Fat…, Add Progress
   Photos…, Weekly Check-in…, Import & Export… ⇧⌘I, Import CSV… ⌥⌘I, Back Up Nina… ⇧⌘B.
 - **Day** (while Today shows): Previous Day ⌘[, Next Day ⌘], Go to Today ⌘T, Nutrients of the Day
-  ⌘I, Day Type (your plan's first four day types ⌃⌘1–⌃⌘4, Back to Schedule).
-- **Go**: Today to Body ⌘1–⌘6, Search Everything ⇧⌘F, Goals & Plan… ⇧⌘G, My Plan….
+  ⌘I, Copy Day as Text ⌥⌘C, Day Type (your plan's first four day types ⌃⌘1–⌃⌘4, Back to Schedule).
+- **Go**: Today to Body ⌘1–⌘6, Search Everything ⇧⌘F, Goals & Plan… ⇧⌘G, My Plan…, Guided Goal
+  Setup….
 - **Window → Nina** ⌘0 brings the main window back, also after closing it. **Help → Nina Tour**.
 - Commands that open a sheet are off while one is open, so a shortcut never replaces a half-filled
   editor. While the tour is open, they act on its practice day.
 - **Settings** (⌘,) has a tab for each topic: General (food names, day start, water glass,
-  appearance, menu bar, help), Goals, My Plan, Meals, Reminders, Data (iCloud & data, Import &
+  appearance, menu bar, help), Goals, My Plan, Meals, Reminders, Siri (every phrase and what Siri
+  shows), Data (iCloud & data, Import &
   Export, Recently Deleted, Hidden Foods, Thalia, App Log – each opens as a sheet) and About
   (version, food data and licences). It opens on the tab you used last.
 - **Menu bar**: the fork-and-knife icon with the calories left today next to it. Its menu shows
@@ -198,3 +256,12 @@ Settings with icon tiles, Import & Export as a hub, the tour in chapters (Basics
 watch in three pages, restyled widgets and a ring in the Mac menu bar. Tokens and components live in
 `Shared/UI/NinaTheme.swift`, `Shared/UI/NinaGauges.swift` and `App/Sources/Components/`; the
 `-DemoScreen gallery` page shows all of them (design/README.md).
+
+Since then (round 7): Today's summary as a compact band with the full card a tap away, meals as
+cards, food tiles in the food's own colour (a banana on yellow, an avocado on green), badges that
+grow with the text size, one deep-gold star for favourites everywhere, capsule page tabs on iPhone
+(Foods | Meals & Recipes, Body | Nutrition) with the segmented control on a wide iPad and the Mac,
+empty screens with three food tiles, one sentence and the next step, solid sheets behind number
+entry, Nutrition's average first with its line across the chart, the check-in's pace as a gauge
+needle, and the same rings on iPhone, watch and widgets. A test in NinaCore keeps raw colours and
+caption fonts out of the app's views (`DesignLintTests`).

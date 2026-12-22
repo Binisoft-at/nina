@@ -189,6 +189,41 @@ Widgets/Sources        widgets (iPhone) and complications (watch) from one sourc
   (`NinaStore.publishesWidgetOnSave`); in the background every save writes it; the Mac writes none.
   Health weigh-in readings are cached by their samples and the day start. Insights reads its
   period in a context of its own off the main thread (the demo stays on the main context).
+- **Save → refresh** (round 7): a save bumps the store generation at once, then
+  `AppModel.scheduleRefresh` coalesces the burst (150 ms after a local save, 600 ms when a change
+  from another device is in it) into one `refresh`: settings and the weight signal (each decoded
+  once, `CoachPlan.decoded`, `WeightSignalMemo`), the food library off the main thread (only the
+  diary usage and changed own foods are read again), the widget snapshot (the `WidgetKinds.todayData`
+  kinds only, skipped when nothing changed), the watch (`PhoneWatchLink.refreshed`, one send per
+  refresh, reusing the snapshot and signal just built), the coach widget feed, Health, and the
+  reminders (skipped when `NotificationScheduler.RescheduleInputs` didn't change). The launch shows
+  the body weight of the last refresh (`LaunchBodyWeight`, device-only) until the first refresh.
+- **Store reads per generation** (`Shared/Store/StoreReads.swift`, NinaCore `GenerationCache`): the
+  settings, weigh-ins, measurements, day marks and a day's entries are read once per store
+  generation per context and kept until the next change. The generation moves with every context
+  save, `NSPersistentStoreRemoteChange`, a context taking in changes and `forgetAll()` when Nina
+  comes to the front; a context with unsaved changes always reads live. In NinaStore a read is
+  wrapped in `kept("key") { … }` – never for values that depend on the time of day. Every cache
+  keys on the generation (or on `HealthService.weightsVersion` for Health weigh-ins, never a
+  count); the device-only flag `nina.storeReads.off` turns the keeping off.
+- **PerfTrace** (`Shared/Store/PerfTrace.swift`, NinaCore `PerfWave`): signposts for Instruments,
+  and one App Log line per wave of work in the category "perf" (Settings → App Log), for example
+  `local → 3× refresh 162 ms, todaySnapshot 21 ms · 84 fetches · 162 ms main`: what started the
+  wave (a local save, a remote change, a launch), each traced step with how often it ran and its
+  time, how many store fetches it made, and the time spent on the main thread (and in the
+  background). `PerformanceBudgetTests` in NinaCore hold the budgets of the pure parts.
+- **Widget actions** (round 7, iPhone and iPad): a widget or control button runs an intent in the
+  app's process (`Shared/Store/WidgetActions.swift`, also compiled into the widget targets);
+  `WidgetActionRunner` applies it through `NinaStore` once, records it as `LastExternalAction`
+  (Undo on the widget for two minutes, a toast with Undo when Nina comes to the front within ten)
+  and publishes. When iOS doesn't start Nina for the tap, it waits in `<group>/Nina/actions`
+  (`WidgetActionQueue`), the widget draws it at once (`TodaySnapshot.applying`), and Nina applies
+  it once when it next launches or comes to the front. A background launch (`BackgroundLaunch`)
+  skips the food library and the full refresh until a window shows.
+- **Today's next thing** (NinaCore `NextUp`, `Shared/Store/NinaStore+NextUp.swift`): one answer for
+  Today's bar, the watch's Up next, the widget's action line and the reminders. **Links**: every
+  nina:// route is NinaCore `NinaLink`, opened by `AppModel.open(_:)` and on the watch through
+  `WatchLinkAction`.
 - **Store notifications** (`RemoteChanges`, `.ninaRemoteChange`): the store posts
   `NSPersistentStoreRemoteChange` for this app's own saves too. A filter that reads the SwiftData
   history and passes on only changes from elsewhere (NinaCore `StoreHistoryCheck`, refreshing
@@ -249,7 +284,7 @@ them when it opens there.
   six metrics as refs of kind `metric`) and `days/<YYYY-MM-DD>.json` – one `value` fact per metric
   and day: `kcal`, `protein_g`, `carbs_g`, `fat_g` (eaten entries, `EntryStatus.eaten` as Today's
   totals count them, with a value for the metric; a metric no entry has is left out that day),
-  `water_ml` (the day's water logs, Today's water card) and `body_weight_kg` (the day's morning
+  `water_ml` (the day's water logs, Today's water line) and `body_weight_kg` (the day's morning
   weigh-in by WeightSignal's rule from `WeightEntry`, 25–300 kg, 0.1 kg, never Health). Id
   `<metric>-<day>`, German `refTitle`, `origin` `app`, kcal and ml whole, grams and kg to 0.1,
   `at` = the day's latest record with a value for the metric (the weigh-in's time for the weight).
