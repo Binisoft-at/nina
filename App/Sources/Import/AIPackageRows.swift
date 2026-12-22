@@ -124,9 +124,9 @@ extension ImportInfo {
         + "that would change an entry is left out. Rows on a day ahead come in planned unless they say eaten. Orange text "
         + "says what can't be used as written."
     static let addOnlyTitle = "Only adds"
-    static let addOnly = "An answer to your AI Package only adds: new foods, meals and recipes, and the diary entries your "
-        + "days are missing. Entries you logged are never changed or removed, and what is already there isn't added twice. "
-        + "One Undo takes the whole import back."
+    static let addOnly = "An answer to your AI Package adds new foods, meals and recipes (one of yours changes only when the "
+        + "AI wrote new values for it – the preview says so) and the diary entries your days are missing. Diary entries you "
+        + "logged are never changed or removed, and what is already there isn't added twice. One Undo takes the whole import back."
 }
 
 /// Words and symbols of the AI package.

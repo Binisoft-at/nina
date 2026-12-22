@@ -103,10 +103,10 @@ Export). One screen, three steps:
 2. **Download AI Package.** Makes `Nina AI Package 2030-01-07.zip` and opens the share sheet
    (ChatGPT, Save to Files, AirDrop …); on the Mac a save panel (Share… is next to it). **Copy the
    Message** copies the line to send with it, with your request and its days: "Here is my Nina AI
-   package. My request: Plan the next 3 days. Days: Thu 8 – Sat 10 Jan. Open README-for-AI.md in
+   package. My request: Plan the next 3 days. Days: Thu 10 – Sat 12 Jan. Open README-for-AI.md in
    the zip and do exactly what it says. Answer with one CSV file." The zip holds:
    - `README-for-AI.md` – the whole task for the AI, so it needs nothing else. With a request it
-     starts with it, word for word, then one line per day – "Thursday 2030-01-08 · Gym day:
+     starts with it, word for word, then one line per day – "Thursday 2030-01-10 · Gym day:
      Breakfast logged (420 kcal); Lunch, Dinner, Snacks empty; 1,980 kcal left of 2,400; 112 g
      protein left of 140; water 750 of 3,000 ml." – and what to do: **add only what is missing**,
      never write, change or remove an entry you have, fit each day to its goals, leave a skipped

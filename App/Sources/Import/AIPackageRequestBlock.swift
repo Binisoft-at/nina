@@ -52,6 +52,7 @@ struct AIPackageRequestBlock: View {
     /// the page puts the keyboard away.
     private var field: some View {
         TextField(AIPackageText.requestPlaceholder, text: textBinding, axis: .vertical)
+            .textFieldStyle(.plain)
             .lineLimit(2...6)
             .font(NinaFont.row)
             .focused($focused)

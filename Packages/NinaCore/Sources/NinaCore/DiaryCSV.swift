@@ -286,11 +286,17 @@ public enum DiaryCSV {
         plan(parse(text), existing: existing, meals: meals)
     }
 
-    public static func plan(_ parsed: Parsed, existing: [String: DiaryDraft], meals: [MealSlot] = MealSlot.defaults) -> ImportPlan<DiaryDraft> {
+    /// `today`: a row for a day ahead whose status cell is empty keeps the stored entry's status (an
+    /// empty cell there means planned, not eaten – importing a file again never turns a planned entry
+    /// into an eaten one, and an export's eaten entry on a day ahead stays eaten).
+    public static func plan(_ parsed: Parsed, existing: [String: DiaryDraft], meals: [MealSlot] = MealSlot.defaults,
+                            today: DayKey? = nil) -> ImportPlan<DiaryDraft> {
         let incoming = parsed.rows.enumerated().map { index, row -> (key: String, record: DiaryDraft) in
             guard let stored = existing[row.key] else { return (row.key, row.draft) }
             let given = index < parsed.given.count ? parsed.given[index] : Set(row.draft.nutrients.known)
-            return (row.key, merge(row.draft, over: stored, columns: parsed.columns, given: given, meals: meals))
+            var draft = row.draft
+            if let today, draft.day > today, !parsed.statusKeys.contains(row.key) { draft.status = stored.status }
+            return (row.key, merge(draft, over: stored, columns: parsed.columns, given: given, meals: meals))
         }
         return ImportPlan(incoming: incoming, existing: existing, skipped: parsed.skipped)
     }

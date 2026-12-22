@@ -270,6 +270,33 @@ struct DiaryImportMergeTests {
         #expect(DiaryImportMerge.portionWord("tbsp", base: .gram, amount: 0) == "tbsp")
     }
 
+    @Test func anEmptyStatusOnADayAheadKeepsTheEntrysStatus() {
+        // A file without statuses imported again: its rows for a day ahead came in planned and stay so.
+        let text = "date,time,meal,food,amount,unit,grams,kcal,protein,carbs,fat,status\n2030-01-10,12:30,lunch,Apple,1,piece,180,94,0.5,25,0.3,\n"
+        let parsed = DiaryCSV.parse(text)
+        let first = DiaryImportMerge.merge(DiaryCSV.plan(parsed, existing: [:], today: Self.today), statusKeys: parsed.statusKeys,
+                                           live: [], mode: .update, today: Self.today)
+        let added = first.rows.first
+        #expect(added?.outcome == .add)
+        #expect(added?.record.status == .planned)
+        var stored: [String: DiaryDraft] = [:]
+        if let added { stored[added.key] = added.record }
+        let again = DiaryCSV.plan(parsed, existing: stored, today: Self.today)
+        #expect(again.entries.map(\.action) == [.unchanged])
+        // Without today the old reading (empty is eaten) changes it.
+        #expect(DiaryCSV.plan(parsed, existing: stored).entries.map(\.action) == [.update])
+        // An export's eaten entry on a day ahead (empty status cell) stays eaten.
+        let eaten = DiaryDraft(day: Self.tomorrow, minutes: 600, meal: "snack", name: "Pear", quantity: 1, unitLabel: "piece", amount: 170,
+                               nutrients: Self.values(97, 0.6), status: .eaten)
+        let pearID = UUID(uuidString: "11111111-2222-4333-8444-555555555507")!
+        let export = DiaryCSV.export([(ImportColumns.idKey(pearID), eaten)])
+        let back = DiaryCSV.plan(DiaryCSV.parse(export), existing: [ImportColumns.idKey(pearID): eaten], today: Self.today)
+        #expect(back.entries.map(\.action) == [.unchanged])
+        // A status written in the file still counts.
+        let written = DiaryCSV.parse(text.replacingOccurrences(of: ",0.3,\n", with: ",0.3,eaten\n"))
+        #expect(DiaryCSV.plan(written, existing: stored, today: Self.today).entries.first?.record.status == .eaten)
+    }
+
     @Test func statusKeysFollowTheLastRowOfAKey() {
         let text = """
         id,date,meal,food,amount,unit,grams,status

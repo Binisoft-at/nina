@@ -187,17 +187,25 @@ struct ImportPreview {
         }
         let known = existing
         let meals = app.settings.meals
-        let plan = await Task.detached(priority: .userInitiated) { ImportBox(value: DiaryCSV.plan(parsed, existing: known, meals: meals)) }.value.value
+        let today = app.today
+        let plan = await Task.detached(priority: .userInitiated) {
+            ImportBox(value: DiaryCSV.plan(parsed, existing: known, meals: meals, today: today))
+        }.value.value
         // The foods the rows without values mean, looked up once (also for the lines): a row whose
         // food nothing has is left out; the exact food helps find an entry under its other name.
         var found: [String: FoodRecord] = [:]
         var unavailable = Set<String>()
         var refs: [String: String] = [:]
         for entry in plan.entries where entry.record.needsLookup {
-            if let food = app.library.bestMatch(entry.record.name) {
-                found[entry.key] = food
-                if let ref = DiaryImportMerge.exactRef(name: entry.record.name, record: food) { refs[entry.key] = ref }
-            } else if !bundleFoods.contains(SearchText.normalize(entry.record.name)) {
+            let name = entry.record.name
+            let inBundle = bundleFoods.contains(SearchText.normalize(name))
+            let best = app.library.bestMatch(name)
+            let exact = DiaryImportMerge.exactRef(name: name, record: best)
+            // A food of this answer by its exact name: not a stored food that only resembles it.
+            if let best, exact != nil || !inBundle {
+                found[entry.key] = best
+                if let exact { refs[entry.key] = exact }
+            } else if !inBundle {
                 unavailable.insert(entry.key)
             }
         }
@@ -210,7 +218,6 @@ struct ImportPreview {
         }
         let planBox = ImportBox(value: plan)
         let statusKeys = parsed.statusKeys
-        let today = app.today
         let lookups = (unavailable: unavailable, refs: refs)
         let merge = await Task.detached(priority: .userInitiated) {
             ImportBox(value: DiaryImportMerge.merge(planBox.value, statusKeys: statusKeys, live: live, meals: meals, mode: mode,
@@ -243,16 +250,21 @@ struct ImportPreview {
         }
         var preview = ImportPreview(kind: .diary, lines: merge.rows.map { line($0, withDate: true) }, skipped: parsed.notes + plan.skipped,
                                     summary: merge.summary, hasChanges: merge.hasChanges, diaryMerge: merge)
-        preview.diaryDays = merge.byDay(meals: meals).map { day, rows in
+        var days: [DiaryDay] = []
+        for group in merge.byDay(meals: meals) {
+            let rows: [DiaryImportMerge.Row] = group.rows
             let shown = rows.filter { $0.outcome == .add || $0.outcome == .update || $0.outcome == .notFound }
-            let there = rows.filter { $0.outcome == .alreadyThere || $0.outcome == .keptAsIs }
-            let names = there.map(\.record.name)
-            let already = names.isEmpty ? "" : "Already there: " + names.prefix(12).joined(separator: ", ")
-                + (names.count > 12 ? " and \(names.count - 12) more" : "")
-            let title = AIPackageRequest.rangeText(AIPackageRequest.DayRange(start: day, days: 1), today: today)
-            return DiaryDay(day: day, title: title, detail: DiaryImportMerge.dayDetail(rows),
-                            lines: shown.map { line($0, withDate: false) }, already: already)
+            let names: [String] = rows.filter { $0.outcome == .alreadyThere || $0.outcome == .keptAsIs }.map(\.record.name)
+            var already = ""
+            if !names.isEmpty {
+                already = "Already there: " + names.prefix(12).joined(separator: ", ")
+                if names.count > 12 { already += " and \(names.count - 12) more" }
+            }
+            let title = AIPackageRequest.rangeText(AIPackageRequest.DayRange(start: group.day, days: 1), today: today)
+            days.append(DiaryDay(day: group.day, title: title, detail: DiaryImportMerge.dayDetail(rows),
+                                 lines: shown.map { line($0, withDate: false) }, already: already))
         }
+        preview.diaryDays = days
         let recent = today.adding(days: -14)
         preview.recentRows = merge.rows.filter {
             ($0.outcome == .add || $0.outcome == .update) && $0.record.day >= recent && $0.record.status == .eaten
