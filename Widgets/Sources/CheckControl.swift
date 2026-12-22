@@ -53,7 +53,7 @@ struct WidgetCheckQuery: EntityQuery {
 /// The control's setting: which check it ticks.
 struct CheckControlConfiguration: ControlConfigurationIntent {
     static let title: LocalizedStringResource = "Daily Check"
-    static let description = IntentDescription("Pick the daily check of your plan this control ticks.")
+    static let description: IntentDescription? = IntentDescription("Pick the daily check of your plan this control ticks.")
 
     @Parameter(title: "Check")
     var check: WidgetCheckEntity?

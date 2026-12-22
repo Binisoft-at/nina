@@ -146,7 +146,7 @@ Touch and hold the Home Screen → **Edit** → **Add Widget** → Nina:
 | Widget | Where | What it shows and does |
 |---|---|---|
 | Nutrient | Home Screen (small), Lock Screen, watch face | One nutrient against your goal – touch and hold → **Edit Widget** to pick protein, carbs, fat, fiber, sugar, saturated fat, salt, caffeine or alcohol. Something to reach reads "34 g to go", then "✓ 125 g"; a limit reads "12 g left", then "+5 g over". Without a goal for it: "No goal set" (Goals in Nina) |
-| Week | Home Screen (small, medium) | Monday to Sunday as seven rings (planned food as dots ahead), the week's average against your goal over the finished days, and how many days were on target (within ±10 % of the goal). A day opens Today on that day |
+| Week | Home Screen (small, medium) | Monday to Sunday as seven rings (planned food as dots ahead), the week's average against your goal over the finished days, and how many days were on target (within ±10 % of the goal, at least ±150 kcal). A day opens Today on that day |
 | Quick Log | Home Screen (small, medium) | Your favorites, saved meals and the foods you log most as tiles: a tap logs one to the meal that fits the time **without opening Nina**, with Undo on the widget. Touch and hold → **Edit Widget** to pick the tiles. A favorite you haven't eaten in four weeks opens Nina instead |
 
 ## On the Apple Watch face

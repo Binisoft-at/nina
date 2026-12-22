@@ -43,7 +43,7 @@ enum WidgetNutrientChoice: String, AppEnum {
 /// The widget's setting: which nutrient it shows.
 struct NutrientWidgetIntent: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "Nutrient"
-    static let description = IntentDescription("Pick the nutrient the widget shows against your goal.")
+    static let description: IntentDescription? = IntentDescription("Pick the nutrient the widget shows against your goal.")
 
     @Parameter(title: "Nutrient", default: .protein)
     var nutrient: WidgetNutrientChoice

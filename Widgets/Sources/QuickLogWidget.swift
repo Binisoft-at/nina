@@ -58,7 +58,7 @@ struct QuickLogItemQuery: EntityQuery {
 /// The widget's setting: the tiles, in order (none: the list's first ones).
 struct QuickLogWidgetIntent: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "Quick Log"
-    static let description = IntentDescription("Pick the foods and saved meals to log with one tap. Without a pick: your favorites first.")
+    static let description: IntentDescription? = IntentDescription("Pick the foods and saved meals to log with one tap. Without a pick: your favorites first.")
 
     @Parameter(title: "Foods")
     var items: [QuickLogItemEntity]?
@@ -194,7 +194,7 @@ struct FavoriteItemQuery: EntityQuery {
 /// The control's setting: which food it logs.
 struct FavoriteControlConfiguration: ControlConfigurationIntent {
     static let title: LocalizedStringResource = "Log a Favorite"
-    static let description = IntentDescription("Pick the favorite or saved meal this control logs.")
+    static let description: IntentDescription? = IntentDescription("Pick the favorite or saved meal this control logs.")
 
     @Parameter(title: "Food")
     var item: FavoriteItemEntity?
