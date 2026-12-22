@@ -37,7 +37,7 @@ struct NinaWatchApp: App {
             .onOpenURL { (url: URL) in
                 model.open(url)
             }
-            .onChange(of: scenePhase) { _, phase in
+            .onChange(of: scenePhase, initial: true) { _, phase in
                 if phase == .active {
                     model.becameActive()
                 } else {

@@ -151,8 +151,8 @@ private struct WatchPagesView: View {
     /// follows the clock; the coach is read again only when something it rests on changed – the
     /// weigh-in tile goes at the morning cutoff).
     private func runClock() async {
-        guard scenePhase == .active, !isDimmed else { return }
         model.scheduleDerived()
+        guard scenePhase == .active, !isDimmed else { return }
         while !Task.isCancelled {
             try? await Task.sleep(for: .seconds(60))
             guard !Task.isCancelled else { return }
