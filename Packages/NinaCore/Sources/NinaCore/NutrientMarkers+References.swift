@@ -12,7 +12,9 @@ import Foundation
 // - DGE (German Nutrition Society): fiber at least 30 g, mentioned next to EFSA's 25 g.
 // Where men's and women's values differ, the profile's sex picks; without it the lower value is
 // used (the info sheet says so). Cholesterol, mono- and polyunsaturated fat have no reference
-// value of this kind, so they are no markers.
+// value of this kind, so they are no markers. Vitamin A is left out too: the catalog lists it as
+// USDA's retinol activity equivalents (RAE, carotenes ÷ 12), EFSA's reference counts retinol
+// equivalents (RE, β-carotene ÷ 6), so plant foods would read about half of what EFSA counts.
 
 extension NutrientMarkers {
     static let proteinDetail = "EFSA's population reference intake for adults (2012): 0.83 g of protein per kg of body weight a day."
@@ -74,10 +76,6 @@ extension NutrientMarkers {
                              detail: "EFSA's population reference intake (2014) depends on phytate (whole grains, legumes): 7.5–12.7 mg of zinc a day for women and 9.4–16.3 mg for men. Nina uses the values for a moderate intake: 9.3 mg and 11.7 mg.",
                              note: sexNote(sex, male: "men, moderate phytate", female: "women, moderate phytate",
                                            unspecified: "the lower value (men: 11.7 mg)"))
-        case .vitaminA:
-            return Reference(min: sex == .male ? 750 : 650, source: "EFSA 2015",
-                             detail: "EFSA's population reference intake (2015): 750 µg of vitamin A a day for men, 650 µg for women.",
-                             note: sexNote(sex, male: "men", female: "women", unspecified: "the lower value (men: 750 µg)"))
         case .vitaminC:
             return Reference(min: sex == .male ? 110 : 95, source: "EFSA 2013",
                              detail: "EFSA's population reference intake (2013): 110 mg of vitamin C a day for men, 95 mg for women.",

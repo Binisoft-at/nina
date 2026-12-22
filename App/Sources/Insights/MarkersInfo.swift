@@ -103,7 +103,8 @@ enum MarkerSourcesText {
             text += " No sex is set in Goals, so where men's and women's values differ, Nina uses the lower one."
         }
         if person.weightKg == nil { text += " Protein needs a weigh-in." }
-        return text + " Cholesterol and mono- and polyunsaturated fat have no reference value of this kind, so they aren't markers."
+        return text + " Cholesterol and mono- and polyunsaturated fat have no reference value of this kind, so they aren't markers. "
+            + "Vitamin A isn't either: food tables and EFSA count the vitamin A from vegetables differently, so the numbers wouldn't compare."
     }
 
     /// The documents behind the numbers.

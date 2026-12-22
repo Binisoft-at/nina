@@ -51,8 +51,6 @@ struct NutrientMarkersTests {
         #expect(minimum(.magnesium, man) == 350)
         #expect(minimum(.zinc, woman) == 9.3)
         #expect(minimum(.zinc, man) == 11.7)
-        #expect(minimum(.vitaminA, woman) == 650)
-        #expect(minimum(.vitaminA, man) == 750)
         #expect(minimum(.vitaminC, woman) == 95)
         #expect(minimum(.vitaminC, man) == 110)
         #expect(minimum(.vitaminE, woman) == 11)
@@ -328,6 +326,8 @@ struct NutrientMarkersTests {
         let markers = NutrientMarkers.markers(days, through: markerEnd, person: NutrientMarkers.Person(sex: .female, age: 30, weightKg: 70),
                                               calendar: markerCalendar)
         #expect(markers.count == NutrientMarkers.MarkerID.allCases.count)
+        // Vitamin A isn't a marker: the catalog's RAE and EFSA's RE count carotenes differently.
+        #expect(!NutrientMarkers.MarkerID.allCases.map(\.nutrient).contains(.vitaminA))
         for marker in markers {
             #expect(marker.status != .notEnoughData, "\(marker.id)")
             #expect(!marker.explanation.isEmpty, "\(marker.id)")

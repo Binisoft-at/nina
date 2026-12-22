@@ -124,9 +124,9 @@ struct DaySummaryDetailView: View {
 
     private func energyTone(_ summary: DaySummary.Summary) -> NinaTone? {
         switch summary.verdict {
-        case .onPlan: .onTrack
-        case .offPlan: .outside
-        case .close, .notEnoughLogged: nil
+        case .onPlan: return NinaTone.onTrack
+        case .offPlan: return NinaTone.outside
+        case .close, .notEnoughLogged: return nil
         }
     }
 

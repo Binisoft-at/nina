@@ -26,7 +26,7 @@ public enum NutrientMarkers {
         case protein, fiber, water
         case salt, saturatedFat, transFat, sugar, caffeine, alcohol
         case potassium, calcium, iron, magnesium, zinc
-        case vitaminA, vitaminC, vitaminD, vitaminE, vitaminB12, folate
+        case vitaminC, vitaminD, vitaminE, vitaminB12, folate
 
         public var id: String { rawValue }
 
@@ -55,7 +55,6 @@ public enum NutrientMarkers {
             case .iron: .iron
             case .magnesium: .magnesium
             case .zinc: .zinc
-            case .vitaminA: .vitaminA
             case .vitaminC: .vitaminC
             case .vitaminD: .vitaminD
             case .vitaminE: .vitaminE
@@ -69,7 +68,7 @@ public enum NutrientMarkers {
             case .protein, .fiber, .water: .basics
             case .salt, .saturatedFat, .transFat, .sugar, .caffeine, .alcohol: .limits
             case .potassium, .calcium, .iron, .magnesium, .zinc: .minerals
-            case .vitaminA, .vitaminC, .vitaminD, .vitaminE, .vitaminB12, .folate: .vitamins
+            case .vitaminC, .vitaminD, .vitaminE, .vitaminB12, .folate: .vitamins
             }
         }
 
@@ -79,7 +78,7 @@ public enum NutrientMarkers {
             case .water: .liters
             case .saturatedFat, .transFat, .sugar: .percentOfEnergy
             case .caffeine, .potassium, .calcium, .iron, .magnesium, .zinc, .vitaminC, .vitaminE: .milligrams
-            case .vitaminA, .vitaminD, .vitaminB12, .folate: .micrograms
+            case .vitaminD, .vitaminB12, .folate: .micrograms
             }
         }
 
@@ -90,7 +89,7 @@ public enum NutrientMarkers {
         /// The card's order among markers of the same standing (most useful first).
         public var priority: Int {
             let order: [MarkerID] = [.fiber, .salt, .saturatedFat, .protein, .potassium, .calcium, .vitaminD, .iron, .magnesium,
-                               .folate, .vitaminC, .zinc, .vitaminA, .vitaminE, .vitaminB12, .water, .transFat, .caffeine,
+                               .folate, .vitaminC, .zinc, .vitaminE, .vitaminB12, .water, .transFat, .caffeine,
                                .sugar, .alcohol]
             return order.firstIndex(of: self) ?? order.count
         }

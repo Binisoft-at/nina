@@ -45,7 +45,6 @@ extension NutrientMarkers {
         case .iron: "Meat, legumes, whole grains and seeds help – with vitamin C in the same meal you absorb more."
         case .magnesium: "Whole grains, nuts, seeds, legumes and leafy greens help."
         case .zinc: "Meat, cheese, oats, legumes and seeds help."
-        case .vitaminA: "Carrots, sweet potatoes, leafy greens and dairy help."
         case .vitaminC: "Peppers, citrus fruit, berries, kiwi and broccoli help."
         case .vitaminD: "Most vitamin D is made in the skin in sunlight, so food alone rarely gets there; oily fish and eggs help."
         case .vitaminE: "Plant oils, nuts and seeds help."
