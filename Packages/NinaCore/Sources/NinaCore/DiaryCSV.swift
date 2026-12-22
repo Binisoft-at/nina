@@ -95,7 +95,7 @@ public enum DiaryCSV {
         .init("saturated_fat", "Total saturated fat in g."),
         .init("salt", "Total salt in g."),
         .init("note", "Anything else."),
-        .init("status", "eaten (default) or planned."),
+        .init("status", "eaten or planned. Empty: eaten up to today, planned on a day ahead."),
     ]
 
     public static var header: [String] { columns.map(\.name) }
@@ -109,6 +109,9 @@ public enum DiaryCSV {
         public var given: [Set<Nutrient>] = []
         /// What the preview says about numbers like "1.050" (`ImportNumbers`); no row is left out for them.
         public var notes: [String] = []
+        /// The keys of rows whose status cell says something: a row without one is eaten up to
+        /// today and planned on a day ahead (`DiaryImportMerge`).
+        public var statusKeys: Set<String> = []
     }
 
     public static func parse(_ text: String) -> Parsed {
@@ -167,6 +170,12 @@ public enum DiaryCSV {
             }
             parsed.rows.append((key, draft))
             parsed.given.append(Set(nutrients.known))
+            // A key written twice keeps its last row (`ImportPlan`), and so its last status cell.
+            if (record["status"] ?? "").trimmingCharacters(in: .whitespaces).isEmpty {
+                parsed.statusKeys.remove(key)
+            } else {
+                parsed.statusKeys.insert(key)
+            }
         }
         parsed.notes = numbers.notes
         return parsed
