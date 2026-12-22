@@ -77,9 +77,9 @@ enum WidgetBridge {
             try file.write(snapshot)
             DeviceOnlyFile<TodaySnapshot>.excludeFromBackup(file.url)
             lastPublished = snapshot
-            #if os(iOS) || os(watchOS)
-            WidgetCenter.shared.reloadAllTimelines()
-            #endif
+            // Only the widgets drawn from today's numbers (the coach widget reloads with its own
+            // snapshot): the system's reload budget is per widget.
+            reloadTodayWidgets()
             didWrite?(snapshot)
         } catch {
             AppLog.warning("Widget snapshot not written: \(error.localizedDescription)", category: "widgets")
@@ -91,11 +91,24 @@ enum WidgetBridge {
         return SnapshotFile<TodaySnapshot>(folder: folder, name: TodaySnapshot.fileName).read()
     }
 
+    /// The next publish writes and reloads even when the numbers didn't change: after the app
+    /// applied waiting widget actions (the widgets drew them already and must now draw what is
+    /// stored), or when an action changed nothing.
+    static func forgetPublished() {
+        lastPublished = nil
+    }
+
     // MARK: Coach widget
 
     /// The coach widget's kind (`CoachWidget`): only its timelines reload on a coach change.
-    static let coachKind = "NinaCoach"
+    static let coachKind = WidgetKinds.coach
     nonisolated(unsafe) private static var lastCoach: CoachSnapshot?
+
+    /// The next coach publish writes and reloads even when nothing changed (a check tick the app
+    /// applied: the widget drew it already).
+    static func forgetCoachPublished() {
+        lastCoach = nil
+    }
 
     /// Writes the coach snapshot (`<group>/Nina/coach.json`) and reloads the coach widget when
     /// something changed. Device-only: the file is kept out of device backups too, since its
@@ -254,6 +267,33 @@ struct NinaOpenWeighInIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult {
         NinaIntentRoute.open("\(AppInfo.urlScheme)://weigh")
+        return .result()
+    }
+}
+
+/// "Scan Barcode" in Control Center, on the Lock Screen or the Action button: opens Nina at the
+/// barcode scanner (nina://scan).
+struct NinaOpenScanIntent: AppIntent {
+    static let title: LocalizedStringResource = "Open Barcode Scanner"
+    static let description: IntentDescription? = IntentDescription("Opens Nina at the barcode scanner, ready to scan a package.")
+    static let supportedModes: IntentModes = .foreground
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        NinaIntentRoute.open(NinaLink.scan.string(scheme: AppInfo.urlScheme))
+        return .result()
+    }
+}
+
+/// "Quick Calories": opens Nina at Quick Calories, to log a number of kcal (nina://quick).
+struct NinaOpenQuickCaloriesIntent: AppIntent {
+    static let title: LocalizedStringResource = "Open Quick Calories"
+    static let description: IntentDescription? = IntentDescription("Opens Nina at Quick Calories, to log a number of calories.")
+    static let supportedModes: IntentModes = .foreground
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        NinaIntentRoute.open(NinaLink.quick.string(scheme: AppInfo.urlScheme))
         return .result()
     }
 }

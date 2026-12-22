@@ -131,6 +131,7 @@ targets:
       - path: Widgets/Sources
       - path: Widgets/Resources
       - path: Shared/Store/WidgetBridge.swift
+      - path: Shared/Store/WidgetActions.swift
       - path: Shared/AppInfo.swift
       - path: Shared/Format.swift
       - path: Shared/UI
@@ -156,6 +157,7 @@ targets:
       - path: Widgets/Sources
       - path: Widgets/Resources
       - path: Shared/Store/WidgetBridge.swift
+      - path: Shared/Store/WidgetActions.swift
       - path: Shared/AppInfo.swift
       - path: Shared/Format.swift
       - path: Shared/UI

@@ -54,6 +54,19 @@ struct WidgetActionTests {
         }
     }
 
+    @Test func theSourceIsKeptAndDefaultsToTheWidget() throws {
+        let control = WidgetAction(day: actionDay, at: actionTime(9 * 60), kind: .addWater(milliliters: 0), source: .control)
+        let data = try #require(WidgetActionQueue.encode(control))
+        #expect(WidgetActionQueue.decode(data)?.origin == .control)
+        let json = """
+        {"id":"\(UUID().uuidString)","day":"2030-05-14","at":"2030-05-14T12:00:00Z","kind":{"removeLastWater":{}}}
+        """
+        let plain = try #require(WidgetActionQueue.decode(Data(json.utf8)))
+        #expect(plain.source == nil)
+        #expect(plain.origin == .widget)
+        #expect(plain.kind == .removeLastWater)
+    }
+
     @Test func fileNamesCarryTheID() {
         let id = UUID()
         let name = WidgetActionQueue.fileName(for: id)

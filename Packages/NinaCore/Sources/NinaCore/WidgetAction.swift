@@ -17,6 +17,8 @@ public struct WidgetAction: Codable, Equatable, Sendable, Identifiable {
     /// When it was tapped (a glass of water is logged at that time).
     public var at: Date
     public var kind: Kind
+    /// Where it was tapped (the app's toast names it); nil: a widget.
+    public var source: LastExternalAction.Source?
 
     public enum Kind: Codable, Equatable, Sendable {
         /// Water; `milliliters` 0: one glass (Settings → Water).
@@ -67,19 +69,24 @@ public struct WidgetAction: Codable, Equatable, Sendable, Identifiable {
         }
     }
 
-    public init(id: UUID = UUID(), day: DayKey, at: Date, kind: Kind) {
+    public init(id: UUID = UUID(), day: DayKey, at: Date, kind: Kind, source: LastExternalAction.Source? = nil) {
         self.id = id
         self.day = day.rawValue
         self.at = at
         self.kind = kind
+        self.source = source
     }
 
     /// A tap at `now` for the day the widget shows: the snapshot's diary day (its day start), else
     /// the calendar day.
-    public init(kind: Kind, now: Date = Date(), snapshot: TodaySnapshot?, calendar: Calendar = .current, id: UUID = UUID()) {
+    public init(kind: Kind, now: Date = Date(), snapshot: TodaySnapshot?, calendar: Calendar = .current, id: UUID = UUID(),
+                source: LastExternalAction.Source? = nil) {
         let day = snapshot?.today(now: now, calendar: calendar) ?? DayKey(date: now, calendar: calendar)
-        self.init(id: id, day: day, at: now, kind: kind)
+        self.init(id: id, day: day, at: now, kind: kind, source: source)
     }
+
+    /// Where it was tapped, a widget when the file doesn't say.
+    public var origin: LastExternalAction.Source { source ?? .widget }
 
     public var dayKey: DayKey? { DayKey(day) }
 
