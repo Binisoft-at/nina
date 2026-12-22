@@ -118,7 +118,12 @@ final class AppModel {
         self.health = HealthService(enabled: !isSandbox && !launch.isDemo, storeIsSaved: AppModel.keepsData(mode))
         self.thalia = ThaliaDelivery(container: container, canWrite: !isSandbox && !launch.isDemo && AppModel.keepsData(mode))
         let store = NinaStore(context: container.mainContext)
-        let settings = store.coachSettings()
+        // The first frame without the whole weight signal: the body weight the last refresh
+        // worked out (device only), corrected by the first refresh. The demo and the practice
+        // page work it out as before, so their screens never change.
+        let quickLaunch = !isSandbox && !launch.isDemo && AppModel.keepsData(mode)
+        var settings = quickLaunch ? store.settings : store.coachSettings()
+        if quickLaunch { settings.bodyWeightKg = LaunchBodyWeight.read() }
         self.settings = settings
         let today = settings.today()
         self.today = today
@@ -147,6 +152,8 @@ final class AppModel {
         thalia.start()
         applyLaunchOptions()
         if !launch.isDemo { startLaunchWork() }
+        // The real body weight (typed and Health weigh-ins) right after the first frame.
+        if quickLaunch { scheduleRefresh() }
         HealthBackgroundDelivery.start(app: self) // Health weigh-ins in the background (iPhone/iPad, HealthService+Background.swift)
     }
 
@@ -234,6 +241,7 @@ final class AppModel {
         // isn't saved (an empty in-memory fallback would empty the widget, reminders and Health).
         guard !isSandbox, !launch.isDemo, AppModel.keepsData(mode) else { return }
         CoachContext.latestHealthReadings = readings
+        LaunchBodyWeight.keep(newSettings.bodyWeightKg)
         #if os(iOS)
         // Once per burst of saves while the app is in front (`NinaStore.publishesWidgetOnSave`),
         // and after anything that didn't go through NinaStore: ⌘Z or shake to undo, an import

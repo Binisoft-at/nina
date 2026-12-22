@@ -78,7 +78,9 @@ enum WidgetBridge {
             DeviceOnlyFile<TodaySnapshot>.excludeFromBackup(file.url)
             lastPublished = snapshot
             #if os(iOS) || os(watchOS)
-            WidgetCenter.shared.reloadAllTimelines()
+            // Only the widgets that show today's numbers: the coach widget reloads with its own
+            // snapshot (`publishCoach`), so a food log doesn't spend its reload budget.
+            WidgetCenter.shared.reloadTimelines(ofKind: WidgetFace.todayKind)
             #endif
             didWrite?(snapshot)
         } catch {

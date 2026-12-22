@@ -23,8 +23,8 @@ enum CoachWidgetFeed {
     private static var task: Task<Void, Never>?
     /// The day types and checks Siri was told about last.
     private static var shortcutKey: String?
-    /// The Today widget's next open check as last written ("<day>|<check id>"; nil before the
-    /// first write in this launch).
+    /// The Today widget's next open check as last written ("<day>|<check id>|<name>|<emoji>|<dose>";
+    /// nil before the first write in this launch).
     private static var todayCheckKey: String?
 
     /// After a refresh of the real store: remember the app, open a link a control asked for before
@@ -70,10 +70,14 @@ enum CoachWidgetFeed {
     #if os(iOS)
     /// The Today widget (medium) shows the coach's next open check: its timeline reloads when that
     /// check changes (ticking one changes nothing in today's numbers, so its own snapshot doesn't
-    /// reload it).
+    /// reload it). Only the Today widget's numbers reload it otherwise (`WidgetBridge.publish`
+    /// reloads that kind alone), so the key holds everything its line shows: the check as it
+    /// reads, and whether one shows at all (set up, not paused, not outdated).
     private static func reloadTodayIfNextCheckChanged(_ snapshot: CoachSnapshot, now: Date) {
         let shown = snapshot.shown(at: now)
-        let key = "\(shown.day.rawValue)|\(shown.openChecks.first?.id ?? "")"
+        let check = shown.isSetUp && !shown.isOutdated && !shown.isPaused ? shown.openChecks.first : nil
+        let key = [shown.day.rawValue, check?.id ?? "", check?.name ?? "", check?.emoji ?? "", check?.dose ?? ""]
+            .joined(separator: "|")
         guard key != todayCheckKey else { return }
         todayCheckKey = key
         WidgetCenter.shared.reloadTimelines(ofKind: WidgetFace.todayKind)
