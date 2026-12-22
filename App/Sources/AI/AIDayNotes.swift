@@ -107,13 +107,13 @@ final class AIDayNotes {
         }
         settings.effort = AIDayNote.effort
         settings.maxTokens = AIDayNote.maxTokens
-        settings = settings.adapted(to: service.selectedModel)
+        let chosen = settings.adapted(to: service.selectedModel)
         let request = AIDayNote.request(facts, today: app.today, calendar: app.store.calendar)
         let today = app.today
         writing.insert(day)
         AppLog.notice("Ask Nina: writing the evening summary of \(day.rawValue)", category: "ai")
         let task = Task { [weak self] in
-            await conversation.update(from: settings)
+            await conversation.update(from: chosen)
             var answer = ""
             var ending = AITurnEnding.cancelled
             for await event in conversation.send(request) {
