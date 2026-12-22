@@ -30,8 +30,11 @@ public enum WatchLinkAction: Equatable, Sendable {
     public static func action(for link: NinaLink?) -> WatchLinkAction {
         guard let link else { return .today }
         switch link {
-        case .today, .importCSV, .settings, .foods:
+        case .today, .importCSV, .settings, .foods, .search:
             return .today
+        case .savedMeal(_, let meal):
+            // A saved meal is logged on the iPhone; the watch opens its Log page for that meal.
+            return .log(meal: meal)
         case .add(let meal, _, let text):
             if let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
                 return .confirm(text: text, meal: meal)
