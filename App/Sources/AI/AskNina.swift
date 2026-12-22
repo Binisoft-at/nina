@@ -18,7 +18,7 @@ import NinaCore
 final class AskNina {
     /// This device's chats.
     static let live = AskNina(demo: false)
-    /// The demo and the tour's practice page: a made-up chat that never goes out (AskNina+Demo.swift).
+    /// The demo and the tour's practice page: a made-up chat that never goes out (NinaCore `AIAssistant.demoChat`).
     static let demo = AskNina(demo: true)
 
     static func current(_ app: AppModel) -> AskNina {
@@ -227,7 +227,9 @@ final class AskNina {
     private func handle(_ event: AIEvent) {
         switch event {
         case .requestStarted:
+            // A new round (also after tools ran): "Thinking…" until the answer starts.
             live.notice = nil
+            if live.text.isEmpty { live.step = .waiting }
         case .answerStarted:
             live.step = .thinking
         case .thinkingDelta(let text):
@@ -241,16 +243,9 @@ final class AskNina {
             live.step = .tools
             live.chips.append(AIChatLine.Chip(id: id, title: AIAssistant.activity(name: name, input: .emptyObject),
                                               symbol: AIAssistant.activitySymbol(name: name)))
-        case .toolStarted(let call):
+        case .toolStarted, .toolFinished:
+            // The call is in the chat by now (its chip is in the transcript's activity row).
             live.step = .tools
-            let title = AIAssistant.activity(name: call.name, input: call.input, today: DayKey.today())
-            if let index = live.chips.firstIndex(where: { $0.id == call.id }) {
-                live.chips[index].title = title
-            } else {
-                live.chips.append(AIChatLine.Chip(id: call.id, title: title, symbol: AIAssistant.activitySymbol(name: call.name)))
-            }
-        case .toolFinished(let call, let result):
-            if let index = live.chips.firstIndex(where: { $0.id == call.id }) { live.chips[index].failed = result.isError }
         case .retrying(let error, let delay, let discardPartial):
             if discardPartial {
                 live.text = ""

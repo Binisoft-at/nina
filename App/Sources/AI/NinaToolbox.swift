@@ -149,20 +149,21 @@ struct NinaToolbox: AIToolbox {
         let entries = Dictionary(grouping: store.entries(from: first, through: last), by: \.dayKey)
         let water = Dictionary(grouping: store.water(from: first, through: last), by: \.dayKey)
         let done = store.doneChecks(from: first, through: last)
-        let marks = markKeys.map { (text: $0.text, days: store.eventDays($0.key)) }
+        let events = store.dayMarksIncludingCleared(.event, from: first, through: last)
+        let marks = markKeys.map { (text: $0.text, days: events.eventDays($0.key)) }
         let calendar = Calendar.current
         return days.map { day in
             let type = settings.dayType(for: day)
             let facts = (entries[day] ?? []).map { entry -> AIAssistant.EntryFact in
                 let parts = calendar.dateComponents([.hour, .minute], from: entry.time)
                 return AIAssistant.EntryFact(id: entry.uuid.uuidString, meal: entry.meal, food: entry.foodRef, name: entry.displayName,
-                                             brand: entry.brand, amount: AIProposal.Amount(entry.amount).text, nutrients: entry.values,
+                                             brand: entry.brand, amount: entry.amount.text, nutrients: entry.values,
                                              status: entry.entryStatus, minutes: (parts.hour ?? 0) * 60 + (parts.minute ?? 0),
                                              note: WeighInZone.visible(entry.note))
             }
             let checks = settings.plan.checks.filter { $0.isDue(on: day, dayTypeID: type?.id) }
             let doneIDs = done[day] ?? []
-            var dayMarks = marks.filter { $0.days.contains(day) }.map(\.text)
+            var dayMarks = marks.filter { $0.days.contains(day) }.map { $0.text }
             if let pause = settings.plan.pause(on: day) { dayMarks.append("plan paused (\(pause.reason.rawValue))") }
             let bonus = includeHealth && day == app.today && settings.activityBonusShare > 0
                 ? app.health.activeEnergyToday * settings.activityBonusShare : nil
@@ -184,7 +185,8 @@ struct NinaToolbox: AIToolbox {
         let start = AIAssistant.historyStart(today: today, weeks: weeks)
         let entries = Dictionary(grouping: store.entries(from: start, through: today).filter { $0.entryStatus != .skipped }, by: \.dayKey)
         let water = Dictionary(grouping: store.water(from: start, through: today), by: \.dayKey)
-        let ill = store.eventDays("ill").union(store.eventDays("travel"))
+        let events = store.dayMarksIncludingCleared(.event, from: start, through: today)
+        let ill = events.eventDays("ill").union(events.eventDays("travel"))
         var days: [AIAssistant.HistoryDay] = []
         var day = start
         while day <= today {
@@ -198,7 +200,11 @@ struct NinaToolbox: AIToolbox {
         // One weigh-in a day: the typed one, else (when shared) the first from Apple Health.
         let readings = store.weightReadings(adding: includeHealth ? app.healthWeightReadings : [])
             .filter { $0.day >= start && $0.day <= today }
-            .sorted { ($0.source == .nina ? 0 : 1, $0.time) < ($1.source == .nina ? 0 : 1, $1.time) }
+            .sorted { lhs, rhs in
+                let left = lhs.source == .nina ? 0 : 1
+                let right = rhs.source == .nina ? 0 : 1
+                return left != right ? left < right : lhs.time < rhs.time
+            }
         var seen = Set<DayKey>()
         let weighIns = readings.compactMap { reading -> AIAssistant.WeighIn? in
             guard seen.insert(reading.day).inserted else { return nil }
@@ -285,6 +291,6 @@ struct NinaToolbox: AIToolbox {
     static func existingEntry(_ entry: LogEntry) -> AIAssistant.ProposalWorld.Existing {
         AIAssistant.ProposalWorld.Existing(meal: entry.meal, food: entry.foodRef, name: entry.displayName,
                                            savedMeal: SavedMealUse.mealRef(groupID: entry.groupID)?.rawValue ?? "",
-                                           amount: AIProposal.Amount(entry.amount).text, nutrients: entry.values, status: entry.entryStatus)
+                                           amount: entry.amount.text, nutrients: entry.values, status: entry.entryStatus)
     }
 }

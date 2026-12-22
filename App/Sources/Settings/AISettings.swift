@@ -11,13 +11,19 @@ struct AISettingsView: View {
     @State private var confirmDelete = false
     /// This device only, off until turned on (never synced: Health values stay on the device).
     @AppStorage(AskNina.shareHealthKey) private var shareHealth = false
+    /// A switch just flipped: shown at once, until the settings read after the save catch up.
+    @State private var flippedOn: Bool?
+    @State private var flippedEvening: Bool?
 
     var body: some View {
-        let ask = AskNina.current(app)
-        let isOn = AskNina.isOn(app)
+        // The real settings, also from the tour's practice page; only the screenshot demo shows
+        // its own (no key there, and nothing it does reaches the owner's choices).
+        let ask = app.launch.isDemo ? AskNina.demo : AskNina.live
+        let isOn = flippedOn ?? AskNina.isOn(app)
         Form {
             Section {
                 Toggle("Use AI in Nina", isOn: Binding(get: { isOn }, set: { on in
+                    flippedOn = on
                     app.store.updateSyncedSettings { $0.aiEnabled = on }
                     if !on { ask.stop() }
                 }))
@@ -28,7 +34,8 @@ struct AISettingsView: View {
                 AISettingsSection(service: ask.service, appName: AIAssistant.appName, sent: AIAssistant.sent, notSent: AIAssistant.notSent) {
                     Toggle("Share Apple Health values", isOn: $shareHealth)
                         .disabled(ask.isDemo)
-                    Toggle("Evening summary with AI", isOn: Binding(get: { app.settings.synced.aiEveningSummary }, set: { on in
+                    Toggle("Evening summary with AI", isOn: Binding(get: { flippedEvening ?? app.settings.synced.aiEveningSummary }, set: { on in
+                        flippedEvening = on
                         app.store.updateSyncedSettings { $0.aiEveningSummary = on }
                     }))
                 }
@@ -62,6 +69,8 @@ struct AISettingsView: View {
             ask.service.reload()
             ask.loadIfNeeded(today: app.today)
         }
+        .onChange(of: app.settings.synced.aiEnabled) { _, _ in flippedOn = nil }
+        .onChange(of: app.settings.synced.aiEveningSummary) { _, _ in flippedEvening = nil }
     }
 
     static let onFooter = "Ask Nina answers questions about your diary, your plan and your progress, and plans meals – with your own Anthropic API key. Nothing changes in Nina until you confirm it."

@@ -38,7 +38,7 @@ enum MacSettingsSheet: String, Identifiable {
     var id: String { rawValue }
 }
 
-/// The tabs: General, Goals, My Plan, Meals, Reminders, Data, About – each page at most 640 pt
+/// The tabs: General, Goals, My Plan, Meals, Reminders, AI, Data, About – each page at most 640 pt
 /// wide, centred, however wide the window is.
 struct MacSettingsTabs: View {
     @Binding var tab: MacSettingsTab

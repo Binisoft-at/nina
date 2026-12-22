@@ -301,11 +301,17 @@ struct AIChatEnding: View {
 struct AIChatWelcome: View {
     let onPick: (String) -> Void
 
-    static let suggestions: [(text: String, symbol: String)] = [
-        ("How did my week go?", "calendar"),
-        ("Plan tomorrow like my plan says", "calendar.badge.plus"),
-        ("Fill today's missing meals", "fork.knife"),
-        ("Am I eating enough protein?", "bolt.heart"),
+    struct Suggestion: Identifiable {
+        let text: String
+        let symbol: String
+        var id: String { text }
+    }
+
+    static let suggestions = [
+        Suggestion(text: "How did my week go?", symbol: "calendar"),
+        Suggestion(text: "Plan tomorrow like my plan says", symbol: "calendar.badge.plus"),
+        Suggestion(text: "Fill today's missing meals", symbol: "fork.knife"),
+        Suggestion(text: "Am I eating enough protein?", symbol: "bolt.heart"),
     ]
 
     var body: some View {
@@ -320,7 +326,7 @@ struct AIChatWelcome: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             VStack(alignment: .leading, spacing: NinaSpace.s) {
-                ForEach(Self.suggestions, id: \.text) { suggestion in
+                ForEach(Self.suggestions) { suggestion in
                     Button {
                         onPick(suggestion.text)
                     } label: {

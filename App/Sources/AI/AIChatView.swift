@@ -190,7 +190,7 @@ struct AIChatInputBar: View {
                 .ninaGlass(in: .rect(cornerRadius: NinaRadius.card, style: .continuous), interactive: true)
                 .accessibilityLabel("Question for Nina")
             if ask.isRunning {
-                Button(action: ask.stop) {
+                Button { ask.stop() } label: {
                     Image(systemName: "stop.fill")
                         .font(NinaFont.row)
                         .frame(width: NinaSpace.hitTarget, height: NinaSpace.hitTarget)
