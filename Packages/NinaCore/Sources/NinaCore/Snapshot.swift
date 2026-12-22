@@ -41,6 +41,89 @@ public struct TodaySnapshot: Codable, Equatable, Sendable {
     /// in files of older builds, which show protein, carbs and fat (`focusValues`).
     public var focus: [FocusItem]?
 
+    // Round 7 – every field optional, so a file of an older build still reads (and an older build
+    // reads a newer file: unknown keys are skipped).
+
+    /// The day's next thing (`NextUp.first`) when the snapshot was written: "Lunch – your usual";
+    /// nil in files of older builds and on an emptied day.
+    public var next: Next?
+    /// One glass of water (ml, Settings → Water), for the water widget's "+ glass"; nil in files of
+    /// older builds.
+    public var waterGlass: Double?
+    /// The kcal planned on the day but not eaten yet; nil in files of older builds.
+    public var plannedEnergy: Double?
+    /// Up to four one-tap items (the usual of the meal of the hour first); nil when not worked out
+    /// (older builds, a save in the background) – an empty list means none.
+    public var quick: [QuickItem]?
+
+    /// The day's next thing as the file keeps it (`NextUp.Item`).
+    public struct Next: Codable, Equatable, Sendable {
+        /// `NextUp.Kind.name`: "confirmPlanned", "logUsual", "logMeal", "answerDayType", "weighIn",
+        /// "tickChecks", "water", "none" – one a newer build adds is shown by its title and link.
+        public var kind: String
+        public var title: String
+        public var subtitle: String?
+        public var symbol: String?
+        public var emoji: String?
+        /// The meal it is about, if any.
+        public var meal: String?
+        /// A nina:// link (`NinaLink`).
+        public var link: String
+
+        public init(kind: String, title: String, subtitle: String? = nil, symbol: String? = nil, emoji: String? = nil,
+                    meal: String? = nil, link: String) {
+            self.kind = kind
+            self.title = title
+            self.subtitle = subtitle
+            self.symbol = symbol
+            self.emoji = emoji
+            self.meal = meal
+            self.link = link
+        }
+
+        public init(_ item: NextUp.Item) {
+            self.init(kind: item.kind.name, title: item.title, subtitle: item.subtitle, symbol: item.symbol, emoji: item.emoji,
+                      meal: item.kind.meal, link: item.link.string)
+        }
+
+        /// The link read back; nil for one this build doesn't know.
+        public var ninaLink: NinaLink? { NinaLink.parse(link) }
+    }
+
+    /// A one-tap item: a saved meal or a food at its usual amount.
+    public struct QuickItem: Codable, Equatable, Sendable, Identifiable {
+        /// Opaque: the `FoodRef` raw value ("recipe:<uuid>", "usda:09040").
+        public var id: String
+        public var name: String
+        public var emoji: String
+        public var energy: Double
+        /// The meal it logs to (its usual one); nil: the meal of the hour.
+        public var meal: String?
+        /// A food's usual amount as written ("2 slices", "150 g"); nil for a saved meal.
+        public var amount: String?
+        public var isSavedMeal: Bool
+        /// A nina:// link that opens it in the log sheet (`NinaLink.log`).
+        public var link: String
+
+        public init(id: String, name: String, emoji: String, energy: Double, meal: String? = nil, amount: String? = nil,
+                    isSavedMeal: Bool = false, link: String) {
+            self.id = id
+            self.name = name
+            self.emoji = emoji
+            self.energy = energy
+            self.meal = meal
+            self.amount = amount
+            self.isSavedMeal = isSavedMeal
+            self.link = link
+        }
+
+        /// The usual of `meal` (`NextUp.Usual`), opening its log sheet page.
+        public init(_ usual: NextUp.Usual, meal: String?) {
+            self.init(id: usual.item, name: usual.name, emoji: usual.emoji, energy: usual.energy, meal: meal, amount: usual.amount,
+                      isSavedMeal: usual.isSavedMeal, link: NinaLink.log(item: usual.item, meal: meal).string)
+        }
+    }
+
     /// A priority in the file: the nutrient's name (one a newer build adds is skipped when shown,
     /// never a file that fails to read), the day's value and its goal (for a limit, the maximum).
     public struct FocusItem: Codable, Equatable, Sendable {
@@ -230,6 +313,9 @@ public struct TodaySnapshot: Codable, Equatable, Sendable {
         }
         snapshot.dayStartHour = dayStartHour
         snapshot.planned = planned
+        // The glass stays; the next thing, the planned kcal and the one-tap items were the old
+        // day's (the app writes the new day's).
+        snapshot.waterGlass = waterGlass
         let day = snapshot
         snapshot.focus = focus.map { (items: [FocusItem]) -> [FocusItem] in items.map { day.emptied($0) } }
         return snapshot

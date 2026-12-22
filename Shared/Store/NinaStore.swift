@@ -909,7 +909,32 @@ struct NinaStore {
         snapshot.dayStartHour = settings.dayStartHour
         let upcoming = entries.filter { $0.isPlanned && $0.time >= now } + self.entries(on: tomorrow).filter(\.isPlanned)
         snapshot.planned = plannedItems(upcoming, settings: settings)
+        // Round 7: the glass, the kcal still planned, the usual of the empty meals as one-tap items
+        // and the day's next thing – from the entries above and one fetch of the usual's window.
+        snapshot.waterGlass = settings.waterGlass
+        snapshot.plannedEnergy = entries.filter(\.isPlanned).map(\.energy).reduce(0, +)
+        let minutes = ClockTime.minutes(of: now, calendar: calendar)
+        let logged = entries.filter { !$0.isPlanned }.map(\.meal)
+        let busy = Set(logged + entries.filter(\.isPlanned).map(\.meal))
+        let hour = MealSlot.suggested(atMinutes: minutes, in: settings.meals, logged: logged).id
+        let empty = quickMeals(settings.meals, hour: hour, minutes: minutes).filter { !busy.contains($0) }
+        let usual = usualMeals(empty, before: today)
+        snapshot.quick = Array(empty.flatMap { (meal: String) -> [TodaySnapshot.QuickItem] in
+            (usual[meal] ?? []).map { TodaySnapshot.QuickItem($0, meal: meal) }
+        }.prefix(4))
+        let input = nextUpInput(day: today, now: now, settings: settings, entries: entries, water: water,
+                                usual: usual.compactMapValues(\.first))
+        snapshot.next = TodaySnapshot.Next(NextUp.first(input, energy: { Fmt.energy($0) }))
         return snapshot
+    }
+
+    /// The meals in the order a one-tap list offers them: the meal of the hour, then the next ones
+    /// on the clock.
+    private func quickMeals(_ meals: [MealSlot], hour: String, minutes: Int) -> [String] {
+        let ahead = meals.filter { $0.id != hour }.sorted { (a: MealSlot, b: MealSlot) -> Bool in
+            ((a.minutes - minutes) % 1440 + 1440) % 1440 < ((b.minutes - minutes) % 1440 + 1440) % 1440
+        }
+        return [hour] + ahead.map(\.id)
     }
 
     /// One widget line per planned meal and time ("Lunch · 12:30"), earliest first, at most 12.
