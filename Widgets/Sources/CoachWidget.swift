@@ -58,14 +58,14 @@ struct CoachProvider: TimelineProvider {
             return
         }
         // Ticks made on a widget that the app hasn't applied yet show as done (WidgetActions.swift).
-        let shown = snapshot.applying(WidgetBridge.pendingActions(now: now))
-        let extra = WidgetRelevance.coachBoundaries(around: now, snapshot: shown)
-        let entries = shown.timeline(now: now, adding: extra).map { (point: CoachSnapshot.TimelinePoint) -> CoachEntry in
-            let score = WidgetRelevance.coach(at: point.date, snapshot: shown)
+        let coach = snapshot.applying(WidgetBridge.pendingActions(now: now))
+        let extra = WidgetRelevance.coachBoundaries(around: now, snapshot: coach)
+        let entries = coach.timeline(now: now, adding: extra).map { (point: CoachSnapshot.TimelinePoint) -> CoachEntry in
+            let score = WidgetRelevance.coach(at: point.date, snapshot: coach)
             return CoachEntry(date: point.date, shown: point.shown, isEmpty: false,
                               relevance: TimelineEntryRelevance(score: score.score, duration: score.duration(from: point.date)))
         }
-        completion(Timeline(entries: entries, policy: .after(shown.nextReload(after: now))))
+        completion(Timeline(entries: entries, policy: .after(coach.nextReload(after: now))))
     }
 }
 

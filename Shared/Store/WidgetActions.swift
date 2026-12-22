@@ -193,27 +193,34 @@ struct NinaWidgetRemoveWaterIntent: AppIntent, LiveActivityIntent {
     }
 }
 
-/// A daily check ticked (or open again) on a widget.
-struct NinaWidgetCheckIntent: AppIntent, LiveActivityIntent {
+/// A daily check ticked (or open again) on a widget. A `SetValueIntent`: a toggle (the widgets'
+/// `Toggle(isOn:intent:)`, a control's `ControlWidgetToggle`) sets `value` to the new state; the
+/// faces also pass it, so the tap does the same either way.
+struct NinaWidgetCheckIntent: SetValueIntent, LiveActivityIntent {
     static let title: LocalizedStringResource = "Tick a Daily Check"
     static var isDiscoverable: Bool { false }
 
     @Parameter(title: "Check")
     var checkID: String
 
+    /// Done (true) or open again (false).
     @Parameter(title: "Done")
-    var done: Bool
+    var value: Bool
 
     init() {}
 
+    init(checkID: String) {
+        self.checkID = checkID
+    }
+
     init(checkID: String, done: Bool) {
         self.checkID = checkID
-        self.done = done
+        self.value = done
     }
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        await NinaWidgetActions.perform(.setCheck(id: checkID, done: done))
+        await NinaWidgetActions.perform(.setCheck(id: checkID, done: value))
         return .result()
     }
 }
