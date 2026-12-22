@@ -166,6 +166,8 @@ enum AppSheet: Identifiable {
     /// The AI package (`AIPackageView`): photos and notes for another AI, and its answer back.
     case aiPackage
     case settings
+    /// Siri & Shortcuts on its own (`SiriShortcutsView`; `-DemoScreen siri`, Settings pushes it).
+    case siriShortcuts
     case trash
     /// Screenshot-only pages (`-DemoScreen gallery…`, `widgets`): the design system's gallery and
     /// the widget faces (`DemoPageSheet`, ComponentGallery.swift).
@@ -203,6 +205,7 @@ enum AppSheet: Identifiable {
         case .quickImport: "quick-import"
         case .aiPackage: "ai-package"
         case .settings: "settings"
+        case .siriShortcuts: "siri-shortcuts"
         case .trash: "trash"
         case .demo(let page): "demo-" + page.id
         }

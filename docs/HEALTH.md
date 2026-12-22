@@ -17,7 +17,10 @@
 | Apple Health values (weight, active energy) | Read live from HealthKit on each device, kept in memory only | Never stored or synced by Nina |
 | Apple Health body values (body fat, lean mass, waist, height) and today's workouts | Read live from HealthKit on iPhone and iPad, kept in memory only | Never stored or synced by Nina |
 | What Nina wrote to Health | A device-only ledger file (entry id → version, the weigh-ins it wrote, and what still has to leave Health when a delete was refused) in Application Support | Nina on that device |
-| Whether background weigh-ins are switched on with HealthKit (it follows the Weight switch; no Health values) | UserDefaults on that iPhone or iPad | Nina on that device |
+| Whether background weigh-ins, active energy and workouts are switched on with HealthKit (they follow the Weight, Activity and Workouts switches; no Health values) | UserDefaults on that iPhone or iPad | Nina on that device |
+| Which workouts Nina already notified about (a day and a workout type, kept a week; no Health values) | UserDefaults on that iPhone or iPad | Nina on that device |
+| Show Foods in Spotlight, water reminders on or off, Siri tips seen | UserDefaults on that device | Nina on that device |
+| Nina's foods in Spotlight (names, kcal per 100 g, category – the catalog and your own foods, never the diary or Health) | The device's Spotlight index, with a fingerprint file in Application Support → Nina → Device only | Spotlight on that device |
 | The Body switches (Settings → Apple Health → Body), the "Body fat from" labels, "Not now" on a workout hint | UserDefaults on that device | Nina on that device |
 | Coach settings of one device (coach reminders on or off, "Later" on a card, chart range, tips seen, the tape formula when sex isn't set, "Include Apple Health weights", "Lock Photos with Face ID", "Then add progress photos") | UserDefaults on that device | Nina on that device |
 | Other settings of one device: Import & Export → Back Up Automatically Every Week, its chosen folder and the list of automatic backups; the Mac's menu bar switches; Not Now / Don't Show Again on "Set your goal" | UserDefaults on that device | Nina on that device |
@@ -86,8 +89,24 @@ Nina reads the weigh-ins from Health the same way as when you open it, keeps the
 and never saves them in its data or in iCloud. iOS decides when to wake Nina – usually within a few
 minutes, sometimes later (for example in Low Power Mode). While the iPhone is locked, Health can't
 be read; Nina reads once you unlock it, or when you open Nina. Turning **Weight** off stops it.
-Only a new weigh-in wakes Nina: a new body fat, waist or workout doesn't – nothing outside Nina shows
-them.
+Since round 7 two more things wake Nina:
+
+- **Active energy** (while Settings → Apple Health → Activity is on and some of it goes to your
+  budget): at most once an hour, so the Today widget's budget and the watch follow your day.
+- **A workout** (while there is a plan and Settings → Apple Health → Body → Workouts is on): a
+  workout that fits one of your plan's day types brings a notification – "🎾 Tennis workout found –
+  Make today a tennis day?" with **Make It Tennis** and **Not Now** (one per workout type and day;
+  none between 22:00 and 7:00 – it then comes at 7:00). Nothing else from the workout is kept.
+
+A new body fat or waist value doesn't wake Nina – nothing outside Nina shows them.
+
+### The nightly refresh
+
+Shortly after your day starts (Settings → Day starts at), iOS may wake Nina for a moment: the new
+day, the routines' meals planned for it, Apple Health read again (only while unlocked), the widgets,
+the watch, the reminders and the Home Screen quick actions made current – so the Lock Screen and the
+watch face show the new day before you open Nina. iOS decides if and when; nothing depends on it.
+None of these background launches build the food search – that waits until Nina is in front.
 
 ### If the TestFlight build can't be signed
 

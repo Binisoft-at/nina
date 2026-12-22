@@ -73,6 +73,7 @@ private struct RootEvents: ViewModifier {
         content
             .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
             .onOpenURL { url in app.open(url) }
+            .continuesHandoff() // a day or a typed quick add from another device (Handoff.swift)
             .onReceive(NotificationCenter.default.publisher(for: .ninaOpenURL)) { _ in
                 // The link a notification asked for: whoever takes it first opens it, so only once.
                 guard let url = NotificationScheduler.shared.takePendingURL() else { return }
@@ -453,6 +454,9 @@ private struct SheetContent: View {
             AIPackageView()
         case .settings:
             NavigationStack { SettingsView() }
+                .sheetFrame(minWidth: 580, minHeight: 560)
+        case .siriShortcuts:
+            NavigationStack { SiriShortcutsView(showsDone: true) }
                 .sheetFrame(minWidth: 580, minHeight: 560)
         case .trash:
             NavigationStack { TrashView() }

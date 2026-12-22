@@ -83,6 +83,16 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>
+		<string>fetch</string>
+	</array>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>$(APP_BUNDLE_ID).refresh</string>
+	</array>
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>$(APP_BUNDLE_ID).day</string>
+		<string>$(APP_BUNDLE_ID).log</string>
 	</array>
 	<key>UILaunchScreen</key>
 	<dict/>

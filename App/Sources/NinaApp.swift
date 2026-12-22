@@ -10,6 +10,10 @@ struct NinaApp: App {
     #if os(macOS)
     @NSApplicationDelegateAdaptor(MainWindowGuard.self) private var windowGuard
     #endif
+    #if os(iOS)
+    // Home Screen quick actions (QuickActions.swift).
+    @UIApplicationDelegateAdaptor(NinaAppDelegate.self) private var appDelegate
+    #endif
     @Environment(\.scenePhase) private var scenePhase
     @State private var app: AppModel
 
@@ -52,6 +56,12 @@ struct NinaApp: App {
         .defaultLaunchBehavior(.presented)
         #endif
         .handlesExternalEvents(matching: ["*"])
+        #if os(iOS)
+        // The nightly background refresh (BackgroundRefresh.swift).
+        .backgroundTask(.appRefresh(NinaRefresh.identifier)) { [app] in
+            await NinaRefresh.run(app)
+        }
+        #endif
         .commands {
             NinaCommands(app: app)
         }

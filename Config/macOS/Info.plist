@@ -54,6 +54,11 @@
 			</array>
 		</dict>
 	</array>
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>$(APP_BUNDLE_ID).day</string>
+		<string>$(APP_BUNDLE_ID).log</string>
+	</array>
 	<key>LSApplicationCategoryType</key>
 	<string>$(APP_CATEGORY)</string>
 	<key>LSMinimumSystemVersion</key>
