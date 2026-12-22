@@ -140,12 +140,13 @@ final class FoodLibrary {
         let known = LibraryBuild.Input(catalog: givenCatalog, own: own, usage: latestUsage, language: latestLanguage,
                                        previousRecords: records, previousIndex: index, sharedIndex: Self.sharedIndexes[latestLanguage])
         buildTask = Task { @MainActor [weak self] in
-            let done = await Task.detached(priority: .userInitiated) { () -> (result: LibraryBuild.Result, read: OwnRead) in
+            let done = await Task.detached(priority: .userInitiated) { () -> LibraryBackgroundBuild in
                 let background = ModelContext(container)
                 var input = known
                 if readsFoods { input.own = FoodLibrary.readOwn(context: background) }
-                if readsUsage { input.usage = FoodLibrary.readUsage(context: background, since: since) }
-                return (LibraryBuild.run(input), OwnRead(own: input.own, usage: input.usage))
+                if readsUsage { input.usage = FoodLibrary.readUsage(context: background, since: since, countedOnly: true) }
+                let read = LibraryOwnRead(own: input.own, usage: input.usage)
+                return LibraryBackgroundBuild(result: LibraryBuild.run(input), read: read)
             }.value
             self?.finish(done.result, read: done.read, build: build, started: started)
         }
@@ -158,13 +159,7 @@ final class FoodLibrary {
         }
     }
 
-    /// What a background build read in a context of its own.
-    private struct OwnRead: Sendable {
-        var own: LibraryBuild.Own
-        var usage: [FoodRef: FoodUsage]
-    }
-
-    private func finish(_ result: LibraryBuild.Result, read: OwnRead?, build: Int, started: Date) {
+    private func finish(_ result: LibraryBuild.Result, read: LibraryOwnRead?, build: Int, started: Date) {
         // A newer build (background or right away) is on its way or already in: it reads again
         // what this one owed (`owesFoods`, `owesUsage` stay set until a build lands).
         guard build == generation else { return }
@@ -259,13 +254,17 @@ final class FoodLibrary {
 
     /// Usage from the diary: how often, how recently and how much – overall and per meal (the
     /// log sheet's Recent list leads with the foods mostly logged at the meal being logged).
-    /// Reads only the fields it counts (not the nutrients, names or notes of months of entries).
-    nonisolated private static func readUsage(context: ModelContext, since: String) -> [FoodRef: FoodUsage] {
+    /// `countedOnly`: reads only the fields it counts (not the nutrients, names or notes of months
+    /// of entries) – only in a context of its own, whose entries go with it; the app's own context
+    /// keeps whole entries, since its views show them.
+    nonisolated private static func readUsage(context: ModelContext, since: String, countedOnly: Bool = false) -> [FoodRef: FoodUsage] {
         var descriptor = FetchDescriptor<LogEntry>(
             predicate: #Predicate<LogEntry> { $0.day >= since && $0.deletedAt == nil && $0.foodRef != "" },
             sortBy: [SortDescriptor(\.time)]
         )
-        descriptor.propertiesToFetch = [\.foodRef, \.status, \.meal, \.time, \.quantity, \.unitAmount, \.groupID]
+        if countedOnly {
+            descriptor.propertiesToFetch = [\.foodRef, \.status, \.meal, \.time, \.quantity, \.unitAmount, \.groupID]
+        }
         var counts: [FoodRef: FoodUsage] = [:]
         var meals: [SavedMealUse.Logged] = []
         for entry in (try? context.fetch(descriptor)) ?? [] where entry.isEaten {
@@ -368,6 +367,19 @@ final class FoodLibrary {
         guard let item = items.first else { return false }
         return item.quantity != nil || item.unit != nil
     }
+}
+
+/// What a background build read in a context of its own (plain values; outside the main-actor
+/// library, so the detached task makes it freely).
+private struct LibraryOwnRead: Sendable {
+    var own: LibraryBuild.Own
+    var usage: [FoodRef: FoodUsage]
+}
+
+/// A background build with what it read.
+private struct LibraryBackgroundBuild: Sendable {
+    var result: LibraryBuild.Result
+    var read: LibraryOwnRead
 }
 
 /// What the library was built from, read with a few counting queries: when it matches the last

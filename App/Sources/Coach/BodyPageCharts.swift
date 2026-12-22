@@ -405,8 +405,11 @@ private struct BodyPageChartSelectionLayer: View {
     let proxy: ChartProxy
 
     var body: some View {
+        // Read here, in the body, so every scrub step redraws this layer (not only once the
+        // geometry closure runs).
+        let selected = selection.date
         GeometryReader { geometry in
-            if let date = selection.date, let plotFrame = proxy.plotFrame, let x = proxy.position(forX: date) {
+            if let date = selected, let plotFrame = proxy.plotFrame, let x = proxy.position(forX: date) {
                 let frame = geometry[plotFrame]
                 Rectangle()
                     .fill(Color.secondary.opacity(0.5))

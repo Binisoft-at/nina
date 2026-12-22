@@ -462,7 +462,8 @@ extension NinaStore {
 
     /// The typed weigh-ins as readings, plus the ones read live from Apple Health.
     func weightReadings(adding health: [WeightSignal.Reading] = []) -> [WeightSignal.Reading] {
-        kept("typedReadings") { weights().map(\.reading) } + health
+        let typed: [WeightSignal.Reading] = kept("typedReadings") { weights().map(\.reading) }
+        return typed + health
     }
 
     /// The morning weight signal over the typed weigh-ins and `health` (live Apple Health
