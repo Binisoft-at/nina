@@ -212,7 +212,7 @@ public enum NinaTour {
             TourStep(
                 id: "dragdrop", since: 7, symbol: "hand.draw", title: "Drag to another day",
                 body: "Touch and hold an entry and drag it onto a day in the week strip: it moves there at the same time of day, and Undo puts it back. On iPad, drag a picture from Photos or Files onto a pose of your progress photos.",
-                macBody: "Drag entries onto a day in the week strip to move them there – hold ⌥ to copy them instead – and Undo puts them back. Drop a picture from Finder on a pose to add a progress photo. Settings (⌘,) now has a tab for each topic: General, Goals, My Plan, Meals, Reminders, Siri, Data and About.",
+                macBody: "Drag entries onto a day in the week strip to move them there – hold ⌥ to copy them instead – and Undo puts them back. Drop a picture from Finder on a pose to add a progress photo. Settings (⌘,) now has a tab for each topic: General, Goals, My Plan, Meals, Reminders, Siri, AI, Data and About.",
                 goal: .none
             ),
             TourStep(
@@ -410,9 +410,15 @@ public enum NinaTour {
                 goal: .none
             ),
             TourStep(
+                id: "askNina", since: 11, symbol: "sparkles", title: "Ask Nina",
+                body: "Tap ✦ on Today to ask about your week, your protein or your plan – or let Nina plan tomorrow. What it suggests shows as a preview, and nothing is saved until you tap Confirm.",
+                macBody: "Ask Nina in the sidebar (⌘J) answers questions about your diary, plan and progress and plans meals with your own Anthropic key. What it suggests shows as a preview with ticks; nothing is saved until you click Confirm, and one Undo takes it back. Set it up in Settings (⌘,) → AI.",
+                goal: .none
+            ),
+            TourStep(
                 id: "everywhere", symbol: "applewatch", title: "Everywhere you are",
                 body: "Nina syncs through your iCloud with your Mac and Apple Watch. Log from the watch, see what's left in widgets, and send everything to Apple Health in Settings.",
-                macBody: "Nina syncs through your iCloud with your iPhone and Apple Watch. Settings (⌘,) has a tab for each topic: General, Goals, My Plan, Meals, Reminders, Siri, Data and About.",
+                macBody: "Nina syncs through your iCloud with your iPhone and Apple Watch. Settings (⌘,) has a tab for each topic: General, Goals, My Plan, Meals, Reminders, Siri, AI, Data and About.",
                 goal: .none
             ),
         ]

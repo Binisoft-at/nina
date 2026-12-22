@@ -30,6 +30,8 @@ struct NinaLinkTests {
         .foods, .settings, .search,
         .savedMeal(id: "6A1E2F7B-7A2C-4D0B-9C1D-2B9C3E4F5A6B", meal: nil),
         .savedMeal(id: "6A1E2F7B-7A2C-4D0B-9C1D-2B9C3E4F5A6B", meal: "breakfast"),
+        .foods, .settings,
+        .ask(text: nil), .ask(text: "How did my week go?"), .ask(text: "Plan Thu & Fri: 2400 kcal, 160 g protein?"),
     ]
 
     @Test(arguments: all)
@@ -120,6 +122,15 @@ struct NinaLinkTests {
         // Without its id: the log sheet.
         #expect(NinaLink.parse("nina://savedmeal?meal=lunch") == .add(meal: "lunch", day: nil, text: nil))
         #expect(NinaLink.parse("nina://savedmeal?id=") == .add(meal: nil, day: nil, text: nil))
+    }
+
+    @Test func askNina() {
+        #expect(NinaLink.ask(text: nil).string == "nina://ask")
+        #expect(NinaLink.ask(text: "Am I eating enough protein?").string == "nina://ask?text=Am%20I%20eating%20enough%20protein%3F")
+        #expect(NinaLink.parse("nina://ask") == .ask(text: nil))
+        #expect(NinaLink.parse("nina://ask?text=Wie%20war%20meine%20Woche%3F") == .ask(text: "Wie war meine Woche?"))
+        // The question is only typed in, never sent by the link: an empty one is none.
+        #expect(NinaLink.parse("nina://ask?text=") == .ask(text: ""))
     }
 
     @Test func numbersAreWrittenPlainly() {

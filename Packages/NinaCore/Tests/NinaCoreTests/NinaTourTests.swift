@@ -29,7 +29,7 @@ struct CoachTourTests {
     static let versionElevenSteps = ["heroBand", "usualMeal", "planFood", "logTools", "searchLog", "undoLater", "goalSetup",
                                      "planWeek", "nutritionFocus", "nutrientMarkers", "nutritionPatterns", "yourDay",
                                      "watchPages", "watchLog", "widgetButtons", "moreWidgets", "siri", "reminderAnswers",
-                                     "aiPackageFillDays"]
+                                     "aiPackageFillDays", "askNina"]
     /// The steps after version 6, in tour order.
     static var laterSteps: [String] {
         versionSevenSteps + versionEightSteps + versionNineSteps + versionTenSteps + versionElevenSteps
@@ -267,7 +267,7 @@ struct CoachTourTests {
         #expect(byID["goalSetup"]?.body.contains("Guided Setup…") == true)
         #expect(byID["goalSetup"]?.macBody.contains("Go → Guided Goal Setup…") == true)
         #expect(byID["nutrientMarkers"]?.body.contains("not a diagnosis") == true)
-        #expect(byID["everywhere"]?.macBody.contains("Reminders, Siri, Data") == true)
+        #expect(byID["everywhere"]?.macBody.contains("Reminders, Siri, AI, Data") == true)
         #expect(NinaTour.chapter(containing: "planFood")?.id == "coach")
         #expect(NinaTour.chapter(containing: "heroBand")?.id == "everywhere")
     }

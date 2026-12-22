@@ -99,6 +99,12 @@ struct SettingsView: View {
             } label: {
                 SettingsTileRow("Siri & Shortcuts", symbol: "waveform", hue: .app)
             }
+            // Round 8: Ask Nina's key, model and switches (AISettings.swift).
+            NavigationLink {
+                AISettingsView()
+            } label: {
+                SettingsTileRow("AI", symbol: "sparkles", hue: .app, value: AskNina.isOn(app) ? "On" : "Off")
+            }
         }
     }
 

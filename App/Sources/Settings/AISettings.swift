@@ -1,0 +1,80 @@
+import SwiftUI
+import BinisoftKit
+import NinaCore
+
+/// Settings → AI (iPhone and iPad: a row in Settings; the Mac: the AI tab): "Use AI in Nina", the
+/// kit's key, model, depth, consent and usage, and Nina's own switches – "Share Apple Health
+/// values" (this device, off), "Evening summary with AI" (all devices, off) – and Delete Chat
+/// History. The API key never shows in full: the kit shows "sk-ant-…xyz4".
+struct AISettingsView: View {
+    @Environment(AppModel.self) private var app
+    @State private var confirmDelete = false
+    /// This device only, off until turned on (never synced: Health values stay on the device).
+    @AppStorage(AskNina.shareHealthKey) private var shareHealth = false
+    /// A switch just flipped: shown at once, until the settings read after the save catch up.
+    @State private var flippedOn: Bool?
+    @State private var flippedEvening: Bool?
+
+    var body: some View {
+        // The real settings, also from the tour's practice page; only the screenshot demo shows
+        // its own (no key there, and nothing it does reaches the owner's choices).
+        let ask = app.launch.isDemo ? AskNina.demo : AskNina.live
+        let isOn = flippedOn ?? AskNina.isOn(app)
+        Form {
+            Section {
+                Toggle("Use AI in Nina", isOn: Binding(get: { isOn }, set: { on in
+                    flippedOn = on
+                    app.store.updateSyncedSettings { $0.aiEnabled = on }
+                    if !on { ask.stop() }
+                }))
+            } footer: {
+                Text(isOn ? Self.onFooter : Self.offFooter)
+            }
+            if isOn {
+                AISettingsSection(service: ask.service, appName: AIAssistant.appName, sent: AIAssistant.sent, notSent: AIAssistant.notSent) {
+                    Toggle("Share Apple Health values", isOn: $shareHealth)
+                        .disabled(ask.isDemo)
+                    Toggle("Evening summary with AI", isOn: Binding(get: { flippedEvening ?? app.settings.synced.aiEveningSummary }, set: { on in
+                        flippedEvening = on
+                        app.store.updateSyncedSettings { $0.aiEveningSummary = on }
+                    }))
+                }
+                Section {
+                    Button("Delete Chat History", role: .destructive) { confirmDelete = true }
+                        .disabled(ask.chats.isEmpty && ask.chat.isEmpty)
+                } header: {
+                    Text("Chats")
+                } footer: {
+                    Text(Self.chatsFooter)
+                }
+                Section {
+                    Text(Self.healthNote)
+                        .font(NinaFont.note)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle("AI")
+        .confirmationDialog("Delete all chats?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete Chat History", role: .destructive) {
+                ask.deleteAll()
+                app.toasts.show("Chat history deleted", symbol: "trash")
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Every Ask Nina chat on this \(AIPackageText.device) goes for good. What you confirmed in a chat stays in your diary.")
+        }
+        .onAppear {
+            ask.service.reload()
+            ask.loadIfNeeded(today: app.today)
+        }
+        .onChange(of: app.settings.synced.aiEnabled) { _, _ in flippedOn = nil }
+        .onChange(of: app.settings.synced.aiEveningSummary) { _, _ in flippedEvening = nil }
+    }
+
+    static let onFooter = "Ask Nina answers questions about your diary, your plan and your progress, and plans meals – with your own Anthropic API key. Nothing changes in Nina until you confirm it."
+    static let offFooter = "Ask Nina is hidden on all your devices and nothing is sent to Anthropic. Your chats stay on this device until you delete them."
+    static let chatsFooter = "Chats are kept on this device only – not in iCloud and not in device backups."
+    static let healthNote = "“Share Apple Health values” adds weigh-ins and active energy read from Apple Health to what Ask Nina sees. Off, Ask Nina only sees what you typed into Nina. Photos are never sent. “Evening summary with AI” lets the evening summary be written by Ask Nina."
+}

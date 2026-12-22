@@ -1375,6 +1375,8 @@ final class AppModel {
                 return
             }
             logRecipe(recipe, day: today, meal: knownMeal(meal) ?? suggestedMeal().id)
+        case .ask(let text):
+            askNina(text) // AppModel+AskNina.swift
         }
     }
 
@@ -1536,6 +1538,15 @@ final class AppModel {
         case "daysummary":
             selectedDay = today.adding(days: -1)
             sheet = .daySummary(today.adding(days: -1))
+        // Round 8: Ask Nina's made-up chat (no network) and Settings → AI.
+        case "aichat":
+            #if os(macOS)
+            sidebar = .ask
+            #else
+            sheet = .aiChat
+            #endif
+        case "aisettings":
+            sheet = .aiSettings
         default:
             // "gallery", "gallery:<section>", "widgets" (ComponentGallery.swift).
             if let screen = launch.screen, let page = DemoPage.demo(screen) { sheet = .demo(page) }

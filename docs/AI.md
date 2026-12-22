@@ -1,0 +1,132 @@
+# Ask Nina – the AI chat
+
+Ask Nina is a chat inside Nina. Ask it about your diary, your plan and your progress, and let it
+plan meals or fill in a day. It answers with your own numbers – it reads them from Nina while it
+answers – and anything it wants to add shows up as a **preview** first. Nothing changes in Nina
+until you tap **Confirm**, and one **Undo** takes a confirmed preview back.
+
+It uses your own Anthropic API key: you pay Anthropic directly for what you use, Binisoft sees
+nothing and there is no subscription.
+
+## Where it is
+
+- **iPhone and iPad:** Today → the ✦ button at the top left.
+- **Mac:** the sidebar → **Ask Nina**, or **Go → Ask Nina** (⌘J).
+- **A link** (Shortcuts, "Open URL"): `nina://ask` opens the chat, `nina://ask?text=How%20did%20my%20week%20go%3F`
+  opens it with that question ready in the field. You still tap send.
+
+Settings are in **Settings → AI** (on the Mac: Nina → Settings… → **AI**).
+
+## Setting it up (once)
+
+1. Open <https://console.anthropic.com/settings/keys> and sign in (or create an account).
+2. Under **Billing**, add a little credit – a diary needs very little.
+3. Click **Create Key**, give it a name such as "Nina", and copy the key (it starts with `sk-ant-`).
+4. In Nina: Settings → AI → paste the key. Nina checks it right away.
+5. Read what is sent (below) and tap **Allow**. Without this, nothing is ever sent.
+6. Choose a model. The list comes from Anthropic, newest first; Nina remembers your choice. You
+   can change it, and how deeply it thinks ("depth"), any time in Settings → AI.
+
+You can also start straight in the chat: it asks for the next step (key → consent → model) in
+place.
+
+The key is stored in your **iCloud Keychain** – never in Nina's data, backups, exports or the app
+log – so it works on your other devices and in the other Binisoft apps too. Nina only ever shows
+its last four characters (`sk-ant-…xyz4`). **Remove Key** in Settings → AI removes it everywhere.
+
+## What to try
+
+- "How did my week go?"
+- "Am I eating enough protein?"
+- "Plan tomorrow like my plan says" – a preview with breakfast, lunch, dinner and snacks for
+  tomorrow's day type, close to its calories and protein.
+- "Fill today's missing meals"
+- "Plan Thursday and Friday: 2,400 kcal and 160 g protein, no fish"
+- "I had a Kaiserschmarrn at the hut – about half a pan" – it finds a matching food or proposes a
+  new one with estimated values (marked **Estimate**).
+- "Make a saved meal from my usual breakfast"
+- In German, if you like – it answers in the language you write in.
+
+## Previews: nothing changes without you
+
+When Ask Nina wants to add something, a **Preview** card appears in the chat:
+
+- per day: the meals with each food, its amount, kcal and protein, carbs and fat; the day's total
+  before → after against that day's goal; water;
+- new foods (with their values per 100 g) and new saved meals or recipes;
+- **Left out** – what it couldn't add and why (a meal you don't have, an amount that makes no
+  sense, something that is already in the diary).
+
+Untick anything you don't want, then **Confirm** (or **Not Now**). Confirm saves everything ticked
+in one go and shows a message with **Undo**. Ask Nina hears what you did with the preview, so it
+won't add things twice.
+
+The rules it works by:
+
+- It **only adds** – foods, saved meals and recipes, diary entries, water. It never changes,
+  moves or deletes anything that's already there.
+- Entries on a day ahead are **planned**; up to today they're eaten, unless you said otherwise.
+- Nutrition comes from Nina's own foods (the amount × the values per 100 g). A food Nina doesn't
+  have gets values per 100 g and is marked as an estimate; check it against the label when you
+  can (the food's note says so).
+- It isn't a doctor and says so when a question needs one.
+
+## What is sent, and what isn't
+
+When you ask something, Nina sends your question to **Anthropic** (the company behind Claude) so
+it can answer, together with what the answer needs:
+
+- today's date, your goals and what you've logged today – with every question;
+- when it asks for them: your diary (days you or it pick, up to 62 at a time), your foods, saved
+  meals and recipes, your plan and goals, and body data you typed into Nina (weigh-ins, tape
+  measurements, check-ins).
+
+**Not sent:**
+
+- **Photos** – never.
+- **Apple Health values** (weigh-ins and active energy read from Apple Health) – only if you turn
+  on **Share Apple Health values** in Settings → AI. It is off by default and is a setting of this
+  device only.
+- Your Apple ID, contacts or location.
+
+Under Anthropic's terms, what is sent through the API isn't used to train its models. Turn **Use AI in Nina**
+off (Settings → AI) and nothing is sent at all – on all your devices. **Send data to Anthropic**
+in the same place withdraws the consent on this device.
+
+Your **chats stay on this device** – not in iCloud and not in device backups. Settings → AI →
+**Delete Chat History** removes them all; in the chat, the clock button lists them (**All Chats…**:
+swipe to delete one). What you confirmed in a chat stays in your diary.
+
+## What it costs
+
+Anthropic charges per use (by the amount of text, "tokens"). A typical question about your week
+costs a few cents; a long chat or a deep "depth" setting costs more, because the whole chat is
+read again with every question. Settings → AI shows this month's use. To keep costs low:
+
+- start a **New Chat** (the ✎ button at the top) for a new topic;
+- choose a smaller model or a lower depth for everyday questions;
+- set a monthly spend limit in the Anthropic console if you want a hard cap.
+
+## When something goes wrong
+
+The chat says what happened in plain words, with the one button that helps:
+
+| Message | What to do |
+|---|---|
+| The API key isn't valid | Settings → AI → Remove Key, then paste a new one from the console |
+| No credit left / Monthly limit reached | Add credit or raise the limit in the console (the button opens it) |
+| Claude is busy / Too many requests | Wait a moment and tap **Try Again** |
+| You're offline | Connect and tap **Try Again**; your question waits in the field |
+| This chat is full | Start a new chat |
+| Cut off | Tap **Continue** |
+
+## Turning it off
+
+Settings → AI → **Use AI in Nina** off hides Ask Nina everywhere (the ✦ button, the Mac's sidebar
+row and ⌘J) and sends nothing. Your key stays in the keychain for the other Binisoft apps until you
+remove it.
+
+## Trying it without a key
+
+The demo (and the tour's practice page) shows a made-up chat: a question about the week with an
+answer, and a plan for the next two days as a preview card. Nothing is sent or saved there.

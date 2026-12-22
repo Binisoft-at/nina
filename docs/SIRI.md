@@ -281,6 +281,7 @@ Undo in the message.
 | `nina://search` | Search |
 | `nina://savedmeal?id=<id>` ✎ | Logs a saved meal at once (`&meal=breakfast`: to that meal; without it, the meal that fits now) – the Home Screen's "Log Overnight Oats" |
 | `nina://settings` | Settings |
+| `nina://ask` | Ask Nina, the AI chat (`?text=How%20did%20my%20week%20go%3F`: that question ready in the field – you send it). Needs “Use AI in Nina” on (Settings → AI) |
 
 Day type and check ids are the ones in your plan (My Plan). A link Nina doesn't know opens Today.
 

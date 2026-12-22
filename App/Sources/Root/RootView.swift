@@ -168,6 +168,7 @@ private struct MacRoot: View {
         case .insights: InsightsView()
         case .body: BodyPageView()
         case .trash: TrashView()
+        case .ask: AIChatView(inSheet: false)
         }
     }
 
@@ -212,6 +213,11 @@ private struct MacSidebar: View {
             Section {
                 ForEach(Self.sections) { item in
                     row(item)
+                }
+            }
+            if AskNina.isOn(app) {
+                Section {
+                    row(.ask)
                 }
             }
             Section {
@@ -461,6 +467,10 @@ private struct SheetContent: View {
             ImportView(quick: file)
         case .aiPackage:
             AIPackageView()
+        case .aiChat:
+            AIChatSheet()
+        case .aiSettings:
+            AISettingsSheet()
         case .settings:
             NavigationStack { SettingsView() }
                 .sheetFrame(minWidth: 580, minHeight: 560)

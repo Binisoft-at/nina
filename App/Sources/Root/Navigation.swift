@@ -79,6 +79,8 @@ enum FoodsPage: String, CaseIterable, Identifiable {
 /// Progress → Nutrition).
 enum SidebarItem: String, Hashable, CaseIterable, Identifiable {
     case search, today, foods, recipes, plan, insights, body, trash
+    /// Ask Nina (round 8): the AI chat, shown while "Use AI in Nina" is on.
+    case ask
 
     var id: Self { self }
 
@@ -92,6 +94,7 @@ enum SidebarItem: String, Hashable, CaseIterable, Identifiable {
         case .insights: "Nutrition"
         case .body: "Body"
         case .trash: "Recently Deleted"
+        case .ask: "Ask Nina"
         }
     }
 
@@ -105,6 +108,7 @@ enum SidebarItem: String, Hashable, CaseIterable, Identifiable {
         case .insights: "chart.bar.xaxis"
         case .body: "figure"
         case .trash: "trash"
+        case .ask: "sparkles"
         }
     }
 }
@@ -167,6 +171,10 @@ enum AppSheet: Identifiable {
     case quickImport(ImportLoadedFile?)
     /// The AI package (`AIPackageView`): photos and notes for another AI, and its answer back.
     case aiPackage
+    /// Ask Nina, the AI chat (`AIChatSheet`; the Mac shows it as a sidebar page instead).
+    case aiChat
+    /// Settings → AI on its own (the chat's "Open Settings → AI", `-DemoScreen aisettings`).
+    case aiSettings
     case settings
     /// Siri & Shortcuts on its own (`SiriShortcutsView`; `-DemoScreen siri`, Settings pushes it).
     case siriShortcuts
@@ -217,6 +225,8 @@ enum AppSheet: Identifiable {
         case .importData: "import"
         case .quickImport: "quick-import"
         case .aiPackage: "ai-package"
+        case .aiChat: "ai-chat"
+        case .aiSettings: "ai-settings"
         case .settings: "settings"
         case .siriShortcuts: "siri-shortcuts"
         case .reminders: "reminders"
