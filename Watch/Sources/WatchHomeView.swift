@@ -4,7 +4,8 @@ import NinaCore
 
 /// The watch's three pages, scrolled with the Digital Crown (round 6, reordered in round 7):
 /// Today (the rings with what's left, Up next, the priorities; water and Log in the corners), Log
-/// (dictation, planned meals, recent foods, saved meals, today's entries) and Coach (the checks as
+/// (the foods with ⊕, saved meals and today's entries; dictation, Quick Calories and water float
+/// at the bottom) and Coach (the checks as
 /// tiles, the weigh-in, the pace – with a set-up coach plan). Each page sits on the forest brand
 /// background (black while the screen is dimmed); the Undo of the last write floats at the bottom
 /// of whichever page is on screen.
@@ -123,6 +124,8 @@ private struct WatchPagesView: View {
         if let undo = model.undo, !isDimmed {
             WatchUndoBar(undo: undo)
                 .padding(.horizontal, NinaSpace.s)
+                // On Log, above its floating buttons (dictation, Quick Calories, water).
+                .padding(.bottom, model.page == .log && model.route == nil ? 48 : 0)
                 .transition(.opacity)
         }
     }
@@ -141,10 +144,18 @@ private struct WatchPagesView: View {
         case .measure(let sites):
             WatchMeasureView(sites: sites, records: model.tapeRecords, day: day)
         case .amount(let record, let meal):
-            WatchAmountView(record: record, meal: meal) { model.showToday() }
+            WatchAmountView(record: record, meal: meal, remaining: remainingToday) { model.showToday() }
         case .confirm(let text, let meal):
-            WatchQuickConfirmView(text: text, meal: meal) { model.showToday() }
+            WatchQuickConfirmView(text: text, meal: meal, remaining: remainingToday) { model.showToday() }
+        case .quickCalories(let meal):
+            WatchQuickCaloriesView(meal: meal, remaining: remainingToday, onAdded: { model.showToday() })
         }
+    }
+
+    /// Today's calories left before a new log, for the amount screens' "→ 710 left" (nil when the
+    /// pages show another day than the one logs go to).
+    private var remainingToday: Double? {
+        day == model.today ? numbers.remaining : nil
     }
 
     /// The coach and Up next now, then every minute while the screen is up and bright (Up next

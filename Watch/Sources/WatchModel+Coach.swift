@@ -33,6 +33,8 @@ enum WatchRoute: Hashable {
     case amount(FoodRecord, meal: String)
     /// What dictation (or a link's text) was understood as (`WatchQuickConfirmView`), on a meal.
     case confirm(String, meal: String)
+    /// Quick Calories with the Digital Crown (`WatchQuickCaloriesView`), on a meal.
+    case quickCalories(meal: String)
 }
 
 /// One load of the coach for a day: the chip, the check tiles, the status with the pace and where

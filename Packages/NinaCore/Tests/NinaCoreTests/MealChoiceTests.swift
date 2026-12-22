@@ -46,5 +46,7 @@ struct MealChoiceTests {
         #expect(macros.map(\.nutrient) == [.protein, .carbs, .fat])
         #expect(macros.map(\.grams) == [24, 3, 0.4])
         #expect(DayEffect.macros(NutrientValues([.energy: 10])).map(\.grams) == [0, 0, 0])
+        let spoken = DayEffect.spokenMacros(macros) { NumberText.plain($0, decimals: 1) }
+        #expect(spoken == "Protein 24 grams, carbohydrates 3 grams, fat 0.4 grams")
     }
 }

@@ -27,13 +27,43 @@ public struct DayEffect: Equatable, Sendable {
         "\u{2192} " + text(number)
     }
 
+    /// One macro of an amount: "P 24".
+    public struct Macro: Hashable, Sendable, Identifiable {
+        public let nutrient: Nutrient
+        /// Rounded: whole grams from 10 g, one decimal below.
+        public let grams: Double
+
+        public init(nutrient: Nutrient, grams: Double) {
+            self.nutrient = nutrient
+            self.grams = grams
+        }
+
+        public var id: Nutrient { nutrient }
+    }
+
     /// The protein, carbs and fat of an amount, rounded to whole grams (below 10 g to one
     /// decimal, so 0.4 g of fat isn't "0"): "P 24 · C 3 · F 5".
-    public static func macros(_ nutrients: NutrientValues) -> [(nutrient: Nutrient, grams: Double)] {
-        [Nutrient.protein, .carbs, .fat].map { (nutrient: Nutrient) -> (nutrient: Nutrient, grams: Double) in
+    public static func macros(_ nutrients: NutrientValues) -> [Macro] {
+        [Nutrient.protein, .carbs, .fat].map { (nutrient: Nutrient) -> Macro in
             let value = max(0, nutrients.value(nutrient))
             let grams = value >= 10 ? value.rounded() : (value * 10).rounded() / 10
-            return (nutrient, grams)
+            return Macro(nutrient: nutrient, grams: grams)
         }
+    }
+
+    /// "Protein 24 grams, carbs 3 grams, fat 0.4 grams" for VoiceOver.
+    public static func spokenMacros(_ macros: [Macro], number: (Double) -> String) -> String {
+        macros.map { (macro: Macro) -> String in
+            "\(macro.nutrient.title.lowercased()) \(number(macro.grams)) \(macro.grams == 1 ? "gram" : "grams")"
+        }
+        .joined(separator: ", ")
+        .capitalizedFirst
+    }
+}
+
+private extension String {
+    var capitalizedFirst: String {
+        guard let first else { return self }
+        return first.uppercased() + dropFirst()
     }
 }
