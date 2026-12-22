@@ -68,7 +68,8 @@ enum AskNinaApply {
                         continue
                     }
                     let status = AIAssistant.entryStatus(item.requestedStatus, day: day.day, today: app.today)
-                    let time = item.minutes.map { day.day.date(minutes: $0) }
+                    // A clock time before the diary day starts belongs to the night after (as `NinaStore.defaultTime`).
+                    let time = item.minutes.map { day.day.date(minutes: $0, dayStartHour: app.settings.dayStartHour) }
                     if record.ref.kind == .recipe, record.unit == .serving,
                        let logged = store.logSavedMeal(record, servings: max(item.amount.text.total, 0.1), day: day.day, meal: group.meal,
                                                       status: status, source: source, saveNow: false) {

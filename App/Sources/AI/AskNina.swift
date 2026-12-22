@@ -190,6 +190,9 @@ final class AskNina {
     /// The conversation of this chat and the settings chosen now (model, depth), or nil with the
     /// reason shown (`ending`).
     private func prepare(app: AppModel) -> (AIConversation, AIConversationSettings)? {
+        // "Use AI in Nina" off (maybe on another device meanwhile): nothing goes out, also not
+        // for Continue or Try Again.
+        guard AskNina.isOn(app) else { return nil }
         do {
             let settings = try service.conversationSettings(system: AIAssistant.system)
             if let conversation { return (conversation, settings) }

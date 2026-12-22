@@ -45,7 +45,7 @@ struct AIQuestionBubble: View {
                 .textSelection(.enabled)
                 .padding(.horizontal, NinaSpace.l)
                 .padding(.vertical, NinaSpace.m)
-                .background(NinaColor.accent.opacity(0.14), in: .rect(cornerRadius: NinaRadius.card, style: .continuous))
+                .ninaTinted(NinaColor.accent, in: .rect(cornerRadius: NinaRadius.card, style: .continuous))
                 .accessibilityLabel("You: \(text)")
         }
     }

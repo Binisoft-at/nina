@@ -343,7 +343,7 @@ struct AIEstimateTag: View {
             .foregroundStyle(NinaColor.underInk)
             .padding(.horizontal, NinaSpace.xs)
             .padding(.vertical, NinaSpace.xxs)
-            .background(NinaColor.under.opacity(0.18), in: .capsule)
+            .ninaTinted(NinaColor.under, in: .capsule)
             .accessibilityLabel("estimated values")
     }
 }
