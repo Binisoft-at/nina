@@ -66,21 +66,45 @@ extension NinaStore {
 
     /// The iPhone's coach part for its Apple Watch (`WatchSnapshotRelay.PhoneCoach`): `health` the
     /// live Apple Health weigh-ins (never stored), `activeEnergy` today's active energy from Health
-    /// as the iPhone's own ring counts it on today's diary day (kcal, before "Add to my budget").
-    func watchLinkPhoneCoach(health: [WeightSignal.Reading], activeEnergy: Double, now: Date = Date()) -> WatchSnapshotRelay.PhoneCoach {
+    /// as the iPhone's own ring counts it on today's diary day (kcal, before "Add to my budget");
+    /// `workout` the day type a Health workout suggests today (the watch offers it in "Up next").
+    func watchLinkPhoneCoach(health: [WeightSignal.Reading], activeEnergy: Double, workout: WorkoutSuggestion? = nil,
+                             now: Date = Date()) -> WatchSnapshotRelay.PhoneCoach {
         let settings = self.settings
         return watchLinkPhoneCoach(settings: settings, signal: weightSignal(adding: health, settings: settings),
-                                   activeEnergy: activeEnergy, now: now)
+                                   activeEnergy: activeEnergy, workout: workout, now: now)
     }
 
     /// The same from settings and a weight signal already built (the app's refresh built both
     /// over the same Health weigh-ins): nothing is built again.
     func watchLinkPhoneCoach(settings: NinaSettings, signal: WeightSignal, activeEnergy: Double,
-                             now: Date = Date()) -> WatchSnapshotRelay.PhoneCoach {
+                             workout: WorkoutSuggestion? = nil, now: Date = Date()) -> WatchSnapshotRelay.PhoneCoach {
         let calendar = self.calendar
         let today = settings.today(now: now, calendar: calendar)
         return WatchSnapshotRelay.phoneCoach(signal: signal, plan: settings.plan, checkIns: checkIns(), today: today,
                                              freshness: watchLinkCoachFreshness(), activeEnergy: activeEnergy,
-                                             activeEnergyDay: today, calendar: calendar)
+                                             activeEnergyDay: today, workout: workout, calendar: calendar)
+    }
+
+    // MARK: The watch's "Up next"
+
+    /// The amount a food's usual (`NextUp.Usual`) is logged with on the watch: the latest eaten
+    /// entry of the food at `meal` in the usual's window before `day` whose amount reads `text`
+    /// ("2 slices"), else its latest there. Not a saved meal's food (those log as the meal). nil
+    /// when the food wasn't logged there in the window.
+    func watchUsualAmount(ref: FoodRef, meal: String, text: String?, before day: DayKey) -> AmountText? {
+        let first = day.adding(days: -MealSuggestions.windowDays, calendar: calendar).rawValue
+        let last = day.rawValue
+        let raw = ref.rawValue
+        let descriptor = FetchDescriptor<LogEntry>(
+            predicate: #Predicate<LogEntry> { $0.foodRef == raw && $0.day >= first && $0.day < last && $0.deletedAt == nil },
+            sortBy: [SortDescriptor(\.time, order: .reverse)]
+        )
+        PerfTrace.countFetch()
+        let logs = ((try? context.fetch(descriptor)) ?? []).filter { (entry: LogEntry) -> Bool in
+            entry.meal == meal && entry.entryStatus == .eaten && SavedMealUse.mealRef(groupID: entry.groupID) == nil
+        }
+        let match = text.flatMap { (wanted: String) -> LogEntry? in logs.first { $0.amount.text == wanted } }
+        return (match ?? logs.first)?.amount
     }
 }

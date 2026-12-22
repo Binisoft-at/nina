@@ -60,6 +60,7 @@ final class PhoneWatchLink {
         var today: DayKey
         var activeEnergy: Double
         var health: [WeightSignal.Reading]
+        var workout: WorkoutSuggestion?
     }
 
     /// How long a refresh's snapshot may stand in for a new one (its planned meals follow the clock).
@@ -158,6 +159,14 @@ final class PhoneWatchLink {
         return max(onDiaryDay, WidgetBridge.activityBonus(on: calendarDay))
     }
 
+    /// Today's day-type suggestion from a Health workout, as Today's chip shows it ("Tennis workout
+    /// found"): the watch offers it in "Up next" (round 7). None once answered or dismissed here.
+    private static func workoutSuggestion(today: DayKey, now: Date) -> WorkoutSuggestion? {
+        guard let app = CoachWidgetFeed.app else { return nil }
+        return app.health.bodyData.workoutSuggestion(settings: app.settings, day: today, dismissed: Set(app.coachDismissals.keys),
+                                                     now: now)
+    }
+
     private func send() {
         let session = WCSession.default
         guard session.activationState == .activated else {
@@ -183,7 +192,8 @@ final class PhoneWatchLink {
         // same bonus from the coach part to its ring and to the snapshots it writes itself.
         let snapshot = ready?.snapshot ?? store.todaySnapshot(now: now)
         let coach = healthIsCurrent
-            ? coachPart(store: store, ready: ready, generation: generation, today: today, activeEnergy: activeEnergy, now: now)
+            ? coachPart(store: store, ready: ready, generation: generation, today: today, activeEnergy: activeEnergy,
+                        workout: Self.workoutSuggestion(today: today, now: now), now: now)
             : nil
         let snapshotChanged = !snapshot.hasSameContent(as: lastSent)
         let coachChanged = coach != nil && coach != lastCoach
@@ -209,15 +219,17 @@ final class PhoneWatchLink {
     /// The coach part: the one built last while its inputs are the same, else built from the
     /// refresh's settings and signal when they used the same Health weigh-ins, else from the store.
     private func coachPart(store: NinaStore, ready: Prepared?, generation: Int, today: DayKey, activeEnergy: Double,
-                           now: Date) -> WatchSnapshotRelay.PhoneCoach {
+                           workout: WorkoutSuggestion?, now: Date) -> WatchSnapshotRelay.PhoneCoach {
         let health = CoachContext.latestHealthReadings
-        let inputs = CoachInputs(generation: generation, today: today, activeEnergy: activeEnergy, health: health)
+        let inputs = CoachInputs(generation: generation, today: today, activeEnergy: activeEnergy, health: health,
+                                 workout: workout)
         if let builtCoach, builtCoach.inputs == inputs { return builtCoach.coach }
         let coach: WatchSnapshotRelay.PhoneCoach
         if let ready, ready.health == health {
-            coach = store.watchLinkPhoneCoach(settings: ready.settings, signal: ready.signal, activeEnergy: activeEnergy, now: now)
+            coach = store.watchLinkPhoneCoach(settings: ready.settings, signal: ready.signal, activeEnergy: activeEnergy,
+                                              workout: workout, now: now)
         } else {
-            coach = store.watchLinkPhoneCoach(health: health, activeEnergy: activeEnergy, now: now)
+            coach = store.watchLinkPhoneCoach(health: health, activeEnergy: activeEnergy, workout: workout, now: now)
         }
         builtCoach = (inputs, coach)
         return coach

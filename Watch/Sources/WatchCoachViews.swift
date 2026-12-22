@@ -13,7 +13,7 @@ enum WatchNumber {
 }
 
 /// "✓ Creatine done  [Undo]" or "✓ Added Skyr · 180 kcal  [Undo]" for a few seconds after a write,
-/// floating at the bottom of the page.
+/// floating at the bottom of the page. Never on the double tap: an Undo is always a deliberate tap.
 struct WatchUndoBar: View {
     let undo: WatchUndo
 
@@ -132,6 +132,8 @@ struct WatchWeighInView: View {
     @Environment(WatchModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var kilograms: Double
+    /// The Crown turns the number right away (it would scroll the page otherwise).
+    @FocusState private var numberFocused: Bool
 
     init(start: Double, latest: Double?, reference: Double?) {
         self.latest = latest
@@ -142,21 +144,29 @@ struct WatchWeighInView: View {
     private var range: ClosedRange<Double> { WeightSignal.plausibleRange }
     private var value: Double { WatchCoach.snapped(kilograms, in: range) }
 
+    /// Scrolls at large text sizes; Save sits in the bottom bar (a double tap saves too).
     var body: some View {
-        VStack(spacing: NinaSpace.xs) {
-            number
-            hint
-            Spacer(minLength: 0)
-            Button(action: save) {
-                Label("Save", systemImage: "checkmark")
-                    .frame(maxWidth: .infinity)
+        ScrollView {
+            VStack(spacing: NinaSpace.xs) {
+                number
+                hint
             }
-            .buttonStyle(.borderedProminent)
-            .tint(NinaColor.actionFill)
+            .padding(.horizontal, NinaSpace.xs)
         }
-        .padding(.horizontal, NinaSpace.xs)
+        .scrollBounceBehavior(.basedOnSize)
         .navigationTitle("Weigh In")
         .containerBackground(WatchStyle.bodyBackground, for: .navigation)
+        .toolbar {
+            ToolbarItem(placement: .bottomBar) {
+                Button(action: save) {
+                    Label("Save", systemImage: "checkmark")
+                }
+                .tint(NinaColor.actionFill)
+                .handGestureShortcut(.primaryAction)
+                .accessibilityLabel("Save")
+            }
+        }
+        .onAppear { numberFocused = true }
     }
 
     private var number: some View {
@@ -173,7 +183,9 @@ struct WatchWeighInView: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, NinaSpace.xs)
         .background(WatchStyle.fill, in: .rect(cornerRadius: NinaRadius.inner, style: .continuous))
+        .privacySensitive()
         .focusable()
+        .focused($numberFocused)
         .digitalCrownRotation($kilograms, from: range.lowerBound, through: range.upperBound, by: WatchCoach.step,
                               sensitivity: .medium, isContinuous: false, isHapticFeedbackEnabled: true)
         .accessibilityElement(children: .ignore)
@@ -201,7 +213,8 @@ struct WatchWeighInView: View {
             .font(.caption2)
             .foregroundStyle(isWarning ? NinaColor.outside : ForestStyle.secondary)
             .multilineTextAlignment(.center)
-            .lineLimit(2)
+            .lineLimit(3)
+            .privacySensitive()
     }
 
     private func save() {
@@ -293,21 +306,46 @@ private struct WatchMeasurePage: View {
     let save: () -> Void
     let skip: () -> Void
 
+    /// The Crown turns the number right away (it would scroll the page otherwise).
+    @FocusState private var numberFocused: Bool
+
     private var range: ClosedRange<Double> { site.plausibleRange }
     private var value: Double { WatchCoach.snapped(centimeters, in: range) }
 
+    /// Scrolls at large text sizes; Skip and Save sit in the bottom bar (a double tap saves).
     var body: some View {
-        VStack(spacing: NinaSpace.xs - 1) {
-            Text(site.hasSides && !site.isLeft ? "\(site.title) (right)" : site.title)
-                .font(.headline)
-                .foregroundStyle(ForestStyle.primary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            number
-            note
-            buttons
+        ScrollView {
+            VStack(spacing: NinaSpace.xs - 1) {
+                Text(site.hasSides && !site.isLeft ? "\(site.title) (right)" : site.title)
+                    .font(.headline)
+                    .foregroundStyle(ForestStyle.primary)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.7)
+                number
+                note
+            }
+            .padding(.horizontal, NinaSpace.xs)
         }
-        .padding(.horizontal, NinaSpace.xs)
+        .scrollBounceBehavior(.basedOnSize)
+        .toolbar {
+            ToolbarItemGroup(placement: .bottomBar) {
+                if hasNext {
+                    Button(action: skip) {
+                        Label("Skip", systemImage: "forward")
+                    }
+                    .accessibilityLabel("Skip")
+                }
+                Spacer()
+                Button(action: save) {
+                    Label("Save", systemImage: "checkmark")
+                }
+                .tint(NinaColor.actionFill)
+                .handGestureShortcut(.primaryAction)
+                .accessibilityLabel("Save")
+            }
+        }
+        .onAppear { numberFocused = true }
+        .onChange(of: site) { _, _ in numberFocused = true }
     }
 
     private var number: some View {
@@ -323,7 +361,9 @@ private struct WatchMeasurePage: View {
         }
         .frame(maxWidth: .infinity)
         .background(WatchStyle.fill, in: .rect(cornerRadius: NinaRadius.inner, style: .continuous))
+        .privacySensitive()
         .focusable()
+        .focused($numberFocused)
         .digitalCrownRotation($centimeters, from: range.lowerBound, through: range.upperBound, by: WatchCoach.step,
                               sensitivity: .medium, isContinuous: false, isHapticFeedbackEnabled: true)
         .accessibilityElement(children: .ignore)
@@ -359,19 +399,6 @@ private struct WatchMeasurePage: View {
             .font(.caption2)
             .foregroundStyle(isWarning ? NinaColor.outside : ForestStyle.secondary)
             .multilineTextAlignment(.center)
-            .lineLimit(2)
-    }
-
-    private var buttons: some View {
-        HStack(spacing: NinaSpace.xs + 2) {
-            if hasNext {
-                Button("Skip", action: skip)
-            }
-            Button(action: save) {
-                Text("Save")
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(NinaColor.actionFill)
-        }
+            .lineLimit(3)
     }
 }
