@@ -33,7 +33,7 @@ public struct NinaTourSnapshot: Equatable, Sendable {
 /// The iPhone texts have at most two sentences; the Mac texts may say more (menus and shortcuts).
 /// `swift test` checks the catalog and the chapters.
 public enum NinaTour {
-    public static let version = 10
+    public static let version = 11
 
     public static let catalog = TourCatalog<NinaTourSnapshot>.standard(
         appName: "Nina",
@@ -91,8 +91,8 @@ public enum NinaTour {
             ),
             TourStep(
                 id: "water", symbol: "drop.fill", title: "Water in one tap",
-                body: "Tap + in the water card to add a glass. Touch and hold it for other amounts.",
-                macBody: "Click + in the water card to add a glass. Right-click it for other amounts.",
+                body: "At the bottom of Today, tap + in the water line to add a glass. Touch and hold it for other amounts; − takes the last one back.",
+                macBody: "Click + in the water line at the bottom of Today to add a glass, or − to take the last one back. In a wide window, the water card sits in the day column on the left.",
                 goal: .increased(\.water)
             ),
             TourStep(
@@ -157,7 +157,7 @@ public enum NinaTour {
             ),
             TourStep(
                 id: "watchCoach", since: 4, symbol: "applewatch", title: "Coach on your watch",
-                body: "With a plan, your Apple Watch shows today's day type under the ring – tap it to switch. Weigh in or measure your waist with the Digital Crown, tick Creatine when you've had it, and see how your weight is going.",
+                body: "With a plan, your Apple Watch shows today's day type in the middle of the rings – tap them to switch. Weigh in or measure your waist with the Digital Crown, tick Creatine when you've had it, and see how your weight is going.",
                 macBody: "With a plan, Nina on your Apple Watch shows today's day type, your checks and how your weight is going. Weigh in and measure your waist with the Digital Crown.",
                 goal: .none
             ),
@@ -198,12 +198,6 @@ public enum NinaTour {
                 goal: .none
             ),
             TourStep(
-                id: "siri", since: 6, symbol: "waveform", title: "Siri, Shortcuts and controls",
-                body: "Say \u{201C}Log weight in Nina\u{201D}, \u{201C}Today is a Tennis day in Nina\u{201D} or \u{201C}Mark Creatine done in Nina\u{201D} – German works too (\u{201C}Heute ist ein Tennistag in Nina\u{201D}). In Control Center, tap + and then Add a Control → Nina for Log Food, Weigh In and Add Water; they also fit the Lock Screen and the Action button.",
-                macBody: "Ask Siri or use the Shortcuts app: \u{201C}Log weight in Nina\u{201D}, \u{201C}Today is a Gym day in Nina\u{201D}, \u{201C}Mark Creatine done in Nina\u{201D} – in English or German (\u{201C}Gewicht in Nina eintragen\u{201D}).",
-                goal: .none
-            ),
-            TourStep(
                 id: "coachWidget", since: 6, symbol: "rectangle.stack", title: "The coach on your Home Screen",
                 body: "Add the Coach widget (touch and hold the Home Screen → Edit → Add Widget → Nina): today's day type, your 7-day average and weekly rate, the next measurement and the checks still open. Tap a check to tick it off, or Weigh in before your morning cutoff.",
                 macBody: "On your iPhone, add the Coach widget (touch and hold the Home Screen → Edit → Add Widget → Nina): today's day type, your 7-day average and weekly rate, the next measurement and the checks still open – one tap away.",
@@ -218,7 +212,7 @@ public enum NinaTour {
             TourStep(
                 id: "dragdrop", since: 7, symbol: "hand.draw", title: "Drag to another day",
                 body: "Touch and hold an entry and drag it onto a day in the week strip: it moves there at the same time of day, and Undo puts it back. On iPad, drag a picture from Photos or Files onto a pose of your progress photos.",
-                macBody: "Drag entries onto a day in the week strip to move them there – hold ⌥ to copy them instead – and Undo puts them back. Drop a picture from Finder on a pose to add a progress photo. Settings (⌘,) now has a tab for each topic: General, Goals, My Plan, Meals, Reminders, Data and About.",
+                macBody: "Drag entries onto a day in the week strip to move them there – hold ⌥ to copy them instead – and Undo puts them back. Drop a picture from Finder on a pose to add a progress photo. Settings (⌘,) now has a tab for each topic: General, Goals, My Plan, Meals, Reminders, Siri, Data and About.",
                 goal: .none
             ),
             TourStep(
@@ -252,13 +246,8 @@ public enum NinaTour {
                 goal: .none
             ),
             // Version 9: the redesign. Each is read-only (the practice page has no suggestion
-            // history, no bottom bar and no menu bar).
-            TourStep(
-                id: "usualMeal", since: 9, symbol: "hand.tap", title: "Your usual meal, one tap",
-                body: "An empty meal on Today now suggests what you usually have there, like \u{201C}Usual breakfast · 456 kcal\u{201D}. Tap its + to log it in one go, or touch and hold it for Adjust & Log and Not Today.",
-                macBody: "An empty meal on Today now suggests what you usually have there, like \u{201C}Usual breakfast · 456 kcal\u{201D}. Click its + to log it in one go, or right-click it for Adjust & Log… and Not Today.",
-                goal: .none
-            ),
+            // history, no bottom bar and no menu bar). Its usual-meal and watch steps moved to
+            // version 11 with new texts.
             TourStep(
                 id: "undoBar", since: 9, symbol: "arrow.uturn.backward.circle", title: "Undo, right where you look",
                 body: "On iPhone, Undo now shows in the bar at the bottom of the screen for a few seconds after you log, delete or tick something. Shaking your iPhone still undoes too.",
@@ -289,12 +278,6 @@ public enum NinaTour {
                 macBody: "Click and drag across the weight or calories chart: that day's numbers show at the top.",
                 goal: .none
             ),
-            TourStep(
-                id: "watchPages", since: 9, symbol: "applewatch", title: "Three pages on your watch",
-                body: "On your Apple Watch, turn the Digital Crown: Today, Coach and Log. On Coach, tap a check's tile when it's done – Undo sits at the bottom.",
-                macBody: "On your Apple Watch, turn the Digital Crown: Today, Coach and Log. Your checks are big tiles there – one tap when done.",
-                goal: .none
-            ),
             // Version 10 (1.6.0): the clipboard import and the daily checks for Thalia. Read-only.
             TourStep(
                 id: "clipboardImport", since: 10, symbol: "doc.on.clipboard", title: "Copy, open, import",
@@ -308,10 +291,122 @@ public enum NinaTour {
                 macBody: "Thalia now also gets each day's checks from this Mac: logged, calories in range, protein target, on plan and water target – an item linked to one ticks itself in Thalia. Settings (⌘,) → Data → Thalia switches it all.",
                 goal: .none
             ),
+            // Version 11 (rounds 7 and 8): Today, planning ahead, logging, Plan, Nutrition, the watch,
+            // widgets, Siri, reminders and the AI Package. The usual-meal, watch and Siri steps come
+            // back with new texts. Planning tomorrow's food is hands-on (the practice page's Log Food
+            // picks the day); the rest are read-only.
+            TourStep(
+                id: "heroBand", since: 11, symbol: "rectangle.compress.vertical", title: "A calmer summary",
+                body: "Today's summary is now one compact band – tap the ring for the full card, or double-tap it for all of the day's nutrients. The bar at the bottom shows what's next, like your usual breakfast or a glass of water, and its ⊕ does it in one tap.",
+                macBody: "In a narrow window, Today's summary is a compact band – click the ring or the chevron for the full card, or double-click it for all of the day's nutrients. A wide window's day column always shows the full card.",
+                goal: .none
+            ),
+            TourStep(
+                id: "usualMeal", since: 11, symbol: "list.bullet.circle", title: "Everything for a meal",
+                body: "Tap a meal's name for its menu – Quick Calories, a saved meal, Copy from Yesterday and more – and ✓ Eaten confirms its planned food. An empty meal shows what you usually have there as chips, like \u{201C}🥣 Overnight Oats · 420\u{201D}: one tap logs it.",
+                macBody: "Click a meal's name for its menu – Quick Calories, Log a Saved Meal, Adjust & Log, Copy from Yesterday and more – and ✓ Eaten confirms its planned food at once. An empty meal shows what you usually have there as chips: click one to log it, or right-click it for another amount or Not Today.",
+                goal: .none
+            ),
+            TourStep(
+                id: "planFood", since: 11, symbol: "calendar.badge.plus", title: "Plan tomorrow's food",
+                body: "Open Log Food, tap the meal at the top and pick Tomorrow, then add a food: it's planned, not eaten. On Today, tapping tomorrow in the week strip does the same, and one tap on its circle marks it eaten when the day comes.",
+                macBody: "Press ⌘N, click the meal above the results and choose Tomorrow, then add a food: it's planned, not eaten. On Today, click tomorrow in the week strip and log as usual – or right-click a day in Plan → Plan Food…. When the day comes, one click on its circle marks it eaten.",
+                goal: .increased(\.plannedCount)
+            ),
+            TourStep(
+                id: "logTools", since: 11, symbol: "barcode.viewfinder", title: "Everything where you log",
+                body: "In Log Food, the barcode and ⚡ icons next to the meal scan a package or log just the calories; tap the meal for another meal, another day or Close After Adding. Touch and hold + at the top of Today for Quick Calories, water, a weigh-in and more.",
+                macBody: "In Log Food (⌘N), the barcode and ⚡ icons in the search field look up a barcode or log just the calories. Click the meal above the results for another meal or another day – Other Day… opens a calendar – or to turn on Close After Adding; then right-click a food for Add and Keep Open. The arrow next to + in Today's toolbar has Quick Calories, water, a weigh-in, measurements and the check-in.",
+                goal: .none
+            ),
+            TourStep(
+                id: "searchLog", since: 11, symbol: "magnifyingglass", title: "Log right from Search",
+                body: "In the Search tab, tap ⊕ next to a food to log it to the meal of the hour, or touch and hold it for Log to. Type a whole meal and the top row logs it; your recent searches wait there before you type.",
+                macBody: "In Search (⇧⌘F), click ⊕ next to a food to log it to the meal of the hour, or right-click it for Log to. Type a whole meal and the top row opens Log Food with it filled in; a diary result opens its day, and your recent searches show before you type.",
+                goal: .none
+            ),
+            TourStep(
+                id: "undoLater", since: 11, symbol: "arrow.uturn.backward.circle", title: "Undo later, share the day",
+                body: "Missed the Undo? For two minutes, ⋯ → Undo \u{201C}…\u{201D} takes back the last change, and ⋯ → Share Day… sends the day as plain text to a message, a note or your coach.",
+                macBody: "Missed the Undo? ⌘Z still takes back the last change. Share Day… in Today's toolbar, or Day → Copy Day as Text (⌥⌘C), gives you the day as plain text – each meal with its foods, your totals against the goal and water – for a message, a note or your coach.",
+                goal: .none
+            ),
+            TourStep(
+                id: "goalSetup", since: 11, symbol: "wand.and.stars", title: "Your goal in four steps",
+                body: "Tap Set Your Goal on Today, or Goals & Plan → Guided Setup…: four short questions, then your targets. Use These Targets saves them, with Undo.",
+                macBody: "Go → Guided Goal Setup… asks four short questions – you, your activity, your goal – then shows your targets and how they're calculated. Use These Targets saves only what changed, with Undo.",
+                goal: .none
+            ),
+            TourStep(
+                id: "planWeek", since: 11, symbol: "calendar.badge.clock", title: "Your week at a glance",
+                body: "Plan now shows the next 7 days at a glance: each day's type and how full its plan is. Swipe a day to the right to plan food there.",
+                macBody: "Plan (⌘4) now shows the next 7 days at a glance: each day's type and how full its plan is – click a day to open it. Right-click a day for Plan Food…, Copy Today Here or Plan Like Last Week, or click + for Plan Tomorrow Like Today.",
+                goal: .none
+            ),
+            TourStep(
+                id: "nutritionFocus", since: 11, symbol: "chart.bar.xaxis", title: "Your average first",
+                body: "Progress → Nutrition now opens with your average and how it compares with your goal, and a line shows it across the chart. Tap Week, Month, 3 Months or Year at the top to change the period.",
+                macBody: "Nutrition (⌘5) now opens with your average and how it compares with your goal, and a line shows it across the chart. Click Week, Month, 3 Months or Year at the top to change the period.",
+                goal: .none
+            ),
+            TourStep(
+                id: "nutrientMarkers", since: 11, symbol: "gauge.with.dots.needle.67percent", title: "Your nutrients, at a glance",
+                body: "Progress → Nutrition now shows Nutrient markers: your 7-day average of fiber, salt, iron, vitamin D and more against EFSA and WHO reference values. Tap one for its numbers and sources – a guide, not a diagnosis.",
+                macBody: "Nutrition (⌘5) now shows Nutrient markers: your 7-day average of fiber, salt, iron, vitamin D and more against EFSA and WHO reference values. Click one for its numbers; All Markers and Sources show every value and where it comes from – a guide, not a diagnosis.",
+                goal: .none
+            ),
+            TourStep(
+                id: "nutritionPatterns", since: 11, symbol: "sparkles", title: "Patterns in your eating",
+                body: "Progress → Nutrition also shows Patterns: what repeats over your last 8 weeks, like weekends, late snacks or water on training days. Tap one to see the numbers behind it.",
+                macBody: "Nutrition (⌘5) also shows Patterns: what repeats over your last 8 weeks – weekends, late snacks, protein over the day, water on training days – sorted into Good and Worth a look. Click one to see the numbers and the days behind it.",
+                goal: .none
+            ),
+            TourStep(
+                id: "yourDay", since: 11, symbol: "moon.stars.fill", title: "Your day, summed up",
+                body: "From 19:00, Today shows a Your day card: on plan or not, calories and protein, what the week means for your plan and one tip for tomorrow. Tap More for the details.",
+                macBody: "From 19:00, the day column shows a Your day card: on plan or not, calories and protein, what the week means for your plan and one tip for tomorrow. Click More for the details – past days have it too.",
+                goal: .none
+            ),
+            TourStep(
+                id: "watchPages", since: 11, symbol: "applewatch", title: "Rings and Up next on your watch",
+                body: "On your Apple Watch, Today now shows the same rings as your iPhone, and Up next under them does the next thing in one tap – a planned meal, your usual or a glass of water. Turn the Digital Crown for Log and Coach; after a few minutes away, it opens on Today again.",
+                macBody: "Nina on your Apple Watch shows the same rings as here – calories outside, then protein and water or your next priority – and Up next under them does the next thing with one tap or a double tap of finger and thumb. Tap the rings to change today's day type; turn the Digital Crown for Log and Coach.",
+                goal: .none
+            ),
+            TourStep(
+                id: "watchLog", since: 11, symbol: "plus.circle.fill", title: "Log on your watch",
+                body: "On your watch's Log page, ⊕ adds a food's usual amount and you stay for the next one; the microphone, ⚡ and 💧 at the bottom take a spoken meal, quick calories or a glass of water. After you dictate, tap a line to fix its amount or food before Add All.",
+                macBody: "On your Apple Watch's Log page, ⊕ adds a food's usual amount in one tap; tap a name to set another amount with the Digital Crown and see what's left of today. The microphone, ⚡ and 💧 at the bottom take a spoken meal, quick calories or water – tap a dictated line to fix it. Siri works on the watch without your iPhone too: \u{201C}Log food in Nina\u{201D}, \u{201C}How many calories are left in Nina\u{201D}.",
+                goal: .none
+            ),
+            TourStep(
+                id: "widgetButtons", since: 11, symbol: "square.grid.2x2", title: "Widgets with buttons",
+                body: "In the medium and large Today widgets, ⊕ logs your usual, ✓ confirms planned food and + adds a glass without opening Nina, with Undo on the widget. The new Water widget fills toward your goal, and on the Lock Screen one tap adds a glass.",
+                macBody: "On your iPhone, the medium and large Today widgets log your usual (⊕), confirm planned food (✓) and add a glass (+) without opening Nina, with Undo on the widget – and Nina offers it again when you open it. The new Water widget fills toward your goal, and the Smart Stack brings Today up at meal times.",
+                goal: .none
+            ),
+            TourStep(
+                id: "siri", since: 11, symbol: "waveform", title: "Siri, Shortcuts and controls",
+                body: "Say \u{201C}Lunch eaten in Nina\u{201D}, \u{201C}Log Overnight Oats in Nina\u{201D} or \u{201C}Log weight in Nina\u{201D} – German works too (\u{201C}Heute ist ein Tennistag in Nina\u{201D}), and Settings → Siri & Shortcuts lists every phrase. In Control Center, tap + and then Add a Control → Nina: Add Water adds a glass without opening Nina, and Scan Barcode opens the camera.",
+                macBody: "Ask Siri or use the Shortcuts app: \u{201C}Lunch eaten in Nina\u{201D}, \u{201C}Log Overnight Oats in Nina\u{201D}, \u{201C}Log weight in Nina\u{201D}, \u{201C}Today is a Gym day in Nina\u{201D} – in English or German (\u{201C}Gewicht in Nina eintragen\u{201D}). Settings (⌘,) → Siri lists every phrase and what Siri shows; Shortcuts has Get My Day, Log a Food and Open Food.",
+                goal: .none
+            ),
+            TourStep(
+                id: "reminderAnswers", since: 11, symbol: "bell.badge", title: "Answer a reminder",
+                body: "Touch and hold \u{201C}Lunch logged?\u{201D}: Type It… logs \u{201C}2 eggs and a toast\u{201D} and Log My Usual adds your usual, without opening Nina. Water reminders (Settings → Reminders → Remind me to drink) come only when you're behind and add a glass from the notification.",
+                macBody: "Your iPhone's meal reminders can be answered in place: Type It… logs \u{201C}2 eggs and a toast\u{201D}, Log My Usual adds your usual meal. Water reminders come only when you're behind your goal and add a glass right from the notification; a workout from Apple Health asks whether to make today that kind of day.",
+                goal: .none
+            ),
+            TourStep(
+                id: "aiPackageFillDays", since: 11, symbol: "text.badge.plus", title: "The AI fills your days",
+                body: "Create → AI Package: tell the AI what to do – \u{201C}Plan the next 3 days\u{201D} or Fill Today – and pick the days; the package brings their goals and everything you logged. Import its answer: it only adds what's missing, day by day, with one Undo.",
+                macBody: "File → AI Package…: tell the AI what to do – \u{201C}Plan the next 3 days\u{201D} or Fill Today – and pick the days; the package brings their goals and everything you logged. Drop its answer on the window: it only adds what's missing, day by day, with one Undo.",
+                goal: .none
+            ),
             TourStep(
                 id: "everywhere", symbol: "applewatch", title: "Everywhere you are",
                 body: "Nina syncs through your iCloud with your Mac and Apple Watch. Log from the watch, see what's left in widgets, and send everything to Apple Health in Settings.",
-                macBody: "Nina syncs through your iCloud with your iPhone and Apple Watch. Settings (⌘,) has a tab for each topic: General, Goals, My Plan, Meals, Reminders, Data and About.",
+                macBody: "Nina syncs through your iCloud with your iPhone and Apple Watch. Settings (⌘,) has a tab for each topic: General, Goals, My Plan, Meals, Reminders, Siri, Data and About.",
                 goal: .none
             ),
         ]
