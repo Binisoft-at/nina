@@ -161,14 +161,14 @@ struct NinaStore {
     /// The settings that follow the person to every device (`NinaProfile.syncedSettings`); nil
     /// while this device has no profile yet (the synced one may still be on its way).
     func syncedSettings() -> SyncedSettings? {
-        profile().map { SyncedSettings(encoded: $0.syncedSettings) }
+        profile().map { SyncedSettings.decoded($0.syncedSettings) }
     }
 
     /// Changes the synced settings, keeping every key a newer Nina wrote. Saves (and creates the
     /// profile, like every settings change) only when a value really changed, so an unchanged
     /// write never reaches iCloud.
     func updateSyncedSettings(_ change: (inout SyncedSettings) -> Void) {
-        let before = SyncedSettings(encoded: profile()?.syncedSettings ?? "")
+        let before = SyncedSettings.decoded(profile()?.syncedSettings ?? "")
         var settings = before
         change(&settings)
         guard !settings.sameValues(as: before) else { return }

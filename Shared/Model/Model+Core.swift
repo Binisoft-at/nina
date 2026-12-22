@@ -269,8 +269,9 @@ struct NinaSettings: Equatable {
         )
         macroSplit = MacroSplit.presets.first { $0.id == profile.macroSplit } ?? .balanced
         targetWeight = profile.targetWeight
-        plan = CoachPlan(encoded: profile.coachPlan)
-        synced = SyncedSettings(encoded: profile.syncedSettings)
+        // Decoded once per text (`CoachPlan.decoded`): the settings are read after every save.
+        plan = CoachPlan.decoded(profile.coachPlan)
+        synced = SyncedSettings.decoded(profile.syncedSettings)
     }
 
     /// The targets that apply on a day: with a set-up plan its day type's targets in the active

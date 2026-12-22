@@ -178,7 +178,7 @@ struct CoachProfileFields: Equatable {
         targetWeight = profile.targetWeight
     }
 
-    var plan: CoachPlan { CoachPlan(encoded: coachPlan) }
+    var plan: CoachPlan { CoachPlan.decoded(coachPlan) }
 
     func write(to profile: NinaProfile) {
         profile.coachPlan = coachPlan
@@ -385,7 +385,7 @@ extension NinaStore {
     /// none or it isn't certain. Reads only.
     func missingCheckInChange(today: DayKey, now: Date = Date()) -> CheckInEngine.MissingChange? {
         let profile = self.profile()
-        let plan = CoachPlan(encoded: profile?.coachPlan ?? "")
+        let plan = CoachPlan.decoded(profile?.coachPlan ?? "")
         guard plan.isSetUp else { return nil }
         // The earlier versions are read only when a change looks missing.
         return CheckInEngine.missingApplied(plan: plan, checkIns: savedCheckIns(), today: today, now: now,
@@ -412,7 +412,7 @@ extension NinaStore {
                     ceilings: PhaseReviews.ceilings(fromMeta: mark.metaText[PhaseReviews.ceilingsKey]))
         }
         // A decision from before its phase started belongs to an older phase with that id.
-        return PhaseReviews(decisions: decisions, plan: CoachPlan(encoded: profile()?.coachPlan ?? ""))
+        return PhaseReviews(decisions: decisions, plan: CoachPlan.decoded(profile()?.coachPlan ?? ""))
     }
 
     /// Days from `start` through `end` marked "Log Is Incomplete" on Today: left out of logged
