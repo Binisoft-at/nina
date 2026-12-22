@@ -121,6 +121,7 @@ extension NinaStore {
         let descriptor = FetchDescriptor<LogEntry>(
             predicate: #Predicate<LogEntry> { $0.day >= first && $0.day < last && $0.deletedAt == nil && $0.status == eaten && wanted.contains($0.meal) }
         )
+        PerfTrace.countFetch()
         let entries: [LogEntry] = ((try? context.fetch(descriptor)) ?? []).filter { !$0.foodRef.isEmpty }
         let logged = entries.map { (entry: LogEntry) -> MealSuggestions.Logged in
             MealSuggestions.Logged(ref: entry.ref, groupID: entry.groupID, meal: entry.meal, day: entry.dayKey, time: entry.time,

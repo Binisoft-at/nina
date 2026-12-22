@@ -96,24 +96,30 @@ final class FoodLibrary {
     /// when it returns (also over a background build still on its way, which is then dropped).
     func rebuild(context: ModelContext, language: FoodLanguage, usageDays: Int = 180) {
         let started = Date()
-        let changed = read(context: context, language: language, usageDays: usageDays, started: started)
+        let changed = PerfTrace.measure("libraryRead") {
+            read(context: context, language: language, usageDays: usageDays, started: started)
+        }
         guard changed || buildTask != nil else { return }
         generation += 1
         buildTask = nil
-        publish(LibraryBuild.run(nextInput()), started: started)
+        let input = nextInput()
+        publish(PerfTrace.measure("libraryBuild") { LibraryBuild.run(input) }, started: started)
     }
 
     /// Reads what changed on the main actor and builds the rest off the main thread; the library
     /// keeps what it has until then. `ready()` waits for it.
     func rebuildInBackground(context: ModelContext, language: FoodLanguage, usageDays: Int = 180) {
         let started = Date()
-        guard read(context: context, language: language, usageDays: usageDays, started: started) else { return }
+        let changed = PerfTrace.measure("libraryRead") {
+            read(context: context, language: language, usageDays: usageDays, started: started)
+        }
+        guard changed else { return }
         generation += 1
         let build = generation
         let input = nextInput()
         buildTask = Task { @MainActor [weak self] in
             let result = await Task.detached(priority: .userInitiated) { () -> LibraryBuild.Result in
-                LibraryBuild.run(input)
+                PerfTrace.measure("libraryBuild") { LibraryBuild.run(input) }
             }.value
             self?.finish(result, build: build, started: started)
         }

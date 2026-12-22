@@ -99,6 +99,8 @@ struct CoachContext {
     /// "Later" taps (`app.coachDismissals`).
     static func load(store: NinaStore, settings base: NinaSettings, health: [WeightSignal.Reading],
                      dismissed: [String: DayKey], day: DayKey, checkIn: Bool = false, now: Date = Date()) -> CoachContext {
+        let trace = PerfTrace.begin("coachContext")
+        defer { PerfTrace.end(trace) }
         let calendar = store.calendar
         var settings = base
         let today = settings.today(now: now, calendar: calendar)

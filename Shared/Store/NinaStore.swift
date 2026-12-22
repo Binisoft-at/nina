@@ -61,6 +61,7 @@ struct NinaStore {
     /// device before its first sync) is carried over first, with the goals it mirrors, so it
     /// isn't lost on every device.
     func profile() -> NinaProfile? {
+        PerfTrace.countFetch()
         let all = (try? context.fetch(FetchDescriptor<NinaProfile>(sortBy: [SortDescriptor(\.createdAt)]))) ?? []
         guard let first = all.first else { return nil }
         guard all.count > 1, let merge = NinaProfile.merge(all) else { return first }
@@ -184,6 +185,7 @@ struct NinaStore {
             predicate: #Predicate<LogEntry> { $0.day == key && $0.deletedAt == nil },
             sortBy: [SortDescriptor(\.time), SortDescriptor(\.sortOrder)]
         )
+        PerfTrace.countFetch()
         return (try? context.fetch(descriptor)) ?? []
     }
 
@@ -193,6 +195,7 @@ struct NinaStore {
             predicate: #Predicate<LogEntry> { $0.day >= first && $0.day <= last && $0.deletedAt == nil },
             sortBy: [SortDescriptor(\.day), SortDescriptor(\.time)]
         )
+        PerfTrace.countFetch()
         return (try? context.fetch(descriptor)) ?? []
     }
 
@@ -202,6 +205,7 @@ struct NinaStore {
             predicate: #Predicate<WaterLog> { $0.day == key && $0.deletedAt == nil },
             sortBy: [SortDescriptor(\.time)]
         )
+        PerfTrace.countFetch()
         return (try? context.fetch(descriptor)) ?? []
     }
 
@@ -210,6 +214,7 @@ struct NinaStore {
         let descriptor = FetchDescriptor<WaterLog>(
             predicate: #Predicate<WaterLog> { $0.day >= first && $0.day <= last && $0.deletedAt == nil }
         )
+        PerfTrace.countFetch()
         return (try? context.fetch(descriptor)) ?? []
     }
 
@@ -218,39 +223,46 @@ struct NinaStore {
             predicate: #Predicate<WeightEntry> { $0.deletedAt == nil },
             sortBy: [SortDescriptor(\.time)]
         )
+        PerfTrace.countFetch()
         return (try? context.fetch(descriptor)) ?? []
     }
 
     func foods() -> [Food] {
         let descriptor = FetchDescriptor<Food>(predicate: #Predicate<Food> { $0.deletedAt == nil }, sortBy: [SortDescriptor(\.name)])
+        PerfTrace.countFetch()
         return (try? context.fetch(descriptor)) ?? []
     }
 
     func food(_ id: UUID) -> Food? {
         let descriptor = FetchDescriptor<Food>(predicate: #Predicate<Food> { $0.uuid == id })
+        PerfTrace.countFetch()
         return try? context.fetch(descriptor).first
     }
 
     /// The person's version of a catalog food, if they personalised it.
     func overlay(catalogID: String) -> Food? {
         let descriptor = FetchDescriptor<Food>(predicate: #Predicate<Food> { $0.catalogID == catalogID && $0.deletedAt == nil })
+        PerfTrace.countFetch()
         return try? context.fetch(descriptor).first
     }
 
     func recipes() -> [Recipe] {
         let descriptor = FetchDescriptor<Recipe>(predicate: #Predicate<Recipe> { $0.deletedAt == nil },
                                                  sortBy: [SortDescriptor(\.sortOrder), SortDescriptor(\.name)])
+        PerfTrace.countFetch()
         return (try? context.fetch(descriptor)) ?? []
     }
 
     func recipe(_ id: UUID) -> Recipe? {
         let descriptor = FetchDescriptor<Recipe>(predicate: #Predicate<Recipe> { $0.uuid == id })
+        PerfTrace.countFetch()
         return try? context.fetch(descriptor).first
     }
 
     func planRules() -> [PlanRule] {
         let descriptor = FetchDescriptor<PlanRule>(predicate: #Predicate<PlanRule> { $0.deletedAt == nil },
                                                    sortBy: [SortDescriptor(\.minutes)])
+        PerfTrace.countFetch()
         return (try? context.fetch(descriptor)) ?? []
     }
 
@@ -884,6 +896,8 @@ struct NinaStore {
     /// Today's numbers for widgets and complications. `activityBonus`: nil = the active energy
     /// read for today's diary day on this device (`WidgetBridge`), never another day's.
     func todaySnapshot(activityBonus: Double? = nil, now: Date = Date()) -> TodaySnapshot {
+        let trace = PerfTrace.begin("todaySnapshot")
+        defer { PerfTrace.end(trace) }
         let settings = self.settings
         let today = settings.today(now: now, calendar: calendar)
         let entries = self.entries(on: today)

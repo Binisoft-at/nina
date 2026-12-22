@@ -205,6 +205,10 @@ final class AppModel {
     /// of saves and the one at a new day build the search index off the main thread instead.
     func refresh(reason: String = "app", libraryInBackground: Bool = false) {
         let started = Date()
+        // The wave's App Log line ("perf"): what this refresh and the work it starts cost.
+        PerfTrace.note(reason)
+        let trace = PerfTrace.begin("refresh")
+        defer { PerfTrace.end(trace) }
         refreshPending = false
         let store = self.store
         // The plan, the day-type marks and the real body weight (typed and Health weigh-ins); the
