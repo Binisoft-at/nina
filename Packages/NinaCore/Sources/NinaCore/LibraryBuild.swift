@@ -3,7 +3,8 @@ import Foundation
 /// The food library's heavy part, from plain values, so the app and the watch can run it off the
 /// main thread: the bundled catalog with the person's own foods (hidden ones removed) and recipes,
 /// the usual amounts the diary gives, the A–Z order and the search index. `FoodLibrary` reads the
-/// store on the main actor (`Own`, the usage) and publishes the `Result` there again.
+/// store (`Own`, the usage) – off the main actor, in a context of its own, where it can – and
+/// publishes the `Result` on the main actor.
 ///
 /// The steps are the ones the library always took on the main thread, in the same order, so the
 /// records, their order and every search ranking stay the same (`LibraryBuildTests`).
@@ -59,6 +60,30 @@ public enum LibraryBuild {
         /// The new search index; nil when the records and the language didn't change (the
         /// previous index is still right).
         public var index: FoodSearchIndex?
+        /// Each food's highlights (only foods that have one), worked out with a new index; nil
+        /// with `index` nil (the previous ones are still right). Lists filter with these instead
+        /// of working them out from the nutrients on every render (`FoodListModel`).
+        public var highlights: [FoodRef: Set<FoodHighlight>]?
+
+        public init(language: FoodLanguage, byRef: [FoodRef: FoodRecord], records: [FoodRecord], usage: [FoodRef: FoodUsage],
+                    index: FoodSearchIndex?, highlights: [FoodRef: Set<FoodHighlight>]? = nil) {
+            self.language = language
+            self.byRef = byRef
+            self.records = records
+            self.usage = usage
+            self.index = index
+            self.highlights = highlights
+        }
+    }
+
+    /// The highlights of every food that has one.
+    public static func highlights(of records: [FoodRecord]) -> [FoodRef: Set<FoodHighlight>] {
+        var result: [FoodRef: Set<FoodHighlight>] = [:]
+        for record in records {
+            let found = record.highlights
+            if !found.isEmpty { result[record.ref] = Set(found) }
+        }
+        return result
     }
 
     /// The catalog with the person's foods (hidden ones removed) and recipes.
@@ -100,6 +125,7 @@ public enum LibraryBuild {
         }
         let reusable = previous.flatMap { $0.language == language && $0.count > 0 ? $0 : nil } ?? input.sharedIndex
         let index = FoodSearchIndex(records, language: language, reusing: reusable)
-        return Result(language: language, byRef: merged, records: records, usage: input.usage, index: index)
+        return Result(language: language, byRef: merged, records: records, usage: input.usage, index: index,
+                      highlights: highlights(of: records))
     }
 }

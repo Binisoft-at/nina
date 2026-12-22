@@ -667,10 +667,13 @@ struct NinaStore {
         save()
     }
 
-    /// Remembers the amount someone usually eats of a food.
+    /// Remembers the amount someone usually eats of a food. With a change date, so the food
+    /// library sees the food changed without reading every own food after each log.
     func rememberAmount(_ amount: Double, for record: FoodRecord) {
         guard amount > 0, record.ref.kind != .recipe, let id = record.recordID, let food = food(id) else { return }
+        guard food.usualAmount != amount else { return }
         food.usualAmount = amount
+        food.touch()
     }
 
     // MARK: Meals and recipes

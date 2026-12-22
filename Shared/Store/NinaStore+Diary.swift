@@ -132,10 +132,12 @@ extension NinaStore {
         return before
     }
 
-    /// Puts the usual amount back (like `rememberAmount`, without a change date).
+    /// Puts the usual amount back (like `rememberAmount`, with a change date: the food library
+    /// reads the foods again when their latest change date moves).
     func undo(_ change: UsualAmountUndo) {
         guard let food = food(change.foodID) else { return }
         food.usualAmount = change.amount
+        food.touch()
         save()
     }
 
