@@ -156,6 +156,11 @@ public enum DiaryImportMerge {
         for planned in plan.entries where planned.action != .create {
             if let index = byKey[planned.key] { claimed.insert(index) }
         }
+        // The entries of each day and meal, with their names in search form (a file of thousands of
+        // rows compares each only with its own meal's entries).
+        var slots: [String: [Int]] = [:]
+        for (index, entry) in live.enumerated() { slots[entry.day.rawValue + "|" + entry.meal, default: []].append(index) }
+        let names = live.map { SearchText.normalize($0.name) }
         var rows: [Row] = []
         for planned in plan.entries {
             var record = planned.record
@@ -168,7 +173,10 @@ public enum DiaryImportMerge {
                 outcome = mode == .addOnly ? .keptAsIs : .update
             case .create:
                 let ref = refs[planned.key] ?? ""
-                if let index = live.indices.first(where: { !claimed.contains($0) && matches(record, meal: meal, ref: ref, live[$0]) }) {
+                let name = SearchText.normalize(record.name)
+                let candidates = slots[record.day.rawValue + "|" + meal] ?? []
+                if let index = candidates.first(where: { !claimed.contains($0) && sameFood(name, ref: ref, names[$0], live[$0])
+                    && sameAmount(record, live[$0]) }) {
                     claimed.insert(index)
                     outcome = .alreadyThere
                 } else if unavailable.contains(planned.key) {
@@ -185,12 +193,9 @@ public enum DiaryImportMerge {
         return Result(rows: rows, skipped: plan.skipped, mode: mode)
     }
 
-    /// The same day, meal, food and amount.
-    static func matches(_ row: DiaryDraft, meal: String, ref: String, _ entry: Live) -> Bool {
-        guard row.day == entry.day, meal == entry.meal else { return false }
-        let sameFood = SearchText.normalize(row.name) == SearchText.normalize(entry.name)
-            || (!ref.isEmpty && ref == entry.foodRef)
-        return sameFood && sameAmount(row, entry)
+    /// The same food: the same name (in search form), or the food the row's name means exactly.
+    static func sameFood(_ name: String, ref: String, _ entryName: String, _ entry: Live) -> Bool {
+        name == entryName || (!ref.isEmpty && ref == entry.foodRef)
     }
 
     /// The same amount: by weight when both have one in the same unit (within 1 g or 1 %), else by
