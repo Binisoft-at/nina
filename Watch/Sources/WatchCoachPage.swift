@@ -314,13 +314,20 @@ private struct WatchCheckTile: View {
 
     private var titleText: some View {
         VStack(spacing: 0) {
-            // Up to two lines at one size ("Narrow / waist"), never shrunk tile by tile.
-            Text(title)
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(item.state == .skipped ? ForestStyle.secondary : ForestStyle.primary)
-                .lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
+            // One line whole; else one line a little smaller when that's all it takes ("Vitamin D",
+            // never "Vitamin" / "D"); else up to two lines at the size ("Narrow / waist").
+            ViewThatFits(in: .horizontal) {
+                titleLine
+                    .lineLimit(1)
+                WatchSlightlySmaller(scale: WatchSlightlySmaller.least) {
+                    titleLine
+                        .lineLimit(1)
+                        .minimumScaleFactor(WatchSlightlySmaller.least)
+                }
+                titleLine
+                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if let detail = item.detail, item.state == .open {
                 // "overdue 3 days"
                 Text(detail)
@@ -330,6 +337,38 @@ private struct WatchCheckTile: View {
                     .minimumScaleFactor(0.75)
             }
         }
+    }
+
+    /// The title at its size and colour, centred.
+    private var titleLine: some View {
+        Text(title)
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(item.state == .skipped ? ForestStyle.secondary : ForestStyle.primary)
+            .multilineTextAlignment(.center)
+    }
+}
+
+/// A text that may shrink to `scale` to fit on one line: to the `ViewThatFits` around it, its
+/// ideal width is the shrunk one, so that look is picked only when the shrinking is enough – a
+/// longer title moves on to two lines at the full size instead of being cut.
+private struct WatchSlightlySmaller: Layout {
+    /// No smaller than this ("Vitamin D" in a narrow column).
+    static let least: CGFloat = 0.85
+
+    var scale: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let text = subviews.first else { return .zero }
+        if let width = proposal.width, width.isFinite {
+            return text.sizeThatFits(proposal)
+        }
+        let ideal = text.sizeThatFits(ProposedViewSize(width: nil, height: proposal.height))
+        return CGSize(width: (ideal.width * scale).rounded(.up), height: ideal.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center,
+                              proposal: ProposedViewSize(width: bounds.width, height: bounds.height))
     }
 }
 

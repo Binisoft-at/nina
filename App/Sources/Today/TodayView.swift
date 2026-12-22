@@ -198,10 +198,18 @@ struct DayView: View {
             ScrollViewReader { proxy in
                 diaryList(includesDay: true, protein: protein)
                     .task {
-                        // `-DemoScreen today-end`: the end of the day (water, the day's tools).
-                        guard app.launch.screen == "today-end" else { return }
-                        try? await Task.sleep(for: .milliseconds(600))
-                        proxy.scrollTo(DayView.footerID, anchor: .bottom)
+                        // `-DemoScreen today-end`: the end of the day (water, the day's tools);
+                        // `daysummary:ai`: the whole Your day card, with its new pattern.
+                        switch app.launch.screen {
+                        case "today-end":
+                            try? await Task.sleep(for: .milliseconds(600))
+                            proxy.scrollTo(DayView.footerID, anchor: .bottom)
+                        case "daysummary:ai":
+                            try? await Task.sleep(for: .milliseconds(1200))
+                            proxy.scrollTo(YourDaySection.cardID, anchor: .top)
+                        default:
+                            break
+                        }
                     }
             }
         }

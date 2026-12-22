@@ -19,6 +19,7 @@ struct PlanEditorView: View {
     var initialRoute: PlanEditorRoute? = nil
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var sheet: PlanEditorSheet?
     @State private var pushed: PlanEditorRoute?
     @State private var openedInitialRoute = false
@@ -124,13 +125,24 @@ struct PlanEditorView: View {
                 LabeledContent {
                     Text(bodySummary)
                 } label: {
-                    Label("Body & Calculator", systemImage: "figure")
+                    bodyLabel
                 }
             }
         } footer: {
             if !app.settings.hasBody {
                 Text("Add your height and birth year – they're needed for the tape estimate, FFMI and the calorie formula.")
             }
+        }
+    }
+
+    /// At the accessibility sizes the title wraps beside the figure, not back under it.
+    @ViewBuilder
+    private var bodyLabel: some View {
+        if typeSize.isAccessibilitySize {
+            Label("Body & Calculator", systemImage: "figure")
+                .labelStyle(PlanEditorWrappingLabelStyle())
+        } else {
+            Label("Body & Calculator", systemImage: "figure")
         }
     }
 
@@ -448,6 +460,18 @@ struct PlanEditorView: View {
     private func copyForAI() {
         ImportClipboard.copy(PlanEditorData.aiText(app: app, includeHealth: includesHealth))
         app.toasts.show("Copied – paste it into your AI", symbol: "doc.on.clipboard.fill")
+    }
+}
+
+/// A label whose wrapped title stays indented beside its icon (the list's own label style wrapped
+/// "Body &" / "Calculator" back under the icon at the accessibility sizes).
+private struct PlanEditorWrappingLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: NinaSpace.s) {
+            configuration.icon
+                .foregroundStyle(.tint)
+            configuration.title
+        }
     }
 }
 

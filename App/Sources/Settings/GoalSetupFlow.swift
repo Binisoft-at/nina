@@ -65,6 +65,7 @@ private struct GoalSetupFlowForm: View {
     @State private var showsSteps = false
     /// Saved (or handed on to Goals & Plan): closing writes nothing more.
     @State private var finished = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(model: GoalSetupFlowModel) {
         _model = State(initialValue: model)
@@ -141,16 +142,30 @@ private struct GoalSetupFlowForm: View {
 
     // MARK: 1. About you
 
+    /// Female / Male / Skip: segmented, and at the accessibility sizes a row each with a ✓ – the
+    /// segments keep their small text while everything around them grows.
+    @ViewBuilder
+    private var sexPicker: some View {
+        let picker = Picker("Sex (for the formula)", selection: $model.form.sex) {
+            ForEach(Sex.allCases) { (sex: Sex) in
+                Text(GoalSetupInfo.sexTitle(sex)).tag(sex)
+            }
+        }
+        if typeSize.isAccessibilitySize {
+            picker
+                .pickerStyle(.inline)
+                .labelsHidden()
+        } else {
+            picker
+                .pickerStyle(.segmented)
+                .labelsHidden()
+        }
+    }
+
     @ViewBuilder
     private var aboutPage: some View {
         Section {
-            Picker("Sex (for the formula)", selection: $model.form.sex) {
-                ForEach(Sex.allCases) { (sex: Sex) in
-                    Text(GoalSetupInfo.sexTitle(sex)).tag(sex)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
+            sexPicker
         } header: {
             Text("Sex (for the formula)")
         } footer: {

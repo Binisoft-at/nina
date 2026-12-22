@@ -7,7 +7,7 @@ import NinaCore
 // logged as calories, or the line removed. Add (bottom, or a double tap) logs them all to the meal
 // and moves to Today, with one Undo for everything.
 
-/// "To Snacks · 640 kcal · → 250 left" over the lines; Add logs the lines found.
+/// "To Snacks · 640 kcal" over the lines, "→ 250 left" under them; Add logs the lines found.
 struct WatchQuickConfirmView: View {
     let text: String
     let meal: String
@@ -89,28 +89,41 @@ struct WatchQuickConfirmView: View {
             } header: {
                 header(matches)
             } footer: {
-                if matches.isEmpty {
-                    Text("Nothing left to add.")
-                } else if matches.contains(where: { !$0.isResolved || $0.amountIsGuess }) {
-                    Text("Tap a line to fix it.")
-                }
+                footer(matches)
             }
         }
     }
 
-    /// "“2 eggs and a toast”" over "To Snacks · 640 kcal · → 250 left".
+    /// "“2 eggs and a toast”" over "To Snacks · 640 kcal" – two short lines, so the lines heard
+    /// start high enough for a second one to show above the ✓ button that floats at the bottom.
     private func header(_ matches: [QuickMatch]) -> some View {
-        let energy = Self.energy(of: matches)
-        var parts = ["To \(model.settings.meal(meal).name)", Fmt.energy(energy)]
-        if let remaining {
-            parts.append(DayEffect(remaining: remaining, adding: energy).arrowText { Fmt.number($0) })
-        }
-        return VStack(alignment: .leading, spacing: 1) {
+        VStack(alignment: .leading, spacing: 1) {
             Text("\u{201C}\(text)\u{201D}")
                 .lineLimit(2)
-            Text(parts.joined(separator: " · "))
+            Text("To \(model.settings.meal(meal).name) · \(Fmt.energy(Self.energy(of: matches)))")
                 .foregroundStyle(ForestStyle.secondary)
                 .lineLimit(2)
+        }
+    }
+
+    /// Under the lines: the day after them ("→ 250 left", on a line of its own so the arrow never
+    /// stays behind at the end of a line), and a hint while a line needs a look.
+    @ViewBuilder
+    private func footer(_ matches: [QuickMatch]) -> some View {
+        if matches.isEmpty {
+            Text("Nothing left to add.")
+        } else {
+            VStack(alignment: .leading, spacing: 2) {
+                if let remaining {
+                    Text(DayEffect(remaining: remaining, adding: Self.energy(of: matches)).arrowText { Fmt.number($0) })
+                        .foregroundStyle(ForestStyle.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+                if matches.contains(where: { !$0.isResolved || $0.amountIsGuess }) {
+                    Text("Tap a line to fix it.")
+                }
+            }
         }
     }
 

@@ -74,6 +74,22 @@ struct CaloriesFocusTests {
         #expect(CaloriesFocus.axisTicks(top: 4_000, goal: 2_500) == [0, 1_000, 2_000, 3_000, 4_000])
     }
 
+    @Test func largeLabelsNeedMoreRoom() {
+        // Default size: a 14 pt label on a 180 pt plot – the 8 % floor applies.
+        #expect(CaloriesFocus.labelClearance(labelHeight: 14, plotHeight: 180) == CaloriesFocus.goalLabelClearance)
+        // Large text: 27 pt labels on a 169 pt plot need about 16 % of the axis.
+        let large = CaloriesFocus.labelClearance(labelHeight: 27, plotHeight: 169)
+        #expect(abs(large - 27.0 / 169.0) < 0.0001)
+        // Goal 2,400 on a 3,036 axis: 2,000 is 13 % away – it stays at the default size and makes
+        // way at large text, where it touched the "goal" label.
+        #expect(CaloriesFocus.axisTicks(top: 3_036, goal: 2_400) == [0, 1_000, 2_000, 3_000])
+        #expect(CaloriesFocus.axisTicks(top: 3_036, goal: 2_400, clearance: large) == [0, 1_000, 3_000])
+        // Never more than half the axis, and nonsense falls back to the default.
+        #expect(CaloriesFocus.labelClearance(labelHeight: 300, plotHeight: 100) == 0.5)
+        #expect(CaloriesFocus.labelClearance(labelHeight: 14, plotHeight: 0) == CaloriesFocus.goalLabelClearance)
+        #expect(CaloriesFocus.labelClearance(labelHeight: .nan, plotHeight: 180) == CaloriesFocus.goalLabelClearance)
+    }
+
     @Test func averageLabelSide() {
         #expect(CaloriesFocus.averageLabelAbove(average: 2_500, goal: 2_400))
         #expect(!CaloriesFocus.averageLabelAbove(average: 2_300, goal: 2_400))

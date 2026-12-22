@@ -14,7 +14,7 @@ once a week, body fat every few weeks, and a two-minute check-in every week that
 calorie change only when your numbers call for it. Nothing changes without your tap. Training
 itself stays in your training app.
 
-## What's new (after 1.6.0)
+## What's new in 1.7.0
 
 - **Plan tomorrow by logging on it** – tap tomorrow in the week strip, or pick Tomorrow in Log
   Food's meal menu, and log as usual: the food is planned, not eaten. Apple Health gets it only on
@@ -59,12 +59,18 @@ itself stays in your training app.
   Mac: [docs/SIRI.md](docs/SIRI.md).
 - **The AI Package fills your days** – tell the AI what to do ("Plan the next 3 days", Fill Today)
   and pick the days; its answer only adds what's missing, day by day, with one Undo.
+- **Ask Nina** – an AI chat inside Nina, on your own Anthropic API key (Settings → AI). It reads
+  your diary, plan and progress while it answers, runs the numbers, and can create foods and meals
+  and log them on the right days – always as a preview you confirm, with one Undo. With "Evening
+  summary with AI" on, the Your day card has a few sentences from Ask Nina on your plan and your
+  health. iPhone: ✦ on Today; Mac: Ask Nina in the sidebar (⌘J). Setup and privacy:
+  [docs/AI.md](docs/AI.md).
 - **Looks and speed** – food tiles in the food's own colour, badges that grow with the text size,
   one gold star for favourites, page tabs on iPhone, empty screens that suggest the next step.
   Saving, syncing and opening do less work while you look; over more than six months the weight
   chart shows weekly values.
 
-The tour's "What's new" shows all of it in 18 steps ([docs/TOUR.md](docs/TOUR.md)).
+The tour's "What's new" shows all of it in 21 steps ([docs/TOUR.md](docs/TOUR.md)).
 
 ## Highlights
 

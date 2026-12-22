@@ -223,6 +223,9 @@ private struct WeekStripDay: View {
                 .font(.footnote.weight(hasDisc || isToday ? .bold : .medium).monospacedDigit())
                 .foregroundStyle(numberColor)
                 .contentTransition(.interpolate)
+                // The disc and ring don't grow: past xLarge a bold "22" filled the 26 pt disc and
+                // ran into the ring (the strip itself stops at xxxLarge).
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
         }
         .frame(width: 36, height: 36)
     }
@@ -321,8 +324,9 @@ struct MealSection: View {
 
 /// One diary entry (§5.3): badge, name over amount · time · tag, and the kcal over "P · C · F"
 /// with the letters in the nutrients' colours. A planned entry leads with a dashed circle that
-/// marks it eaten (the text stays readable, no dimming); a skipped one shows a dash and secondary
-/// text. At the accessibility sizes the numbers move under the name.
+/// marks it eaten (the text stays readable, no dimming); its kcal sit next to the name and the
+/// amount · "planned 18:30" and the macros get the row's full width under it. A skipped one shows
+/// a dash and secondary text. At the accessibility sizes the numbers move under the name.
 struct EntryRow: View {
     let entry: LogEntry
     var onConfirm: (() -> Void)?
@@ -351,6 +355,8 @@ struct EntryRow: View {
                     numbers(alignment: .leading)
                 }
                 Spacer(minLength: 0)
+            } else if entry.isPlanned {
+                plannedColumn
             } else {
                 // The name and amount get the room first (the numbers keep their own width), not
                 // half of it next to the spacer: "Salmon, baked", not "Salmon, ba…".
@@ -398,32 +404,64 @@ struct EntryRow: View {
 
     private var titles: some View {
         VStack(alignment: .leading, spacing: NinaSpace.xxs) {
-            HStack(spacing: NinaSpace.xs) {
-                Text(entry.displayName)
-                    .font(NinaFont.row)
-                    .foregroundStyle(isSkipped ? Color.secondary : Color.primary)
-                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
-                if !entry.note.isEmpty {
-                    Image(systemName: "text.bubble")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            if let detail = detailText {
-                Text(detail)
-                    .font(NinaFont.rowDetail)
+            nameLine
+            detailLine
+        }
+    }
+
+    private var nameLine: some View {
+        HStack(spacing: NinaSpace.xs) {
+            Text(entry.displayName)
+                .font(NinaFont.row)
+                .foregroundStyle(isSkipped ? Color.secondary : Color.primary)
+                .lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
+            if !entry.note.isEmpty {
+                Image(systemName: "text.bubble")
+                    .font(.footnote)
                     .foregroundStyle(.secondary)
-                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
             }
         }
     }
 
-    /// "150 g · planned 18:30 · #tag"
+    /// Two lines for a planned entry: "1 fillet (154 g) ·" / "planned 18:30" rather than cut.
+    @ViewBuilder
+    private var detailLine: some View {
+        if let detail = detailText {
+            Text(detail)
+                .font(NinaFont.rowDetail)
+                .foregroundStyle(.secondary)
+                .lineLimit(typeSize.isAccessibilitySize ? 3 : (entry.isPlanned ? 2 : 1))
+        }
+    }
+
+    /// A planned entry below the accessibility sizes: the name with its kcal, then the amount and
+    /// "planned 18:30" across the row and the macros under them. Next to the fixed kcal and macro
+    /// column (and after the dashed circle) the detail was cut to "1 fillet (154 g…", losing the time.
+    private var plannedColumn: some View {
+        VStack(alignment: .leading, spacing: NinaSpace.xxs) {
+            HStack(alignment: .firstTextBaseline, spacing: NinaSpace.s) {
+                nameLine
+                    .layoutPriority(1)
+                Spacer(minLength: NinaSpace.s)
+                energyText
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            detailLine
+            macroLine(entry.values)
+                .font(NinaFont.metricXS)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// "150 g · planned 18:30 · #tag" (the time joined to "planned", so a wrap keeps them together)
     private var detailText: String? {
         var parts: [String] = []
         if let amount = entry.amountDescription { parts.append(amount) }
         if entry.isPlanned {
-            parts.append("planned \(Fmt.time(entry.time))")
+            parts.append("planned\u{00A0}\(Fmt.time(entry.time))")
         } else if isSkipped {
             parts.append("skipped")
         }
@@ -432,18 +470,21 @@ struct EntryRow: View {
     }
 
     private func numbers(alignment: HorizontalAlignment) -> some View {
-        let values = entry.values
-        let muted = entry.isPlanned || isSkipped
-        return VStack(alignment: alignment, spacing: NinaSpace.xxs) {
-            Text(Fmt.energy(values.energy, showUnit: false))
-                .font(NinaFont.metricS)
-                .foregroundStyle(muted ? Color.secondary : Color.primary)
-            macroLine(values)
+        VStack(alignment: alignment, spacing: NinaSpace.xxs) {
+            energyText
+            macroLine(entry.values)
                 .font(NinaFont.metricXS)
                 .foregroundStyle(.secondary)
         }
         .lineLimit(1)
         .fixedSize(horizontal: true, vertical: false)
+    }
+
+    /// The kcal, secondary while planned or skipped.
+    private var energyText: some View {
+        Text(Fmt.energy(entry.values.energy, showUnit: false))
+            .font(NinaFont.metricS)
+            .foregroundStyle(entry.isPlanned || isSkipped ? Color.secondary : Color.primary)
     }
 
     /// "P 34 · C 0 · F 19" with P, C and F in the nutrients' inks.

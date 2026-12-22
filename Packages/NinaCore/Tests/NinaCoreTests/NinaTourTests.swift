@@ -25,7 +25,7 @@ struct CoachTourTests {
     /// Its usual meal and watch pages came back in version 11 with new texts.
     static let versionNineSteps = ["undoBar", "allChecked", "menubarChecks", "checkinFast", "chartScrub"]
     static let versionTenSteps = ["clipboardImport", "thaliaChecks"]
-    /// Rounds 7 and 8, in tour order ("What's new" for 1.6.0).
+    /// Rounds 7 and 8, in tour order ("What's new" for 1.7.0).
     static let versionElevenSteps = ["heroBand", "usualMeal", "planFood", "logTools", "searchLog", "undoLater", "goalSetup",
                                      "planWeek", "nutritionFocus", "nutrientMarkers", "nutritionPatterns", "yourDay",
                                      "watchPages", "watchLog", "widgetButtons", "moreWidgets", "siri", "reminderAnswers",

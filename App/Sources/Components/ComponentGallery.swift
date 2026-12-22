@@ -137,6 +137,10 @@ struct ComponentGallery: View {
                 }
                 .padding(.vertical, NinaSpace.xs)
             }
+            // Out to the screen's edges as it scrolls (the page's padding cut the chips there,
+            // "La…"), the first chip still in line with the cards.
+            .contentMargins(.horizontal, NinaSpace.l, for: .scrollContent)
+            .padding(.horizontal, -NinaSpace.l)
             .onAppear {
                 proxy.scrollTo(section, anchor: .center)
             }

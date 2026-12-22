@@ -12,6 +12,7 @@ struct AIProposalCard: View {
     let ask: AskNina
 
     @Environment(AppModel.self) private var app
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var isPending: Bool { proposal.state == .pending }
 
@@ -139,17 +140,19 @@ struct AIProposalCard: View {
                     .font(NinaFont.note)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: NinaSpace.m) {
-                    Button("Not Now") { ask.decline(proposal.id) }
-                        .ninaSecondaryAction()
-                    Button {
-                        ask.confirm(proposal.id, app: app)
-                    } label: {
-                        NinaButtonLabel("Confirm", symbol: "checkmark")
-                            .frame(maxWidth: .infinity)
+                if typeSize.isAccessibilitySize {
+                    // Stacked at the accessibility sizes, both full width: side by side "Not Now"
+                    // was squeezed into two lines in a near-circle next to Confirm.
+                    VStack(spacing: NinaSpace.s) {
+                        confirmButton(isEnabled: !selection.isEmpty)
+                        notNowButton(fullWidth: true)
                     }
-                    .ninaPrimaryAction()
-                    .disabled(selection.isEmpty)
+                } else {
+                    HStack(spacing: NinaSpace.m) {
+                        notNowButton(fullWidth: false)
+                            .fixedSize()
+                        confirmButton(isEnabled: !selection.isEmpty)
+                    }
                 }
             }
         case .confirmed:
@@ -166,6 +169,29 @@ struct AIProposalCard: View {
                 .font(NinaFont.rowDetail)
                 .foregroundStyle(.secondary)
         }
+    }
+
+    private func confirmButton(isEnabled: Bool) -> some View {
+        Button {
+            ask.confirm(proposal.id, app: app)
+        } label: {
+            NinaButtonLabel("Confirm", symbol: "checkmark")
+                .frame(maxWidth: .infinity)
+        }
+        .ninaPrimaryAction()
+        .disabled(!isEnabled)
+    }
+
+    /// One line; full width when stacked under Confirm.
+    private func notNowButton(fullWidth: Bool) -> some View {
+        Button {
+            ask.decline(proposal.id)
+        } label: {
+            Text("Not Now")
+                .lineLimit(1)
+                .frame(maxWidth: fullWidth ? CGFloat.infinity : nil)
+        }
+        .ninaSecondaryAction()
     }
 }
 

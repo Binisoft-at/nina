@@ -167,10 +167,19 @@ struct DaySummaryDetailView: View {
                         .foregroundStyle(NinaColor.outsideInk)
                 }
             }
+            #if os(macOS)
+            // The Mac's list cuts a section footer to one line: the disclaimer is a row there.
+            Text(NutrientMarkers.notADiagnosis)
+                .font(NinaFont.note)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            #endif
         } header: {
             Text("Health notes")
         } footer: {
+            #if !os(macOS)
             Text(NutrientMarkers.notADiagnosis)
+            #endif
         }
     }
 }

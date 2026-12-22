@@ -451,17 +451,30 @@ struct WatchPlannedMeal: Identifiable {
     let entries: [LogEntry]
     let time: Date
 
-    var names: String { entries.map(\.displayName).joined(separator: ", ") }
+    /// "Salmon, baked + 2 more": led by the food with the most energy, as Up next names it
+    /// (`NextUp.Planned.groupName`) – the same food every time, whatever order they were planned in.
+    var names: String {
+        NextUp.Planned.groupName(entries.map { (entry: LogEntry) -> (name: String, energy: Double) in
+            (entry.displayName, entry.energy)
+        })
+    }
+    /// Every food, for VoiceOver: "Salmon, baked, Potatoes, boiled, Tomato".
+    var allNames: String { entries.map(\.displayName).joined(separator: ", ") }
     var energy: Double { entries.map(\.energy).reduce(0, +) }
 
-    /// One per meal, earliest first.
+    /// One per meal, earliest first; foods at one time by name, so the order never changes from
+    /// one look to the next.
     static func meals(_ planned: [LogEntry], settings: NinaSettings) -> [WatchPlannedMeal] {
         let byMeal = Dictionary(grouping: planned) { (entry: LogEntry) -> String in entry.meal }
         let meals: [WatchPlannedMeal] = byMeal.map { (pair: (key: String, value: [LogEntry])) -> WatchPlannedMeal in
-            let sorted = pair.value.sorted { $0.time < $1.time }
+            let sorted = pair.value.sorted { (a: LogEntry, b: LogEntry) -> Bool in
+                a.time != b.time ? a.time < b.time : a.displayName < b.displayName
+            }
             return WatchPlannedMeal(id: pair.key, slotName: settings.meal(pair.key).name, entries: sorted,
                                     time: sorted.first?.time ?? Date())
         }
-        return meals.sorted { $0.time < $1.time }
+        return meals.sorted { (a: WatchPlannedMeal, b: WatchPlannedMeal) -> Bool in
+            a.time != b.time ? a.time < b.time : a.id < b.id
+        }
     }
 }

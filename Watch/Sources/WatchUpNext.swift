@@ -11,6 +11,11 @@ struct WatchUpNext: View {
     let action: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// Half the 44 pt minimum: a capsule on one line; a planned dinner's two lines ("Dinner ·
+    /// Salmon, baked" / "+ 2 more · 577 kcal") keep clear of the corners.
+    private static let corner: CGFloat = 22
 
     var body: some View {
         Button(action: action) {
@@ -23,11 +28,14 @@ struct WatchUpNext: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
                     if let subtitle = item.subtitle {
+                        // Whole on two lines (three at the accessibility sizes), never cut after
+                        // the first food: "+ 2 more" and the kcal are what say it's the whole meal.
                         Text(subtitle)
                             .font(.caption2)
                             .foregroundStyle(ForestStyle.secondary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.75)
+                            .lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
+                            .minimumScaleFactor(0.85)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 Spacer(minLength: 0)
@@ -35,8 +43,8 @@ struct WatchUpNext: View {
             .padding(.horizontal, NinaSpace.m - 2)
             .padding(.vertical, NinaSpace.xs)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .background(WatchStyle.fill, in: Capsule())
-            .contentShape(Capsule())
+            .background(WatchStyle.fill, in: RoundedRectangle(cornerRadius: Self.corner, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: Self.corner, style: .continuous))
         }
         .buttonStyle(.plain)
         .handGestureShortcut(.primaryAction, isEnabled: doubleTapEnabled)

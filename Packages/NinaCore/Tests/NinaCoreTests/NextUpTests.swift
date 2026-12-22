@@ -110,8 +110,11 @@ struct NextUpTests {
         let foods: [(name: String, energy: Double)] = [("Tomato", 44), ("Salmon, baked", 389), ("Potatoes, boiled", 144)]
         let name = NextUp.Planned.groupName(foods)
         let reversed = NextUp.Planned.groupName(Array(foods.reversed()))
-        #expect(name == "Salmon, baked + 2 more")
+        #expect(name == "Salmon, baked +\u{00A0}2\u{00A0}more")
         #expect(reversed == name)
+        // "+ 2 more" never breaks apart where a line wraps: only the space before "+" may.
+        #expect(name.hasSuffix(" +\u{00A0}2\u{00A0}more"))
+        #expect(!name.contains("+ ") && !name.contains(" more"))
         let single: [(name: String, energy: Double)] = [("Pasta", 650)]
         #expect(NextUp.Planned.groupName(single) == "Pasta")
         #expect(NextUp.Planned.groupName([]) == "")
@@ -119,7 +122,7 @@ struct NextUpTests {
         let dinner = NextUp.Planned(id: dinnerID, meal: "dinner", name: name, energy: 577, minutes: 18 * 60 + 30)
         let first = NextUp.first(input(18, 15, logged: ["breakfast", "lunch"], planned: [dinner]))
         #expect(first.kind == .confirmPlanned(id: "meal:dinner@1110", meal: "dinner"))
-        #expect(first.subtitle == "Dinner · Salmon, baked + 2 more · 577 kcal")
+        #expect(first.subtitle == "Dinner · Salmon, baked +\u{00A0}2\u{00A0}more · 577 kcal")
     }
 
     // MARK: Coach

@@ -601,10 +601,19 @@ struct DayNutritionView: View {
                     }
                     .tint(NinaColor.actionFill)
                 }
-            } footer: {
-                // The Mac's form cut it to one line.
+                #if os(macOS)
+                // The Mac's list draws a section footer on one line and cuts it (even with
+                // fixedSize): there the explanation is the section's last row, like "Targets are
+                // yours…" below.
                 Text(weekFooter(offersSwitch: offersSwitch))
+                    .font(NinaFont.note)
+                    .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                #endif
+            } footer: {
+                #if !os(macOS)
+                Text(weekFooter(offersSwitch: offersSwitch))
+                #endif
             }
         }
     }

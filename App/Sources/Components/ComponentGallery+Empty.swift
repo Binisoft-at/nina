@@ -17,7 +17,7 @@ struct GalleryEmpty: View {
         GalleryCard("Search · nothing found") {
             NinaEmptyState("No “Kaiserschmarrn” yet", message: "Add it with the values from its label, or scan its barcode.",
                            art: .foods(["🔍", "🥫", "🧾"]),
-                           primary: NinaEmptyAction("Add “Kaiserschmarrn” as Your Food", symbol: "plus") {},
+                           primary: NinaEmptyAction("Create “Kaiserschmarrn”", symbol: "plus") {},
                            secondary: NinaEmptyAction("Scan Barcode", symbol: "barcode.viewfinder") {})
         }
         GalleryCard("Symbol art · one action") {

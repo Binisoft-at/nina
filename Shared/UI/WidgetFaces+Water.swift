@@ -211,8 +211,10 @@ struct TodayWaterRow: View {
                     Image(systemName: "drop.fill")
                         .foregroundStyle(mode.isFullColor ? NinaColor.water : Color.primary)
                     HStack(alignment: .firstTextBaseline, spacing: 0) {
+                        // Its own colour: inside the Link it took the tint (the app's accent).
                         Text(Fmt.volume(snapshot.water))
                             .font(.system(.footnote, design: .rounded, weight: .semibold).monospacedDigit())
+                            .foregroundStyle(mode.isFullColor ? ForestStyle.primary : Color.primary)
                             .contentTransition(.numericText(value: snapshot.water))
                             .faceInvalidatable()
                         if snapshot.waterGoal > 0 {

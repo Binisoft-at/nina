@@ -38,6 +38,7 @@ struct ImportView: View {
 
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var kind: ImportKind = .foods
     @State private var text = ""
     /// A file read in (or dropped): shown by name instead of in the text field.
@@ -215,9 +216,17 @@ struct ImportView: View {
     /// 1. The AI Package, recommended: a forest strip, one line and Open AI Package.
     private var aiPackageSection: some View {
         Section {
+            #if os(macOS)
+            // The Mac's grouped form keeps its row insets: a rounded strip of its own instead of
+            // a square one inset in the row, and no separator under it.
+            ImportAIPackageStrip()
+                .clipShape(RoundedRectangle(cornerRadius: NinaRadius.inner, style: .continuous))
+                .listRowSeparator(.hidden)
+            #else
             ImportAIPackageStrip()
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(NinaColor.forestGradient)
+            #endif
             Text("Ask for a plan or add photos of labels and meals → your AI → import its answer.")
                 .font(NinaFont.row)
                 .fixedSize(horizontal: false, vertical: true)
@@ -395,21 +404,33 @@ struct ImportView: View {
         PlatformInfo.isPhone ? "Paste the AI's answer here" : "Paste the AI's answer here, or drop a file"
     }
 
-    /// Side by side; where they don't fit on one line (the large text sizes) stacked, so "Choose
-    /// File…" never breaks mid-word.
+    /// Side by side; at the accessibility text sizes, or where they don't fit on one line, stacked,
+    /// so "Choose File…" never breaks mid-word. The text size decides first: ViewThatFits alone
+    /// kept the row, as the buttons let their titles wrap instead of reporting their full width –
+    /// so in the row each button keeps its one-line width (`fixedSize`) and the row can't pass as
+    /// fitting.
+    @ViewBuilder
     private var importButtons: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: NinaSpace.m) {
-                pasteButton
-                chooseFileButton
-                Spacer(minLength: 0)
-                previewButton
+        if typeSize.isAccessibilitySize {
+            stackedImportButtons
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: NinaSpace.m) {
+                    pasteButton.fixedSize()
+                    chooseFileButton.fixedSize()
+                    Spacer(minLength: 0)
+                    previewButton.fixedSize()
+                }
+                stackedImportButtons
             }
-            VStack(alignment: .leading, spacing: NinaSpace.m) {
-                pasteButton
-                chooseFileButton
-                previewButton
-            }
+        }
+    }
+
+    private var stackedImportButtons: some View {
+        VStack(alignment: .leading, spacing: NinaSpace.m) {
+            pasteButton
+            chooseFileButton
+            previewButton
         }
     }
 

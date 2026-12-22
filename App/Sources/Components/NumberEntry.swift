@@ -97,8 +97,10 @@ struct BigNumberEntry: View {
 
     private var field: some View {
         HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs) {
-            // Secondary: the last value as a hint you can read (tertiary all but vanished).
-            TextField(label, text: $text, prompt: Text(placeholder).foregroundStyle(.secondary))
+            // The prompt only sizes the field; the last value is drawn over it in secondary
+            // (`placeholderOverlay`): a prompt's own style is reduced again on top of the
+            // placeholder grey, so even `.secondary` there stays faint.
+            TextField(label, text: $text, prompt: Text(placeholder).foregroundStyle(Color.clear))
                 .labelsHidden()
                 .textFieldStyle(.plain)
                 .font(NinaFont.entry(size))
@@ -116,6 +118,7 @@ struct BigNumberEntry: View {
                     default: break
                     }
                 }
+                .overlay { placeholderOverlay }
             Text(unit)
                 .font(.title2)
                 .foregroundStyle(.secondary)
@@ -125,6 +128,20 @@ struct BigNumberEntry: View {
             Capsule()
                 .fill(isInvalid ? NinaColor.alert : Color.clear)
                 .frame(height: 2)
+        }
+    }
+
+    /// The last value in grey you can read while the field is empty, where the prompt sits (same
+    /// font, centred in the field the prompt sized); taps go through to the field.
+    @ViewBuilder
+    private var placeholderOverlay: some View {
+        if text.isEmpty {
+            Text(placeholder)
+                .font(NinaFont.entry(size))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
         }
     }
 }

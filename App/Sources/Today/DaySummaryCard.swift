@@ -125,6 +125,7 @@ struct YourDaySection: View {
                 Section {
                     YourDayCard(day: day, tick: tick)
                         .ninaListCard()
+                        .id(Self.cardID) // `-DemoScreen daysummary:ai` scrolls here (TodayView)
                 }
                 .listSectionSeparator(.hidden)
             } else {
@@ -132,6 +133,9 @@ struct YourDaySection: View {
             }
         }
     }
+
+    /// The card's row id in Today's list.
+    static let cardID = "your-day-card"
 
     private var isShown: Bool {
         guard !app.isSandbox else { return false }

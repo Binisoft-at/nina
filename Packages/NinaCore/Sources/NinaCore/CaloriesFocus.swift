@@ -77,8 +77,10 @@ public struct CaloriesFocus: Equatable, Sendable {
     }
 
     /// The value axis' numbers: about `count` round steps from 0 up to `top` (1, 2, 2.5 or 5 ×
-    /// a power of ten), leaving out any too close to `goal`, where the axis says "goal" instead.
-    public static func axisTicks(top: Double, goal: Double?, count: Int = 4) -> [Double] {
+    /// a power of ten), leaving out any closer to `goal` than `clearance` (a share of the axis),
+    /// where the axis says "goal" instead.
+    public static func axisTicks(top: Double, goal: Double?, count: Int = 4,
+                                 clearance: Double = goalLabelClearance) -> [Double] {
         guard top > 0, top.isFinite, count > 0 else { return [] }
         let step = niceStep(top / Double(count))
         var ticks: [Double] = []
@@ -88,8 +90,20 @@ public struct CaloriesFocus: Equatable, Sendable {
             value += step
         }
         guard let goal, goal > 0 else { return ticks }
-        let clearance = top * goalLabelClearance
-        return ticks.filter { abs($0 - goal) >= clearance }
+        let room = top * (clearance.isFinite ? max(clearance, 0) : goalLabelClearance)
+        return ticks.filter { abs($0 - goal) >= room }
+    }
+
+    /// The share of the axis the "goal" label needs clear of other numbers: one label's height
+    /// over the plot's, never less than `goalLabelClearance` and at most half the axis. At large
+    /// text sizes the labels grow while the plot doesn't, so "2,000" next to a goal of 2,400 made
+    /// way only at the default size.
+    /// - Parameters:
+    ///   - labelHeight: an axis label's line height (pt).
+    ///   - plotHeight: the plot's height (pt).
+    public static func labelClearance(labelHeight: Double, plotHeight: Double) -> Double {
+        guard labelHeight.isFinite, plotHeight.isFinite, labelHeight > 0, plotHeight > 0 else { return goalLabelClearance }
+        return min(max(labelHeight / plotHeight, goalLabelClearance), 0.5)
     }
 
     /// The smallest of 1, 2, 2.5 or 5 × 10ⁿ at least `raw`.

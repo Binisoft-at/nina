@@ -236,10 +236,13 @@ struct WatchEntryRow: View {
     }
 }
 
-/// "○ Chicken, Rice, Salad / Lunch · 650 kcal · 12:30"; a tap marks them eaten.
+/// "○ Salmon, baked + 2 more / Dinner · 577 kcal · 6:30 PM" – on a narrow watch the time stays
+/// with the meal ("Dinner · 6:30 PM" over "577 kcal") rather than being cut; a tap marks them eaten.
 struct WatchPlannedRow: View {
     let meal: WatchPlannedMeal
     let confirm: () -> Void
+
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Button(action: confirm) {
@@ -249,19 +252,30 @@ struct WatchPlannedRow: View {
                     .foregroundStyle(ForestStyle.brand)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(meal.names)
-                        .lineLimit(1)
-                    Text(detail)
-                        .font(.caption2)
-                        .foregroundStyle(ForestStyle.secondary)
-                        .lineLimit(1)
+                        .lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ViewThatFits(in: .horizontal) {
+                        Text("\(when) · \(Fmt.energy(meal.energy))")
+                            .lineLimit(1)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(when)
+                                .lineLimit(2)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Text(Fmt.energy(meal.energy))
+                                .lineLimit(1)
+                        }
+                    }
+                    .font(.caption2)
+                    .foregroundStyle(ForestStyle.secondary)
                 }
             }
         }
-        .accessibilityLabel("\(meal.slotName) planned: \(meal.names), \(Fmt.energy(meal.energy))")
+        .accessibilityLabel("\(meal.slotName) planned at \(Fmt.time(meal.time)): \(meal.allNames), \(Fmt.energy(meal.energy))")
         .accessibilityHint("Marks it as eaten")
     }
 
-    private var detail: String {
-        "\(meal.slotName) · \(Fmt.energy(meal.energy)) · \(Fmt.time(meal.time))"
+    /// "Dinner · 6:30 PM".
+    private var when: String {
+        "\(meal.slotName) · \(Fmt.time(meal.time))"
     }
 }

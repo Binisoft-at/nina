@@ -147,12 +147,23 @@ struct YourDayNoteSection: View {
                 .ninaLink()
             }
             YourDayAskButton(day: day)
+            #if os(macOS)
+            // The Mac's list cuts a section footer to one line: the notice is a row there.
+            if notes.isOn(app) {
+                Text(YourDayText.noteFooter)
+                    .font(NinaFont.note)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            #endif
         } header: {
             Text("Ask Nina")
         } footer: {
+            #if !os(macOS)
             if notes.isOn(app) {
                 Text(YourDayText.noteFooter)
             }
+            #endif
         }
     }
 }

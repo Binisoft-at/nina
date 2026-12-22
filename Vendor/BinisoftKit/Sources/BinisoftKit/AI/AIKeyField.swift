@@ -65,6 +65,10 @@ public struct AIKeyField: View {
                 .primaryActionStyle()
                 .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSaving)
             }
+            #if os(iOS)
+            // The separator below starts at the row's inset, not at "Check and Save".
+            .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+            #endif
 
             if isSaving {
                 Text("Checking the key with Anthropic…")

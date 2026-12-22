@@ -369,12 +369,14 @@ extension NextUp.Planned {
 
     /// "Salmon, baked" alone; "Salmon, baked + 2 more" for several, led by the food with the most
     /// energy (the meal's main part, whatever order the foods were planned in; a tie by name).
+    /// "+ 2 more" is held together by no-break spaces, so a line that wraps (the watch's Up next,
+    /// its Log row) never ends in a lone "+" or starts with "more".
     public static func groupName(_ foods: [(name: String, energy: Double)]) -> String {
         let named = foods.filter { !$0.name.isEmpty }
         guard var lead = named.first else { return "" }
         for food in named.dropFirst() where food.energy > lead.energy || (food.energy == lead.energy && food.name < lead.name) {
             lead = food
         }
-        return foods.count <= 1 ? lead.name : "\(lead.name) + \(foods.count - 1) more"
+        return foods.count <= 1 ? lead.name : "\(lead.name) +\u{00A0}\(foods.count - 1)\u{00A0}more"
     }
 }

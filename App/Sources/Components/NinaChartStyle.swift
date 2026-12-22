@@ -31,9 +31,8 @@ enum NinaChart {
     /// The corridor's fill (accent 10 %) and edges (accent 40 %).
     static let corridorFill = NinaColor.accent.opacity(0.10)
     static let corridorEdgeColor = NinaColor.accent.opacity(0.40)
-    /// Today's (unfinished) bar; in focus (the last logged day, or scrubbed to) a step stronger.
+    /// Today's (unfinished) bar, in focus or not: the same as the "Today" legend swatch.
     static let todayBar = NinaColor.accent.opacity(0.35)
-    static let todayFocusBar = NinaColor.accent.opacity(0.6)
     /// Calorie bars out of focus that went as planned (on track) rest at this opacity, so the day
     /// in focus and the days over or under stand out (round 7).
     static let restingOpacity: Double = 0.55

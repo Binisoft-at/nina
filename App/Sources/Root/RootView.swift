@@ -487,16 +487,16 @@ private struct SheetContent: View {
             DemoPageSheet(page: page)
         case .markers(let id):
             MarkersPage(focus: id)
-                .sheetFrame(minWidth: 560, minHeight: 620)
+                .sheetFrame(minWidth: 560, minHeight: 540)
         case .markerSources:
             MarkerSourcesSheet()
-                .sheetFrame(minWidth: 540, minHeight: 600)
+                .sheetFrame(minWidth: 540, minHeight: 540)
         case .patterns(let id):
             PatternsPage(focus: id)
-                .sheetFrame(minWidth: 540, minHeight: 600)
+                .sheetFrame(minWidth: 540, minHeight: 540)
         case .daySummary(let day):
             DaySummaryDetailView(day: day)
-                .sheetFrame(minWidth: 520, minHeight: 600)
+                .sheetFrame(minWidth: 520, minHeight: 540)
         }
     }
 }

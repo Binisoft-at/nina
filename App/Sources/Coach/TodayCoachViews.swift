@@ -614,7 +614,7 @@ struct TodayCoachPhaseStatus: View {
             Button {
                 app.showProgress(.body)
             } label: {
-                StatusPill(tone: line.ninaTone, text: text, symbol: line.symbol)
+                pill
                     .contentShape(Rectangle().inset(by: -8))
             }
             .buttonStyle(.plain)
@@ -631,8 +631,20 @@ struct TodayCoachPhaseStatus: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    private var text: String {
-        showsStatus ? "\(line.shortTitle) · \(line.status)" : line.shortTitle
+    /// With the status only while the whole pill fits on one line: at large text "Lean gain · wk 4/15 ·
+    /// Slower than planned" wrapped to three lines in a capsule whose round ends cut into them. The
+    /// symbol keeps the state, VoiceOver the words.
+    @ViewBuilder
+    private var pill: some View {
+        if showsStatus {
+            ViewThatFits(in: .horizontal) {
+                StatusPill(tone: line.ninaTone, text: "\(line.shortTitle) · \(line.status)", symbol: line.symbol)
+                    .fixedSize(horizontal: true, vertical: false)
+                StatusPill(tone: line.ninaTone, text: line.shortTitle, symbol: line.symbol)
+            }
+        } else {
+            StatusPill(tone: line.ninaTone, text: line.shortTitle, symbol: line.symbol)
+        }
     }
 }
 

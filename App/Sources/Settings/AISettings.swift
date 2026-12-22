@@ -41,8 +41,14 @@ struct AISettingsView: View {
                     }))
                 }
                 Section {
+                    let canDelete = !(ask.chats.isEmpty && ask.chat.isEmpty && notes.notes.isEmpty)
                     Button("Delete Chat History", role: .destructive) { confirmDelete = true }
-                        .disabled(ask.chats.isEmpty && ask.chat.isEmpty && notes.notes.isEmpty)
+                        .disabled(!canDelete)
+                        #if os(macOS)
+                        // The Mac's bordered button draws a destructive role in plain grey (the
+                        // iPhone's form row is red): red text there too, grey while disabled.
+                        .foregroundStyle(canDelete ? NinaColor.alertInk : Color.secondary)
+                        #endif
                 } header: {
                     Text("Chats")
                 } footer: {

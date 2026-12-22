@@ -71,8 +71,11 @@ struct QuickMatchRow: View {
         }
     }
 
+    /// At the accessibility sizes the badge sits at the top, next to the name: centred on the tall
+    /// wrapped line it dropped under the title, behind the floating Add All.
     private var label: some View {
-        HStack(alignment: .center, spacing: NinaSpace.m) {
+        HStack(alignment: typeSize.isAccessibilitySize ? VerticalAlignment.top : VerticalAlignment.center,
+               spacing: NinaSpace.m) {
             badge
             VStack(alignment: .leading, spacing: NinaSpace.xs) {
                 if typeSize.isAccessibilitySize {

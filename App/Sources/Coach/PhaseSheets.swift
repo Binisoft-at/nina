@@ -558,10 +558,12 @@ private struct PhaseSheetRate: View {
         let range = draft.rateRange
         if let low = WeightSignal.percent(range.lowerBound, of: weightKg),
            let high = WeightSignal.percent(range.upperBound, of: weightKg) {
-            parts.append("≈ \(Fmt.number(low, decimals: 2))–\(Fmt.number(high, decimals: 2)) % of your weight a week")
+            // No-break spaces: "≈" never left alone at a line's end, "%" never alone at a start.
+            parts.append("≈\u{00A0}\(Fmt.number(low, decimals: 2))–\(Fmt.number(high, decimals: 2))\u{00A0}% of your weight a week")
         }
         if let projected = projectedEnd {
-            parts.append("projected end ≈ \(Fmt.kilograms(projected))")
+            let kilograms = Fmt.kilograms(projected).replacingOccurrences(of: " ", with: "\u{00A0}")
+            parts.append("projected end ≈\u{00A0}\(kilograms)")
         }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }

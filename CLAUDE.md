@@ -85,7 +85,7 @@ click below and the occasional account step you ask for.
   preview layer, no view controller in the form's rows) with NinaCore `BarcodeScan` (product codes,
   UPC-A/EAN-13 forms, close-focus zoom). It replaced VisionKit's `DataScannerViewController` (hosted in a
   form row), with which scanning crashed in 1.5.0 – no crash log, so the exact cause is unknown.
-- Round 7 (tour version 11, with round 8):
+- Round 7 (1.7.0, tour version 11, with round 8):
   - Foundations: NinaCore `NinaLink` (every nina:// route; `AppModel.open(_:)`, watch `WatchLinkAction`;
     table in docs/SIRI.md), `NextUp` (the day's next thing: Today's bar, watch, widgets, reminders)
     with `Shared/Store/NinaStore+NextUp.swift` (app and watch), `PaceSymbol` (`NinaTheme+Pace.swift`),

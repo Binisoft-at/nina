@@ -208,6 +208,12 @@ struct GoalsResultCard: View {
     let detail: String?
     let targets: DailyTargets
 
+    /// The chips' dot grows with the label (`NinaFont.label`, footnote) and keeps its middle about
+    /// half a capital's height over the baseline: a fixed 6 pt dot on the baseline read as a full
+    /// stop at large text (".Protein").
+    @ScaledMetric(relativeTo: .footnote) private var dot: CGFloat = 6
+    @ScaledMetric(relativeTo: .footnote) private var dotLift: CGFloat = 4.5
+
     var body: some View {
         VStack(alignment: .leading, spacing: NinaSpace.s) {
             Text(title)
@@ -240,8 +246,10 @@ struct GoalsResultCard: View {
         HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs) {
             Circle()
                 .fill(NutrientStyle.color(nutrient))
-                .frame(width: 6, height: 6)
-                .alignmentGuide(.firstTextBaseline) { (dimensions: ViewDimensions) -> CGFloat in dimensions[.bottom] + 1 }
+                .frame(width: dot, height: dot)
+                .alignmentGuide(.firstTextBaseline) { (dimensions: ViewDimensions) -> CGFloat in
+                    dimensions.height / 2 + dotLift
+                }
             Text(nutrient.shortTitle)
                 .font(NinaFont.label)
             Text(Fmt.grams(grams))

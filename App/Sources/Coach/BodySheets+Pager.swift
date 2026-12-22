@@ -209,7 +209,10 @@ struct BodySheetBigReading: View {
 
     private var number: some View {
         HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs) {
-            TextField(title, text: $text, prompt: Text(placeholder).foregroundStyle(.tertiary))
+            // The prompt only sizes the field; last time's value is drawn over it in secondary
+            // (`placeholderOverlay`). A prompt's own style is reduced again on top of the
+            // placeholder grey – `.tertiary` came out at about 1.1:1, all but invisible.
+            TextField(title, text: $text, prompt: Text(placeholder).foregroundStyle(Color.clear))
                 .focused(focus, equals: BodySheetMeasureFocus(site: site, index: 0))
                 #if os(iOS)
                 .keyboardType(.decimalPad)
@@ -228,9 +231,25 @@ struct BodySheetBigReading: View {
                     default: break
                     }
                 }
+                .overlay { placeholderOverlay }
             Text("cm")
                 .font(.title2)
                 .foregroundStyle(.secondary)
+        }
+    }
+
+    /// Last time's value in grey you can read while the field is empty, where the prompt sits
+    /// (same font, centred in the field the prompt sized); taps go through to the field.
+    @ViewBuilder
+    private var placeholderOverlay: some View {
+        if text.isEmpty {
+            Text(placeholder)
+                .font(NinaFont.entry(size))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
         }
     }
 

@@ -86,6 +86,7 @@ struct NinaApp: App {
                 .environment(app)
                 .modelContainer(app.container)
                 .appearanceFromSettings()
+                .tint(NinaColor.accent)
                 .frame(minWidth: 580, minHeight: 520)
         }
         #endif

@@ -192,7 +192,13 @@ struct InsightsCaloriesChart: View {
     private var axisTop: Double {
         CaloriesFocus.axisTop(energies: logged.map(\.energy), targets: goals.map(\.target))
     }
-    private var axisValues: [Double] { CaloriesFocus.axisTicks(top: axisTop, goal: lastGoal) }
+    /// The numbers near the goal make way for its "goal" label – more of them at large text, where
+    /// the labels grow and the plot doesn't (`CaloriesFocus.labelClearance`).
+    private var axisValues: [Double] {
+        let plotHeight = max(Self.chartHeight - axisLabelHeight - NinaSpace.s, 80)
+        let clearance = CaloriesFocus.labelClearance(labelHeight: Double(axisLabelHeight), plotHeight: Double(plotHeight))
+        return CaloriesFocus.axisTicks(top: axisTop, goal: lastGoal, clearance: clearance)
+    }
     private var goalAxisValues: [Double] {
         guard let lastGoal else { return [] }
         return [lastGoal]
@@ -222,13 +228,18 @@ struct InsightsCaloriesChart: View {
         .chartXAxis { xAxis }
         .chartXSelection(value: $selection)
         .sensoryFeedback(NinaHaptic.selection, trigger: selectedDay)
-        .frame(height: 200)
+        .frame(height: Self.chartHeight)
     }
+
+    /// The chart's height with its x axis (the plot keeps its 200 pt).
+    private static let chartHeight: CGFloat = 200
 
     // MARK: Axes
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// An axis label's line height (`NinaFont.micro`, caption2), growing with the text.
+    @ScaledMetric(relativeTo: .caption2) private var axisLabelHeight: CGFloat = 14
 
     /// Round numbers on the trailing side; "goal" beside the band (numbers too close to it make way).
     @AxisContentBuilder
@@ -311,6 +322,9 @@ struct InsightsCaloriesChart: View {
             .padding(.horizontal, NinaSpace.xs)
             .padding(.vertical, 1)
             .background(NinaColor.card, in: .capsule)
+            // Inside the plot it covers bars as it grows (a third of a month's at large text); the
+            // headline above says the average in big type.
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 
     @ChartContentBuilder
@@ -349,9 +363,11 @@ struct InsightsCaloriesChart: View {
     }
 
     /// The day in focus at full colour; other on-track days softer, so over and under stand out.
+    /// Today keeps its own light fill, in focus too, as its legend swatch shows it: a step stronger
+    /// it was the on-track bars' colour.
     private func barColor(_ point: InsightData.DayPoint) -> Color {
         let isFocus = point.day == focusPoint?.day
-        if point.isToday { return isFocus ? NinaChart.todayFocusBar : NinaChart.todayBar }
+        if point.isToday { return NinaChart.todayBar }
         if point.verdict == InsightVerdict.onTrack, !isFocus {
             return NinaChart.verdictColor(.onTrack).opacity(NinaChart.restingOpacity)
         }

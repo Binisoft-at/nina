@@ -169,10 +169,22 @@ struct CoachFaceText {
 
     /// "🏋️ Gym · 74.6 kg · Slower" (the short word: the line is narrow).
     func inline(_ mode: WidgetFaceMode) -> String {
-        var parts = [dayLabel(mode)]
-        if let average { parts.append("\(average) kg") }
-        if let word = shortWord, !shown.isPaused { parts.append(word) }
-        return parts.joined(separator: " · ")
+        inlineLines(mode).full
+    }
+
+    /// The inline line, longest first, for the face to show the first that fits (a watch face's
+    /// inline slot is far narrower than the Lock Screen's): "🏋️ Gym · 74.6 kg · Slower"; without
+    /// the day type's name, its emoji (the symbol in front on a tinted face) standing for it:
+    /// "🏋️ 74.6 kg · Slower"; the weight alone: "🏋️ 74.6 kg".
+    func inlineLines(_ mode: WidgetFaceMode) -> (full: String, short: String, shortest: String) {
+        let word = shown.isPaused ? nil : shortWord
+        let weight = average.map { "\($0) kg" }
+        let full = ([dayLabel(mode)] + [weight, word].compactMap { $0 }).joined(separator: " · ")
+        guard !shown.isPaused, let weight else { return (full, full, full) }
+        let emoji = mode.isFullColor ? (shown.dayType?.emoji ?? "") : ""
+        let lead = emoji.isEmpty ? "" : emoji + " "
+        let short = lead + [weight, word].compactMap { $0 }.joined(separator: " · ")
+        return (full, short, lead + weight)
     }
 
     /// What a tap on the whole widget opens (the rows have their own links).
@@ -559,18 +571,31 @@ private struct CoachRectangularFace: View {
     }
 }
 
-/// Lock Screen, inline: "Gym · 74.6 kg · Slower" with the day type's symbol.
+/// Lock Screen and watch face, inline: "Gym · 74.6 kg · Slower" with the day type's symbol – or
+/// the first shorter line that fits the slot whole ("🎾 67.1 kg · Slower", "🎾 67.1 kg"), never one
+/// cut off at the end.
 private struct CoachInlineFace: View {
     let text: CoachFaceText
     let mode: WidgetFaceMode
 
     var body: some View {
+        let lines = text.inlineLines(mode)
+        ViewThatFits(in: .horizontal) {
+            line(lines.full)
+            line(lines.short)
+            line(lines.shortest)
+        }
+        .privacySensitive()
+    }
+
+    @ViewBuilder
+    private func line(_ words: String) -> some View {
         if mode.isFullColor {
-            Text(text.inline(mode))
-                .privacySensitive()
+            Text(words)
+                .lineLimit(1)
         } else {
-            Label(text.inline(mode), systemImage: text.daySymbol)
-                .privacySensitive()
+            Label(words, systemImage: text.daySymbol)
+                .lineLimit(1)
         }
     }
 }

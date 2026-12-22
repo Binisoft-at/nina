@@ -212,9 +212,15 @@ struct FoodLibraryView: View {
                 FilterChip("Filters", count: activeFilterCount > 0 ? activeFilterCount : nil,
                            symbol: "line.3.horizontal.decrease", isOn: false) { showFilters = true }
             }
-            .padding(.horizontal, NinaSpace.l)
             .padding(.vertical, NinaSpace.xs)
         }
+        .contentMargins(.horizontal, NinaSpace.l, for: .scrollContent)
+        #if os(iOS)
+        // iPhone and iPad: the row (zero insets) starts at the card's edge, in line with the
+        // search field – the first chip sits there and the row reaches out to the screen's edges
+        // as it scrolls. Its own padding indented it twice and cut it at the card's edge.
+        .padding(.horizontal, -NinaSpace.l)
+        #endif
     }
 
     /// The categories that are on, in the list's order.
@@ -282,7 +288,9 @@ struct FoodLibraryView: View {
                            secondary: NinaEmptyAction("Import Foods", symbol: "square.and.arrow.down") { app.sheet = .importData(.foods) })
         } else if !typed.isEmpty {
             NinaEmptyState("No “\(typed)” yet", message: notFoundMessage, art: .foods(["🔍", "🥫", "🧾"]),
-                           primary: NinaEmptyAction("Add “\(typed)” as Your Food", symbol: "plus") {
+                           // "Create “…”", as the log sheet says: "Add “…” as Your Food" lost its
+                           // end to the button's one line.
+                           primary: NinaEmptyAction("Create “\(typed)”", symbol: "plus") {
                                app.sheet = .newFood(FoodDraft(name: typed, nutrients: .zero))
                            },
                            secondary: notFoundSecondary)
