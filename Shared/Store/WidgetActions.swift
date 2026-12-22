@@ -127,10 +127,10 @@ enum NinaWidgetActions {
             return
         }
         WidgetBridge.enqueue(action)
+        AppLog.info("Widget action left for the app (\(action.origin.rawValue))", category: "widgets")
         switch kind {
-        case .setCheck:
-            WidgetBridge.reloadCoachWidgets()
-        case .undo:
+        case .setCheck, .undo:
+            // A check shows on the coach widget and as the Today widget's next check.
             WidgetBridge.reloadTodayWidgets()
             WidgetBridge.reloadCoachWidgets()
         default:

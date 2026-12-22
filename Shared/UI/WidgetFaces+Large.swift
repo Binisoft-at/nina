@@ -22,11 +22,13 @@ struct TodayLargeFace: View {
     private var text: TodayFaceText { TodayFaceText(snapshot: snapshot) }
     private var secondary: Color { mode.isFullColor ? ForestStyle.secondary : Color.secondary }
 
+    // The large widget's content area is about 330 × 350 pt: header 20, ring 88, meters 41, four
+    // meal rows of 32, the bottom line 36 and five gaps of 4 leave a little room for larger text.
     var body: some View {
-        VStack(alignment: .leading, spacing: NinaSpace.s) {
+        VStack(alignment: .leading, spacing: NinaSpace.xs) {
             header
             HStack(alignment: .center, spacing: NinaSpace.l) {
-                TodayFaceRing(text: text, mode: mode, diameter: 96, surface: surface, showsPlanned: true)
+                TodayFaceRing(text: text, mode: mode, diameter: 88, surface: surface, showsPlanned: true)
                 numbers
             }
             meters

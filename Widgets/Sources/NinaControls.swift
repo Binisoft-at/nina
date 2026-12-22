@@ -68,7 +68,8 @@ struct WaterControlValue: ControlValueProvider {
     func currentValue() async throws -> String {
         let now = Date()
         guard let stored = WidgetBridge.read() else { return "Add Water" }
-        let snapshot = stored.applying(WidgetBridge.pendingActions(now: now), last: WidgetBridge.lastAction()).current(now: now)
+        // Today's day first (an older file empties), then the taps that wait for the app.
+        let snapshot = stored.current(now: now).applying(WidgetBridge.pendingActions(now: now), last: WidgetBridge.lastAction())
         return "Add Water · \(Fmt.volume(snapshot.water))"
     }
 }

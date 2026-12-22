@@ -121,6 +121,11 @@ enum WidgetActionRunner {
             WidgetBridge.enqueue(action)
             return
         }
+        // Taps that waited in the App Group (Nina wasn't started for them) go first, in tap order:
+        // a running app that stays in the background would otherwise keep them until it is opened.
+        drainQueue()
+        // In the App Log (Settings → Diagnostics): shows on a device that the tap ran in the app.
+        AppLog.info("Widget action ran in the app (\(action.origin.rawValue))", category: "widgets")
         let changed = apply(action, app: app)
         publish(app: app, coach: changed.coach, force: false)
     }

@@ -519,8 +519,10 @@ private struct TodayRectangularFace: View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: NinaSpace.s) {
                 rings
+                // An ideal width of its own: ViewThatFits measures the ideal size, and the lines'
+                // full text would never leave room for the rings (they shrink to fit instead).
                 lines
-                    .frame(minWidth: 100, alignment: .leading)
+                    .frame(minWidth: 100, idealWidth: 100, maxWidth: .infinity, alignment: .leading)
             }
             lines
         }

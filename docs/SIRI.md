@@ -76,7 +76,7 @@ Buttons on the widgets work **without opening Nina**:
 |---|---|---|
 | Today, medium | ⊕ next to "Lunch – your usual" | Logs your usual for that meal (a saved meal, or a food at its usual amount) |
 | Today, medium | ✓ next to "Eaten as planned?" | Marks the planned food as eaten |
-| Today, medium | ○ next to a check | Ticks the check off (tap again to open it again) |
+| Today, medium | ○ next to a check | Ticks the check off; the next open check takes its place |
 | Today, medium | 💧 + | Adds a glass of water |
 | Today, large | ✓ / ⊕ on a meal | The same for every meal of the day; + opens Log Food on that meal |
 | Today, large | − / + next to the water | Takes the last glass back / adds a glass |

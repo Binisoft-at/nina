@@ -53,7 +53,14 @@ struct TodayWidgetData {
         let pending = WidgetBridge.pendingActions(now: now)
         let last = WidgetBridge.lastAction()
         let stored = WidgetBridge.read()
-        let snapshot = (stored ?? TodaySnapshot.placeholder).applying(pending, last: last)
+        var base = stored ?? TodaySnapshot.placeholder
+        // A file of an earlier day (Nina hasn't run since the day started): today's empty day, so
+        // a tap that waits for the app shows on it (taps count on their own day only).
+        let today = base.today(now: now)
+        if stored != nil, base.day < today.rawValue {
+            base = base.current(today: today)
+        }
+        let snapshot = base.applying(pending, last: last)
         #if os(iOS)
         let coach = WidgetBridge.readCoach()?.applying(pending)
         #else
