@@ -45,7 +45,7 @@ struct GallerySwatch: View {
         case .onCard:
             return NinaContrast.ratio(value, card)
         case .whiteOn:
-            return NinaContrast.ratio(0xFFFFFF, value)
+            return NinaContrast.ratio(0xFFFFFF, value) // design-lint: allow white, measured against the swatch
         case .inkOnTint(let ink):
             let tint = NinaContrast.over(value, alpha: isDark ? 0.22 : 0.14, on: card)
             return NinaContrast.ratio(ink.resolved(dark: isDark, highContrast: false).hex, tint)

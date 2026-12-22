@@ -80,7 +80,7 @@ struct DayTypeChip: View {
                 .lineLimit(wraps ? 3 : 1)
             if showsChevron {
                 Image(systemName: "chevron.down")
-                    .font(.caption2.weight(.bold))
+                    .font(NinaFont.micro.weight(.bold))
                     .accessibilityHidden(true)
             }
         }
@@ -273,7 +273,7 @@ struct ProteinPill: View {
                 .contentTransition(.numericText(value: grams))
             if reached {
                 Image(systemName: "checkmark")
-                    .font(.caption.weight(.bold))
+                    .font(NinaFont.label.weight(.bold))
             }
         }
         .foregroundStyle(NinaColor.proteinInk)
