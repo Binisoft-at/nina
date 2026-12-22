@@ -208,7 +208,7 @@ struct CoachFace: View {
                 CoachRectangularFace(text: text, mode: mode)
             case .inline:
                 CoachInlineFace(text: text, mode: mode)
-            case .small, .circular:
+            case .small, .large, .circular:
                 CoachSmallFace(text: text, mode: mode)
             }
         }

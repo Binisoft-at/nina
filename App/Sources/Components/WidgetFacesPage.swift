@@ -18,9 +18,15 @@ struct WidgetFacesPage: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: NinaSpace.xl) {
                     homeScreen
+                    actions
+                    large
+                    water
                     lockScreen
                     tinted
+                    withoutBackground
                 }
+                // The buttons on the faces would run the widgets' intents: here they only show.
+                .allowsHitTesting(false)
                 .padding(NinaSpace.l)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -49,6 +55,39 @@ struct WidgetFacesPage: View {
         coach.isSetUp && !coach.isPaused ? coach.openChecks.first : nil
     }
 
+    // MARK: The action line's states (made from the demo's day)
+
+    /// The meal of the hour with its usual as the next thing (⊕).
+    private var usualDay: TodaySnapshot {
+        var day = today
+        let meal = today.mealOfTheHour(at: Date())?.id ?? "breakfast"
+        let name = today.mealSlot(meal)?.name ?? "Breakfast"
+        let item = today.quick?.first { $0.meal == meal }
+            ?? TodaySnapshot.QuickItem(id: "recipe:00000000-0000-0000-0000-000000000001", name: "Usual \(name.lowercased())", emoji: "🥣",
+                                       energy: 456, meal: meal, isSavedMeal: true, link: WidgetFace.url("today").absoluteString)
+        day.loggedMeals = (today.loggedMeals ?? []).filter { $0 != meal }
+        day.next = TodaySnapshot.Next(kind: "logUsual", title: "\(name) – your usual",
+                                      subtitle: "\(item.name) · \(Fmt.energy(item.energy))", symbol: "plus.circle", emoji: item.emoji,
+                                      meal: meal, link: item.link, target: item.id, energy: item.energy, name: item.name)
+        return day
+    }
+
+    /// Planned food at dinner to confirm (✓).
+    private var plannedDay: TodaySnapshot {
+        var day = today
+        let dinner = today.mealSlot("dinner")
+        day.next = TodaySnapshot.Next(kind: "confirmPlanned", title: "Eaten as planned?",
+                                      subtitle: "\(dinner?.name ?? "Dinner") · Pasta · \(Fmt.energy(620))", symbol: "checkmark.circle",
+                                      emoji: dinner?.emoji, meal: "dinner", link: WidgetFace.url("today").absoluteString,
+                                      target: "planned-dinner", energy: 620, name: "Pasta")
+        return day
+    }
+
+    /// Undo right after a food was logged from the widget.
+    private var undoOffer: WidgetUndoOffer {
+        WidgetUndoOffer(actionID: UUID(), text: "Added Usual breakfast · \(Fmt.energy(456))", until: Date().addingTimeInterval(120))
+    }
+
     // MARK: Sections
 
     private var homeScreen: some View {
@@ -67,6 +106,76 @@ struct WidgetFacesPage: View {
             }
             WidgetFaceFrame("Coach · medium", width: 364, height: 170) {
                 CoachFace(shown: coach, family: .medium)
+            }
+        }
+    }
+
+    /// The medium widget's action line: a usual to log, planned food to confirm, Undo, empty.
+    private var actions: some View {
+        VStack(alignment: .leading, spacing: NinaSpace.m) {
+            GalleryCaption("One tap from the widget")
+            WidgetFaceFrame("Today · medium · usual", width: 364, height: 170) {
+                TodayFace(snapshot: usualDay, family: .medium)
+            }
+            WidgetFaceFrame("Today · medium · planned", width: 364, height: 170) {
+                TodayFace(snapshot: plannedDay, family: .medium)
+            }
+            WidgetFaceFrame("Today · medium · undo", width: 364, height: 170) {
+                TodayFace(snapshot: today, family: .medium, undo: undoOffer)
+            }
+            WidgetFaceFrame("Today · small · before the first launch", width: 170, height: 170) {
+                TodayFace(snapshot: .placeholder, family: .small, isEmpty: true)
+            }
+        }
+    }
+
+    /// "Your day": the large widget.
+    private var large: some View {
+        VStack(alignment: .leading, spacing: NinaSpace.m) {
+            GalleryCaption("Your day")
+            WidgetFaceFrame("Today · large", width: 364, height: 382) {
+                TodayFace(snapshot: today, family: .large, nextCheck: nextCheck)
+            }
+        }
+    }
+
+    /// The Water widget: small with − and +, the Lock Screen gauge.
+    private var water: some View {
+        VStack(alignment: .leading, spacing: NinaSpace.m) {
+            GalleryCaption("Water")
+            HStack(alignment: .top, spacing: NinaSpace.m) {
+                WidgetFaceFrame("Water · small", width: 170, height: 170) {
+                    WaterFace(snapshot: today, family: .small)
+                }
+                VStack(alignment: .leading, spacing: NinaSpace.m) {
+                    WidgetFaceFrame("Water · circular", width: 76, height: 76, style: .watch) {
+                        WaterFace(snapshot: today, family: .circular, mode: .vibrant)
+                    }
+                }
+                .padding(NinaSpace.m)
+                .background(LinearGradient(colors: [NinaColor.forestDeep, Color.black], startPoint: .top, endPoint: .bottom),
+                            in: .rect(cornerRadius: NinaRadius.card, style: .continuous))
+            }
+        }
+    }
+
+    /// StandBy (black, no background, bigger) and iOS 26's clear glass (no forest behind).
+    private var withoutBackground: some View {
+        VStack(alignment: .leading, spacing: NinaSpace.m) {
+            GalleryCaption("StandBy and clear glass")
+            WidgetFaceFrame("StandBy", width: 324, height: 324, style: .standBy) {
+                TodayFace(snapshot: today, family: .small, surface: nil)
+                    .frame(width: 138, height: 138)
+                    .scaleEffect(1.9)
+                    .frame(width: 292, height: 292)
+            }
+            HStack(alignment: .top, spacing: NinaSpace.m) {
+                WidgetFaceFrame("Today · small · clear", width: 170, height: 170, style: .clearGlass) {
+                    TodayFace(snapshot: today, family: .small, surface: nil)
+                }
+                WidgetFaceFrame("Water · small · clear", width: 170, height: 170, style: .clearGlass) {
+                    WaterFace(snapshot: today, family: .small, surface: nil)
+                }
             }
         }
     }
@@ -132,7 +241,7 @@ struct WidgetFacesPage: View {
 /// One face at its size: a caption, the face with the system's content margins, the background it
 /// gets there.
 private struct WidgetFaceFrame<Face: View>: View {
-    enum Style { case home, tinted, accessory, watch }
+    enum Style { case home, tinted, accessory, watch, standBy, clearGlass }
 
     let caption: String
     let width: CGFloat
@@ -152,12 +261,12 @@ private struct WidgetFaceFrame<Face: View>: View {
         VStack(alignment: .leading, spacing: NinaSpace.xs) {
             Text(caption)
                 .font(NinaFont.micro)
-                .foregroundStyle(style == .home || style == .tinted ? Color.secondary : Color.white.opacity(0.7))
+                .foregroundStyle(style == .accessory || style == .watch ? Color.white.opacity(0.7) : Color.secondary)
             framed
         }
     }
 
-    private var isHomeScreen: Bool { style == .home || style == .tinted }
+    private var isHomeScreen: Bool { style == .home || style == .tinted || style == .standBy || style == .clearGlass }
 
     private var framed: some View {
         face()
@@ -173,6 +282,14 @@ private struct WidgetFaceFrame<Face: View>: View {
         case .home: WidgetFaceBackground()
         case .tinted: Color.black.opacity(0.78)
         case .accessory, .watch: Color.clear
+        case .standBy: Color.black
+        case .clearGlass:
+            // A wallpaper under frosted glass: the face draws no forest of its own.
+            ZStack {
+                LinearGradient(colors: [NinaColor.water, NinaColor.accent, NinaColor.forestDeep], startPoint: .topLeading,
+                               endPoint: .bottomTrailing)
+                Rectangle().fill(.ultraThinMaterial)
+            }
         }
     }
 }

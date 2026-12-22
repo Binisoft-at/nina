@@ -13,7 +13,7 @@ import WidgetKit
 
 /// Which face: the Home Screen sizes and the Lock Screen / watch face families.
 enum WidgetFaceFamily: String, CaseIterable, Sendable {
-    case small, medium, circular, rectangular, inline
+    case small, medium, large, circular, rectangular, inline
 
     /// Lock Screen and watch face families: no background of their own.
     var isAccessory: Bool { self == .circular || self == .rectangular || self == .inline }
@@ -31,10 +31,13 @@ enum WidgetFaceMode: String, CaseIterable, Sendable {
 
 enum WidgetFace {
     /// The Today widget's kind (`TodayWidget`): the app reloads it when the coach's next open
-    /// check changes (CoachWidgetFeed).
-    static let todayKind = "NinaToday"
+    /// check changes (CoachWidgetFeed). All kinds: NinaCore `WidgetKinds`.
+    static let todayKind = WidgetKinds.today
+    /// The Water widget's kind (`WaterWidget`).
+    static let waterKind = WidgetKinds.water
 
-    /// A nina:// link: "add", "today", "water".
+    /// A nina:// link: "add", "today", "weigh". Not "water" for a tap that should only open Nina:
+    /// nina://water adds a glass in the app (with Undo).
     static func url(_ path: String) -> URL {
         URL(string: "\(AppInfo.urlScheme)://\(path)") ?? URL(string: "\(AppInfo.urlScheme)://today")!
     }
@@ -143,19 +146,33 @@ struct TodayFaceText {
 }
 
 /// Today's numbers: the calorie ring with what's left, the priorities, water and the next thing
-/// to do. `nextCheck`: the coach's next open check (Home Screen medium on the iPhone).
+/// to do. `nextCheck`: the coach's next open check; `weighIn`: the coach's weigh-in is open (nil:
+/// unknown); `undo`: the Undo of a food just logged from a widget; `date`: the moment shown (the
+/// meal of the hour); `surface`: what the face sits on (forest, nil without a background: StandBy,
+/// clear glass); `isEmpty`: the app hasn't written anything yet.
 struct TodayFace: View {
     let snapshot: TodaySnapshot
     let family: WidgetFaceFamily
     var mode: WidgetFaceMode = .fullColor
     var nextCheck: CoachSnapshot.Check? = nil
+    var weighIn: Bool? = nil
+    var undo: WidgetUndoOffer? = nil
+    var date: Date = Date()
+    var surface: Color? = NinaColor.forest
+    var isEmpty: Bool = false
 
     init(snapshot: TodaySnapshot, family: WidgetFaceFamily, mode: WidgetFaceMode = .fullColor,
-         nextCheck: CoachSnapshot.Check? = nil) {
+         nextCheck: CoachSnapshot.Check? = nil, weighIn: Bool? = nil, undo: WidgetUndoOffer? = nil, date: Date = Date(),
+         surface: Color? = NinaColor.forest, isEmpty: Bool = false) {
         self.snapshot = snapshot
         self.family = family
         self.mode = mode
         self.nextCheck = nextCheck
+        self.weighIn = weighIn
+        self.undo = undo
+        self.date = date
+        self.surface = surface
+        self.isEmpty = isEmpty
     }
 
     private var text: TodayFaceText { TodayFaceText(snapshot: snapshot) }
@@ -167,34 +184,130 @@ struct TodayFace: View {
 
     @ViewBuilder
     private var face: some View {
+        if isEmpty {
+            TodayEmptyFace(family: family, mode: mode)
+        } else {
+            switch family {
+            case .small:
+                TodaySmallFace(text: text, mode: mode, surface: surface)
+            case .medium:
+                TodayMediumFace(text: text, mode: mode, surface: surface, capsule: capsule, addURL: addURL)
+            case .large:
+                TodayLargeFace(snapshot: snapshot, mode: mode, surface: surface, nextCheck: nextCheck, undo: undo, date: date)
+            case .circular:
+                TodayCircularFace(text: text, mode: mode)
+            case .rectangular:
+                TodayRectangularFace(text: text, mode: mode, surface: surface)
+            case .inline:
+                TodayInlineFace(text: text, mode: mode)
+            }
+        }
+    }
+
+    /// The action line at `date`.
+    private var capsule: WidgetCapsule {
+        WidgetCapsule.at(date, snapshot: snapshot, undo: undo, weighIn: weighIn, nextCheck: nextCheck)
+    }
+
+    /// Log Food on the meal of the hour.
+    private var addURL: URL {
+        WidgetFace.ninaURL(snapshot.addLink(at: date))
+    }
+}
+
+/// Before the app wrote anything: "Open Nina to start today".
+private struct TodayEmptyFace: View {
+    let family: WidgetFaceFamily
+    let mode: WidgetFaceMode
+
+    var body: some View {
         switch family {
-        case .small:
-            TodaySmallFace(text: text, mode: mode)
-        case .medium:
-            TodayMediumFace(text: text, mode: mode, nextCheck: nextCheck)
-        case .circular:
-            TodayCircularFace(text: text, mode: mode)
-        case .rectangular:
-            TodayRectangularFace(text: text, mode: mode)
         case .inline:
-            TodayInlineFace(text: text, mode: mode)
+            Label("Open Nina", systemImage: DayTypeSymbol.food)
+        case .circular:
+            ZStack {
+                AccessoryWidgetBackdrop()
+                Image(systemName: DayTypeSymbol.food)
+                    .font(.title3.weight(.semibold))
+                    .faceAccentable()
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Open Nina to start today")
+        case .rectangular:
+            VStack(alignment: .leading, spacing: 1) {
+                Label("Nina", systemImage: DayTypeSymbol.food)
+                    .font(.headline)
+                    .faceAccentable()
+                Text("Open Nina to start today.")
+                    .font(.caption)
+                    .lineLimit(2)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        default:
+            VStack(alignment: .leading, spacing: NinaSpace.xs) {
+                Image(systemName: DayTypeSymbol.food)
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(mode.isFullColor ? ForestStyle.brand : Color.primary)
+                    .faceAccentable()
+                Spacer(minLength: 0)
+                Text("Open Nina to start today")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.primary)
+                Text("Your calories, water and next meal show up here.")
+                    .font(.caption)
+                    .foregroundStyle(mode.isFullColor ? ForestStyle.secondary : Color.secondary)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
     }
 }
 
-/// The calorie ring (the icon's gradient) with the number in its centre, as on Today.
+/// The round backdrop of a circular Lock Screen face (WidgetKit's `AccessoryWidgetBackground`
+/// where it exists).
+private struct AccessoryWidgetBackdrop: View {
+    var body: some View {
+        #if os(iOS) || os(watchOS)
+        AccessoryWidgetBackground()
+        #else
+        Circle().fill(Color.primary.opacity(0.15))
+        #endif
+    }
+}
+
+/// The calorie ring (the icon's gradient) with the number in its centre, as on Today. Planned
+/// food shows as beads ahead of the arc (full colour only). `surface`: the ring's track and the
+/// over lap's gap are drawn on it; nil leaves them out (StandBy, clear glass).
 struct TodayFaceRing: View {
     let text: TodayFaceText
     let mode: WidgetFaceMode
     let diameter: CGFloat
+    var surface: Color? = NinaColor.forest
+    var showsPlanned: Bool = true
+
+    init(text: TodayFaceText, mode: WidgetFaceMode, diameter: CGFloat, surface: Color? = NinaColor.forest,
+         showsPlanned: Bool = true) {
+        self.text = text
+        self.mode = mode
+        self.diameter = diameter
+        self.surface = surface
+        self.showsPlanned = showsPlanned
+    }
+
+    /// (eaten + planned) / goal, for the beads; 0 without planned food or outside full colour.
+    private var planned: Double {
+        let snapshot = text.snapshot
+        guard showsPlanned, mode.isFullColor, let more = snapshot.plannedEnergy, more > 0, snapshot.energyGoal > 0 else { return 0 }
+        return (max(0, snapshot.energy) + more) / snapshot.energyGoal
+    }
 
     var body: some View {
         ZStack {
-            if mode.isFullColor {
+            if mode.isFullColor, surface != nil {
                 Circle()
                     .stroke(ForestStyle.track, lineWidth: diameter * 0.1)
             }
-            ProgressRing(progress: text.fraction, lineWidth: diameter * 0.1, gapColor: mode.isFullColor ? NinaColor.forest : Color.clear)
+            ProgressRing(progress: text.fraction, lineWidth: diameter * 0.1, planned: planned,
+                         gapColor: mode.isFullColor ? (surface ?? Color.clear) : Color.clear)
                 .faceAccentable()
             centre
         }
@@ -212,6 +325,7 @@ struct TodayFaceRing: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .contentTransition(.numericText(value: abs(text.remaining)))
+                .faceInvalidatable()
             Text(text.word)
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(mode.isFullColor ? ForestStyle.secondary : Color.secondary)
@@ -318,10 +432,11 @@ struct WidgetMeterValue: View {
 private struct TodaySmallFace: View {
     let text: TodayFaceText
     let mode: WidgetFaceMode
+    let surface: Color?
 
     var body: some View {
         VStack(spacing: NinaSpace.s) {
-            TodayFaceRing(text: text, mode: mode, diameter: 96)
+            TodayFaceRing(text: text, mode: mode, diameter: 96, surface: surface)
             if let meter = text.meters(limit: 1).first {
                 WidgetMeterLine(meter: meter, mode: mode)
             }
@@ -330,21 +445,23 @@ private struct TodaySmallFace: View {
     }
 }
 
-/// Home Screen, medium: the ring; three priorities; water with + and Log; the next open check
-/// (else the next planned meal).
+/// Home Screen, medium: the ring; three priorities; the action line (the next thing with its
+/// one-tap button, a check to tick, Undo); water with + and Log Food.
 private struct TodayMediumFace: View {
     let text: TodayFaceText
     let mode: WidgetFaceMode
-    let nextCheck: CoachSnapshot.Check?
+    let surface: Color?
+    let capsule: WidgetCapsule
+    let addURL: URL
 
     var body: some View {
         HStack(spacing: NinaSpace.l) {
-            TodayFaceRing(text: text, mode: mode, diameter: 112)
+            TodayFaceRing(text: text, mode: mode, diameter: 104, surface: surface)
             VStack(alignment: .leading, spacing: NinaSpace.s) {
                 meters
                 Spacer(minLength: 0)
-                TodayWaterRow(snapshot: text.snapshot, mode: mode)
-                TodayNextLine(snapshot: text.snapshot, nextCheck: nextCheck, mode: mode)
+                TodayActionCapsule(capsule: capsule, snapshot: text.snapshot, mode: mode)
+                TodayWaterRow(snapshot: text.snapshot, mode: mode, addURL: addURL)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -356,83 +473,6 @@ private struct TodayMediumFace: View {
             ForEach(text.meters(limit: 3)) { (meter: MacroMeter) in
                 WidgetMeterColumn(meter: meter, mode: mode)
             }
-        }
-    }
-}
-
-/// "💧 1.25 / 2.25 l" with a glass of water and Log Food (each opens Nina).
-private struct TodayWaterRow: View {
-    let snapshot: TodaySnapshot
-    let mode: WidgetFaceMode
-
-    private var secondary: Color { mode.isFullColor ? ForestStyle.secondary : Color.secondary }
-
-    var body: some View {
-        HStack(spacing: NinaSpace.xs + 2) {
-            Image(systemName: "drop.fill")
-                .foregroundStyle(mode.isFullColor ? NinaColor.water : Color.primary)
-            HStack(alignment: .firstTextBaseline, spacing: 0) {
-                Text(Fmt.volume(snapshot.water))
-                    .font(.system(.footnote, design: .rounded, weight: .semibold).monospacedDigit())
-                if snapshot.waterGoal > 0 {
-                    Text(" / " + Fmt.volume(snapshot.waterGoal))
-                        .font(.caption2)
-                        .foregroundStyle(secondary)
-                }
-            }
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("Water \(Fmt.volume(snapshot.water)) of \(Fmt.volume(snapshot.waterGoal))")
-            Spacer(minLength: NinaSpace.xs)
-            // No amount: the app adds the glass size from Settings.
-            Link(destination: WidgetFace.url("water")) {
-                Image(systemName: "plus.circle.fill")
-                    .font(.title3)
-                    .foregroundStyle(mode.isFullColor ? NinaColor.water : Color.primary)
-            }
-            .accessibilityLabel("Add a Glass of Water")
-            Link(destination: WidgetFace.url("add")) {
-                Image(systemName: "fork.knife.circle.fill")
-                    .font(.title3)
-                    .foregroundStyle(mode.isFullColor ? ForestStyle.brand : Color.primary)
-                    .faceAccentable()
-            }
-            .accessibilityLabel("Log Food")
-        }
-    }
-}
-
-/// The next open check ("○ 💊 Creatine": a tap opens Nina and ticks it), else the next planned meal.
-private struct TodayNextLine: View {
-    let snapshot: TodaySnapshot
-    let nextCheck: CoachSnapshot.Check?
-    let mode: WidgetFaceMode
-
-    var body: some View {
-        if let check = nextCheck {
-            Link(destination: WidgetFace.url(CoachSnapshot.Link.check(check.id))) {
-                checkLabel(check)
-            }
-            .accessibilityLabel("\(check.name), open. Opens Nina and ticks it.")
-        } else if let next = snapshot.nextPlanned {
-            Label(next, systemImage: "clock")
-                .font(.caption.weight(.medium))
-                .foregroundStyle(mode.isFullColor ? ForestStyle.secondary : Color.secondary)
-                .lineLimit(1)
-        }
-    }
-
-    private func checkLabel(_ check: CoachSnapshot.Check) -> some View {
-        HStack(spacing: NinaSpace.xs + 2) {
-            Image(systemName: "circle")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(mode.isFullColor ? ForestStyle.brand : Color.primary)
-                .faceAccentable()
-            Text(mode.isFullColor ? check.label : check.name)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(Color.primary)
-                .lineLimit(1)
         }
     }
 }
@@ -465,18 +505,57 @@ private struct TodayCircularFace: View {
     }
 }
 
-/// Lock Screen and watch face, rectangular: "🎾 1,140 kcal left" / "P 96/125 · C 155 · F 29" /
-/// the next planned meal.
+/// Lock Screen and watch face, rectangular: the rings (energy and protein) with the day type's
+/// symbol inside, "890 kcal left", the priorities and the next planned meal. Text only where the
+/// rings don't fit; on a dimmed watch face (always on) the rings show a track only.
 private struct TodayRectangularFace: View {
     let text: TodayFaceText
     let mode: WidgetFaceMode
+    let surface: Color?
+
+    @Environment(\.isLuminanceReduced) private var isLuminanceReduced
 
     var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: NinaSpace.s) {
+                rings
+                // An ideal width of its own: ViewThatFits measures the ideal size, and the lines'
+                // full text would never leave room for the rings (they shrink to fit instead).
+                lines
+                    .frame(minWidth: 100, idealWidth: 100, maxWidth: .infinity, alignment: .leading)
+            }
+            lines
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([text.spoken, text.focusLine, text.snapshot.nextPlanned].compactMap { $0 }.joined(separator: ". "))
+    }
+
+    private var rings: some View {
+        ZStack {
+            if isLuminanceReduced {
+                Circle()
+                    .stroke(Color.primary.opacity(0.3), lineWidth: 5)
+                    .padding(2.5)
+            } else {
+                ConcentricRings(text.snapshot, count: 2, lineShare: 0.125, spacingShare: 0.25,
+                                gapColor: mode.isFullColor ? (surface ?? Color.clear) : Color.clear,
+                                showsPlanned: mode.isFullColor)
+                    .faceAccentable()
+            }
+            Image(systemName: text.symbol)
+                .font(.system(size: 9, weight: .bold))
+                .faceAccentable()
+        }
+        .frame(width: 40, height: 40)
+    }
+
+    private var lines: some View {
         VStack(alignment: .leading, spacing: 1) {
             headline
                 .font(.headline)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
+                .contentTransition(.numericText(value: abs(text.remaining)))
                 .faceAccentable()
             Text(text.focusLine)
                 .font(.caption)
@@ -496,11 +575,6 @@ private struct TodayRectangularFace: View {
     private var headline: some View {
         if mode.isFullColor {
             Text(text.prefixedLeftLine)
-        } else if let symbol = text.daySymbol {
-            HStack(spacing: NinaSpace.xs) {
-                Image(systemName: symbol)
-                Text(text.leftLine)
-            }
         } else {
             Text(text.leftLine)
         }

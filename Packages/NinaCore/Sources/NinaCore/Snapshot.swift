@@ -55,6 +55,15 @@ public struct TodaySnapshot: Codable, Equatable, Sendable {
     /// Up to four one-tap items (the usual of the meal of the hour first); nil when not worked out
     /// (older builds, a save in the background) – an empty list means none.
     public var quick: [QuickItem]?
+    /// The meals (Settings → Meals), so the widget knows the meal of the hour at any moment
+    /// (`WidgetDay`); nil in files of older builds.
+    public var mealSlots: [MealSlot]?
+    /// The meals with something eaten or skipped on the day (planned food doesn't count); nil in
+    /// files of older builds.
+    public var loggedMeals: [String]?
+    /// Every meal of the day with its eaten and planned kcal and its usual (the large widget); nil
+    /// in files of older builds.
+    public var meals: [MealLine]?
 
     /// The day's next thing as the file keeps it (`NextUp.Item`).
     public struct Next: Codable, Equatable, Sendable {
@@ -69,9 +78,16 @@ public struct TodaySnapshot: Codable, Equatable, Sendable {
         public var meal: String?
         /// A nina:// link (`NinaLink`).
         public var link: String
+        /// What one tap acts on, where the widget can act itself: the planned food's NextUp id
+        /// ("confirmPlanned"), the usual's item ("logUsual"); nil otherwise and in files of older builds.
+        public var target: String?
+        /// The kcal of that planned food or usual (the widget shows the tap at once); nil otherwise.
+        public var energy: Double?
+        /// Its name ("Usual breakfast", "Pasta + 2 more") for the message after the tap; nil otherwise.
+        public var name: String?
 
         public init(kind: String, title: String, subtitle: String? = nil, symbol: String? = nil, emoji: String? = nil,
-                    meal: String? = nil, link: String) {
+                    meal: String? = nil, link: String, target: String? = nil, energy: Double? = nil, name: String? = nil) {
             self.kind = kind
             self.title = title
             self.subtitle = subtitle
@@ -79,11 +95,23 @@ public struct TodaySnapshot: Codable, Equatable, Sendable {
             self.emoji = emoji
             self.meal = meal
             self.link = link
+            self.target = target
+            self.energy = energy
+            self.name = name
         }
 
-        public init(_ item: NextUp.Item) {
+        public init(_ item: NextUp.Item, energy: Double? = nil) {
             self.init(kind: item.kind.name, title: item.title, subtitle: item.subtitle, symbol: item.symbol, emoji: item.emoji,
-                      meal: item.kind.meal, link: item.link.string)
+                      meal: item.kind.meal, link: item.link.string, target: Next.target(of: item.kind), energy: energy)
+        }
+
+        /// The planned food's id or the usual's item; nil for the other kinds.
+        static func target(of kind: NextUp.Kind) -> String? {
+            switch kind {
+            case .confirmPlanned(let id, _): id
+            case .logUsual(_, let item): item
+            default: nil
+            }
         }
 
         /// The link read back; nil for one this build doesn't know.
@@ -121,6 +149,28 @@ public struct TodaySnapshot: Codable, Equatable, Sendable {
         public init(_ usual: NextUp.Usual, meal: String?) {
             self.init(id: usual.item, name: usual.name, emoji: usual.emoji, energy: usual.energy, meal: meal, amount: usual.amount,
                       isSavedMeal: usual.isSavedMeal, link: NinaLink.log(item: usual.item, meal: meal).string)
+        }
+    }
+
+    /// One meal of the day (the large widget): what is eaten and planned there, and its usual.
+    public struct MealLine: Codable, Equatable, Sendable, Identifiable {
+        /// The meal's id (`MealSlot.id`).
+        public var id: String
+        /// kcal eaten there.
+        public var eaten: Double
+        /// kcal planned there and not eaten yet.
+        public var planned: Double
+        /// Something is eaten or skipped there.
+        public var isLogged: Bool
+        /// Its usual (a saved meal or a food at its usual amount), when nothing is there yet.
+        public var usual: QuickItem?
+
+        public init(id: String, eaten: Double = 0, planned: Double = 0, isLogged: Bool = false, usual: QuickItem? = nil) {
+            self.id = id
+            self.eaten = eaten
+            self.planned = planned
+            self.isLogged = isLogged
+            self.usual = usual
         }
     }
 
@@ -316,6 +366,9 @@ public struct TodaySnapshot: Codable, Equatable, Sendable {
         // The glass stays; the next thing, the planned kcal and the one-tap items were the old
         // day's (the app writes the new day's).
         snapshot.waterGlass = waterGlass
+        // The meals stay, with nothing logged yet: the widget still knows the meal of the hour.
+        snapshot.mealSlots = mealSlots
+        snapshot.loggedMeals = mealSlots == nil ? nil : []
         let day = snapshot
         snapshot.focus = focus.map { (items: [FocusItem]) -> [FocusItem] in items.map { day.emptied($0) } }
         return snapshot

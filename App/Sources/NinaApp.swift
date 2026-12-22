@@ -30,6 +30,10 @@ struct NinaApp: App {
         let opened = Persistence.shared
         let model = AppModel(container: opened.container, mode: opened.mode)
         _app = State(initialValue: model)
+        #if os(iOS)
+        // Widget and control buttons write through the app from now on; taps that waited apply.
+        WidgetActionRunner.install(app: model)
+        #endif
         #if os(macOS)
         // Nina in the menu bar (MenuBar.swift): an AppKit status item, set up once launching is
         // done. Not a SwiftUI MenuBarExtra scene – with one, macOS didn't open the main window.
@@ -47,7 +51,13 @@ struct NinaApp: App {
                 .modelContainer(app.container)
                 .appearanceFromSettings()
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .active { app.becameActive() }
+                    if phase == .active {
+                        app.becameActive()
+                        #if os(iOS)
+                        // Taps on widgets that waited, and the toast with Undo for the last one.
+                        WidgetActionRunner.becameActive()
+                        #endif
+                    }
                 }
         }
         .defaultSize(width: 1120, height: 780)

@@ -303,7 +303,6 @@ final class AppModel {
         if !newDay, launchPlansDone { store.materializePlans(today: today) }
         thalia.becameActive()
         clock.fire()
-        offerExternalUndo() // a change from a widget, control or notification (TodayExternalUndo.swift)
         if launchSettled { ImportAutoBackup.shared.runIfDue(app: self) } // weekly backup, in the background
         checkClipboardForImport()
         NinaSystemHooks.becameActive(self) // the library a background launch left, Spotlight, Siri's names

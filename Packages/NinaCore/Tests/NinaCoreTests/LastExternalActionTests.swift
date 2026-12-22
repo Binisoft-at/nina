@@ -2,99 +2,79 @@ import Foundation
 import Testing
 @testable import NinaCore
 
-private let externalNow = Date(timeIntervalSince1970: 1_900_000_000)
-
-private func externalFolder() -> URL {
-    FileManager.default.temporaryDirectory.appendingPathComponent("nina-external-\(UUID().uuidString)", isDirectory: true)
-}
-
-private func water(at: Date = externalNow) -> LastExternalAction {
-    LastExternalAction(kind: .water, source: .widget, what: "250 ml water", day: DayKey("2030-01-08")!, at: at,
-                       ids: [UUID(uuidString: "00000000-0000-0000-0000-000000000001")!])
-}
+// The last change made outside the app: the widget's Undo for two minutes, the app's toast for
+// ten, once. All data is made up.
 
 @Suite("Last action outside the app")
 struct LastExternalActionTests {
-    @Test("The toast's message names what, how and where")
-    func message() {
-        #expect(water().message == "Added from the widget: 250 ml water")
-        let eaten = LastExternalAction(kind: .status, source: .notification, what: "Overnight Oats", day: DayKey("2030-01-08")!,
-                                       at: externalNow, previous: EntryStatus.planned.rawValue, verb: "Marked as eaten")
-        #expect(eaten.message == "Marked as eaten from a notification: Overnight Oats")
-        let check = LastExternalAction(kind: .check, source: .control, what: " ", day: DayKey("2030-01-08")!, at: externalNow,
-                                       target: "vitd")
-        #expect(check.message == "Ticked from Control Center")
-        #expect(LastExternalAction(kind: .weight, source: .siri, what: "74.6 kg", day: DayKey("2030-01-08")!, at: externalNow)
-            .message == "Logged with Siri: 74.6 kg")
+    let at = Date(timeIntervalSinceReferenceDate: 800_000_000)
+    let day = DayKey(year: 2030, month: 5, day: 14)
+
+    func record(_ change: LastExternalAction.Change, source: LastExternalAction.Source = .widget) -> LastExternalAction {
+        LastExternalAction(id: UUID(), source: source, text: "Added Usual breakfast · 456 kcal", day: day, at: at,
+                           effect: .init(energy: 456), change: change)
     }
 
-    @Test("Undo is offered for 10 minutes, not for a change from the future")
-    func fresh() {
-        let action = water()
-        #expect(action.isFresh(now: externalNow))
-        #expect(action.isFresh(now: externalNow.addingTimeInterval(9 * 60 + 59)))
-        #expect(action.isFresh(now: externalNow.addingTimeInterval(LastExternalAction.freshness)))
-        #expect(!action.isFresh(now: externalNow.addingTimeInterval(10 * 60 + 1)))
-        #expect(!action.isFresh(now: externalNow.addingTimeInterval(-3600)))
-    }
-
-    @Test("Recorded, read back and taken once")
-    func file() throws {
-        let folder = externalFolder()
-        defer { try? FileManager.default.removeItem(at: folder) }
-        #expect(LastExternalAction.take(from: folder, now: externalNow) == nil)
-
-        let action = water()
-        try action.record(in: folder)
-        #expect(LastExternalAction.read(from: folder) == action)
-        #expect(LastExternalAction.take(from: folder, now: externalNow.addingTimeInterval(60)) == action)
-        // Taken: gone.
-        #expect(LastExternalAction.take(from: folder, now: externalNow.addingTimeInterval(60)) == nil)
-        #expect(!FileManager.default.fileExists(atPath: LastExternalAction.url(in: folder).path))
-    }
-
-    @Test("A newer action replaces the older one")
-    func replaces() throws {
-        let folder = externalFolder()
-        defer { try? FileManager.default.removeItem(at: folder) }
-        try water().record(in: folder)
-        let later = LastExternalAction(kind: .logged, source: .widget, what: "Usual breakfast", day: DayKey("2030-01-08")!,
-                                       at: externalNow.addingTimeInterval(30), ids: [UUID(), UUID()])
-        try later.record(in: folder)
-        #expect(LastExternalAction.take(from: folder, now: externalNow.addingTimeInterval(60)) == later)
-    }
-
-    @Test("A stale or broken file is removed and offers nothing")
-    func stale() throws {
-        let folder = externalFolder()
-        defer { try? FileManager.default.removeItem(at: folder) }
-        try water().record(in: folder)
-        #expect(LastExternalAction.take(from: folder, now: externalNow.addingTimeInterval(3600)) == nil)
-        #expect(!FileManager.default.fileExists(atPath: LastExternalAction.url(in: folder).path))
-
-        try Data("{ not json".utf8).write(to: LastExternalAction.url(in: folder))
-        #expect(LastExternalAction.take(from: folder, now: externalNow) == nil)
-        #expect(!FileManager.default.fileExists(atPath: LastExternalAction.url(in: folder).path))
-    }
-
-    @Test("The file is plain JSON with ISO dates and the day as text")
-    func json() throws {
-        let folder = externalFolder()
-        defer { try? FileManager.default.removeItem(at: folder) }
-        try water().record(in: folder)
-        let text = try String(contentsOf: LastExternalAction.url(in: folder), encoding: .utf8)
-        #expect(text.contains("\"day\":\"2030-01-08\""))
-        #expect(text.contains("\"kind\":\"water\""))
-        #expect(text.contains("\"source\":\"widget\""))
-        #expect(water().dayKey == DayKey("2030-01-08"))
-    }
-
-    @Test("Every kind has a symbol and a verb")
-    func kinds() {
-        for kind in LastExternalAction.Kind.allCases {
-            let action = LastExternalAction(kind: kind, source: .widget, what: "x", day: DayKey("2030-01-08")!, at: externalNow)
-            #expect(!action.symbol.isEmpty)
-            #expect(action.message.hasSuffix("from the widget: x"))
+    @Test func roundTrips() throws {
+        let original = record(.ateEntries([.init(id: "E1", status: "planned", time: at, deletedAt: nil, modifiedAt: at)]))
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let read = try decoder.decode(LastExternalAction.self, from: encoder.encode(original))
+        #expect(read == original)
+        for change: LastExternalAction.Change in [.addedEntries(["E1"]), .addedWater(["W1"]), .removedWater(["W1"]),
+                                                  .setCheck(id: "creatine", previous: "skipped"), .setCheck(id: "omega", previous: nil),
+                                                  .none] {
+            let item = record(change)
+            #expect(try decoder.decode(LastExternalAction.self, from: encoder.encode(item)) == item)
         }
+    }
+
+    @Test func theWidgetOffersUndoForFoodForTwoMinutes() {
+        let food = record(.addedEntries(["E1"]))
+        #expect(food.offersUndoInWidget(at: at))
+        #expect(food.offersUndoInWidget(at: at.addingTimeInterval(119)))
+        #expect(!food.offersUndoInWidget(at: at.addingTimeInterval(120)))
+        // Water and checks are taken back by tapping again.
+        #expect(!record(.addedWater(["W1"])).offersUndoInWidget(at: at))
+        #expect(!record(.setCheck(id: "creatine", previous: nil)).offersUndoInWidget(at: at))
+        // Nothing to undo, or undone already.
+        #expect(!record(.addedEntries([])).offersUndoInWidget(at: at))
+        var undone = food
+        undone.isUndone = true
+        #expect(!undone.offersUndoInWidget(at: at))
+    }
+
+    @Test func theAppShowsItsToastOnceWithinTenMinutes() {
+        var item = record(.addedWater(["W1"]))
+        #expect(item.offersToastInApp(at: at.addingTimeInterval(599)))
+        #expect(!item.offersToastInApp(at: at.addingTimeInterval(600)))
+        // A clock set back doesn't count.
+        #expect(!item.offersToastInApp(at: at.addingTimeInterval(-120)))
+        item.isShownInApp = true
+        #expect(!item.offersToastInApp(at: at))
+    }
+
+    @Test func theToastNamesWhereItWasDone() {
+        #expect(record(.addedEntries(["E1"])).toastText == "From the widget: Added Usual breakfast · 456 kcal")
+        #expect(record(.addedWater(["W1"]), source: .control).toastText.hasPrefix("From Control Center: "))
+    }
+
+    @Test func checkStatesRoundTrip() {
+        #expect(LastExternalAction.stateText(.done) == "done")
+        #expect(LastExternalAction.stateText(nil) == nil)
+        #expect(LastExternalAction.state("skipped") == .skipped)
+        #expect(LastExternalAction.state(nil) == nil)
+        #expect(LastExternalAction.state("unknown") == nil)
+    }
+
+    @Test func undoableOnlyWithSomethingToUndo() {
+        #expect(LastExternalAction.Change.addedEntries(["E1"]).isUndoable)
+        #expect(!LastExternalAction.Change.addedWater([]).isUndoable)
+        #expect(!LastExternalAction.Change.none.isUndoable)
+        #expect(LastExternalAction.Change.setCheck(id: "creatine", previous: nil).isUndoable)
+        #expect(LastExternalAction.Change.ateEntries([]).isFood)
+        #expect(!LastExternalAction.Change.removedWater(["W1"]).isFood)
     }
 }
