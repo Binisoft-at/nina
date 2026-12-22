@@ -940,6 +940,7 @@ struct NinaStore {
                                 usual: usual.compactMapValues { $0.first })
         snapshot.next = TodaySnapshot.Next(NextUp.first(input, energy: { Fmt.energy($0) }))
         addWidgetDay(to: &snapshot, entries: entries, settings: settings, usual: usual, input: input)
+        addWidgetKinds(to: &snapshot, progress: progress, today: today, settings: settings)
         return snapshot
     }
 

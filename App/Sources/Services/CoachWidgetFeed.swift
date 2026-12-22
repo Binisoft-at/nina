@@ -6,7 +6,8 @@ import WidgetKit
 #endif
 
 /// Keeps what lives outside the app's window current after every data change: the coach widget's
-/// snapshot (`CoachSnapshot` through `WidgetBridge`, iPhone only – the Mac has no widgets) and
+/// snapshot (`CoachSnapshot` through `WidgetBridge`, iPhone only – the Mac has no widgets), the
+/// Quick Log widget's list (`QuickLogList`) and
 /// Siri's list of the plan's day types and checks (the "Today is a Tennis day" phrases).
 /// `AppModel.refresh` calls `publish(app:)` for the real store only (never the demo, the tour's
 /// practice page or an in-memory store); the coach intents call `publishNow(store:health:)` right
@@ -63,6 +64,9 @@ enum CoachWidgetFeed {
         #if os(iOS)
         WidgetBridge.publishCoach(snapshot)
         reloadTodayIfNextCheckChanged(snapshot, now: now)
+        // The Quick Log widget's favourites, saved meals and most-logged foods (written only
+        // when they changed).
+        WidgetBridge.publishQuickLog(store.quickLogList(now: now))
         #endif
         return snapshot
     }
@@ -80,29 +84,10 @@ enum CoachWidgetFeed {
     }
     #endif
 
-    /// The snapshot's plain values from the store: today's and tomorrow's targets as Today shows
-    /// them, the measuring schedule, the morning weight signal (typed and Health weigh-ins) and
-    /// the saved check-ins.
+    /// The snapshot's plain values from the store (`NinaStore.coachSnapshotInput`, shared with
+    /// the watch): the live Apple Health weigh-ins count here, on the iPhone only.
     static func input(store: NinaStore, health: [WeightSignal.Reading], now: Date = Date()) -> CoachSnapshot.Input {
-        let settings = store.settings
-        let calendar = store.calendar
-        let plan = settings.plan
-        let today = settings.today(now: now, calendar: calendar)
-        let tomorrow = today.adding(days: 1, calendar: calendar)
-        let signal = store.weightSignal(adding: health, settings: settings)
-        let checkpoint = plan.isSetUp ? signal.checkpointCrossing(in: plan, through: today) : nil
-        var input = CoachSnapshot.Input(plan: plan, today: today, now: now, calendar: calendar)
-        input.dayStartHour = settings.dayStartHour
-        input.dayTypeMarks = settings.dayTypeMarks
-        input.checkStates = plan.isSetUp ? store.checkStates(on: today) : [:]
-        input.mealSlots = settings.meals
-        input.energyToday = settings.targets(for: today, calendar: calendar).energy
-        input.energyTomorrow = settings.targets(for: tomorrow, calendar: calendar).energy
-        input.schedule = store.bodySchedule(plan: plan, checkpoint: checkpoint)
-        input.hasMorningWeighIn = signal.morning(on: today) != nil
-        input.summary = signal.summary(on: today, plan: plan)
-        input.checkIns = plan.isSetUp ? store.checkIns() : []
-        return input
+        store.coachSnapshotInput(health: health, now: now)
     }
 
     /// Siri learns the plan's day types and checks for the phrases that name one ("Today is a

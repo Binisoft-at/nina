@@ -25,6 +25,14 @@ public enum WidgetKinds {
     public static let waterControl = "NinaControl.addWater"
     /// Controls that show a value from today's snapshot: reloaded with it.
     public static let todayControls: [String] = [waterControl]
+
+    /// The watch's Log launcher (a complication that opens the log screen).
+    public static let log = "NinaLog"
+    /// The Daily Check control (one check of the plan, ticked from Control Center or the Lock
+    /// Screen): reloaded with the coach's snapshot.
+    public static let checkControl = "NinaControl.check"
+    /// The Log a Favorite control: reloaded with the Quick Log list.
+    public static let favoriteControl = "NinaControl.logFavorite"
 }
 
 extension TodaySnapshot {
