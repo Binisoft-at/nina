@@ -110,7 +110,10 @@ private struct WatchPagesView: View {
         }
         .animation(NinaMotion.pick(NinaMotion.snappy, reduceMotion: reduceMotion), value: model.undo?.id)
         .navigationDestination(item: route) { (route: WatchRoute) in
+            // A new route while one is on screen (a link, Up next) starts that screen afresh, so the
+            // amount's Crown steps and dictation's lines never stay from the route before.
             destination(route)
+                .id(route)
         }
         .task(id: clockKey) {
             await runClock()

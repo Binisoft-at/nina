@@ -1,5 +1,7 @@
 import SwiftUI
+#if canImport(Accessibility)
 import Accessibility
+#endif
 import NinaCore
 
 // The Log page's rows (round 7): a food with ⊕ – the usual amount in one tap, a tap on the name for
@@ -199,7 +201,9 @@ enum WatchAmountText {
 @MainActor
 enum WatchAnnouncement {
     static func post(_ text: String) {
+        #if canImport(Accessibility)
         AccessibilityNotification.Announcement(text).post()
+        #endif
     }
 }
 
