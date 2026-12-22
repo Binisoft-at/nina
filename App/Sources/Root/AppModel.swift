@@ -246,9 +246,12 @@ final class AppModel {
         // Once per burst of saves while the app is in front (`NinaStore.publishesWidgetOnSave`),
         // and after anything that didn't go through NinaStore: ⌘Z or shake to undo, an import
         // from another device, a new day, a new read of Apple Health. The Mac has no widgets.
-        WidgetBridge.publish(store.todaySnapshot())
+        let snapshot = store.todaySnapshot()
+        WidgetBridge.publish(snapshot)
+        // The one send to the watch per change, with what was just built (new Health weigh-ins
+        // reach the watch right after they are read).
+        PhoneWatchLink.refreshed(snapshot: snapshot, settings: newSettings, signal: signal, health: readings)
         #endif
-        PhoneWatchLink.refreshed() // new Health weigh-ins reach the watch right after they are read
         CoachWidgetFeed.publish(app: self)
         health.scheduleSync(container: container)
         NotificationScheduler.shared.reschedule(context: container.mainContext, settings: settings, signal: signal)
