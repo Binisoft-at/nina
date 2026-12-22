@@ -88,16 +88,15 @@ extension NinaStore {
     func watchUsualAmount(ref: FoodRef, meal: String, text: String?, before day: DayKey) -> AmountText? {
         let first = day.adding(days: -MealSuggestions.windowDays, calendar: calendar).rawValue
         let last = day.rawValue
-        let eaten = EntryStatus.eaten.rawValue
         let raw = ref.rawValue
-        let slot = meal
-        var descriptor = FetchDescriptor<LogEntry>(
-            predicate: #Predicate<LogEntry> { $0.day >= first && $0.day < last && $0.deletedAt == nil && $0.status == eaten && $0.foodRef == raw && $0.meal == slot },
+        let descriptor = FetchDescriptor<LogEntry>(
+            predicate: #Predicate<LogEntry> { $0.foodRef == raw && $0.day >= first && $0.day < last && $0.deletedAt == nil },
             sortBy: [SortDescriptor(\.time, order: .reverse)]
         )
-        descriptor.fetchLimit = 60
         PerfTrace.countFetch()
-        let logs = ((try? context.fetch(descriptor)) ?? []).filter { SavedMealUse.mealRef(groupID: $0.groupID) == nil }
+        let logs = ((try? context.fetch(descriptor)) ?? []).filter { (entry: LogEntry) -> Bool in
+            entry.meal == meal && entry.entryStatus == .eaten && SavedMealUse.mealRef(groupID: entry.groupID) == nil
+        }
         let match = text.flatMap { (wanted: String) -> LogEntry? in logs.first { $0.amount.text == wanted } }
         return (match ?? logs.first)?.amount
     }
