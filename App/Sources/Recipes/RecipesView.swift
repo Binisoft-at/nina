@@ -62,11 +62,11 @@ struct RecipesView: View {
         }
         .overlay {
             if recipes.isEmpty {
-                EmptyStateView(title: "No meals or recipes yet",
-                               message: "Save what you eat together as a meal, or add a recipe – then log it with one tap.",
-                               symbol: "frying.pan", createTitle: "New Meal",
-                               onCreate: { app.sheet = .recipe(nil, kind: .meal) },
-                               onImport: { app.sheet = .importData(.recipes) })
+                emptyState
+            } else if filtered.isEmpty {
+                NinaEmptyState("No “\(query.trimmingCharacters(in: .whitespaces))” yet", message: "Save it from Today, or make it here.",
+                               art: .symbol("magnifyingglass"),
+                               primary: NinaEmptyAction("New Meal", symbol: "plus") { app.sheet = .recipe(nil, kind: .meal) })
             }
         }
         .searchable(text: $query, prompt: "Search meals and recipes")
@@ -82,6 +82,21 @@ struct RecipesView: View {
                 }
             }
         }
+    }
+
+    /// No meals yet (round 7): the quickest way to one is to save what you just ate on Today.
+    private var emptyState: some View {
+        NinaEmptyState("Save a meal from Today", message: emptyMessage, art: .foods(["🥣", "🍌", "🥛"]),
+                       primary: NinaEmptyAction("Open Today", symbol: "fork.knife") { app.show(day: app.today) },
+                       secondary: NinaEmptyAction("New Meal", symbol: "plus") { app.sheet = .recipe(nil, kind: .meal) })
+    }
+
+    private var emptyMessage: String {
+        #if os(macOS)
+        "Select the entries of a meal on Today, then choose Save as Meal – next time it's one click. A recipe you cook goes here too."
+        #else
+        "Select the entries of a meal on Today, then tap Save as Meal – next time it's one tap. A recipe you cook goes here too."
+        #endif
     }
 
     /// With fewer than four, how to make more: save a meal straight from Today.
@@ -266,37 +281,15 @@ private struct SavedMealCard: View {
     private var badges: some View {
         let items = Array(recipe.sortedItems.prefix(4))
         if isMeal, !items.isEmpty {
-            HStack(spacing: -12) {
-                ForEach(items) { (item: RecipeItem) in
-                    // On an opaque card-coloured ring: the badges' tints don't show through each other.
-                    CategoryBadge(category: item.foodCategory, emoji: FoodEmoji.emoji(for: [item.name], category: item.foodCategory), size: 36)
-                        .padding(2)
-                        .background(NinaColor.card, in: .rect(cornerRadius: NinaRadius.badge(40), style: .continuous))
-                }
-            }
-            .accessibilityHidden(true)
+            SavedMealBadges(items: items)
         } else {
-            Text(recipe.symbol)
-                .font(.title3)
-                .frame(width: 44, height: 44)
-                .background(NinaColor.inner, in: .rect(cornerRadius: NinaRadius.badge(44), style: .continuous))
-                .accessibilityHidden(true)
+            SymbolBadge(recipe.symbol, size: 44)
         }
     }
 
     private var texts: some View {
         VStack(alignment: .leading, spacing: NinaSpace.xxs) {
-            HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs) {
-                Text(recipe.displayName)
-                    .font(NinaFont.cardTitle)
-                    .fixedSize(horizontal: false, vertical: true)
-                if recipe.isFavorite {
-                    Image(systemName: "star.fill")
-                        .font(.caption)
-                        .foregroundStyle(.yellow)
-                        .accessibilityLabel("Favorite")
-                }
-            }
+            title
             if !recipe.sortedItems.isEmpty {
                 Text(recipe.sortedItems.map(\.name).joined(separator: ", "))
                     .font(NinaFont.rowDetail)
@@ -309,6 +302,21 @@ private struct SavedMealCard: View {
         }
     }
 
+    /// The name, with ★ after its last word when it is a favorite: one text, so at the large sizes
+    /// the star wraps with the name instead of squeezing it.
+    private var title: some View {
+        nameText
+            .font(NinaFont.cardTitle)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityLabel(recipe.isFavorite ? "\(recipe.displayName), favorite" : recipe.displayName)
+    }
+
+    private var nameText: Text {
+        guard recipe.isFavorite else { return Text(recipe.displayName) }
+        let star = Text(Image(systemName: "star.fill")).font(NinaFont.note).foregroundStyle(NinaColor.favorite)
+        return Text("\(recipe.displayName) \(star)")
+    }
+
     /// "456 kcal · 3 foods"; a recipe: "315 kcal per serving".
     private var energyLine: String {
         if isMeal {
@@ -318,6 +326,28 @@ private struct SavedMealCard: View {
         let record = recipe.record
         let perServing = record.nutrients(forAmount: record.initialAmount(language: language).total).energy
         return "\(Fmt.energy(perServing)) per serving"
+    }
+}
+
+/// Up to four of a saved meal's foods' badges, overlapping by a third, each on a card-coloured
+/// ring; the overlap grows with the badges (text size).
+private struct SavedMealBadges: View {
+    let items: [RecipeItem]
+    @ScaledMetric(relativeTo: .body) private var scaled: CGFloat = SavedMealBadges.size
+
+    private static let size: CGFloat = 36
+    private var side: CGFloat { NinaBadge.side(SavedMealBadges.size, scaled: scaled) }
+
+    var body: some View {
+        HStack(spacing: -side / 3) {
+            ForEach(items) { (item: RecipeItem) in
+                CategoryBadge(category: item.foodCategory, emoji: FoodEmoji.emoji(for: [item.name], category: item.foodCategory),
+                              size: SavedMealBadges.size)
+                    .padding(2)
+                    .background(NinaColor.card, in: .rect(cornerRadius: NinaRadius.badge(side + 4), style: .continuous))
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 

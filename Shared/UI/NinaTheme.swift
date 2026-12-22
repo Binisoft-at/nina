@@ -11,7 +11,9 @@ import AppKit
 // UIKit/AppKit behind #if, never BinisoftKit (the widgets link only BinisoftKitCore).
 //
 // Rules
-// - No hex literal and no .orange/.green/.purple outside this file: use NinaColor / NinaTone.
+// - No hex literal and no .orange/.green/.purple outside this file: use NinaColor / NinaTone
+//   (food tiles: NinaTheme+Food.swift). A design lint in the Core tests (DesignLintTests) checks
+//   App/Sources for colour literals and .font(.caption…).
 // - Colours have a light, a dark and (where it matters) an Increase Contrast value. The watch has
 //   no appearance traits and always uses the dark value.
 // - Words in SF Pro, numbers in SF Pro Rounded with monospaced digits (NinaFont).
@@ -116,6 +118,9 @@ enum NinaPalette {
     static let alertInk = NinaHex(light: 0xA2190F, dark: 0xFF8A84)
     static let body = NinaHex(light: 0x4B48C6, dark: 0x8E8CFF)
     static let bodyInk = NinaHex(light: 0x3B38A8, dark: 0xA5A3FF)
+    /// The favourite star (round 7): a deep gold that reaches 4 : 1 on a light card, a bright
+    /// gold on a dark one. A symbol colour (also the Favorite swipe action's fill, white symbol).
+    static let favorite = NinaHex(light: 0xA87400, dark: 0xFFC83D, lightHC: 0x7F5700, darkHC: 0xFFD76A)
 
     // Nutrients: the fill (rings, bars, chart marks) and the ink (text of the same hue)
     static let protein = NinaHex(light: 0x2F6BEA, dark: 0x6EA2FF)
@@ -234,6 +239,8 @@ enum NinaColor {
     /// The coach's body domain: weigh-in, tape, body fat, photos, phases, chart events.
     static let body = Color.dynamic(NinaPalette.body)
     static let bodyInk = Color.dynamic(NinaPalette.bodyInk)
+    /// The favourite star ★ everywhere (rows, badges, Food detail, the Favorite swipe action).
+    static let favorite = Color.dynamic(NinaPalette.favorite)
     static let neutral = Color.secondary
     static let neutralInk = Color.primary.opacity(0.8)
 
@@ -515,6 +522,26 @@ enum NinaRadius {
     /// A food or category badge: 36 → 10, 54 → 15.
     static func badge(_ size: CGFloat) -> CGFloat {
         size * 0.28
+    }
+}
+
+/// Food badges (round 7): the emoji tiles of foods, entries and saved meals grow with the text
+/// size like the icon tiles, up to 1.6 × their size, so a 3-line name at the accessibility sizes
+/// doesn't sit next to a tiny emoji. Scale `size` with `@ScaledMetric(relativeTo: .body)` and
+/// draw `NinaBadge.side(size, scaled:)` (CategoryBadge and FoodBadge do).
+enum NinaBadge {
+    /// A food row's badge (Foods, the log sheet, Today's entries).
+    static let row: CGFloat = 40
+    /// The largest a badge grows: 1.6 × its size.
+    static let maxScale: CGFloat = 1.6
+    /// The emoji's point size against the tile's side.
+    static let emojiRatio: CGFloat = 0.55
+    /// A saved meal's or recipe's symbol on its tile.
+    static let symbolRatio: CGFloat = 0.5
+
+    /// The side to draw: the scaled size, at most `maxScale` × `size`.
+    static func side(_ size: CGFloat, scaled: CGFloat) -> CGFloat {
+        min(scaled, size * maxScale)
     }
 }
 

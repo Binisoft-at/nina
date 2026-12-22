@@ -79,6 +79,7 @@ struct WeighInSheet: View {
             .sensoryFeedback(NinaHaptic.warning, trigger: warnings)
         }
         .presentationDetents([.medium, .large])
+        .ninaEntrySheet()
         .sheetFrame(minWidth: 420, minHeight: 440)
     }
 

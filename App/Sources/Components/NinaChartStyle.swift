@@ -31,8 +31,17 @@ enum NinaChart {
     /// The corridor's fill (accent 10 %) and edges (accent 40 %).
     static let corridorFill = NinaColor.accent.opacity(0.10)
     static let corridorEdgeColor = NinaColor.accent.opacity(0.40)
-    /// Today's (unfinished) bar.
+    /// Today's (unfinished) bar; in focus (the last logged day, or scrubbed to) a step stronger.
     static let todayBar = NinaColor.accent.opacity(0.35)
+    static let todayFocusBar = NinaColor.accent.opacity(0.6)
+    /// Calorie bars out of focus that went as planned (on track) rest at this opacity, so the day
+    /// in focus and the days over or under stand out (round 7).
+    static let restingOpacity: Double = 0.55
+    /// A period's average across a chart: 1.5 pt, solid, in the primary colour at 55 %.
+    static let averageLine = StrokeStyle(lineWidth: 1.5, lineCap: .round)
+    static let averageColor = Color.primary.opacity(0.55)
+    /// The point in focus on a line chart.
+    static let focusPointSize: CGFloat = 50
     /// Raw weigh-ins next to the 7-day average line.
     static let rawPoint = Color.secondary.opacity(0.6)
 

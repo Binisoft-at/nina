@@ -4,7 +4,8 @@ import BinisoftKit
 import NinaCore
 
 /// iPhone: Foods and Meals & Recipes share a tab. Which one shows lives in `AppModel`, so links,
-/// the tour and launch screens can open Meals & Recipes directly.
+/// the tour and launch screens can open Meals & Recipes directly. Round 7: page tabs that grow
+/// with the text on the iPhone (`ninaPageBar`), the segmented picker on a wide iPad.
 struct FoodsHomeView: View {
     @Environment(AppModel.self) private var app
 
@@ -16,15 +17,7 @@ struct FoodsHomeView: View {
             case .recipes: RecipesView()
             }
         }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            Picker("Show", selection: $app.foodsPage) {
-                ForEach(FoodsPage.allCases) { page in Text(page.title).tag(page) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .padding(.horizontal)
-            .padding(.bottom, 6)
-        }
+        .ninaPageBar(selection: $app.foodsPage, pages: FoodsPage.allCases, title: { (page: FoodsPage) -> String in page.title })
     }
 }
 
@@ -309,7 +302,7 @@ struct FoodLibraryView: View {
     private func row(_ record: FoodRecord) -> some View {
         NavigationLink(value: record) {
             FoodRow(record: record, language: app.language, usage: library.usage(of: record.ref),
-                    showsHighlights: sorting == .protein || !highlights.isEmpty, transition: zoomSource)
+                    showsHighlights: sorting == .protein || !highlights.isEmpty, query: query, transition: zoomSource)
         }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             Button("Log", systemImage: "plus") {
@@ -322,7 +315,7 @@ struct FoodLibraryView: View {
             Button(record.isFavorite ? "Unfavorite" : "Favorite", systemImage: record.isFavorite ? "star.slash" : "star") {
                 app.toggleFavorite(record)
             }
-            .tint(.yellow)
+            .tint(NinaColor.favorite)
         }
         .contextMenu { FoodActions(record: record) }
     }
@@ -336,22 +329,50 @@ struct FoodLibraryView: View {
         #endif
     }
 
+    /// Nothing to show (round 7: `NinaEmptyState`): no foods at all, nothing for the search – add
+    /// it as your own food or scan it – or nothing for the filters.
     @ViewBuilder
     private var emptyOverlay: some View {
+        let typed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         if library.records.isEmpty {
-            EmptyStateView(title: "No foods yet", message: "Create your first food, or import the list you already have.",
-                           symbol: "carrot", createTitle: "New Food", onCreate: { app.sheet = .newFood(nil) },
-                           onImport: { app.sheet = .importData(.foods) })
+            NinaEmptyState("No foods yet", message: "Create your first food, or import the list you already have.",
+                           art: .foods(["🥕", "🧀", "🍎"]),
+                           primary: NinaEmptyAction("New Food", symbol: "plus") { app.sheet = .newFood(nil) },
+                           secondary: NinaEmptyAction("Import Foods", symbol: "square.and.arrow.down") { app.sheet = .importData(.foods) })
+        } else if !typed.isEmpty {
+            NinaEmptyState("No “\(typed)” yet", message: notFoundMessage, art: .foods(["🔍", "🥫", "🧾"]),
+                           primary: NinaEmptyAction("Add “\(typed)” as Your Food", symbol: "plus") {
+                               app.sheet = .newFood(FoodDraft(name: typed, nutrients: .zero))
+                           },
+                           secondary: notFoundSecondary)
         } else {
-            ContentUnavailableView {
-                Label("Nothing matches", systemImage: "line.3.horizontal.decrease.circle")
-            } description: {
-                Text("Try fewer filters, or create the food.")
-            } actions: {
-                Button("Clear Filters") { clearFilters() }
-                Button("New Food") { app.sheet = .newFood(FoodDraft(name: query, nutrients: .zero)) }
-            }
+            NinaEmptyState("Nothing matches these filters", message: "Show more groups or highlights, or all foods again.",
+                           art: .symbol("line.3.horizontal.decrease.circle"),
+                           primary: NinaEmptyAction("Clear Filters", symbol: "xmark.circle") { clearFilters() })
         }
+    }
+
+    private var isFiltered: Bool { activeFilterCount > 0 || scope != .all }
+
+    private var notFoundMessage: String {
+        if isFiltered { return "Your filters may hide it. Or add it with the values from its label." }
+        #if os(iOS)
+        return "Add it with the values from its label, or scan its barcode."
+        #else
+        return "Add it with the values from its label."
+        #endif
+    }
+
+    /// Clear Filters when they may hide it, else (iPhone, iPad) the barcode scanner.
+    private var notFoundSecondary: NinaEmptyAction? {
+        if isFiltered { return NinaEmptyAction("Clear Filters", symbol: "xmark.circle") { clearFilters() } }
+        #if os(iOS)
+        return NinaEmptyAction("Scan Barcode", symbol: "barcode.viewfinder") {
+            app.sheet = .scanBarcode(day: app.selectedDay, meal: nil)
+        }
+        #else
+        return nil
+        #endif
     }
 
     // MARK: Filters kept per window
@@ -553,6 +574,7 @@ struct FoodFilterSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .ninaEntrySheet()
         .sheetFrame(minWidth: 480, minHeight: 560)
     }
 

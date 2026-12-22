@@ -15,6 +15,7 @@ import BinisoftKit
 //                               secondary: SheetAction("Back") { back() })   // own NavigationStack
 //     SheetHero("Banana", subtitle: "Banane · Fruit") { CategoryBadge(category: .fruit, size: 54) }
 //     StepHeader(index: 0, count: 4, title: "Your Week")
+//     NavigationStack { … }.presentationDetents([.medium, .large]).ninaEntrySheet()   // solid behind numbers
 
 /// One button of a sheet's action bar.
 struct SheetAction {
@@ -151,6 +152,19 @@ struct SheetActionBarPlacement: ViewModifier {
 }
 
 extension View {
+    /// A sheet where you type a number at medium height (weigh-in, water, an amount): a solid
+    /// screen-coloured background instead of iOS 26's translucent medium sheet, so the numbers
+    /// behind it don't show through the number you type (round 7). Full-height sheets are opaque
+    /// already; the Mac's sheets too (no change there).
+    @ViewBuilder
+    func ninaEntrySheet() -> some View {
+        #if os(iOS)
+        self.presentationBackground(NinaColor.screen)
+        #else
+        self
+        #endif
+    }
+
     /// A sheet's action bar for sheets with their own NavigationStack. On the Mac pass `cancel:`
     /// and leave the toolbar's Cancel out there (`#if !os(macOS)`); `SheetScaffold` does both.
     func sheetActionBar(primary: SheetAction?, secondary: SheetAction? = nil, cancel: SheetAction? = nil) -> some View {

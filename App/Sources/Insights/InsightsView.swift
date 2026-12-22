@@ -15,6 +15,16 @@ enum InsightRange: Int, CaseIterable, Identifiable {
         case .year: "Year"
         }
     }
+
+    /// "week", "month", "3 months", "year" ("Shows the last 3 months").
+    var spokenPeriod: String {
+        switch self {
+        case .week: "week"
+        case .month: "month"
+        case .quarter: "3 months"
+        case .year: "year"
+        }
+    }
 }
 
 /// Everything Insights shows for a period, computed once per data change. Averages, the
@@ -209,8 +219,8 @@ enum InsightVerdict {
     static let notLogged = "Not logged"
 }
 
-/// Progress → Nutrition (iPhone, iPad) and the Mac's Nutrition: the period in the toolbar
-/// ("Month ⌄"), then the calories with the goal band, by day type, the consistency calendar, the
+/// Progress → Nutrition (iPhone, iPad) and the Mac's Nutrition: the period as chips (Week · Month ·
+/// 3 Months · Year; round 7), then the calories with the goal band, by day type, the consistency calendar, the
 /// macros per week, fiber/sugar/fat/salt, top foods, the rhythm, the body goal and the weight with
 /// the measured maintenance.
 struct InsightsView: View {
@@ -233,6 +243,7 @@ struct InsightsView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: NinaSpace.m) {
+                rangeChips
                 if let data {
                     cards(data)
                 } else {
@@ -270,9 +281,6 @@ struct InsightsView: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .primaryAction) {
-            rangeMenu
-        }
-        ToolbarItem(placement: .primaryAction) {
             Menu {
                 Button("Log Weight…", systemImage: "scalemass") { app.sheet = .weight(nil) }
                 Button("Goals & Plan…", systemImage: "target") { app.sheet = .goals }
@@ -282,23 +290,21 @@ struct InsightsView: View {
         }
     }
 
-    /// The period as a menu ("Month ⌄"): one segmented control on screen is enough.
-    private var rangeMenu: some View {
-        Menu {
-            Picker("Period", selection: $range) {
-                ForEach(InsightRange.allCases) { (option: InsightRange) in
-                    Text(option.title).tag(option)
+    /// The period as chips over the cards: all four in view, one tap each (round 7; it was a menu
+    /// in the toolbar). They wrap at the large text sizes.
+    private var rangeChips: some View {
+        NinaFlow(spacing: NinaSpace.s, lineSpacing: NinaSpace.s) {
+            ForEach(InsightRange.allCases) { (option: InsightRange) in
+                FilterChip(option.title, isOn: range == option) {
+                    range = option
                 }
+                .accessibilityHint("Shows the last \(option.spokenPeriod)")
             }
-        } label: {
-            #if os(macOS)
-            Text(range.title)
-            #else
-            Text("\(range.title) \(Image(systemName: "chevron.down"))")
-            #endif
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .sensoryFeedback(NinaHaptic.selection, trigger: range)
+        .accessibilityElement(children: .contain)
         .accessibilityLabel("Period")
-        .accessibilityValue(range.title)
     }
 
     // MARK: Cards
@@ -308,8 +314,11 @@ struct InsightsView: View {
     @ViewBuilder
     private func cards(_ data: InsightData) -> some View {
         if data.loggedDays == 0 {
-            ContentUnavailableView("Nothing logged in this period", systemImage: "chart.bar.xaxis",
-                                   description: Text("Insights fill up as you log. Importing your history from another app works too."))
+            NinaEmptyState("Nothing logged in this period",
+                           message: "Insights fill up as you log. Importing your history from another app works too.",
+                           art: .symbol("chart.bar.xaxis"),
+                           primary: NinaEmptyAction("Log Food", symbol: "plus") { app.addFood(day: app.today) },
+                           secondary: widerRangeAction)
         } else {
             InsightsCaloriesCard(data: data)
         }
@@ -319,6 +328,16 @@ struct InsightsView: View {
             }
         } else {
             restCards(data)
+        }
+    }
+
+    /// "Show the Last Month": one period longer, where older days may be logged (none after Year).
+    private var widerRangeAction: NinaEmptyAction? {
+        guard let days = CaloriesFocus.widerPeriod(than: range.rawValue), let wider = InsightRange(rawValue: days) else {
+            return nil
+        }
+        return NinaEmptyAction("Show the Last \(wider.spokenPeriod.capitalized)", symbol: "calendar") {
+            range = wider
         }
     }
 

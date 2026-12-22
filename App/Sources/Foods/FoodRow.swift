@@ -3,15 +3,19 @@ import BinisoftKit
 import NinaCore
 
 /// A food in lists (round 6, §5.7): the badge, then "name … kcal" on the first line and
-/// "alias · portion" under it – no two right-aligned columns fighting the name, so neither is cut.
-/// At the accessibility sizes the kcal moves under the name (`NinaFoodRow`). How often it was
-/// logged ("70×") is in the row's context menu and its VoiceOver text, not on the row.
+/// "brand · portion" under it – no two right-aligned columns fighting the name, so neither is cut.
+/// Round 7: the other language's name (or an Austrian one) joins that line only when the search
+/// found the food by it (`query`, NinaCore `FoodRowText`); VoiceOver always hears it. At the
+/// accessibility sizes the kcal moves under the name (`NinaFoodRow`) and the badge grows. How
+/// often it was logged ("70×") is in the row's context menu and its VoiceOver text, not on the row.
 struct FoodRow: View {
     let record: FoodRecord
     let language: FoodLanguage
     /// How often it was logged: read by VoiceOver ("logged 70 times"); the context menu shows it.
     var usage: FoodUsage?
     var showsHighlights = false
+    /// The search text: the other name shows when it is what matched ("" = not searching).
+    var query: String = ""
     var onQuickAdd: (() -> Void)?
     /// iPhone: the badge is where the zoom into Food detail starts (Foods library).
     var transition: Namespace.ID? = nil
@@ -23,10 +27,10 @@ struct FoodRow: View {
                     badge
                 }
                 .accessibilityElement(children: .combine)
-                .accessibilityValue(usageText)
+                .accessibilityValue(spokenValue)
                 if showsHighlights, !record.highlights.isEmpty {
                     HighlightBadges(highlights: record.highlights)
-                        .padding(.leading, 40 + NinaSpace.m)
+                        .modifier(BadgeIndent(size: NinaBadge.row))
                 }
             }
             if let onQuickAdd {
@@ -40,28 +44,28 @@ struct FoodRow: View {
     private var badge: some View {
         #if os(iOS)
         if let transition {
-            FoodBadge(record: record, size: 40)
+            FoodBadge(record: record, size: NinaBadge.row)
                 .matchedTransitionSource(id: record.ref, in: transition)
         } else {
-            FoodBadge(record: record, size: 40)
+            FoodBadge(record: record, size: NinaBadge.row)
         }
         #else
-        FoodBadge(record: record, size: 40)
+        FoodBadge(record: record, size: NinaBadge.row)
         #endif
     }
 
-    /// "Brand · Olivenöl · 3 × tsp (14 g)"; a meal or recipe counted in servings: "per serving".
+    /// "Brand · 3 × tsp (14 g)", with "Olivenöl" when the search matched it; a meal or recipe
+    /// counted in servings: "per serving".
     private var detail: String {
-        var parts: [String] = []
-        if !record.brand.isEmpty { parts.append(record.brand) }
-        if let other = record.secondaryName(language) { parts.append(other) }
-        parts.append(portionLabel)
-        return parts.joined(separator: " · ")
+        record.rowDetail(language: language, portion: portionLabel, query: query)
     }
 
-    private var usageText: String {
-        guard let count = usage?.count, count > 0 else { return "" }
-        return count == 1 ? "logged once" : "logged \(count) times"
+    /// The other name (when the row doesn't show it) and how often it was logged.
+    private var spokenValue: String {
+        var parts: [String] = []
+        if let other = record.secondaryName(language), !detail.contains(other) { parts.append(other) }
+        if let count = usage?.count, count > 0 { parts.append(count == 1 ? "logged once" : "logged \(count) times") }
+        return parts.joined(separator: ", ")
     }
 
     private var defaultAmount: AmountText { record.initialAmount(language: language) }
@@ -76,37 +80,64 @@ struct FoodRow: View {
     }
 }
 
-/// A food's badge: the category tile with the food's emoji, or a saved meal's / recipe's symbol on
-/// the inner surface; a small star when it is a favorite.
+/// Lines something up under a row's text, past its badge – which grows with the text size.
+private struct BadgeIndent: ViewModifier {
+    private let size: CGFloat
+    @ScaledMetric private var scaled: CGFloat
+
+    init(size: CGFloat) {
+        self.size = size
+        _scaled = ScaledMetric(wrappedValue: size, relativeTo: .body)
+    }
+
+    func body(content: Content) -> some View {
+        content.padding(.leading, NinaBadge.side(size, scaled: scaled) + NinaSpace.m)
+    }
+}
+
+/// A food's badge: its tile with the food's emoji, or a saved meal's / recipe's symbol on the
+/// inner surface; a small star in the favourite colour when it is a favorite. Grows with the text
+/// size like every badge (`NinaBadge`), the star with it.
 struct FoodBadge: View {
     let record: FoodRecord
-    var size: CGFloat = 40
+    let size: CGFloat
     /// A saved meal's own emoji (`Recipe.symbol`) when the caller knows it.
-    var symbol: String? = nil
+    let symbol: String?
+    @ScaledMetric private var scaled: CGFloat
+
+    init(record: FoodRecord, size: CGFloat = NinaBadge.row, symbol: String? = nil) {
+        self.record = record
+        self.size = size
+        self.symbol = symbol
+        _scaled = ScaledMetric(wrappedValue: size, relativeTo: .body)
+    }
+
+    private var side: CGFloat { NinaBadge.side(size, scaled: scaled) }
 
     var body: some View {
         content
             .overlay(alignment: .topTrailing) {
                 if record.isFavorite {
-                    Image(systemName: "star.fill")
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(.yellow)
-                        .padding(2)
-                        .background(NinaColor.card, in: .circle)
-                        .offset(x: 5, y: -5)
-                        .accessibilityLabel("Favorite")
+                    star
                 }
             }
+    }
+
+    /// ★ on a card-coloured disc over the tile's corner.
+    private var star: some View {
+        Image(systemName: "star.fill")
+            .font(.system(size: max(side * 0.28, 9), weight: .bold))
+            .foregroundStyle(NinaColor.favorite)
+            .padding(2)
+            .background(NinaColor.card, in: .circle)
+            .offset(x: side * 0.125, y: -side * 0.125)
+            .accessibilityLabel("Favorite")
     }
 
     @ViewBuilder
     private var content: some View {
         if record.ref.kind == .recipe {
-            Text(symbol ?? (record.unit == .serving && record.servings.isEmpty ? "🍱" : "🍲"))
-                .font(.system(size: size * 0.5))
-                .frame(width: size, height: size)
-                .background(NinaColor.inner, in: .rect(cornerRadius: NinaRadius.badge(size), style: .continuous))
-                .accessibilityHidden(true)
+            SymbolBadge(symbol ?? (record.unit == .serving && record.servings.isEmpty ? "🍱" : "🍲"), size: size)
         } else {
             CategoryBadge(category: record.category, emoji: record.emoji, size: size)
                 .accessibilityHidden(true)

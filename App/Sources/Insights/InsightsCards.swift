@@ -44,15 +44,22 @@ enum InsightsVerdictStyle {
 
 // MARK: - Calories
 
-/// "Calories · avg 2,357 kcal": the chart, its legend and the balance line.
+/// Calories, led by the period's story (round 7): "avg 2,357 kcal" big, "97 % of your goal" under
+/// it, then the chart with the average as a line, the last day pointed out, a one-line legend and
+/// the balance.
 struct InsightsCaloriesCard: View {
     let data: InsightData
 
+    private var focus: CaloriesFocus {
+        CaloriesFocus(average: data.stats.average.energy, target: data.stats.averageTarget, loggedDays: data.stats.loggedDays)
+    }
+
     var body: some View {
-        NinaCard("Calories", symbol: "flame.fill", value: trailing,
-                 info: NinaInfo("Calories", "Each bar is a day, coloured by how it went: on track within 10 % of that day's goal, over or under. The band is the goal ±10 %.")) {
-            InsightsCaloriesChart(points: data.points, range: data.range)
-                .frame(height: 200)
+        NinaCard("Calories", symbol: "flame.fill",
+                 info: NinaInfo("Calories", "Each bar is a day, coloured by how it went: on track within 10 % of that day's goal, over or under. The band is the goal ±10 %, the line your average over the finished days.")) {
+            headline
+            InsightsCaloriesChart(points: data.points, range: data.range, average: focus.showsLine ? focus.average : nil,
+                                  focusSummary: headlineText)
             legend
             Text(balanceText)
                 .font(NinaFont.note)
@@ -61,10 +68,74 @@ struct InsightsCaloriesCard: View {
         }
     }
 
-    private var trailing: String? {
-        data.stats.loggedDays > 0 ? "avg \(Fmt.energy(data.stats.average.energy))" : nil
+    /// "avg 2,357 kcal" and, with a goal, "97 % of your goal" with how that reads.
+    @ViewBuilder
+    private var headline: some View {
+        if let average = focus.average {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: NinaSpace.m) {
+                    averageText(average)
+                    Spacer(minLength: 0)
+                    goalLine
+                }
+                VStack(alignment: .leading, spacing: NinaSpace.xs) {
+                    averageText(average)
+                    goalLine
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(headlineText)
+        }
     }
 
+    private func averageText(_ average: Double) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs) {
+            Text("avg")
+                .font(NinaFont.label)
+                .foregroundStyle(.secondary)
+            MetricText(value: Fmt.energy(average, showUnit: false), unit: "kcal", font: NinaFont.metricL, numericValue: average)
+        }
+    }
+
+    @ViewBuilder
+    private var goalLine: some View {
+        if let percent = focus.goalPercent, let lean = focus.lean {
+            HStack(spacing: NinaSpace.s) {
+                Text("\(percent) % of your goal")
+                    .font(NinaFont.label)
+                    .foregroundStyle(.secondary)
+                StatusPill(tone: InsightsCaloriesCard.tone(lean), text: InsightsCaloriesCard.leanTitle(lean))
+            }
+        }
+    }
+
+    /// "Average 2,357 kcal a day, 97 % of your goal, on track."
+    private var headlineText: String {
+        guard let average = focus.average else { return "" }
+        var text = "Average \(Fmt.energy(average)) a day"
+        if let percent = focus.goalPercent, let lean = focus.lean {
+            text += ", \(percent) % of your goal, \(InsightsCaloriesCard.leanTitle(lean).lowercased())"
+        }
+        return text + "."
+    }
+
+    static func tone(_ lean: CaloriesFocus.Lean) -> NinaTone {
+        switch lean {
+        case .onGoal: .onTrack
+        case .over: .outside
+        case .under: .under
+        }
+    }
+
+    static func leanTitle(_ lean: CaloriesFocus.Lean) -> String {
+        switch lean {
+        case .onGoal: "On track"
+        case .over: "Over"
+        case .under: "Under"
+        }
+    }
+
+    /// One line: what the bars' colours mean (the band and the average are labelled on the chart).
     private var legend: some View {
         NinaFlow(spacing: NinaSpace.m, lineSpacing: NinaSpace.xs) {
             NinaChartLegendItem("On track", color: NinaChart.verdictColor(.onTrack), mark: .band)
@@ -73,7 +144,6 @@ struct InsightsCaloriesCard: View {
             if data.showsToday {
                 NinaChartLegendItem("Today", color: NinaChart.todayBar, mark: .band)
             }
-            NinaChartLegendItem("Goal ±10 %", color: NinaColor.accent.opacity(0.25), mark: .band)
         }
         .accessibilityHidden(true)
     }
@@ -90,33 +160,98 @@ struct InsightsCaloriesCard: View {
 }
 
 /// The days' calories: bars by verdict up to a month, a line beyond; the goal ±10 % as a soft band
-/// (it steps with each day's own goal) – with dashed edges only behind the line, where nothing
-/// covers the band; next to bars the edges were a dashed staircase. Scrub to read a day.
+/// (it steps with each day's own goal, "goal" on the axis next to it) – with dashed edges only
+/// behind the line, where nothing covers the band. Round 7: the average as a line ("avg 2,357",
+/// from 3 finished days), on-track bars softer so over and under stand out, and one day in focus
+/// at full colour with its callout – the last logged day until you scrub to another. The callout
+/// sits in its own row above the plot (it is always shown now, so over the plot it would cover the
+/// tallest bars); the plot keeps its 200 pt.
 struct InsightsCaloriesChart: View {
     let points: [InsightData.DayPoint]
     let range: InsightRange
+    /// The average line's value (nil = no line).
+    let average: Double?
+    /// The headline, spoken first by VoiceOver.
+    let focusSummary: String
     @State private var selection: Date?
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
+
+    init(points: [InsightData.DayPoint], range: InsightRange, average: Double? = nil, focusSummary: String = "") {
+        self.points = points
+        self.range = range
+        self.average = average
+        self.focusSummary = focusSummary
+    }
 
     private var isBars: Bool { range.rawValue <= 30 }
     private var logged: [InsightData.DayPoint] { points.filter(\.logged) }
     private var goals: [InsightData.DayPoint] { points.filter { $0.target > 0 } }
+    /// The last day's goal: where the axis says "goal".
+    private var lastGoal: Double? { goals.last?.target }
+    private var axisTop: Double {
+        CaloriesFocus.axisTop(energies: logged.map(\.energy), targets: goals.map(\.target))
+    }
+    private var axisValues: [Double] { CaloriesFocus.axisTicks(top: axisTop, goal: lastGoal) }
+    private var goalAxisValues: [Double] {
+        guard let lastGoal else { return [] }
+        return [lastGoal]
+    }
 
     var body: some View {
-        Chart {
-            bandMarks
-            valueMarks
-            selectionMarks
-        }
-        .ninaChartAxes(yValues: 4, xValues: range == .week ? 7 : 5)
-        .chartXSelection(value: $selection)
-        .sensoryFeedback(NinaHaptic.selection, trigger: selectedDay)
-        .overlay(alignment: .topLeading) {
+        VStack(alignment: .leading, spacing: NinaSpace.s) {
             callout
+            chart
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Calories per day")
         .accessibilityValue(summary)
+    }
+
+    private var chart: some View {
+        Chart {
+            bandMarks
+            averageMarks
+            valueMarks
+            selectionMarks
+        }
+        .chartYScale(domain: 0...max(axisTop, 100))
+        .chartYAxis { yAxis }
+        .chartXAxis { xAxis }
+        .chartXSelection(value: $selection)
+        .sensoryFeedback(NinaHaptic.selection, trigger: selectedDay)
+        .frame(height: 200)
+    }
+
+    // MARK: Axes
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// Round numbers on the trailing side; "goal" beside the band (numbers too close to it make way).
+    @AxisContentBuilder
+    private var yAxis: some AxisContent {
+        AxisMarks(position: .trailing, values: axisValues) { _ in
+            AxisGridLine(stroke: NinaChart.grid)
+                .foregroundStyle(NinaChart.gridColor(colorScheme))
+            AxisValueLabel()
+                .font(NinaFont.micro)
+        }
+        // No goal: no values, nothing drawn.
+        AxisMarks(position: .trailing, values: goalAxisValues) { _ in
+            AxisValueLabel {
+                Text("goal")
+                    .font(NinaFont.micro)
+                    .foregroundStyle(NinaColor.accentInk)
+            }
+        }
+    }
+
+    @AxisContentBuilder
+    private var xAxis: some AxisContent {
+        AxisMarks(values: .automatic(desiredCount: typeSize.isAccessibilitySize ? 3 : (range == .week ? 7 : 5))) { _ in
+            AxisValueLabel(collisionResolution: .greedy)
+                .font(NinaFont.micro)
+        }
     }
 
     // MARK: Marks
@@ -147,13 +282,41 @@ struct InsightsCaloriesChart: View {
         }
     }
 
+    /// The average across the chart, "avg 2,357" at its start – above the line at or over the
+    /// goal, under it below, away from the band's middle.
+    @ChartContentBuilder
+    private var averageMarks: some ChartContent {
+        if let average {
+            RuleMark(y: .value("Average", average))
+                .lineStyle(NinaChart.averageLine)
+                .foregroundStyle(NinaChart.averageColor)
+                .annotation(position: averageLabelPosition(average), alignment: .leading, spacing: 2) {
+                    averageLabel(average)
+                }
+        }
+    }
+
+    /// Above the line at or over the goal, under it below.
+    private func averageLabelPosition(_ average: Double) -> AnnotationPosition {
+        CaloriesFocus.averageLabelAbove(average: average, goal: lastGoal) ? AnnotationPosition.top : AnnotationPosition.bottom
+    }
+
+    private func averageLabel(_ average: Double) -> some View {
+        Text("avg \(Fmt.energy(average, showUnit: false))")
+            .font(NinaFont.micro.monospacedDigit())
+            .foregroundStyle(Color.primary)
+            .padding(.horizontal, NinaSpace.xs)
+            .padding(.vertical, 1)
+            .background(NinaColor.card, in: .capsule)
+    }
+
     @ChartContentBuilder
     private var valueMarks: some ChartContent {
         if isBars {
             ForEach(logged) { (point: InsightData.DayPoint) in
                 if differentiate, let glyph = InsightsVerdictStyle.glyph(point) {
                     BarMark(x: .value("Day", point.date, unit: .day), y: .value("Energy", point.energy))
-                        .foregroundStyle(InsightsVerdictStyle.color(point))
+                        .foregroundStyle(barColor(point))
                         .cornerRadius(NinaChart.barCornerRadius)
                         .annotation(position: .top) {
                             Image(systemName: glyph)
@@ -162,7 +325,7 @@ struct InsightsCaloriesChart: View {
                         }
                 } else {
                     BarMark(x: .value("Day", point.date, unit: .day), y: .value("Energy", point.energy))
-                        .foregroundStyle(InsightsVerdictStyle.color(point))
+                        .foregroundStyle(barColor(point))
                         .cornerRadius(NinaChart.barCornerRadius)
                 }
             }
@@ -174,7 +337,22 @@ struct InsightsCaloriesChart: View {
                     .lineStyle(StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
                     .foregroundStyle(NinaColor.accent)
             }
+            if let point = focusPoint, point.logged {
+                PointMark(x: .value("Day", point.date, unit: .day), y: .value("Energy", point.energy))
+                    .symbolSize(NinaChart.focusPointSize)
+                    .foregroundStyle(InsightsVerdictStyle.color(point))
+            }
         }
+    }
+
+    /// The day in focus at full colour; other on-track days softer, so over and under stand out.
+    private func barColor(_ point: InsightData.DayPoint) -> Color {
+        let isFocus = point.day == focusPoint?.day
+        if point.isToday { return isFocus ? NinaChart.todayFocusBar : NinaChart.todayBar }
+        if point.verdict == InsightVerdict.onTrack, !isFocus {
+            return NinaChart.verdictColor(.onTrack).opacity(NinaChart.restingOpacity)
+        }
+        return InsightsVerdictStyle.color(point)
     }
 
     @ChartContentBuilder
@@ -186,23 +364,24 @@ struct InsightsCaloriesChart: View {
         }
     }
 
-    // MARK: Selection
+    // MARK: Focus
 
     private var selectedDay: DayKey? {
         selection.map { DayKey(date: $0) }
     }
 
-    private var selectedPoint: InsightData.DayPoint? {
-        guard let day = selectedDay else { return nil }
-        return points.first { $0.day == day }
+    /// The scrubbed day, else the last logged one.
+    private var focusPoint: InsightData.DayPoint? {
+        if let day = selectedDay, let point = points.first(where: { $0.day == day }) { return point }
+        guard let index = CaloriesFocus.defaultIndex(logged: points.map(\.logged)) else { return nil }
+        return points[index]
     }
 
     @ViewBuilder
     private var callout: some View {
-        if let point = selectedPoint {
+        if let point = focusPoint {
             NinaChartCallout(title: calloutTitle(point), value: point.logged ? Fmt.energy(point.energy, showUnit: false) : "–",
                              unit: point.logged ? "kcal" : nil)
-                .padding(NinaSpace.xs)
                 .allowsHitTesting(false)
         }
     }
@@ -215,12 +394,19 @@ struct InsightsCaloriesChart: View {
         return parts.joined(separator: " · ")
     }
 
-    /// "21 days logged: 15 on track, 3 over, 3 under."
+    /// "Average 2,357 kcal a day, 97 % of your goal, on track. 21 days logged: 15 on track, 3 over,
+    /// 3 under. 8 Jan: 2,510 kcal, over."
     private var summary: String {
         func count(_ verdict: String) -> Int { points.filter { $0.verdict == verdict }.count }
         let parts = ["\(count(InsightVerdict.onTrack)) on track", "\(count(InsightVerdict.over)) over",
                      "\(count(InsightVerdict.under)) under"]
-        return "\(InsightsVerdictStyle.days(logged.count)) logged: " + parts.joined(separator: ", ")
+        var sentences: [String] = []
+        if !focusSummary.isEmpty { sentences.append(focusSummary) }
+        sentences.append("\(InsightsVerdictStyle.days(logged.count)) logged: " + parts.joined(separator: ", ") + ".")
+        if let point = focusPoint, point.logged {
+            sentences.append("\(Fmt.shortDay(point.day)): \(Fmt.energy(point.energy)), \(point.verdict.lowercased()).")
+        }
+        return sentences.joined(separator: " ")
     }
 }
 

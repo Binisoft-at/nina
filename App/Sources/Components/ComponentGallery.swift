@@ -5,12 +5,13 @@ import BinisoftKit
 // screenshots review the system in light and dark (`-Demo -DemoScreen gallery`, then
 // `gallery:<section>` for the other sections – Config/ci.env). Each section fits one iPhone screen.
 // Made-up values only. On the Mac two sections sit side by side (gallery, gallery:nutrients,
-// gallery:layout, gallery:buttons, gallery:rows, gallery:coach, gallery:charts cover all 13).
-// Sections live in ComponentGallery+Sections.swift and ComponentGallery+Coach.swift.
+// gallery:layout, gallery:buttons, gallery:rows, gallery:coach, gallery:charts cover all 14).
+// Sections live in ComponentGallery+Sections.swift, ComponentGallery+Coach.swift and
+// ComponentGallery+Empty.swift (round 7: `gallery:empty`).
 
 /// A page of the gallery.
 enum GallerySection: String, CaseIterable, Identifiable, Sendable {
-    case colors, states, nutrients, type, layout, pills, buttons, cards, rows, entry, coach, gauges, charts
+    case colors, states, nutrients, type, layout, pills, buttons, cards, rows, entry, coach, gauges, charts, empty
 
     var id: String { rawValue }
 
@@ -29,6 +30,7 @@ enum GallerySection: String, CaseIterable, Identifiable, Sendable {
         case .coach: "Ring & Meters"
         case .gauges: "Pace & Phases"
         case .charts: "Charts"
+        case .empty: "Empty States"
         }
     }
 
@@ -41,6 +43,7 @@ enum GallerySection: String, CaseIterable, Identifiable, Sendable {
         case .buttons: return GallerySection.cards
         case .rows: return GallerySection.entry
         case .coach: return GallerySection.gauges
+        case .charts: return GallerySection.empty
         default: return nil
         }
     }
@@ -162,6 +165,7 @@ struct GallerySectionView: View {
             case .coach: GalleryCoach()
             case .gauges: GalleryGauges()
             case .charts: GalleryCharts()
+            case .empty: GalleryEmpty()
             }
         }
     }

@@ -24,11 +24,22 @@ enum CheckInSheetStyle {
     /// The pill's symbol; nil = the tone's own.
     static func symbol(_ verdict: CheckInVerdict) -> String? {
         switch verdict {
-        case .slower: "arrow.down.right"
-        case .faster: "arrow.up.right"
-        case .offTarget: "exclamationmark.circle"
         case .checkpoint: "flag.pattern.checkered"
-        case .inRange, .gathering: nil
+        default: paceSymbol(verdict)
+        }
+    }
+
+    // PaceSymbol: the pace against the plan as a speedometer (round 7) – the needle low for
+    // slower, high for faster – not as arrows, which read as the weight going down or up (a slower
+    // cut is weight going down, just less). Off target keeps the exclamation mark; in range has no
+    // symbol of its own. Shared NinaCore `PaceSymbol` (another work package) is the same mapping;
+    // switch to it once both are in.
+    private static func paceSymbol(_ verdict: CheckInVerdict) -> String? {
+        switch verdict {
+        case .slower: "gauge.with.dots.needle.33percent"
+        case .faster: "gauge.with.dots.needle.67percent"
+        case .offTarget: "exclamationmark.circle"
+        case .inRange, .gathering, .checkpoint: nil
         }
     }
 
@@ -212,7 +223,7 @@ struct CoachChangeTable: View {
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
             Image(systemName: "arrow.right")
-                .font(.caption.weight(.semibold))
+                .font(NinaFont.label)
                 .foregroundStyle(.tertiary)
                 .accessibilityHidden(true)
             after(row)
@@ -230,7 +241,7 @@ struct CoachChangeTable: View {
                             .font(NinaFont.metricXS)
                             .foregroundStyle(.secondary)
                         Image(systemName: "arrow.right")
-                            .font(.caption.weight(.semibold))
+                            .font(NinaFont.label)
                             .foregroundStyle(.tertiary)
                         after(row)
                     }

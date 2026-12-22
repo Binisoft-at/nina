@@ -482,7 +482,7 @@ struct FoodSearchView: View {
         Button {
             path.append(.portion(record, created: false))
         } label: {
-            FoodRow(record: record, language: app.language, usage: library.usage(of: record.ref)) {
+            FoodRow(record: record, language: app.language, usage: library.usage(of: record.ref), query: text) {
                 quickAdd(record)
             }
         }
@@ -500,7 +500,7 @@ struct FoodSearchView: View {
             Button(record.isFavorite ? "Unfavorite" : "Favorite", systemImage: record.isFavorite ? "star.slash" : "star") {
                 app.toggleFavorite(record)
             }
-            .tint(.yellow)
+            .tint(NinaColor.favorite)
         }
         .contextMenu {
             // "Logged 70 times": the count the rows no longer show.

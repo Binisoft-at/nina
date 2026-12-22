@@ -22,10 +22,10 @@ struct NutrientBar: View {
         VStack(alignment: .leading, spacing: compact ? 3 : 5) {
             HStack(alignment: .firstTextBaseline) {
                 Text(nutrient == .sodium ? "Salt" : nutrient.shortTitle)
-                    .font(compact ? .caption.weight(.medium) : .subheadline.weight(.medium))
+                    .font(compact ? NinaFont.note.weight(.medium) : .subheadline.weight(.medium))
                 Spacer(minLength: 4)
                 Text(valueText)
-                    .font(compact ? .caption.monospacedDigit() : NinaFont.metricXS)
+                    .font(compact ? NinaFont.note.monospacedDigit() : NinaFont.metricXS)
                     .foregroundStyle(valueStyle)
             }
             GeometryReader { proxy in
@@ -68,22 +68,57 @@ struct NutrientBar: View {
     }
 }
 
-/// The food's emoji (its category's when it has none of its own) on a tile tinted by category –
-/// foods are recognisable at a glance.
+/// The food's emoji (its category's when it has none of its own) on a tile in the food's own
+/// colour – a banana on yellow, an avocado on green (round 7: `NinaColor.foodTile`, NinaCore
+/// `FoodTint`) – so foods are recognisable at a glance. It grows with the text size up to
+/// 1.6 × `size` (`NinaBadge`), the emoji and the corner with it.
 struct CategoryBadge: View {
     let category: FoodCategory
-    var emoji: String?
-    var size: CGFloat = 36
+    let emoji: String?
+    let size: CGFloat
+    @ScaledMetric private var scaled: CGFloat
+
+    init(category: FoodCategory, emoji: String? = nil, size: CGFloat = 36) {
+        self.category = category
+        self.emoji = emoji
+        self.size = size
+        _scaled = ScaledMetric(wrappedValue: size, relativeTo: .body)
+    }
+
+    private var side: CGFloat { NinaBadge.side(size, scaled: scaled) }
+    private var shown: String { emoji ?? category.emoji }
 
     var body: some View {
-        Text(emoji ?? category.emoji)
-            .font(.system(size: size * 0.55))
-            .frame(width: size, height: size)
-            .background(
-                Color(hue: category.hue, saturation: 0.45, brightness: 0.95).opacity(0.22),
-                in: .rect(cornerRadius: NinaRadius.badge(size), style: .continuous)
-            )
+        Text(shown)
+            .font(.system(size: side * NinaBadge.emojiRatio))
+            .frame(width: side, height: side)
+            .background(NinaColor.foodTile(emoji: shown, category: category),
+                        in: .rect(cornerRadius: NinaRadius.badge(side), style: .continuous))
             .accessibilityLabel(category.title)
+    }
+}
+
+/// An emoji that isn't a food's – a saved meal's or recipe's symbol, a row's emoji – on the inner
+/// surface, the same size and growth as a food badge (`CategoryBadge`). Decorative.
+struct SymbolBadge: View {
+    let symbol: String
+    let size: CGFloat
+    @ScaledMetric private var scaled: CGFloat
+
+    init(_ symbol: String, size: CGFloat = NinaBadge.row) {
+        self.symbol = symbol
+        self.size = size
+        _scaled = ScaledMetric(wrappedValue: size, relativeTo: .body)
+    }
+
+    private var side: CGFloat { NinaBadge.side(size, scaled: scaled) }
+
+    var body: some View {
+        Text(symbol)
+            .font(.system(size: side * NinaBadge.symbolRatio))
+            .frame(width: side, height: side)
+            .background(NinaColor.inner, in: .rect(cornerRadius: NinaRadius.badge(side), style: .continuous))
+            .accessibilityHidden(true)
     }
 }
 
@@ -105,7 +140,7 @@ struct Chip: View {
             if let symbol { Image(systemName: symbol) }
             Text(text)
         }
-        .font(.caption.weight(.medium))
+        .font(NinaFont.note.weight(.medium))
         .padding(.horizontal, 9)
         .padding(.vertical, 5)
         .foregroundStyle(textColor)
