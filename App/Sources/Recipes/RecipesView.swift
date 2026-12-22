@@ -62,11 +62,11 @@ struct RecipesView: View {
         }
         .overlay {
             if recipes.isEmpty {
-                EmptyStateView(title: "No meals or recipes yet",
-                               message: "Save what you eat together as a meal, or add a recipe – then log it with one tap.",
-                               symbol: "frying.pan", createTitle: "New Meal",
-                               onCreate: { app.sheet = .recipe(nil, kind: .meal) },
-                               onImport: { app.sheet = .importData(.recipes) })
+                emptyState
+            } else if filtered.isEmpty {
+                NinaEmptyState("No “\(query.trimmingCharacters(in: .whitespaces))” yet", message: "Save it from Today, or make it here.",
+                               art: .symbol("magnifyingglass"),
+                               primary: NinaEmptyAction("New Meal", symbol: "plus") { app.sheet = .recipe(nil, kind: .meal) })
             }
         }
         .searchable(text: $query, prompt: "Search meals and recipes")
@@ -82,6 +82,21 @@ struct RecipesView: View {
                 }
             }
         }
+    }
+
+    /// No meals yet (round 7): the quickest way to one is to save what you just ate on Today.
+    private var emptyState: some View {
+        NinaEmptyState("Save a meal from Today", message: emptyMessage, art: .foods(["🥣", "🍌", "🥛"]),
+                       primary: NinaEmptyAction("Open Today", symbol: "fork.knife") { app.show(day: app.today) },
+                       secondary: NinaEmptyAction("New Meal", symbol: "plus") { app.sheet = .recipe(nil, kind: .meal) })
+    }
+
+    private var emptyMessage: String {
+        #if os(macOS)
+        "Select the entries of a meal on Today, then choose Save as Meal – next time it's one click. A recipe you cook goes here too."
+        #else
+        "Select the entries of a meal on Today, then tap Save as Meal – next time it's one tap. A recipe you cook goes here too."
+        #endif
     }
 
     /// With fewer than four, how to make more: save a meal straight from Today.
