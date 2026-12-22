@@ -18,6 +18,11 @@ public enum FoodTint: String, CaseIterable, Codable, Sendable, Identifiable {
         return category.tint
     }
 
+    /// A food that shows the tint (the gallery, the empty states' art): 🥛 cream, 🍌 yellow ….
+    public var sample: String {
+        FoodTint.rows.first { $0.tint == self }?.emojis.first ?? "🍽"
+    }
+
     /// The table's tint for an emoji, nil when it isn't in the table. Variation selectors (the
     /// U+FE0F of "🌶️") don't matter.
     public static func known(_ emoji: String) -> FoodTint? {

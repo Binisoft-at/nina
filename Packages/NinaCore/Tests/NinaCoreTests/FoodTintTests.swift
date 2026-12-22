@@ -70,4 +70,10 @@ struct FoodTintTests {
         #expect(FoodTint.table.count == all.count)
         #expect(FoodTint.table.count >= 140)
     }
+
+    @Test func everyTintHasASampleOfItsOwn() {
+        for tint in FoodTint.allCases {
+            #expect(FoodTint.known(tint.sample) == tint)
+        }
+    }
 }

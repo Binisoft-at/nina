@@ -122,6 +122,7 @@ struct GalleryColors: View {
                 }
             }
         }
+        GalleryFoodTiles()
     }
 
     static func symbol(_ hue: NinaTileHue) -> String {
@@ -132,6 +133,34 @@ struct GalleryColors: View {
         case .app: "gearshape.fill"
         }
     }
+}
+
+/// Round 7: the food tiles (`NinaColor.foodTile`, NinaCore `FoodTint`) – each with a food that
+/// gets it – and a favourite badge with its star.
+private struct GalleryFoodTiles: View {
+    var body: some View {
+        GalleryCard("Food tiles · favourite ★", spacing: NinaSpace.s) {
+            NinaFlow(spacing: NinaSpace.s, lineSpacing: NinaSpace.s) {
+                ForEach(FoodTint.allCases) { (tint: FoodTint) in
+                    VStack(spacing: NinaSpace.xxs) {
+                        CategoryBadge(category: .other, emoji: tint.sample, size: 34)
+                        GalleryCaption(tint.rawValue)
+                    }
+                }
+            }
+            HStack(spacing: NinaSpace.m) {
+                FoodBadge(record: GalleryFoodTiles.favorite, size: NinaBadge.row)
+                Image(systemName: "star.fill")
+                    .foregroundStyle(NinaColor.favorite)
+                    .accessibilityHidden(true)
+                GalleryCaption("favorite · " + NinaHex.text(NinaPalette.favorite.light) + " / " + NinaHex.text(NinaPalette.favorite.dark))
+            }
+        }
+    }
+
+    /// Made up: a favourite banana.
+    static let favorite = FoodRecord(ref: FoodRef("gallery:banana"), name: "Banana", category: .fruit,
+                                     nutrients: .zero, isFavorite: true)
 }
 
 /// The ring's gradient as a bar, with both ends' values.
@@ -345,8 +374,14 @@ struct GalleryLayout: View {
 
 struct GalleryPills: View {
     @State private var scope = "All"
+    @State private var foodsPage = FoodsPage.foods
+    @State private var progressPage = ProgressPage.body
 
     var body: some View {
+        GalleryCard("NinaPageTabs · iPhone pages (a menu at AX sizes)") {
+            NinaPageTabs(selection: $foodsPage, pages: FoodsPage.allCases, title: { (page: FoodsPage) -> String in page.title })
+            NinaPageTabs(selection: $progressPage, pages: ProgressPage.allCases, title: { (page: ProgressPage) -> String in page.title })
+        }
         GalleryCard("DayTypeChip · manual, schedule, suggested") {
             NinaFlow {
                 DayTypeChip(emoji: "🎾", title: "Tennis", quota: "2 of 2 this week", state: .manual)
