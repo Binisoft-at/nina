@@ -128,7 +128,7 @@ final class AIDayNotes {
             }
             self?.finish(day: day, fingerprint: fingerprint, answer: answer, ending: ending, today: today)
         }
-        tasks[day] = (task, conversation)
+        tasks[day] = (task: task, conversation: conversation)
     }
 
     private func finish(day: DayKey, fingerprint: String, answer: String, ending: AITurnEnding, today: DayKey) {
