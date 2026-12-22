@@ -47,8 +47,10 @@ struct AISettingsView: View {
                     Button("Delete Chat History", role: .destructive) { confirmDelete = true }
                         .disabled(!canDelete)
                         #if os(macOS)
-                        // The Mac's bordered button draws a destructive role in plain grey (the
-                        // iPhone's form row is red): red text there too, grey while disabled.
+                        // The Mac's bordered button ignores a destructive role and a foreground
+                        // style: its label takes the tint (the window's green made it look like
+                        // the main action). Red there too, like the iPhone's row; grey while disabled.
+                        .tint(canDelete ? NinaColor.alertInk : Color.secondary)
                         .foregroundStyle(canDelete ? NinaColor.alertInk : Color.secondary)
                         #endif
                 } header: {

@@ -149,8 +149,8 @@ click below and the occasional account step you ask for.
   `BuddyPresence`, `SyncedSettings` key `buddyPresence`, no schema change). Surfaces on iPhone/iPad are
   Unison paper white / navy: every List and Form takes `.ninaListSurface()` and its rows
   `.ninaRowSurface()` (`Components/NinaSurfaces.swift`; never a Section-level and a row-level row
-  background together); the Mac keeps system colours, the watch black. `ninaConfirmTint()` for white
-  labels on system-tinted fills. Ask Nina's persona and limits are in `AIAssistant`'s system prompt;
+  background together); the Mac keeps system colours, the watch black. `ninaConfirmTint()` on toolbar
+  confirm buttons (the accent on iOS), `ninaFillTint()` for white labels on filled swipe actions. Ask Nina's persona and limits are in `AIAssistant`'s system prompt;
   `VoiceLintTests` keeps shaming words out of UI text (`// voice-lint: allow <reason>`).
 - `project.yml` (XcodeGen) generates the Xcode project; never committed. All identifiers live in
   `Config/Base.xcconfig`; entitlements use its variables.

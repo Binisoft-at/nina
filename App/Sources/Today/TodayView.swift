@@ -84,6 +84,8 @@ struct DayView: View {
 
     /// The footer row's id (the `today-end` screenshot scrolls to it).
     private static let footerID = "today-footer"
+    /// The first-meal invitation's id (the `today-morning` screenshot scrolls to it).
+    private static let firstMealID = "today-first-meal"
 
     private var settings: NinaSettings { app.settings }
 
@@ -201,11 +203,15 @@ struct DayView: View {
                 diaryList(includesDay: true, protein: protein)
                     .task {
                         // `-DemoScreen today-end`: the end of the day (water, the day's tools);
+                        // `today-morning`: the first-meal invitation and the empty meals under it;
                         // `daysummary:ai`: the whole Your day card, with its new pattern.
                         switch app.launch.screen {
                         case "today-end":
                             try? await Task.sleep(for: .milliseconds(600))
                             proxy.scrollTo(DayView.footerID, anchor: .bottom)
+                        case "today-morning":
+                            try? await Task.sleep(for: .milliseconds(600))
+                            proxy.scrollTo(DayView.firstMealID, anchor: .top)
                         case "daysummary:ai":
                             try? await Task.sleep(for: .milliseconds(1200))
                             proxy.scrollTo(YourDaySection.cardID, anchor: .top)
@@ -247,6 +253,7 @@ struct DayView: View {
                     Section {
                         firstMealCard
                             .ninaListCard()
+                            .id(DayView.firstMealID)
                     }
                     .listSectionSeparator(.hidden)
                 } else {
@@ -773,16 +780,19 @@ struct DayView: View {
 
     #if os(iOS)
     /// Ask Nina, the AI chat (a sheet on iPhone and iPad): Nina herself in a 28 pt circle (buddy
-    /// presence compact or full), ✦ when quiet and on the tour's practice page.
+    /// presence compact or full), ✦ when quiet and on the tour's practice page. The circle is one
+    /// bitmap (`NinaBuddyAvatar.toolbarImage`): a bar button takes only a real image as its icon –
+    /// with the drawn avatar view there, iOS showed neither her nor the button.
     private var askNinaButton: some View {
         Button {
             app.askNina()
         } label: {
-            if showsBuddyButton {
+            if showsBuddyButton, let avatar = NinaBuddyAvatar.toolbarImage() {
                 Label {
                     Text("Ask Nina")
                 } icon: {
-                    NinaBuddyAvatar(size: 28, shape: .circle)
+                    Image(uiImage: avatar)
+                        .renderingMode(.original)
                 }
             } else {
                 Label("Ask Nina", systemImage: "sparkles")

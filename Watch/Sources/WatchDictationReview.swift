@@ -39,7 +39,10 @@ struct WatchQuickConfirmView: View {
         .navigationTitle("Understood")
         .containerBackground(WatchStyle.background, for: .navigation)
         .toolbar {
-            ToolbarItem(placement: .bottomBar) {
+            // In the trailing corner: centred, it covered the middle of the second line's
+            // detail ("1 slice (25 [✓] 7 kcal"), which ends well before the corner.
+            ToolbarItemGroup(placement: .bottomBar) {
+                Spacer()
                 if let matches {
                     addButton(matches)
                 }
@@ -95,7 +98,7 @@ struct WatchQuickConfirmView: View {
     }
 
     /// "“2 eggs and a toast”" over "To Snacks · 640 kcal" – two short lines, so the lines heard
-    /// start high enough for a second one to show above the ✓ button that floats at the bottom.
+    /// start high enough for a second one to show beside the ✓ button that floats at the bottom.
     private func header(_ matches: [QuickMatch]) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text("\u{201C}\(text)\u{201D}")

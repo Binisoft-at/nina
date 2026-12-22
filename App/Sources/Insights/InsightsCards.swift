@@ -238,8 +238,10 @@ struct InsightsCaloriesChart: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var typeSize
-    /// An axis label's line height (`NinaFont.micro`, caption2), growing with the text.
-    @ScaledMetric(relativeTo: .caption2) private var axisLabelHeight: CGFloat = 14
+    /// An axis label's height (`NinaFont.micro`, caption2), growing with the text: its point size
+    /// (11), the glyphs' height – not the 14 pt line box, which at the accessibility sizes took
+    /// away 3,000 as well as the number that really touched "goal".
+    @ScaledMetric(relativeTo: .caption2) private var axisLabelHeight: CGFloat = 11
 
     /// Round numbers on the trailing side; "goal" beside the band (numbers too close to it make way).
     @AxisContentBuilder

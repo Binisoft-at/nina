@@ -205,7 +205,7 @@ private struct PlanWeekView: View {
         }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             Button(planFoodTitle(day), systemImage: "plus") { planFood(on: day) }
-                .ninaConfirmTint()
+                .ninaFillTint()
         }
         .contextMenu {
             dayMenu(day, entries: entries, chip: chip)

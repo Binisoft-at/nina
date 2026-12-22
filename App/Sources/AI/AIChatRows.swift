@@ -377,7 +377,8 @@ struct AIChatWelcome: View {
                 .foregroundStyle(NinaColor.accentInk)
             Text(AIChatWelcomeText.about)
                 .font(NinaFont.rowDetail)
-                .foregroundStyle(.secondary)
+                // On the paper page `.secondary` is 3.34 : 1; this keeps 4.5 : 1.
+                .foregroundStyle(NinaColor.neutralInk)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -394,7 +395,8 @@ struct AIChatWelcome: View {
                     .accessibilityAddTraits(.isHeader)
                 Text(AIChatWelcomeText.whatToAsk)
                     .font(NinaFont.rowDetail)
-                    .foregroundStyle(.secondary)
+                    // On the paper page `.secondary` is 3.34 : 1; this keeps 4.5 : 1.
+                    .foregroundStyle(NinaColor.neutralInk)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

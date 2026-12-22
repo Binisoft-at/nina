@@ -413,7 +413,7 @@ private extension View {
         self
             .swipeActions(edge: .leading) {
                 Button("Restore", systemImage: "arrow.uturn.backward", action: restore)
-                    .ninaConfirmTint()
+                    .ninaFillTint()
             }
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 Button("Delete Now", systemImage: "trash", role: .destructive, action: deleteNow)

@@ -22,18 +22,21 @@ struct WatchUpNext: View {
             HStack(spacing: NinaSpace.xs + 2) {
                 icon
                 VStack(alignment: .leading, spacing: 0) {
+                    // Narrowed only for a long title ("Afternoon snack – your usual"): the box
+                    // takes its whole height (below), so a short one is never squeezed smaller
+                    // than its subtitle.
                     Text(item.title)
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(ForestStyle.primary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
-                    if let subtitle = item.subtitle {
-                        // Whole on two lines (three at the accessibility sizes), never cut after
-                        // the first food: "+ 2 more" and the kcal are what say it's the whole meal.
+                    if let subtitle {
+                        // Whole on two lines, never cut after the first food: "+ 2 more" and the
+                        // kcal are what say it's the whole meal.
                         Text(subtitle)
                             .font(.caption2)
                             .foregroundStyle(ForestStyle.secondary)
-                            .lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
+                            .lineLimit(2)
                             .minimumScaleFactor(0.85)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -43,6 +46,9 @@ struct WatchUpNext: View {
             .padding(.horizontal, NinaSpace.m - 2)
             .padding(.vertical, NinaSpace.xs)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            // Its whole height, whatever the page offers: offered less (the rings took half the
+            // page), the text spilt out over the box's edges and the title shrank.
+            .fixedSize(horizontal: false, vertical: true)
             .background(WatchStyle.fill, in: RoundedRectangle(cornerRadius: Self.corner, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: Self.corner, style: .continuous))
         }
@@ -51,6 +57,14 @@ struct WatchUpNext: View {
         .id(item.id)
         .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.push(from: .bottom))
         .accessibilityLabel("Up next: \(item.spoken)")
+    }
+
+    /// At the accessibility sizes a planned meal leaves its meal's name to the emoji ("Salmon,
+    /// baked + 2 more · 577 kcal"): two lines, not three, and the rings keep their room.
+    private var subtitle: String? {
+        let forms = item.subtitleForms
+        guard typeSize.isAccessibilitySize, forms.count > 1 else { return forms.first }
+        return forms[1]
     }
 
     /// The food's or meal's emoji when it has one, else the action's symbol in lime.

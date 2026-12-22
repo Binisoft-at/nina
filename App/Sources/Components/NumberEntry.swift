@@ -97,10 +97,10 @@ struct BigNumberEntry: View {
 
     private var field: some View {
         HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs) {
-            // The prompt only sizes the field; the last value is drawn over it in secondary
-            // (`placeholderOverlay`): a prompt's own style is reduced again on top of the
-            // placeholder grey, so even `.secondary` there stays faint.
-            TextField(label, text: $text, prompt: Text(placeholder).foregroundStyle(Color.clear))
+            // iPhone/iPad: the prompt only sizes the field; the last value is drawn over it in
+            // secondary (`placeholderOverlay`): a prompt's own style is reduced again on top of
+            // the placeholder grey, so even `.secondary` there stays faint.
+            TextField(label, text: $text, prompt: prompt)
                 .labelsHidden()
                 .textFieldStyle(.plain)
                 .font(NinaFont.entry(size))
@@ -131,10 +131,23 @@ struct BigNumberEntry: View {
         }
     }
 
+    /// The field's prompt: clear on iPhone/iPad (`placeholderOverlay` draws it); the Mac draws a
+    /// prompt in its own placeholder grey whatever its style, so there it is the prompt alone –
+    /// with the overlay on top too it was drawn twice, nearly black, and read like a typed value.
+    private var prompt: Text {
+        #if os(macOS)
+        Text(placeholder)
+        #else
+        Text(placeholder).foregroundStyle(Color.clear)
+        #endif
+    }
+
     /// The last value in grey you can read while the field is empty, where the prompt sits (same
-    /// font, centred in the field the prompt sized); taps go through to the field.
+    /// font, centred in the field the prompt sized); taps go through to the field. Not on the Mac
+    /// (`prompt`).
     @ViewBuilder
     private var placeholderOverlay: some View {
+        #if !os(macOS)
         if text.isEmpty {
             Text(placeholder)
                 .font(NinaFont.entry(size))
@@ -143,6 +156,7 @@ struct BigNumberEntry: View {
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
+        #endif
     }
 }
 
@@ -204,7 +218,9 @@ struct InlineNumberField: View {
             text = valueText
             isEditing = true
         } label: {
-            MetricText(value: valueText, unit: unit, font: NinaFont.metricS, numericValue: value, tint: NinaColor.accent)
+            // The unit in the accent too: one tappable value ("0.15 kg"), readable (≥ 4.5 : 1).
+            MetricText(value: valueText, unit: unit, font: NinaFont.metricS, numericValue: value,
+                       tint: NinaColor.accent, unitTint: NinaColor.accent)
         }
         .buttonStyle(.borderless)
         .accessibilityLabel(label)

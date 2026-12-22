@@ -236,8 +236,9 @@ struct WatchEntryRow: View {
     }
 }
 
-/// "○ Salmon, baked + 2 more / Dinner · 577 kcal · 6:30 PM" – on a narrow watch the time stays
-/// with the meal ("Dinner · 6:30 PM" over "577 kcal") rather than being cut; a tap marks them eaten.
+/// "○ Salmon, baked + 2 more / Dinner · 6:30 PM · 577 kcal" – on a narrow watch "6:30 PM · 577
+/// kcal", and only where even that doesn't fit "Dinner · 6:30 PM" over "577 kcal" (never cut); a
+/// tap marks them eaten.
 struct WatchPlannedRow: View {
     let meal: WatchPlannedMeal
     let confirm: () -> Void
@@ -254,8 +255,12 @@ struct WatchPlannedRow: View {
                     Text(meal.names)
                         .lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
                         .fixedSize(horizontal: false, vertical: true)
+                    // One line where it can – a fourth line pushed "Mostly at dinner" under the
+                    // floating buttons –, the meal's name left out before that (VoiceOver says it).
                     ViewThatFits(in: .horizontal) {
                         Text("\(when) · \(Fmt.energy(meal.energy))")
+                            .lineLimit(1)
+                        Text("\(Fmt.time(meal.time)) · \(Fmt.energy(meal.energy))")
                             .lineLimit(1)
                         VStack(alignment: .leading, spacing: 0) {
                             Text(when)

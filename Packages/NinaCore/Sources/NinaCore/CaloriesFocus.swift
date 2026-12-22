@@ -99,7 +99,7 @@ public struct CaloriesFocus: Equatable, Sendable {
     /// text sizes the labels grow while the plot doesn't, so "2,000" next to a goal of 2,400 made
     /// way only at the default size.
     /// - Parameters:
-    ///   - labelHeight: an axis label's line height (pt).
+    ///   - labelHeight: an axis label's height (pt): its font's point size, the glyphs' height.
     ///   - plotHeight: the plot's height (pt).
     public static func labelClearance(labelHeight: Double, plotHeight: Double) -> Double {
         guard labelHeight.isFinite, plotHeight.isFinite, labelHeight > 0, plotHeight > 0 else { return goalLabelClearance }

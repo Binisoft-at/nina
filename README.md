@@ -284,12 +284,12 @@ caption fonts out of the app's views (`DesignLintTests`).
 **Unison Buddy (1.7.0)** – colours: Nina takes the suite's colours for Nina from the Unison Buddy
 design system. The green is an emerald: `#126B4D` in light, `#3DBE8C` in dark (it stays readable as
 text on the dark cards), with the mint `#8DDDC0` for green text on tinted pills in dark and for the
-watch's titles. Buttons with white labels – also the ✓ and Save buttons at the top of sheets – sit
-on `#126B4D` (light) and the brand green `#16835F` (dark). On iPhone and iPad, screens are Unison's
-warm paper white and navy, and cards and list rows white and `#1B2438`, so Nina's cards match the
-lists and forms around them (the Mac keeps the system's window colours). Widgets, the watch's
-pages and celebrations use the icon's emerald (`#0B6250` → `#07463A`), the calorie ring runs from a
-leaf green to the emerald (in dark from the buddy's pear green), and fiber moved a little towards
-cyan so it doesn't look like the green. The watch keeps its black screen. Every coloured text
-(green, the states, the nutrients) reaches 4.5 : 1 on cards and screens and on its own tinted pill,
-in both appearances (the gallery prints each value).
+watch's titles. Buttons with white labels sit on `#126B4D` (light) and the brand green `#16835F`
+(dark); the Save and Done buttons at the top of sheets are green text, like Cancel. On iPhone and
+iPad, screens are Unison's warm paper white and navy, and cards and list rows white and `#1B2438`,
+so Nina's cards match the lists and forms around them (the Mac keeps the system's window colours).
+Widgets, the watch's pages and celebrations use the icon's emerald (`#0B6250` → `#07463A`), the
+calorie ring runs from a leaf green to the emerald (in dark from the buddy's pear green), and fiber
+moved a little towards cyan so it doesn't look like the green. The watch keeps its black screen.
+Every coloured text (green, the states, the nutrients) reaches 4.5 : 1 on cards and screens and on
+its own tinted pill, in both appearances (the gallery prints each value).

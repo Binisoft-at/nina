@@ -125,6 +125,25 @@ struct NextUpTests {
         #expect(first.subtitle == "Dinner · Salmon, baked +\u{00A0}2\u{00A0}more · 577 kcal")
     }
 
+    @Test func aPlannedMealHasShorterSubtitlesForANarrowLine() {
+        let name = "Salmon, baked +\u{00A0}2\u{00A0}more"
+        let dinner = NextUp.Planned(id: "meal:dinner@1110", meal: "dinner", name: name, energy: 577, minutes: 18 * 60 + 30)
+        let first = NextUp.first(input(18, 15, logged: ["breakfast", "lunch"], planned: [dinner]))
+        #expect(first.emoji?.isEmpty == false)
+        // The meal's name goes first (its emoji shows the meal), then the kcal; the food stays.
+        #expect(first.subtitleForms == ["Dinner · \(name) · 577 kcal", "\(name) · 577 kcal", name])
+        // The widget's copy of it in the snapshot file gives the same forms.
+        #expect(TodaySnapshot.Next(first).subtitleForms == first.subtitleForms)
+        // Without the meal's emoji, or with no food name, the meal's name stays: one form.
+        #expect(NextUp.subtitleForms("Dinner · \(name) · 577 kcal", kind: "confirmPlanned", emoji: nil)
+                == ["Dinner · \(name) · 577 kcal"])
+        #expect(NextUp.subtitleForms("Dinner · 577 kcal", kind: "confirmPlanned", emoji: "🍝") == ["Dinner · 577 kcal"])
+        // Other kinds keep their subtitle whole ("Lettuce · 200 g · 30 kcal" leads with the food).
+        #expect(NextUp.subtitleForms("Lettuce · 200 g · 30 kcal", kind: "logUsual", emoji: "🥬") == ["Lettuce · 200 g · 30 kcal"])
+        #expect(NextUp.subtitleForms(nil, kind: "weighIn", emoji: nil).isEmpty)
+        #expect(NextUp.subtitleForms("", kind: "confirmPlanned", emoji: "🍝").isEmpty)
+    }
+
     // MARK: Coach
 
     @Test func weighInComesFirstInTheMorning() {

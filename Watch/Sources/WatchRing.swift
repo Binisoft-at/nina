@@ -111,6 +111,9 @@ struct WatchRingHero: View {
             }
         }
         .frame(width: inner * 0.82)
+        // The number grows with the rings; the words under it stop at xLarge – at the
+        // accessibility sizes "kcal left" didn't fit a small ring even at half size ("kcal l…").
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 
     /// One short celebration of the rings: a lime glow and a slight swell that fade over a second.

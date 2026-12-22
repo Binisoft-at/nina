@@ -29,7 +29,9 @@ reference; `export.sh` no longer writes any app icon.
 The accent is the emerald of Unison's Nina (its accent text and action fill `#126B4D`, brand
 `#16835F`). Dark takes `#3DBE8C`, between the brand and Unison's mint: the accent is also the app's
 tint, and as text it reaches 6.59 : 1 on the navy card; buttons with a white label take the action
-fill instead (`.ninaConfirmTint()` for the toolbar's confirm buttons and filled swipe actions).
+fill instead (`.ninaFillTint()` for filled swipe actions). The toolbar's confirm buttons (Save,
+Done) are green text on the glass like Cancel on iPhone and iPad – the accent, `.ninaConfirmTint()` –
+and the action fill on the Mac, which fills its default button.
 
 ## Design system (in the app)
 

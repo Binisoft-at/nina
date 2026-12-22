@@ -1,6 +1,9 @@
 import Foundation
 import SwiftUI
 import NinaCore
+#if os(iOS)
+import UIKit
+#endif
 
 // Nina, the buddy (Unison Buddy Design System v1.0: "Your Nutrition Buddy", the soft green pear
 // with two leaves holding a bowl of berries). Always the original render – the image asset
@@ -16,8 +19,10 @@ import NinaCore
 // does (the thinking dots stay, without moving). A state that tells something is also said in
 // text by the screen: the figure is decorative and hidden from VoiceOver. As a button it is named
 // "Ask Nina" (`NinaBuddyButton`). The picture always renders as itself (`.original`, also in a
-// toolbar, where an asset image would otherwise become a tinted template). One Nina per screen:
-// with Nina as Today's toolbar button (iPhone, iPad), Today's cards go without her
+// toolbar, where an asset image would otherwise become a tinted template). A toolbar button shows
+// only a real image as its icon – a drawn view there left Today without its Ask Nina button – so
+// Today's toolbar gets the circle as one bitmap (`NinaBuddyAvatar.toolbarImage`). One Nina per
+// screen: with Nina as Today's toolbar button (iPhone, iPad), Today's cards go without her
 // (`BuddyPresence.showsInTodayCards`).
 //
 //     NinaBuddyAvatar(size: 64)                                         // About, a card
@@ -174,6 +179,39 @@ struct NinaBuddyAvatar: View {
     }
 }
 
+#if os(iOS)
+extension NinaBuddyAvatar {
+    /// The size of Nina as Today's Ask Nina button.
+    static let toolbarSize: CGFloat = 28
+
+    /// The circle as one picture, for a toolbar button's icon: the original render clipped to a
+    /// circle, with its hairline, drawn once per size at the screen's scale and kept as
+    /// `.alwaysOriginal` (never a tinted template). Nil without the asset.
+    @MainActor static func toolbarImage(_ size: CGFloat = NinaBuddyAvatar.toolbarSize) -> UIImage? {
+        if let drawn = toolbarImages[size] { return drawn }
+        guard size > 0, let source = UIImage(named: assetName) else { return nil }
+        let format = UIGraphicsImageRendererFormat.preferred()
+        format.opaque = false
+        let bounds = CGRect(x: 0, y: 0, width: size, height: size)
+        let hairline: CGFloat = 1 / max(format.scale, 1)
+        let drawn = UIGraphicsImageRenderer(bounds: bounds, format: format).image { _ in
+            UIBezierPath(ovalIn: bounds).addClip()
+            source.draw(in: bounds)
+            let ring = UIBezierPath(ovalIn: bounds.insetBy(dx: hairline / 2, dy: hairline / 2))
+            ring.lineWidth = hairline
+            UIColor.white.withAlphaComponent(0.4).setStroke()
+            ring.stroke()
+        }
+        let image = drawn.withRenderingMode(.alwaysOriginal)
+        toolbarImages[size] = image
+        return image
+    }
+
+    /// The drawn toolbar circles, by size.
+    @MainActor private static var toolbarImages: [CGFloat: UIImage] = [:]
+}
+#endif
+
 /// Three small dots on the avatar while a real request runs (Ask Nina working). They pulse one
 /// after the other only while shown – still with Reduce Motion or Low Power Mode. The screen also
 /// says it in text (a spinner, "Thinking…").
@@ -251,10 +289,12 @@ extension BuddyPresence {
     }
 
     /// Today's toolbar shows Nina as its Ask Nina button: iPhone and iPad, "Use AI in Nina" on,
-    /// not quiet, not the tour's practice page (✦ there). The Mac has Ask Nina in its sidebar.
+    /// not quiet, not the tour's practice page (✦ there), and her toolbar picture could be drawn
+    /// (else ✦, and the cards keep her). The Mac has Ask Nina in its sidebar.
     @MainActor static func isOnTodayToolbar(_ app: AppModel) -> Bool {
         #if os(iOS)
         return AskNina.isOn(app) && !app.isSandbox && current(app).showsFigure
+            && NinaBuddyAvatar.toolbarImage() != nil
         #else
         return false
         #endif

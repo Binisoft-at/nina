@@ -253,7 +253,9 @@ struct TodayActionCapsule: View {
         switch next.kind {
         case "confirmPlanned":
             HStack(spacing: NinaSpace.xs) {
-                Link(destination: link) { line(next.title, next.subtitle, symbol: next.symbol, emoji: next.emoji) }
+                // Beside the ✓ "Dinner · Salmon, baked + 2 more · 577 kcal" was cut after "+ 2":
+                // shorter forms keep the kcal (`NextUp.subtitleForms`).
+                Link(destination: link) { line(next.title, forms: next.subtitleForms, symbol: next.symbol, emoji: next.emoji) }
                 WidgetActionButton(.eatPlanned(id: next.target, meal: next.meal ?? "", name: next.name ?? next.title,
                                                energy: next.energy ?? 0)) {
                     WidgetRoundGlyph(symbol: "checkmark", mode: mode)
@@ -291,6 +293,11 @@ struct TodayActionCapsule: View {
 
     /// The emoji (full colour) or symbol, the title and a smaller second line.
     private func line(_ title: String, _ subtitle: String?, symbol: String?, emoji: String? = nil) -> some View {
+        line(title, forms: subtitle.map { [$0] } ?? [], symbol: symbol, emoji: emoji)
+    }
+
+    /// The same with the second line's forms, longest first: the first that fits on the line.
+    private func line(_ title: String, forms: [String], symbol: String?, emoji: String? = nil) -> some View {
         HStack(spacing: NinaSpace.xs + 2) {
             if mode.isFullColor, let emoji, !emoji.isEmpty {
                 Text(emoji)
@@ -307,17 +314,29 @@ struct TodayActionCapsule: View {
                     .foregroundStyle(Color.primary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
-                if let subtitle, !subtitle.isEmpty {
-                    Text(subtitle)
-                        .font(.caption2)
-                        .foregroundStyle(secondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                if let full = forms.first, !full.isEmpty {
+                    if forms.count > 1 {
+                        ViewThatFits(in: .horizontal) {
+                            subtitleText(full)
+                            subtitleText(forms[1])
+                            subtitleText(forms[forms.count - 1])
+                        }
+                    } else {
+                        subtitleText(full)
+                    }
                 }
             }
             Spacer(minLength: 0)
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private func subtitleText(_ text: String) -> some View {
+        Text(text)
+            .font(.caption2)
+            .foregroundStyle(secondary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
     }
 }
 

@@ -416,10 +416,9 @@ struct ImportView: View {
     }
 
     /// Side by side; at the accessibility text sizes, or where they don't fit on one line, stacked,
-    /// so "Choose File…" never breaks mid-word. The text size decides first: ViewThatFits alone
-    /// kept the row, as the buttons let their titles wrap instead of reporting their full width –
-    /// so in the row each button keeps its one-line width (`fixedSize`) and the row can't pass as
-    /// fitting.
+    /// so "Choose File…" never breaks mid-word. The text size decides first; below it ViewThatFits
+    /// measures the row with one-line titles (`lineLimit(1)`). No `fixedSize()` on the buttons: in
+    /// the List row it turned "Choose File…" into a tall, narrow capsule with only its icon.
     @ViewBuilder
     private var importButtons: some View {
         if typeSize.isAccessibilitySize {
@@ -427,11 +426,12 @@ struct ImportView: View {
         } else {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: NinaSpace.m) {
-                    pasteButton.fixedSize()
-                    chooseFileButton.fixedSize()
+                    pasteButton
+                    chooseFileButton
                     Spacer(minLength: 0)
-                    previewButton.fixedSize()
+                    previewButton
                 }
+                .lineLimit(1)
                 stackedImportButtons
             }
         }
@@ -1009,7 +1009,19 @@ private struct ImportExportMenu: View {
             }
             Button("Copy", systemImage: "doc.on.doc", action: onCopy)
         } label: {
+            #if os(iOS)
+            // Icon and title side by side, the title wrapping in its own column at large text (a
+            // Label's second line went back under the icon).
+            HStack(alignment: .firstTextBaseline, spacing: NinaSpace.s) {
+                Image(systemName: ImportExports.symbol(kind))
+                    .accessibilityHidden(true)
+                Text("Export \(kind.title) (CSV)")
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            #else
             Label("Export \(kind.title) (CSV)", systemImage: ImportExports.symbol(kind))
+            #endif
         }
     }
 }

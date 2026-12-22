@@ -144,14 +144,16 @@ private struct WeekDayColumn: View {
 
     var body: some View {
         VStack(spacing: NinaSpace.xxs) {
+            // A day ahead with nothing planned: its empty ring quieter, its letter not – dimmed
+            // with the ring it fell to 2.9 : 1 on forest.
             ring
                 .frame(width: 30, height: 30)
+                .opacity(day.tense == .ahead && day.planned == 0 ? 0.55 : 1)
             Text(day.letter)
                 .font(.caption2.weight(isToday ? .bold : .medium))
                 .foregroundStyle(letterColor)
                 .faceAccentable(isToday)
         }
-        .opacity(day.tense == .ahead && day.planned == 0 ? 0.55 : 1)
     }
 
     @ViewBuilder
@@ -241,10 +243,17 @@ private struct WeekBars: View {
                     }
                     Text(day.letter)
                         .font(.system(size: 9, weight: day.tense == .today ? .bold : .medium))
-                        .foregroundStyle(day.tense == .today && mode.isFullColor ? ForestStyle.brand : Color.secondary)
+                        .foregroundStyle(letterColor(day))
                 }
             }
         }
+    }
+
+    /// Today's letter in lime; the others in forest's secondary white (≥ 4.5 : 1; the system's
+    /// secondary was 3.9 : 1 on forest), the system's secondary off forest.
+    private func letterColor(_ day: WidgetWeek.Day) -> Color {
+        guard mode.isFullColor else { return Color.secondary }
+        return day.tense == .today ? ForestStyle.brand : ForestStyle.secondary
     }
 
     private func bar(_ day: WidgetWeek.Day, scale: Double, height: CGFloat) -> some View {

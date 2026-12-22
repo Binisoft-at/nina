@@ -148,7 +148,8 @@ struct YourDayPatternNewsRow: View {
                 .fixedSize(horizontal: false, vertical: true)
             Text(pattern.finding)
                 .font(NinaFont.note)
-                .foregroundStyle(.secondary)
+                // Not `.secondary`: 3.87 : 1 on the light inner panel – this keeps 4.5 : 1.
+                .foregroundStyle(NinaColor.neutralInk)
                 // One or two lines; with the largest text sizes more, so it still says something.
                 .lineLimit(typeSize.isAccessibilitySize ? 5 : 2)
                 .fixedSize(horizontal: false, vertical: true)

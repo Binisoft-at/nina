@@ -52,7 +52,8 @@ struct YourDayNoteText: View {
             VStack(alignment: .leading, spacing: NinaSpace.xs) {
                 label(withBuddy: withBuddy)
                     .font(NinaFont.label)
-                    .foregroundStyle(.secondary)
+                    // Not `.secondary` (4.00 : 1 on a white card): readable at 4.5 : 1.
+                    .foregroundStyle(NinaColor.neutralInk)
                 Text(note.text)
                     .font(NinaFont.rowDetail)
                     .fixedSize(horizontal: false, vertical: true)

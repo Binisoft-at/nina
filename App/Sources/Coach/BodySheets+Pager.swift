@@ -209,10 +209,10 @@ struct BodySheetBigReading: View {
 
     private var number: some View {
         HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs) {
-            // The prompt only sizes the field; last time's value is drawn over it in secondary
-            // (`placeholderOverlay`). A prompt's own style is reduced again on top of the
-            // placeholder grey – `.tertiary` came out at about 1.1:1, all but invisible.
-            TextField(title, text: $text, prompt: Text(placeholder).foregroundStyle(Color.clear))
+            // iPhone/iPad: the prompt only sizes the field; last time's value is drawn over it in
+            // secondary (`placeholderOverlay`). A prompt's own style is reduced again on top of
+            // the placeholder grey – `.tertiary` came out at about 1.1:1, all but invisible.
+            TextField(title, text: $text, prompt: prompt)
                 .focused(focus, equals: BodySheetMeasureFocus(site: site, index: 0))
                 #if os(iOS)
                 .keyboardType(.decimalPad)
@@ -238,10 +238,23 @@ struct BodySheetBigReading: View {
         }
     }
 
+    /// The field's prompt: clear on iPhone/iPad (`placeholderOverlay` draws it); the Mac draws a
+    /// prompt in its own placeholder grey whatever its style, so there it is the prompt alone –
+    /// with the overlay on top too, "32.6" was drawn twice, nearly black, like a typed value.
+    private var prompt: Text {
+        #if os(macOS)
+        Text(placeholder)
+        #else
+        Text(placeholder).foregroundStyle(Color.clear)
+        #endif
+    }
+
     /// Last time's value in grey you can read while the field is empty, where the prompt sits
-    /// (same font, centred in the field the prompt sized); taps go through to the field.
+    /// (same font, centred in the field the prompt sized); taps go through to the field. Not on
+    /// the Mac (`prompt`).
     @ViewBuilder
     private var placeholderOverlay: some View {
+        #if !os(macOS)
         if text.isEmpty {
             Text(placeholder)
                 .font(NinaFont.entry(size))
@@ -251,6 +264,7 @@ struct BodySheetBigReading: View {
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
+        #endif
     }
 
     /// Last time's value, else zero with the decimal separator people type here ("0.0", "0,0").
@@ -296,7 +310,11 @@ struct BodySheetExtraReading: View {
     }
 
     private var field: some View {
-        TextField(BodySheetReadings.readingTitle(index), text: $text, prompt: Text("cm"))
+        // iPhone/iPad: the prompt only sizes the field; "cm" is drawn over it in secondary while it
+        // is empty (the system's placeholder grey was 1.7 : 1 on the inner panel), like the big
+        // number. The Mac draws a prompt in its own grey whatever its style, so there the prompt
+        // alone – with the overlay too, "cm" was drawn twice and read like a typed value.
+        TextField(BodySheetReadings.readingTitle(index), text: $text, prompt: prompt)
             .focused(focus, equals: BodySheetMeasureFocus(site: site, index: index))
             #if os(iOS)
             .keyboardType(.decimalPad)
@@ -313,9 +331,30 @@ struct BodySheetExtraReading: View {
                 default: break
                 }
             }
+            #if !os(macOS)
+            .overlay {
+                if text.isEmpty {
+                    Text("cm")
+                        .font(NinaFont.metricL)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
+            #endif
             .padding(.vertical, NinaSpace.s)
             .frame(maxWidth: .infinity)
             .background(NinaColor.inner, in: .rect(cornerRadius: NinaRadius.inner, style: .continuous))
+    }
+
+    /// "cm": clear on iPhone/iPad (the overlay draws it), the Mac's own placeholder grey there.
+    private var prompt: Text {
+        #if os(macOS)
+        Text("cm")
+        #else
+        Text("cm").foregroundStyle(Color.clear)
+        #endif
     }
 
     private func step(_ amount: Double) {

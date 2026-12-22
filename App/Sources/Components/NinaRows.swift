@@ -12,20 +12,25 @@ import SwiftUI
 //     NinaIconTile("drop.fill", hue: .water)
 
 /// A number with its unit set smaller and secondary: "67.1 kg". `numericValue` makes the number
-/// roll when it changes (`.numericText`). `tint` colours the number (default primary).
+/// roll when it changes (`.numericText`). `tint` colours the number (default primary); `unitTint`
+/// the unit – needed inside a tinted button, where `.secondary` turns into the tint at half
+/// strength (an inline number's "kg" came out at 2.3 : 1).
 struct MetricText: View {
     let value: String
     let unit: String?
     let font: Font
     let numericValue: Double?
     let tint: Color?
+    let unitTint: Color?
 
-    init(value: String, unit: String? = nil, font: Font = NinaFont.metricL, numericValue: Double? = nil, tint: Color? = nil) {
+    init(value: String, unit: String? = nil, font: Font = NinaFont.metricL, numericValue: Double? = nil,
+         tint: Color? = nil, unitTint: Color? = nil) {
         self.value = value
         self.unit = unit
         self.font = font
         self.numericValue = numericValue
         self.tint = tint
+        self.unitTint = unitTint
     }
 
     var body: some View {
@@ -41,7 +46,9 @@ struct MetricText: View {
     private var text: Text {
         let number = Text(value).font(font).foregroundStyle(tint ?? Color.primary)
         guard let unit, !unit.isEmpty else { return number }
-        let suffix = Text(" " + unit).font(NinaFont.unit).foregroundStyle(.secondary)
+        let unitStyle: AnyShapeStyle = unitTint.map { AnyShapeStyle($0) }
+            ?? AnyShapeStyle(HierarchicalShapeStyle.secondary)
+        let suffix = Text(" " + unit).font(NinaFont.unit).foregroundStyle(unitStyle)
         return Text("\(number)\(suffix)")
     }
 }

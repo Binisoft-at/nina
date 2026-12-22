@@ -90,6 +90,13 @@ struct CaloriesFocusTests {
         #expect(CaloriesFocus.labelClearance(labelHeight: .nan, plotHeight: 180) == CaloriesFocus.goalLabelClearance)
     }
 
+    @Test func accessibilityLargeKeepsTheTopNumber() {
+        // The large-text screenshot (accessibility large): caption2 at 29 pt on a 163 pt plot.
+        // 3,000 is 600 kcal from the 2,400 goal, clear of "goal", and stays; 2,000 makes way.
+        let clearance = CaloriesFocus.labelClearance(labelHeight: 29, plotHeight: 163)
+        #expect(CaloriesFocus.axisTicks(top: 3_036, goal: 2_400, clearance: clearance) == [0, 1_000, 3_000])
+    }
+
     @Test func averageLabelSide() {
         #expect(CaloriesFocus.averageLabelAbove(average: 2_500, goal: 2_400))
         #expect(!CaloriesFocus.averageLabelAbove(average: 2_300, goal: 2_400))

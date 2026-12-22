@@ -171,10 +171,17 @@ struct FoodSearchView: View {
                 if let highlighted { proxy.scrollTo(highlighted) }
             }
             #if os(macOS)
-            // A new quick add: its first line at the top (the list kept its old offset, which
-            // left the line half under "Understood").
+            // A new quick add starts at the list's top: "Understood", then its first line whole.
+            // The first line's top at the top put it under the pinned "Understood"; its bottom at
+            // the list's bottom can't be reached from there, so the list stops at its very top.
+            // Again a moment later, once the new rows are laid out.
             .onChange(of: matches.first?.id) { _, first in
-                if isQuick, let first { proxy.scrollTo(first, anchor: .top) }
+                guard isQuick, let first else { return }
+                proxy.scrollTo(first, anchor: .bottom)
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(100))
+                    proxy.scrollTo(first, anchor: .bottom)
+                }
             }
             #endif
         }
