@@ -84,11 +84,11 @@ public enum WorkoutNudge {
     /// `current`: today's kcal now (nil or the same: the kcal part is left out); `energy` writes
     /// kcal ("2,600 kcal").
     public static func body(_ suggestion: WorkoutSuggestion, current: Double?, energy: (Double) -> String) -> String {
-        var text = "Make today a \(HealthWorkouts.dayName(suggestion.typeName))?"
+        let question = "Make today a \(HealthWorkouts.dayName(suggestion.typeName))?"
         if let current, abs(current - suggestion.energy) >= 1 {
-            text += " \(energy(suggestion.energy)) instead of \(energy(current)) –"
+            return question + " \(energy(suggestion.energy)) instead of \(energy(current)) – today's targets follow it."
         }
-        return text + " today's targets follow it."
+        return question + " Today's targets follow it."
     }
 
     /// The button: "Make It Tennis" ("Make It Rest Day").

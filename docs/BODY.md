@@ -135,8 +135,8 @@ asks too, without opening Nina: "🎾 Tennis workout found – Make today a tenn
 instead of 2,200 kcal – today's targets follow it." **Make It Tennis** picks the day type (Undo:
 pick it again in Today), **Not Now** hides the question for the day, here and on Today. It only
 comes for a day type with workouts in My Plan that isn't the plan's default, once per workout type
-and day, never between 22:00 and 7:00 (it then waits for 7:00). Nothing from Health is stored in
-Nina. How to turn it on and what it does: [HEALTH.md](HEALTH.md).
+and day, never between 22:00 and 7:00 (it then waits for 7:00 – a late evening workout shows on
+Today only, since 7:00 is already the next day). Nothing from Health is stored in Nina. How to turn it on and what it does: [HEALTH.md](HEALTH.md).
 
 ## Progress photos
 

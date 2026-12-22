@@ -10,13 +10,30 @@ import NinaCore
 // (`HealthWorkouts.suggestion`) – "🎾 Tennis workout found – Make today a tennis day? 2,600 kcal
 // instead of 2,200 kcal" comes with **Make It Tennis** (the coach's `daytype:<id>` button: today's
 // targets follow) and **Not Now** (Today's "Later"). Once per suggestion on this device; in the
-// quiet hours (22:00–7:00) it waits for 7:00. It leaves once today's day type is picked anywhere.
+// quiet hours (22:00–7:00) it waits for 7:00 while that is still the same diary day (part of the
+// planned set until then). It leaves once today's day type is picked anywhere.
+
+/// A workout notification as it is shown – kept while it waits for 7:00 (`WorkoutNotifier.waiting`).
+struct WorkoutNotice: Codable, Equatable {
+    var key: String
+    var typeID: String
+    var title: String
+    var body: String
+    /// The diary day it is about.
+    var day: String
+    /// When it rings (now, or 7:00 after the quiet hours).
+    var fire: Date
+}
 
 /// Announces a workout suggestion once.
 @MainActor
 enum WorkoutNotifier {
     /// Device-only: the suggestions announced here, with when (pruned after 7 days).
     static let notifiedKey = "nina.workout.notified"
+    /// The one waiting for 7:00: iOS gets the planned notifications as one set on every change
+    /// (`reschedule` replaces them all), so it is part of that set until it rings. A device-only
+    /// file, kept out of backups: its text comes from Apple Health.
+    private static let waitingFile = DeviceOnlyFile<WorkoutNotice>(name: "workout-waiting.json")
 
     static var notified: [String: Date] {
         get {
@@ -26,7 +43,14 @@ enum WorkoutNotifier {
         set { UserDefaults.standard.set(newValue.mapValues(\.timeIntervalSince1970), forKey: notifiedKey) }
     }
 
-    /// Today's workouts were read again: a suggestion not announced yet comes as a notification.
+    static var waiting: WorkoutNotice? {
+        get { waitingFile.read() }
+        set { waitingFile.write(newValue) }
+    }
+
+    /// Today's workouts were read again: a suggestion not announced yet comes as a notification –
+    /// right away, or at 7:00 after the quiet hours while that is still the same diary day (a late
+    /// evening workout stays on Today's card only).
     static func check(app: AppModel, now: Date = Date()) {
         guard !app.isSandbox, !app.launch.isDemo, !app.store.isInMemory else { return }
         let settings = app.settings
@@ -35,36 +59,49 @@ enum WorkoutNotifier {
         guard let suggestion = app.health.bodyData.workoutSuggestion(settings: settings, day: today, dismissed: dismissed, now: now) else { return }
         var announced = WorkoutNudge.pruned(notified, now: now)
         guard WorkoutNudge.shouldNotify(key: suggestion.key, notified: announced, dismissed: dismissed) else { return }
+        var fire = now
+        if let wait = WorkoutNudge.delivery(nowMinutes: ClockTime.minutes(of: now)) {
+            let calendar = Calendar.current
+            let base = wait.nextDay ? calendar.date(byAdding: .day, value: 1, to: now) ?? now : now
+            guard let morning = calendar.date(bySettingHour: wait.minutes / 60, minute: wait.minutes % 60, second: 0, of: base),
+                  settings.today(now: morning) == today else { return }
+            fire = morning
+        }
         announced[suggestion.key] = now
         notified = announced
-        // The categories carry the day types' buttons: registered with the rest first.
-        let scheduler = NotificationScheduler.shared
-        scheduler.reschedule(context: app.container.mainContext, settings: settings)
         let current = settings.targets(for: today).energy
-        let content = UNMutableNotificationContent()
-        content.title = WorkoutNudge.title(suggestion)
-        content.body = WorkoutNudge.body(suggestion, current: current, energy: { Fmt.energy($0) })
-        content.categoryIdentifier = WorkoutNudge.category(typeID: suggestion.typeID)
-        content.threadIdentifier = "nina.coach"
-        content.userInfo = ["workout": suggestion.key, "day": today.rawValue,
-                            "url": NinaLink.today(day: nil).string(scheme: AppInfo.urlScheme)]
-        content.sound = .default
-        let trigger: UNNotificationTrigger?
-        if let wait = WorkoutNudge.delivery(nowMinutes: ClockTime.minutes(of: now)) {
-            let day = wait.nextDay ? Calendar.current.date(byAdding: .day, value: 1, to: now) ?? now : now
-            var parts = Calendar.current.dateComponents([.year, .month, .day], from: day)
-            parts.hour = wait.minutes / 60
-            parts.minute = wait.minutes % 60
-            trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
+        let notice = WorkoutNotice(key: suggestion.key, typeID: suggestion.typeID, title: WorkoutNudge.title(suggestion),
+                                   body: WorkoutNudge.body(suggestion, current: current, energy: { Fmt.energy($0) }),
+                                   day: today.rawValue, fire: fire)
+        let scheduler = NotificationScheduler.shared
+        if fire > now {
+            // Part of the planned set from now on (`waitingWorkoutRequests`); the categories with
+            // the day types' buttons are registered with it.
+            waiting = notice
+            scheduler.reschedule(context: app.container.mainContext, settings: settings)
         } else {
-            trigger = nil
-        }
-        let request = UNNotificationRequest(identifier: WorkoutNudge.id(key: suggestion.key), content: content, trigger: trigger)
-        UNUserNotificationCenter.current().add(request) { error in
-            guard let error else { return }
-            AppLog.warning("Workout notification not shown: \(error.localizedDescription)", category: "notifications")
+            // The categories carry the day types' buttons: registered with the rest first.
+            scheduler.reschedule(context: app.container.mainContext, settings: settings)
+            let request = UNNotificationRequest(identifier: WorkoutNudge.id(key: notice.key), content: content(notice), trigger: nil)
+            UNUserNotificationCenter.current().add(request) { error in
+                guard let error else { return }
+                AppLog.warning("Workout notification not shown: \(error.localizedDescription)", category: "notifications")
+            }
         }
         AppLog.info("Workout notification: \(suggestion.typeID)", category: "notifications")
+    }
+
+    /// What the notification shows and does: Make It … and Not Now (its category), a tap opens Today.
+    static func content(_ notice: WorkoutNotice) -> UNMutableNotificationContent {
+        let content = UNMutableNotificationContent()
+        content.title = notice.title
+        content.body = notice.body
+        content.categoryIdentifier = WorkoutNudge.category(typeID: notice.typeID)
+        content.threadIdentifier = "nina.coach"
+        content.userInfo = ["workout": notice.key, "day": notice.day,
+                            "url": NinaLink.today(day: nil).string(scheme: AppInfo.urlScheme)]
+        content.sound = .default
+        return content
     }
 }
 
@@ -75,6 +112,18 @@ extension NotificationScheduler {
                                         title: WorkoutNudge.actionTitle(typeName: type.name), options: [])
         let later = UNNotificationAction(identifier: WorkoutNudge.notNowAction, title: "Not Now", options: [])
         return UNNotificationCategory(identifier: WorkoutNudge.category(typeID: type.id), actions: [make, later], intentIdentifiers: [])
+    }
+
+    /// The workout notification waiting for 7:00, while it still stands; once it rang or no longer
+    /// stands, it is forgotten.
+    func waitingWorkoutRequests(standing: Set<String>, now: Date) -> [UNNotificationRequest] {
+        guard let notice = WorkoutNotifier.waiting else { return [] }
+        let id = WorkoutNudge.id(key: notice.key)
+        guard notice.fire > now, standing.contains(id) else {
+            WorkoutNotifier.waiting = nil
+            return []
+        }
+        return [request(id, WorkoutNotifier.content(notice), at: notice.fire)]
     }
 
     /// The workout notifications that still stand: today's, while today follows its default day

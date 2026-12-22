@@ -73,14 +73,17 @@ extension NotificationScheduler {
     func removeDeliveredWater(store: NinaStore, today: DayKey) {
         let on = waterRemindersOn
         let logged = Int(store.water(on: today).map(\.amount).reduce(0, +).rounded())
+        // Plain values only: the answer comes on another queue.
+        let prefix = Self.waterPrefix
+        let todayKey = today.rawValue
         center.getDeliveredNotifications { notifications in
             let stale = notifications.filter { notification in
                 let request = notification.request
-                guard request.identifier.hasPrefix(NotificationScheduler.waterPrefix) else { return false }
+                guard request.identifier.hasPrefix(prefix) else { return false }
                 let info = request.content.userInfo
                 let day = info["day"] as? String
                 let then = (info["logged"] as? String).flatMap { Int($0) } ?? -1
-                return !on || day != today.rawValue || then != logged
+                return !on || day != todayKey || then != logged
             }.map(\.request.identifier)
             guard !stale.isEmpty else { return }
             UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: stale)

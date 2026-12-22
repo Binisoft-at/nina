@@ -218,7 +218,10 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
         // Water while you're behind (Notifications+Water.swift), and the workout notification
         // that still stands (Notifications+Workout.swift: posted when Apple Health delivers one).
         requests += waterRequests(store: store, settings: settings, now: now, today: today)
-        open.formUnion(standingWorkouts(settings: settings, today: today))
+        let workouts = standingWorkouts(settings: settings, today: today)
+        open.formUnion(workouts)
+        // One waiting for 7:00 is part of the planned set, or the line below would drop it.
+        requests += waitingWorkoutRequests(standing: workouts, now: now)
 
         replacePending(with: requests)
         removeDelivered(prefixes: [CoachReminders.idPrefix, Self.plannedPrefix, Self.reminderPrefix, WorkoutNudge.idPrefix],

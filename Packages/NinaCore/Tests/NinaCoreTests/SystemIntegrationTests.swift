@@ -65,7 +65,7 @@ struct WorkoutNudgeTests {
         let energy: (Double) -> String = { DisplayNumber.grouped($0) + " kcal" }
         #expect(WorkoutNudge.body(tennis, current: 2200, energy: energy)
                 == "Make today a tennis day? 2,600 kcal instead of 2,200 kcal – today's targets follow it.")
-        #expect(WorkoutNudge.body(tennis, current: 2600, energy: energy) == "Make today a tennis day? today's targets follow it.")
+        #expect(WorkoutNudge.body(tennis, current: 2600, energy: energy) == "Make today a tennis day? Today's targets follow it.")
         #expect(WorkoutNudge.actionTitle(typeName: "Tennis") == "Make It Tennis")
         #expect(WorkoutNudge.actionTitle(typeName: " ") == "Make It a Workout Day")
     }

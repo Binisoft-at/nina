@@ -36,6 +36,8 @@
 
 /* Eaten as Planned ("Mittagessen in Nina gegessen": Siri also knows Frühstück, Abendessen, Jause …) */
 "Eaten as planned in ${applicationName}" = "Wie geplant gegessen in ${applicationName}";
+
+/* Meal Eaten (a named meal) */
 "${meal} eaten in ${applicationName}" = "${meal} in ${applicationName} gegessen";
 "I had my planned ${meal} in ${applicationName}" = "Ich hatte mein geplantes ${meal} in ${applicationName}";
 

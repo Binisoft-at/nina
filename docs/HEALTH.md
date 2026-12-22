@@ -96,7 +96,8 @@ Since round 7 two more things wake Nina:
 - **A workout** (while there is a plan and Settings → Apple Health → Body → Workouts is on): a
   workout that fits one of your plan's day types brings a notification – "🎾 Tennis workout found –
   Make today a tennis day?" with **Make It Tennis** and **Not Now** (one per workout type and day;
-  none between 22:00 and 7:00 – it then comes at 7:00). Nothing else from the workout is kept.
+  none between 22:00 and 7:00 – it then comes at 7:00, or, after a late evening workout, Today's
+  card asks instead). Nothing else from the workout is kept.
 
 A new body fat or waist value doesn't wake Nina – nothing outside Nina shows them.
 

@@ -161,7 +161,7 @@ struct LogWeightIntent: AppIntent {
         case .outOfRange:
             let reference = signal.average(on: today).value ?? signal.trend(on: today)
             guard let suggestion = WeightSignal.typoSuggestion(for: value, reference: reference) else {
-                let average = signal.average(on: today).value ?? 0
+                let average: Double = signal.average(on: today).value ?? 0
                 return .result(value: average,
                                dialog: "\(Fmt.kilograms(value)) isn't a weight Nina can save – anything from 25 to 300 kg works. Nothing was saved.")
             }
@@ -183,7 +183,7 @@ struct LogWeightIntent: AppIntent {
         if let average {
             return .result(value: average, dialog: "Saved \(Fmt.kilograms(value)). Your 7-day average is \(Fmt.kilograms(average)).")
         }
-        return .result(value: 0, dialog: "Saved \(Fmt.kilograms(value)) for today.")
+        return .result(value: 0.0, dialog: "Saved \(Fmt.kilograms(value)) for today.")
     }
 }
 
@@ -487,12 +487,15 @@ struct NinaShortcuts: AppShortcutsProvider {
             "\(\.$check) done in \(.applicationName)",
             "Tick off a check in \(.applicationName)",
         ], shortTitle: "Mark Check Done", systemImageName: "checkmark.circle")
-        // Round 7 (Intents+Meals.swift). At most 10 App Shortcuts in all.
+        // Round 7 (Intents+Meals.swift). At most 10 App Shortcuts in all (9 now). A phrase only
+        // names a parameter that is always there: "Lunch eaten" is its own intent.
         AppShortcut(intent: ConfirmPlannedMealIntent(), phrases: [
             "Eaten as planned in \(.applicationName)",
+        ], shortTitle: "Eaten as Planned", systemImageName: "checkmark.circle.fill")
+        AppShortcut(intent: ConfirmMealEatenIntent(), phrases: [
             "\(\.$meal) eaten in \(.applicationName)",
             "I had my planned \(\.$meal) in \(.applicationName)",
-        ], shortTitle: "Eaten as Planned", systemImageName: "checkmark.circle.fill")
+        ], shortTitle: "Meal Eaten", systemImageName: "fork.knife.circle")
         AppShortcut(intent: LogSavedMealIntent(), phrases: [
             "Log \(\.$savedMeal) in \(.applicationName)",
             "I had \(\.$savedMeal) in \(.applicationName)",

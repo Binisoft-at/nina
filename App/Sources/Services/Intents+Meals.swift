@@ -12,8 +12,10 @@ import AppKit
 // own Shortcuts. Like the others (Intents.swift) they write through the store with the app's
 // rules; the running app adds its toast with Undo.
 
-/// "Lunch eaten in Nina" / "Eaten as planned in Nina": today's planned food of that meal – or,
-/// without one, the next planned meal Today offers to confirm (`NextUp`) – is marked eaten.
+/// "Eaten as planned in Nina": today's planned food of the meal named in Shortcuts – or, without
+/// one, the next planned meal Today offers to confirm (`NextUp`) – is marked eaten. "Lunch eaten in
+/// Nina" is `ConfirmMealEatenIntent` (an App Shortcut phrase names a parameter that is always
+/// there).
 struct ConfirmPlannedMealIntent: AppIntent {
     static let title: LocalizedStringResource = "Eaten as Planned"
     static let description: IntentDescription? = IntentDescription("Marks today's planned meal as eaten in Nina – the meal you name, else the next one still planned.")
@@ -27,29 +29,60 @@ struct ConfirmPlannedMealIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
+        let answer = NinaPlannedMealConfirm.confirm(mealID: meal?.id)
+        return .result(dialog: "\(answer)")
+    }
+}
+
+/// "Lunch eaten in Nina" / "Mittagessen in Nina gegessen": that meal's planned food today is
+/// marked eaten.
+struct ConfirmMealEatenIntent: AppIntent {
+    static let title: LocalizedStringResource = "Meal Eaten as Planned"
+    static let description: IntentDescription? = IntentDescription("Marks today's planned food of a meal as eaten in Nina, e.g. lunch.")
+
+    @Parameter(title: "Meal", requestValueDialog: "Which meal?")
+    var meal: NinaMealSlotEntity
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("\(\.$meal) eaten as planned")
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let answer = NinaPlannedMealConfirm.confirm(mealID: meal.id)
+        return .result(dialog: "\(answer)")
+    }
+}
+
+/// Marks a meal's planned food of today eaten – the meal `mealID` names, else the next planned
+/// meal Today offers to confirm – through the running app when there is one (its toast with
+/// Undo). Returns what Siri says.
+@MainActor
+enum NinaPlannedMealConfirm {
+    static func confirm(mealID: String?) -> String {
         let store = NinaIntentContext.store
         let settings = store.settings
         let today = settings.today()
         let entries: [LogEntry]
         let slot: MealSlot
-        if let id = NinaIntentContext.knownMeal(meal?.id, settings: settings) {
+        if let id = NinaIntentContext.knownMeal(mealID, settings: settings) {
             slot = settings.meal(id)
             entries = store.entries(on: today).filter { $0.isPlanned && $0.meal == id }
             guard !entries.isEmpty else {
-                return .result(dialog: "Nothing is planned for \(slot.name.lowercased()) today.")
+                return "Nothing is planned for \(slot.name.lowercased()) today."
             }
         } else {
             let items = NextUp.items(store.nextUpInput(day: today))
             guard let next = items.first(where: { item in
                 if case .confirmPlanned = item.kind { return true }
                 return false
-            }), case .confirmPlanned(let id, let mealID) = next.kind else {
-                return .result(dialog: "Nothing planned is waiting to be eaten right now.")
+            }), case .confirmPlanned(let id, let nextMeal) = next.kind else {
+                return "Nothing planned is waiting to be eaten right now."
             }
-            slot = settings.meal(mealID)
+            slot = settings.meal(nextMeal)
             entries = store.plannedEntries(nextUpID: id, on: today)
             guard !entries.isEmpty else {
-                return .result(dialog: "Nothing planned is waiting to be eaten right now.")
+                return "Nothing planned is waiting to be eaten right now."
             }
         }
         let energy = entries.map(\.energy).reduce(0, +)
@@ -61,7 +94,7 @@ struct ConfirmPlannedMealIntent: AppIntent {
         NinaIntentContext.refreshWidgets(store)
         let names = entries.map(\.displayName)
         let what = names.count <= 3 ? names.joined(separator: ", ") : "\(names.count) foods"
-        return .result(dialog: "\(slot.name) eaten as planned: \(what) – \(NinaIntentContext.kcal(energy)).")
+        return "\(slot.name) eaten as planned: \(what) – \(NinaIntentContext.kcal(energy))."
     }
 }
 

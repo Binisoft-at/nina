@@ -32,6 +32,8 @@
 
 /* Eaten as Planned ("Lunch eaten in Nina": the meal's planned food is marked eaten) */
 "Eaten as planned in ${applicationName}" = "Eaten as planned in ${applicationName}";
+
+/* Meal Eaten (a named meal) */
 "${meal} eaten in ${applicationName}" = "${meal} eaten in ${applicationName}";
 "I had my planned ${meal} in ${applicationName}" = "I had my planned ${meal} in ${applicationName}";
 

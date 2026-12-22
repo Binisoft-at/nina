@@ -28,7 +28,7 @@ struct SiriShortcutsView: View {
         var id: String { english }
     }
 
-    /// The ten things to say (one per App Shortcut; Siri knows a few more ways for most).
+    /// What to say (one line per thing Siri does; Siri knows a few more ways for most).
     static let phrases: [Phrase] = [
         Phrase(symbol: "fork.knife", what: "Log food, like quick add",
                english: "Log food in Nina", german: "Essen in Nina eintragen"),
@@ -54,7 +54,6 @@ struct SiriShortcutsView: View {
             if tipVisible {
                 Section {
                     SiriTipView(intent: LogFoodIntent(), isVisible: $tipVisible)
-                        .siriTipViewStyle(.automatic)
                 }
             }
             #endif
@@ -109,7 +108,6 @@ struct SiriShortcutsView: View {
         Section {
             #if os(iOS)
             ShortcutsLink()
-                .shortcutsLinkStyle(.automaticOutline)
                 .frame(maxWidth: .infinity)
                 .listRowBackground(Color.clear)
             #endif
