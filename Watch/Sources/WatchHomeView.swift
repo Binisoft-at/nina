@@ -94,13 +94,20 @@ private struct WatchPagesView: View {
 
     var body: some View {
         let numbers = self.numbers
+        // The demo's look (`:aod`, `:ax`) on each page and screen too: the pages are hosted on
+        // their own, where the look set around the NavigationStack (NinaWatchApp) doesn't reach.
+        // Without a demo it changes nothing.
+        let look = WatchDemoLook(demo: model.demo)
         TabView(selection: page) {
             WatchTodayPage(numbers: numbers)
+                .modifier(look)
                 .tag(WatchPage.today)
             WatchLogPage(day: day, entries: entries, numbers: numbers)
+                .modifier(look)
                 .tag(WatchPage.log)
             if hasCoach {
                 WatchCoachPage()
+                    .modifier(look)
                     .tag(WatchPage.coach)
             }
         }
@@ -113,6 +120,7 @@ private struct WatchPagesView: View {
             // A new route while one is on screen (a link, Up next) starts that screen afresh, so the
             // amount's Crown steps and dictation's lines never stay from the route before.
             destination(route)
+                .modifier(look)
                 .id(route)
         }
         .task(id: clockKey) {
@@ -281,7 +289,9 @@ private struct WatchTodayPage: View {
 
 /// The priorities as three small meters: "P 96 /125" over a bar (the letter in its ring's
 /// colour). At the accessibility text sizes one row with the first: "Protein 96/125 g". Dimmed:
-/// the numbers only.
+/// the numbers only. The three columns share one width and one size: the first look in which
+/// every column fits whole (smaller numbers, then without the goals) – never one column shrunk on
+/// its own ("/305" smaller than "/125").
 private struct WatchMacroStrip: View {
     let meters: [MacroMeter]
     let isDimmed: Bool
@@ -291,19 +301,73 @@ private struct WatchMacroStrip: View {
         if asRow, let first = meters.first {
             WatchMacroRow(meter: first)
         } else {
-            HStack(alignment: .top, spacing: NinaSpace.s) {
-                ForEach(meters) { (meter: MacroMeter) in
-                    WatchMacroColumn(meter: meter, isDimmed: isDimmed)
-                }
+            ViewThatFits(in: .horizontal) {
+                columns(.full)
+                columns(.compact)
+                columns(.numbers)
             }
             .accessibilityElement(children: .contain)
+        }
+    }
+
+    private func columns(_ fit: WatchMacroColumn.Fit) -> some View {
+        WatchMacroColumns(spacing: NinaSpace.s, count: meters.count) {
+            ForEach(meters) { (meter: MacroMeter) in
+                WatchMacroColumn(meter: meter, isDimmed: isDimmed, fit: fit)
+            }
+        }
+    }
+}
+
+/// Columns of one width side by side (as `MacroMeterColumns` on the iPhone): the ideal width is
+/// `count` times the widest column, so the ViewThatFits around it moves on to a smaller look as
+/// soon as one column would be cut.
+private struct WatchMacroColumns: Layout {
+    var spacing: CGFloat
+    var count: Int
+
+    private func columns(_ subviews: Subviews) -> Int { max(count, subviews.count, 1) }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard !subviews.isEmpty else { return .zero }
+        let n = CGFloat(columns(subviews))
+        let gaps = spacing * (n - 1)
+        let width: CGFloat
+        if let proposed = proposal.width, proposed.isFinite {
+            width = proposed
+        } else {
+            let widest = subviews.map { (subview: LayoutSubview) -> CGFloat in subview.sizeThatFits(.unspecified).width }.max() ?? 0
+            width = widest * n + gaps
+        }
+        let column = max(0, (width - gaps) / n)
+        let height = subviews.map { (subview: LayoutSubview) -> CGFloat in
+            subview.sizeThatFits(ProposedViewSize(width: column, height: nil)).height
+        }.max() ?? 0
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let n = CGFloat(columns(subviews))
+        let column = max(0, (bounds.width - spacing * (n - 1)) / n)
+        var x = bounds.minX
+        for subview in subviews {
+            subview.place(at: CGPoint(x: x, y: bounds.minY), anchor: .topLeading,
+                          proposal: ProposedViewSize(width: column, height: nil))
+            x += column + spacing
         }
     }
 }
 
 private struct WatchMacroColumn: View {
+    /// How much a column shows: the number and the goal; a smaller number and the goal; the
+    /// number alone.
+    enum Fit {
+        case full, compact, numbers
+    }
+
     let meter: MacroMeter
     let isDimmed: Bool
+    let fit: Fit
 
     private var nutrient: Nutrient? { Nutrient(rawValue: meter.id) }
 
@@ -318,6 +382,11 @@ private struct WatchMacroColumn: View {
         String(meter.targetText.split(separator: " ").first ?? "")
     }
 
+    private var valueFont: Font {
+        let style: Font.TextStyle = fit == .compact ? .caption2 : .footnote
+        return Font.system(style, design: .rounded, weight: .semibold).monospacedDigit()
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: NinaSpace.xxs) {
             HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xxs) {
@@ -325,10 +394,10 @@ private struct WatchMacroColumn: View {
                     .font(.caption2.weight(.bold))
                     .foregroundStyle(isDimmed ? ForestStyle.secondary : (nutrient.map(NutrientStyle.color) ?? meter.fill))
                 Text(meter.valueText)
-                    .font(.system(.footnote, design: .rounded, weight: .semibold).monospacedDigit())
+                    .font(valueFont)
                     .foregroundStyle(isDimmed ? Color.white.opacity(0.85) : ForestStyle.primary)
                     .contentTransition(.numericText(value: meter.value))
-                if meter.target > 0 {
+                if meter.target > 0, fit != .numbers {
                     Text(goal)
                         .font(.system(.caption2, design: .rounded).monospacedDigit())
                         .foregroundStyle(ForestStyle.secondary)
@@ -340,7 +409,8 @@ private struct WatchMacroColumn: View {
                 }
             }
             .lineLimit(1)
-            .minimumScaleFactor(0.6)
+            // Only the last look may still shrink (a very small watch): the others fit whole.
+            .minimumScaleFactor(fit == .numbers ? 0.6 : 1)
             if !isDimmed {
                 MeterBar(fraction: meter.fraction, fill: meter.barColor, height: 4)
             }

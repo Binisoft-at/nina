@@ -423,6 +423,15 @@ struct PaceGauge: View {
     /// The surface behind the gauge (the ring around the dot).
     var surface: Color = NinaColor.card
 
+    /// Room above the track for the value and under it for the edge labels, growing with their
+    /// text (fixed, the value sat on the dot at the large sizes).
+    @ScaledMetric(relativeTo: .subheadline) private var valueRoom: CGFloat = 22
+    @ScaledMetric(relativeTo: .caption2) private var labelRoom: CGFloat = 20
+    /// How far a label's centre keeps from the ends, and how close the edges may come before
+    /// their labels merge into one ("+0.15 to +0.25").
+    @ScaledMetric(relativeTo: .subheadline) private var labelInset: CGFloat = 28
+    @ScaledMetric(relativeTo: .caption2) private var edgeLabelGap: CGFloat = 64
+
     init(rate: Double?, corridor: ClosedRange<Double>, planned: ClosedRange<Double>? = nil,
          scale: ClosedRange<Double>? = nil, tone: NinaTone = .onTrack, style: Style = .regular,
          unit: String = "kg a week", surface: Color = NinaColor.card,
@@ -450,8 +459,8 @@ struct PaceGauge: View {
     private var trackHeight: CGFloat { isCompact ? 6 : 10 }
     private var dotSize: CGFloat { isCompact ? 10 : 14 }
     /// Room above the track for the value, and under it for the edge labels.
-    private var top: CGFloat { isCompact ? 2 : 22 }
-    private var bottom: CGFloat { isCompact ? 2 : 20 }
+    private var top: CGFloat { isCompact ? 2 : valueRoom }
+    private var bottom: CGFloat { isCompact ? 2 : labelRoom }
     private var height: CGFloat { top + max(trackHeight, dotSize) + bottom }
     private var gaugeScale: PaceGaugeScale { PaceGaugeScale(rate: rate, corridor: corridor, planned: planned, scale: scale) }
 
@@ -524,7 +533,7 @@ struct PaceGauge: View {
         let range = planned ?? corridor
         let low = x(range.lowerBound, width)
         let high = x(range.upperBound, width)
-        if high - low < 64 {
+        if high - low < edgeLabelGap {
             label("\(format(range.lowerBound)) to \(format(range.upperBound))", at: (low + high) / 2, width: width, y: y, emphasised: false)
         } else {
             label(format(range.lowerBound), at: low, width: width, y: y, emphasised: false)
@@ -533,7 +542,7 @@ struct PaceGauge: View {
     }
 
     private func label(_ text: String, at center: CGFloat, width: CGFloat, y: CGFloat, emphasised: Bool) -> some View {
-        let inset: CGFloat = 28
+        let inset: CGFloat = labelInset
         let clamped: CGFloat = min(max(center, inset), max(inset, width - inset))
         let style: AnyShapeStyle = emphasised ? AnyShapeStyle(tone.ink) : AnyShapeStyle(HierarchicalShapeStyle.secondary)
         return Text(text)

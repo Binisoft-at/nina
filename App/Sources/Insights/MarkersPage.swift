@@ -210,8 +210,17 @@ enum MarkersPageText {
     static func intro(_ insights: NutritionInsights) -> String {
         let known = insights.known.count
         let total = insights.markers.count
-        return "Averages of your last 7 finished days, against reference values for healthy adults. "
-            + "\(known) of \(total) markers have enough data; the others need more logged days or foods that list them."
+        let intro = "Averages of your last 7 finished days, against reference values for healthy adults. "
+        switch total - known {
+        case ...0:
+            return intro + "All \(total) markers have enough data."
+        case 1:
+            return intro + "\(known) of \(total) markers \(known == 1 ? "has" : "have") enough data; "
+                + "the other one needs more logged days or foods that list it."
+        default:
+            return intro + "\(known) of \(total) markers \(known == 1 ? "has" : "have") enough data; "
+                + "the others need more logged days or foods that list them."
+        }
     }
 
     /// "85 % of your calories in these days came from foods with a fiber value."

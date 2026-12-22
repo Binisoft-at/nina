@@ -80,4 +80,23 @@ struct PaceSymbolTests {
             #expect(PaceSymbol(word: PaceSymbol(state).label)?.state == state)
         }
     }
+
+    @Test func narrowFacesGetAShortWord() {
+        #expect(PaceSymbol(PaceSymbol.State.slower).shortLabel == "Slower")
+        #expect(PaceSymbol(PaceSymbol.State.faster).shortLabel == "Faster")
+        #expect(PaceSymbol(PaceSymbol.State.onTrack).shortLabel == "In range")
+        #expect(PaceSymbol(PaceSymbol.State.offTrack).shortLabel == "Off track")
+        #expect(PaceSymbol.shortWord("Slower than planned") == "Slower")
+        #expect(PaceSymbol.shortWord("Faster than planned") == "Faster")
+        #expect(PaceSymbol.shortWord("Gathering data") == "Gathering")
+        // A word a newer build adds stays as it is; none is none.
+        #expect(PaceSymbol.shortWord("Something new") == "Something new")
+        #expect(PaceSymbol.shortWord(nil) == nil)
+        #expect(PaceSymbol.shortWord(" ") == nil)
+        // Never longer than the full words.
+        for state in PaceSymbol.State.allCases {
+            let symbol = PaceSymbol(state)
+            #expect(symbol.shortLabel.count <= symbol.label.count)
+        }
+    }
 }

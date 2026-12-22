@@ -407,7 +407,8 @@ private struct PhaseSheetBasics: View {
 
     var body: some View {
         Section {
-            TextField(CoachPlan.Phase.defaultName(for: draft.goal), text: $draft.name)
+            // "Name" is the row's label on the Mac; the goal's default name is the placeholder.
+            TextField("Name", text: $draft.name, prompt: Text(CoachPlan.Phase.defaultName(for: draft.goal)))
             PhaseGoalCards(goal: $draft.goal)
                 .disabled(isDone)
             Button(action: toggleDates) {

@@ -130,6 +130,7 @@ struct CoachCheckDots: View {
 
 /// Home Screen, large: the day and the average with its status, four weeks of the trend with the
 /// plan's corridor, then the lines – the weigh-in and a measurement open Nina, the checks tick here.
+/// The lines take the height they need; the chart takes the rest (at least 84 pt).
 struct CoachLargeFace: View {
     let text: CoachFaceText
     let mode: WidgetFaceMode
@@ -139,7 +140,8 @@ struct CoachLargeFace: View {
             CoachLargeHeader(text: text, mode: mode)
             CoachTrendBlock(text: text, mode: mode)
             CoachRowsColumn(text: text, mode: mode, slots: 4)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
@@ -202,7 +204,7 @@ private struct CoachTrendBlock: View {
         if let chart {
             VStack(alignment: .leading, spacing: NinaSpace.xxs) {
                 CoachTrendChartView(chart: chart, mode: mode)
-                    .frame(height: 84)
+                    .frame(minHeight: 84, maxHeight: .infinity)
                     .privacySensitive()
                 caption(chart)
             }

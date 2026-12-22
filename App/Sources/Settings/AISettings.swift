@@ -48,10 +48,13 @@ struct AISettingsView: View {
                 } footer: {
                     Text(Self.chatsFooter)
                 }
-                Section {
-                    Text(Self.healthNote)
-                        .font(NinaFont.note)
-                        .foregroundStyle(.secondary)
+                // Explains the two switches, which the kit shows only once there is a key.
+                if ask.service.hasKey {
+                    Section {
+                        Text(Self.healthNote)
+                            .font(NinaFont.note)
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
         }

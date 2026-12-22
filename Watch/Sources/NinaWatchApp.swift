@@ -215,7 +215,7 @@ final class WatchModel {
     func openLog(meal: String?) {
         if let meal, settings.meals.contains(where: { $0.id == meal }) {
             logMeal = meal
-            logMealPickedAt = Date()
+            logMealPickedAt = clock()
         } else {
             logMeal = nil
             logMealPickedAt = nil

@@ -58,6 +58,9 @@ struct AIPackageStepMarker: View {
             }
         }
         .frame(width: Self.size, height: Self.size)
+        // The disc keeps its size, so its glyph stops growing where it would spill over (the ✓ at
+        // the large text sizes); the step's title next to it still grows.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .accessibilityHidden(true)
     }
 }

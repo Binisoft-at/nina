@@ -64,6 +64,17 @@ struct CoachFaceText {
         shown.weight?.word
     }
 
+    /// The word for a narrow face: "In range", "Slower" (`PaceSymbol.shortLabel`); nil without one.
+    var shortWord: String? {
+        PaceSymbol.shortWord(shown.weight?.word)
+    }
+
+    /// "+0.15 kg/wk · Slower": the status with the short word; nil without both.
+    var shortStatus: String? {
+        let parts = [rate, shortWord].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
     /// The status's state (the app's colours): on track, outside the plan, off track, neither.
     var tone: NinaTone {
         switch shown.weight?.tone ?? .neutral {
@@ -74,12 +85,10 @@ struct CoachFaceText {
         }
     }
 
-    /// The state's symbol: below the corridor the arrow points down.
+    /// The state's symbol, the same as on Today and the watch (NinaCore `PaceSymbol`): slower than
+    /// planned is the tortoise, faster the hare – never an arrow that reads as gaining or losing.
     var toneSymbol: String {
-        if tone == .outside, let weight = shown.weight, let rate = weight.rate, let pace = weight.pace, pace.side(of: rate) < 0 {
-            return "arrow.down.right"
-        }
-        return tone.symbol
+        PaceSymbol(word: shown.weight?.word)?.symbol ?? tone.symbol
     }
 
     /// The pace gauge's corridor; nil without a running phase with a rate range.
@@ -158,11 +167,11 @@ struct CoachFaceText {
         return "\(dayLabel(mode)) · \(average) kg"
     }
 
-    /// "🏋️ Gym · 74.6 kg · In range".
+    /// "🏋️ Gym · 74.6 kg · Slower" (the short word: the line is narrow).
     func inline(_ mode: WidgetFaceMode) -> String {
         var parts = [dayLabel(mode)]
         if let average { parts.append("\(average) kg") }
-        if let word = shown.weight?.word, !shown.isPaused { parts.append(word) }
+        if let word = shortWord, !shown.isPaused { parts.append(word) }
         return parts.joined(separator: " · ")
     }
 
@@ -485,7 +494,8 @@ struct CoachFaceRowView: View {
     }
 }
 
-/// Lock Screen, rectangular: "🏋️ Gym · 74.6 kg" / "+0.15 kg/wk · In range" / "Weigh in this morning".
+/// Lock Screen, rectangular: "🏋️ Gym · 74.6 kg" / "+0.15 kg/wk · In range" ("+0.11 kg/wk · Slower"
+/// where the whole status doesn't fit) / "Weigh in this morning".
 private struct CoachRectangularFace: View {
     let text: CoachFaceText
     let mode: WidgetFaceMode
@@ -499,14 +509,24 @@ private struct CoachRectangularFace: View {
                 .privacySensitive()
                 .faceAccentable()
             if let status = text.status {
-                Text(status)
-                    .font(.caption)
-                    .lineLimit(1)
-                    .privacySensitive()
+                // The whole status where it fits, else the short word: "+0.11 kg/wk · Slower".
+                let short = text.shortStatus ?? status
+                ViewThatFits(in: .horizontal) {
+                    statusLine(status)
+                    statusLine(short)
+                    statusLine(text.shortWord ?? short)
+                }
+                .font(.caption)
+                .privacySensitive()
             }
             footer
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func statusLine(_ line: String) -> some View {
+        Text(line)
+            .lineLimit(1)
     }
 
     /// The day's checks as dots ("●●○○ 2/4 checks") once the weigh-in is done – a measurement
@@ -539,7 +559,7 @@ private struct CoachRectangularFace: View {
     }
 }
 
-/// Lock Screen, inline: "Gym · 74.6 kg · In range" with the day type's symbol.
+/// Lock Screen, inline: "Gym · 74.6 kg · Slower" with the day type's symbol.
 private struct CoachInlineFace: View {
     let text: CoachFaceText
     let mode: WidgetFaceMode

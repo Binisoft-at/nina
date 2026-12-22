@@ -121,13 +121,21 @@ private struct GoalSetupFlowForm: View {
     @ViewBuilder
     private var backLink: some View {
         if model.page == .targets, let previous = model.previous(before: model.page) {
+            // An inline link, chevron and words together in Nina's accent – not a list row's
+            // icon column with its own separator.
             Button {
                 withAnimation(.snappy) { _ = model.goBack() }
             } label: {
-                Label("Back to \(previous.title)", systemImage: "chevron.left")
+                HStack(spacing: NinaSpace.xs) {
+                    Image(systemName: "chevron.left")
+                        .accessibilityHidden(true)
+                    Text("Back to \(previous.title)")
+                }
+                .foregroundStyle(NinaColor.accent)
             }
             .font(.subheadline.weight(.semibold))
             .ninaLink()
+            .listRowSeparator(.hidden)
         }
     }
 
@@ -160,6 +168,7 @@ private struct GoalSetupFlowForm: View {
             .labelsHidden()
             #else
             .pickerStyle(.menu)
+            .labelsHidden()
             #endif
         }
         Section {

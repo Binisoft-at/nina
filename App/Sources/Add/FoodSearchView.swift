@@ -151,16 +151,31 @@ struct FoodSearchView: View {
                     quickSection
                 }
                 resultsSection
-                if showsNotFound {
-                    notFound
-                } else {
+                if !showsNotFound {
                     actionsSection
+                }
+            }
+            // Over the list, not in a row: a row squeezed it (its sentence cut, its buttons gone).
+            .overlay {
+                if showsNotFound {
+                    // Scrolls when the keyboard leaves too little room for all of it.
+                    ViewThatFits(in: .vertical) {
+                        notFound
+                        ScrollView { notFound }
+                    }
                 }
             }
             // ↑/↓ (Mac, an iPad keyboard): the list follows the highlighted result.
             .onChange(of: highlightMoves) {
                 if let highlighted { proxy.scrollTo(highlighted) }
             }
+            #if os(macOS)
+            // A new quick add: its first line at the top (the list kept its old offset, which
+            // left the line half under "Understood").
+            .onChange(of: matches.first?.id) { _, first in
+                if isQuick, let first { proxy.scrollTo(first, anchor: .top) }
+            }
+            #endif
         }
     }
 
@@ -561,6 +576,7 @@ struct FoodSearchView: View {
     }
 
     /// Nothing found: create it right here (the name typed in), scan it, or log just the calories.
+    /// Shown over the empty list (`list`'s overlay).
     private var notFound: some View {
         ContentUnavailableView {
             Label("No food called \u{201C}\(trimmedText)\u{201D}", systemImage: "magnifyingglass")
@@ -575,14 +591,12 @@ struct FoodSearchView: View {
             .buttonStyle(.borderedProminent)
             .tint(NinaColor.actionFill)
             if mode.isLogging {
-                // Each its own tap target in the list row (a row's plain buttons would all fire).
                 Button(scanTitle, systemImage: scanSymbol, action: scan)
                     .buttonStyle(.borderless)
                 Button("Quick Calories", systemImage: "bolt.fill", action: quickCalories)
                     .buttonStyle(.borderless)
             }
         }
-        .listRowBackground(Color.clear)
     }
 
     private var trimmedText: String { text.trimmingCharacters(in: .whitespaces) }

@@ -36,8 +36,8 @@ extension AIPackage {
         return itemsWaiting || requestWaiting ? 1 : 2
     }
 
-    /// The header's note: "Request ready", "Request and 2 photos ready", "3 photos and 1 note
-    /// ready", "Sent – now the answer".
+    /// The header's note: "Request ready", "Request and 2 photos ready", "Request, 3 photos and
+    /// 1 note ready", "3 photos and 1 note ready", "Sent – now the answer".
     public static func stepNote(items: [AIPackageItem], request: AIPackageRequest?, today: DayKey,
                                 calendar: Calendar = .current) -> String? {
         switch currentStep(items: items, request: request, today: today, calendar: calendar) {
@@ -45,7 +45,9 @@ extension AIPackage {
             let photos = items.filter(\.hasPhoto).count
             guard request?.isActive == true else { return "\(countText(photos: photos, notes: items.count - photos)) ready" }
             if items.isEmpty { return "Request ready" }
-            return "Request and \(countText(photos: photos, notes: items.count - photos)) ready"
+            let count = countText(photos: photos, notes: items.count - photos)
+            // One "and" only: "Request, 3 photos and 1 note ready".
+            return count.contains(" and ") ? "Request, \(count) ready" : "Request and \(count) ready"
         case 2:
             return "Sent – now the answer"
         default:

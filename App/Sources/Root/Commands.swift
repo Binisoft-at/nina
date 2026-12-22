@@ -293,6 +293,8 @@ private struct DayTypeCommands: View {
 
 /// The central "+": everything that can be created, and importing existing data. Four category hues
 /// only (§4.4): food in the accent, water, body in indigo, and grey for data (the AI Package, import).
+/// The tint colours the symbol on its own pale tile, so these are the symbol colours that read in
+/// dark mode too (`NinaTileHue`'s colours are fills under white symbols: too dark here).
 struct NinaCreateSheet: View {
     @Environment(AppModel.self) private var app
 
@@ -308,38 +310,38 @@ struct NinaCreateSheet: View {
         let meal = app.suggestedMeal().id
         var options: [CreateOption] = [
             CreateOption(id: "log", title: "Log Food", subtitle: "Search, scan, or type \u{201C}2 eggs and a toast\u{201D}",
-                         symbol: "fork.knife", tint: NinaTileHue.food.color) { app.sheet = .addFood(day: day, meal: meal) },
+                         symbol: "fork.knife", tint: NinaColor.accent) { app.sheet = .addFood(day: day, meal: meal) },
             CreateOption(id: "quick", title: "Quick Calories", subtitle: "Just a number when you're in a hurry",
-                         symbol: "bolt.fill", tint: NinaTileHue.food.color) { app.sheet = .quickCalories(day: day, meal: meal) },
+                         symbol: "bolt.fill", tint: NinaColor.accent) { app.sheet = .quickCalories(day: day, meal: meal) },
             CreateOption(id: "water", title: "Water", subtitle: "\(Fmt.milliliters(app.settings.waterGlass)) or another amount",
-                         symbol: "drop.fill", tint: NinaTileHue.water.color) { app.sheet = .water(day) },
+                         symbol: "drop.fill", tint: NinaColor.water) { app.sheet = .water(day) },
             CreateOption(id: "weight", title: "Weight", subtitle: "Today's weigh-in",
-                         symbol: "scalemass.fill", tint: NinaTileHue.body.color) { app.sheet = .weight(nil) },
+                         symbol: "scalemass.fill", tint: NinaColor.body) { app.sheet = .weight(nil) },
             CreateOption(id: "measure", title: "Measurements", subtitle: "Waist, or the full set with the tape",
-                         symbol: "ruler.fill", tint: NinaTileHue.body.color, isFeatured: false) { app.measureNow() },
+                         symbol: "ruler.fill", tint: NinaColor.body, isFeatured: false) { app.measureNow() },
             CreateOption(id: "bodyfat", title: "Body Fat", subtitle: "A scan, scale or estimate",
-                         symbol: "percent", tint: NinaTileHue.body.color, isFeatured: false) { app.sheet = .assessment(nil) },
+                         symbol: "percent", tint: NinaColor.body, isFeatured: false) { app.sheet = .assessment(nil) },
             // The same start as Take Photos on the body page's Photos card.
             CreateOption(id: "photos", title: "Progress Photos", subtitle: "Front, side and back",
-                         symbol: "camera.fill", tint: NinaTileHue.body.color, isFeatured: false) { app.sheet = .photos(.session(BodyPhotoStart())) },
+                         symbol: "camera.fill", tint: NinaColor.body, isFeatured: false) { app.sheet = .photos(.session(BodyPhotoStart())) },
         ]
         if app.settings.plan.isSetUp {
             options.append(CreateOption(id: "checkin", title: "Check-in", subtitle: "Your week, and what to change",
-                                        symbol: "checklist", tint: NinaTileHue.body.color, isFeatured: false) { app.sheet = .checkIn(app.currentCheckInWeek) })
+                                        symbol: "checklist", tint: NinaColor.body, isFeatured: false) { app.sheet = .checkIn(app.currentCheckInWeek) })
         }
         options += [
             CreateOption(id: "food", title: "New Food", subtitle: "From a label – per 100 g or 100 ml",
-                         symbol: "carrot.fill", tint: NinaTileHue.food.color, isFeatured: false) { app.sheet = .newFood(nil) },
+                         symbol: "carrot.fill", tint: NinaColor.accent, isFeatured: false) { app.sheet = .newFood(nil) },
             CreateOption(id: "meal", title: "New Meal", subtitle: "Foods you eat together, logged in one tap",
-                         symbol: "takeoutbag.and.cup.and.straw.fill", tint: NinaTileHue.food.color, isFeatured: false) { app.sheet = .recipe(nil, kind: .meal) },
+                         symbol: "takeoutbag.and.cup.and.straw.fill", tint: NinaColor.accent, isFeatured: false) { app.sheet = .recipe(nil, kind: .meal) },
             CreateOption(id: "recipe", title: "New Recipe", subtitle: "Cooked once, eaten in portions",
-                         symbol: "frying.pan.fill", tint: NinaTileHue.food.color, isFeatured: false) { app.sheet = .recipe(nil, kind: .recipe) },
+                         symbol: "frying.pan.fill", tint: NinaColor.accent, isFeatured: false) { app.sheet = .recipe(nil, kind: .recipe) },
             CreateOption(id: "routine", title: "New Routine", subtitle: "Plan a meal on chosen weekdays",
-                         symbol: "calendar.badge.clock", tint: NinaTileHue.food.color, isFeatured: false) { app.sheet = .planRule(nil, recipe: nil) },
+                         symbol: "calendar.badge.clock", tint: NinaColor.accent, isFeatured: false) { app.sheet = .planRule(nil, recipe: nil) },
             CreateOption(id: "aipackage", title: "AI Package", subtitle: "Photos of labels, foods and meals for ChatGPT – its answer fills Nina",
-                         symbol: "shippingbox.fill", tint: NinaTileHue.app.color, isFeatured: false) { app.sheet = .aiPackage },
+                         symbol: "shippingbox.fill", tint: NinaColor.neutral, isFeatured: false) { app.sheet = .aiPackage },
             CreateOption(id: "import", title: "Import My Data", subtitle: "Plan, foods, diary, recipes or weigh-ins – your file, or one another AI wrote",
-                         symbol: "square.and.arrow.down", tint: NinaTileHue.app.color, isFeatured: false) { app.sheet = .importData(nil) },
+                         symbol: "square.and.arrow.down", tint: NinaColor.neutral, isFeatured: false) { app.sheet = .importData(nil) },
         ]
         return options
     }

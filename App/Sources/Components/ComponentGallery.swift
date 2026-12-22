@@ -124,14 +124,22 @@ struct ComponentGallery: View {
         .sheetFrame(minWidth: 920, minHeight: 560)
     }
 
+    /// The sections as chips; the chosen one scrolled into view when the gallery opens (a
+    /// `gallery:<section>` launch picks one far along the row).
     private var picker: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: NinaSpace.s) {
-                ForEach(GallerySection.allCases) { (item: GallerySection) in
-                    FilterChip(item.title, isOn: item == section) { section = item }
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: NinaSpace.s) {
+                    ForEach(GallerySection.allCases) { (item: GallerySection) in
+                        FilterChip(item.title, isOn: item == section) { section = item }
+                            .id(item)
+                    }
                 }
+                .padding(.vertical, NinaSpace.xs)
             }
-            .padding(.vertical, NinaSpace.xs)
+            .onAppear {
+                proxy.scrollTo(section, anchor: .center)
+            }
         }
     }
 

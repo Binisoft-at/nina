@@ -104,6 +104,8 @@ private struct WeekMediumFace: View {
                         .privacySensitive()
                 }
             }
+            // The rings in the middle, the days on target at the bottom: no empty band under them.
+            Spacer(minLength: 0)
             HStack(spacing: 0) {
                 ForEach(week.days) { (day: WidgetWeek.Day) in
                     Link(destination: WidgetFace.ninaURL(.today(day: day.day))) {
@@ -113,6 +115,7 @@ private struct WeekMediumFace: View {
                 }
             }
             .accessibilityHidden(true)
+            Spacer(minLength: 0)
             HStack(spacing: NinaSpace.xs) {
                 if let symbol = text.toneSymbol {
                     Image(systemName: symbol)

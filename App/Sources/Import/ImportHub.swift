@@ -8,24 +8,48 @@ import NinaCore
 /// The AI Package card's header: the brand's forest green with "AI Package · Recommended".
 struct ImportAIPackageStrip: View {
     var body: some View {
-        HStack(spacing: NinaSpace.m) {
-            Image(systemName: "shippingbox.fill")
-                .font(.title3)
-                .foregroundStyle(NinaColor.lime)
-                .accessibilityHidden(true)
-            Text("AI Package")
-                .font(NinaFont.cardTitle)
-                .foregroundStyle(Color.white)
-                .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: NinaSpace.s)
-            Text("Recommended")
-                .font(NinaFont.label)
-                .foregroundStyle(NinaColor.lime)
+        // On one line; where that doesn't fit (the large text sizes) "Recommended" goes under the
+        // title, so neither word breaks.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: NinaSpace.m) {
+                symbol
+                title
+                Spacer(minLength: NinaSpace.s)
+                badge
+            }
+            HStack(spacing: NinaSpace.m) {
+                symbol
+                VStack(alignment: .leading, spacing: NinaSpace.xxs) {
+                    title
+                    badge
+                }
+                Spacer(minLength: 0)
+            }
         }
         .padding(.horizontal, NinaSpace.l)
         .padding(.vertical, NinaSpace.m)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(NinaColor.forestGradient)
+    }
+
+    private var symbol: some View {
+        Image(systemName: "shippingbox.fill")
+            .font(.title3)
+            .foregroundStyle(NinaColor.lime)
+            .accessibilityHidden(true)
+    }
+
+    private var title: some View {
+        Text("AI Package")
+            .font(NinaFont.cardTitle)
+            .foregroundStyle(Color.white)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private var badge: some View {
+        Text("Recommended")
+            .font(NinaFont.label)
+            .foregroundStyle(NinaColor.lime)
     }
 }
 

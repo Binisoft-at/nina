@@ -180,6 +180,10 @@ struct AIPackageRequestTests {
         #expect(AIPackage.stepNote(items: [], request: request, today: today, calendar: cal) == "Request ready")
         let photo = AIPackageItem(kind: .label, note: "", added: Date(timeIntervalSince1970: 0), hasPhoto: true, bytes: 1000)
         #expect(AIPackage.stepNote(items: [photo], request: request, today: today, calendar: cal) == "Request and 1 photo ready")
+        // One "and" only.
+        let note = AIPackageItem(kind: .meal, note: "Made-up usual breakfast", added: Date(timeIntervalSince1970: 0), hasPhoto: false)
+        #expect(AIPackage.stepNote(items: [photo, note], request: request, today: today, calendar: cal)
+                == "Request, 1 photo and 1 note ready")
         request.sentAs = request.fingerprint(today: today, calendar: cal)
         #expect(AIPackage.currentStep(items: [], request: request, today: today, calendar: cal) == 2)
         #expect(AIPackage.stepNote(items: [], request: request, today: today, calendar: cal) == "Sent – now the answer")

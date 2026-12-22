@@ -90,7 +90,9 @@ struct MealCardHeader: View {
             .contentShape(.rect)
         }
         .menuStyle(.button)
-        .buttonStyle(.borderless)
+        // Plain: the name stays primary and the chevron secondary (a borderless button painted
+        // both in the tint).
+        .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
         .accessibilityLabel(spokenTitle)
@@ -98,24 +100,35 @@ struct MealCardHeader: View {
         .accessibilityHint("Shows what you can do with this meal")
     }
 
-    /// "3 items · P 34 g", "2 planned"; with a protein minimum the pill instead of "P 34 g".
+    /// "3 items · P 34 g", "2 planned"; with a protein minimum the pill instead of "P 34 g" – under
+    /// the text when both don't fit on one line (never "3 plan…").
     @ViewBuilder
     private var subtitle: some View {
         let text = subtitleParts.joined(separator: " · ")
         if !text.isEmpty || protein != nil {
-            HStack(spacing: NinaSpace.s) {
-                if !text.isEmpty {
-                    Text(text)
-                        .font(NinaFont.note)
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                        .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: NinaSpace.s) {
+                    subtitleItems(text)
                 }
-                // Outside the title's menu, so a tap on it never opens the menu.
-                if let protein {
-                    TodayCoachProteinPill(meal: protein)
+                VStack(alignment: .leading, spacing: NinaSpace.xs) {
+                    subtitleItems(text)
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func subtitleItems(_ text: String) -> some View {
+        if !text.isEmpty {
+            Text(text)
+                .font(NinaFont.note)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+                .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+        }
+        // Outside the title's menu, so a tap on it never opens the menu.
+        if let protein {
+            TodayCoachProteinPill(meal: protein)
         }
     }
 
@@ -151,14 +164,20 @@ struct MealCardHeader: View {
         Button {
             app.confirm(planned)
         } label: {
-            Label("Eaten", systemImage: "checkmark")
-                .font(NinaFont.label)
-                .foregroundStyle(NinaColor.accentInk)
-                .padding(.horizontal, NinaSpace.m)
-                .padding(.vertical, NinaSpace.xs + 2)
-                .background(NinaColor.accent.opacity(0.14), in: .capsule)
-                .frame(minHeight: NinaSpace.hitTarget)
-                .contentShape(.rect)
+            // Symbol and word side by side, never squeezed to the symbol alone.
+            HStack(spacing: NinaSpace.xs) {
+                Image(systemName: "checkmark")
+                Text("Eaten")
+            }
+            .font(NinaFont.label)
+            .lineLimit(1)
+            .fixedSize()
+            .foregroundStyle(NinaColor.accentInk)
+            .padding(.horizontal, NinaSpace.m)
+            .padding(.vertical, NinaSpace.xs + 2)
+            .background(NinaColor.accent.opacity(0.14), in: .capsule)
+            .frame(minHeight: NinaSpace.hitTarget)
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .fixedSize()

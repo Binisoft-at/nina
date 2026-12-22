@@ -138,7 +138,8 @@ struct InsightsCaloriesCard: View {
     /// One line: what the bars' colours mean (the band and the average are labelled on the chart).
     private var legend: some View {
         NinaFlow(spacing: NinaSpace.m, lineSpacing: NinaSpace.xs) {
-            NinaChartLegendItem("On track", color: NinaChart.verdictColor(.onTrack), mark: .band)
+            // On-track bars rest softer (`InsightsCaloriesChart.barColor`): the swatch too.
+            NinaChartLegendItem("On track", color: NinaChart.verdictColor(.onTrack).opacity(NinaChart.restingOpacity), mark: .band)
             NinaChartLegendItem("Over", color: NinaChart.verdictColor(.outside), mark: .band)
             NinaChartLegendItem("Under", color: NinaChart.verdictColor(.under), mark: .band)
             if data.showsToday {
@@ -208,10 +209,12 @@ struct InsightsCaloriesChart: View {
     }
 
     private var chart: some View {
+        // Drawn in this order: the band, the bars or line, the average over them (its "avg" label
+        // was painted under the bars), the selection on top.
         Chart {
             bandMarks
-            averageMarks
             valueMarks
+            averageMarks
             selectionMarks
         }
         .chartYScale(domain: 0...max(axisTop, 100))

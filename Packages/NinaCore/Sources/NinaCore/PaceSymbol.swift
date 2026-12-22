@@ -75,6 +75,31 @@ public struct PaceSymbol: Equatable, Hashable, Sendable {
         }
     }
 
+    /// The words for a narrow face (Lock Screen and watch, rectangular and inline), where "Slower
+    /// than planned" would be cut: "Slower", "Faster", "In range", "Off track" …
+    public var shortLabel: String {
+        switch state {
+        case .onTrack: "In range"
+        case .slower: "Slower"
+        case .faster: "Faster"
+        case .offTrack: "Off track"
+        case .gathering: "Gathering"
+        case .newTargets: "New targets"
+        case .review: "Review"
+        case .paused: "Paused"
+        case .gaining: "Gaining"
+        case .losing: "Losing"
+        case .holding: "Holding"
+        }
+    }
+
+    /// A snapshot's status word (`CoachSnapshot.Weight.word`) as its `shortLabel`; a word this
+    /// build doesn't know stays as it is; nil for none.
+    public static func shortWord(_ word: String?) -> String? {
+        guard let word, !word.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        return PaceSymbol(word: word)?.shortLabel ?? word
+    }
+
     public var tone: Tone {
         switch state {
         case .onTrack: .onTrack

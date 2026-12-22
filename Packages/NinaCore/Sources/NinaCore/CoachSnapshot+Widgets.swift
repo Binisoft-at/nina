@@ -198,9 +198,8 @@ extension CoachSnapshot.Shown {
 
 /// The large Coach widget's trend line: the 7-day averages of the last four weeks scaled into a
 /// unit square (x: the days from the first point to today, y: 0 at the bottom), with the plan's
-/// corridor (the on-track band of the phase's rate) projected from the first point. The band's y
-/// values can leave 0…1 – the view clips them; the line always fits, with `padding` kg above and
-/// below.
+/// corridor (the on-track band of the phase's rate) projected from the first point. The line and
+/// the corridor's end both fit, with `padding` kg above and below.
 public struct CoachTrendChart: Equatable, Sendable {
     public struct Point: Equatable, Sendable {
         public var x: Double
@@ -237,7 +236,12 @@ public struct CoachTrendChart: Equatable, Sendable {
         guard points.count >= 2, let start = points.first, let end = points.last else { return nil }
         let span = start.day.days(to: end.day, calendar: calendar)
         guard span > 0 else { return nil }
-        let values = points.map(\.kg)
+        let weeks = Double(span) / 7
+        // The corridor's end is in the frame too, so the band is never cut flat at the top or bottom.
+        let corridorEnd: [Double] = pace.map { (pace: CoachSnapshot.Pace) -> [Double] in
+            [start.kg + pace.corridorLow * weeks, start.kg + pace.corridorHigh * weeks].filter(\.isFinite)
+        } ?? []
+        let values = points.map(\.kg) + corridorEnd
         let pad = padding.isFinite ? max(0, padding) : 0
         let low = (values.min() ?? start.kg) - pad
         let high = (values.max() ?? start.kg) + pad
@@ -245,7 +249,6 @@ public struct CoachTrendChart: Equatable, Sendable {
         func y(_ kg: Double) -> Double { (kg - low) / range }
         line = points.map { Point(x: Double(start.day.days(to: $0.day, calendar: calendar)) / Double(span), y: y($0.kg)) }
         if let pace {
-            let weeks = Double(span) / 7
             bandLow = [Point(x: 0, y: y(start.kg)), Point(x: 1, y: y(start.kg + pace.corridorLow * weeks))]
             bandHigh = [Point(x: 0, y: y(start.kg)), Point(x: 1, y: y(start.kg + pace.corridorHigh * weeks))]
         } else {

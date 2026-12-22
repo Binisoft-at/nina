@@ -69,7 +69,8 @@ extension NinaStore {
     }
 
     /// Planned food as NextUp asks about it: the foods logged together (a saved meal, a routine's
-    /// plan) as one, named after the saved meal; a single food by itself. Earliest first.
+    /// plan) as one, named after the saved meal; foods planned one by one at the same meal and time
+    /// as one too ("Salmon, baked + 2 more"). Earliest first.
     private func nextUpPlanned(_ planned: [LogEntry]) -> [NextUp.Planned] {
         var groups: [String: [LogEntry]] = [:]
         var order: [String] = []
@@ -86,24 +87,28 @@ extension NinaStore {
         }
     }
 
-    /// A planned entry's NextUp id: its group's (foods logged together), else its own.
+    /// A planned entry's NextUp id (`NextUp.Planned.groupedID`): its group's (foods logged
+    /// together), else its meal and time's – the same for the answer and for the tap that eats it.
     private func nextUpID(_ entry: LogEntry) -> String {
-        entry.groupID.isEmpty ? entry.uuid.uuidString : entry.groupID
+        NextUp.Planned.groupedID(group: entry.groupID, meal: entry.meal,
+                                 minutes: ClockTime.minutes(of: entry.time, calendar: calendar))
     }
 
-    /// "Usual breakfast" (the saved meal), "Pasta", "Pasta + 2 more".
+    /// "Usual breakfast" (the saved meal), "Pasta", "Salmon, baked + 2 more" (`NextUp.Planned.groupName`).
     private func plannedName(_ entries: [LogEntry]) -> String {
         guard let first = entries.first else { return "" }
         if let ref = SavedMealUse.mealRef(groupID: first.groupID), let id = ref.uuid, let saved = recipe(id), saved.deletedAt == nil {
             return saved.displayName
         }
-        return entries.count == 1 ? first.displayName : "\(first.displayName) + \(entries.count - 1) more"
+        let foods = entries.map { (entry: LogEntry) -> (name: String, energy: Double) in (entry.displayName, entry.energy) }
+        return NextUp.Planned.groupName(foods)
     }
 
     /// The live planned entries of a NextUp item on `day` (`NextUp.Kind.confirmPlanned`'s id):
-    /// what one tap eats (`eat`).
+    /// what one tap eats (`eat`). An entry's own id still finds it (a widget tap from a build that
+    /// asked about each food by itself, waiting for the app).
     func plannedEntries(nextUpID id: String, on day: DayKey) -> [LogEntry] {
-        entries(on: day).filter { $0.isPlanned && nextUpID($0) == id }
+        entries(on: day).filter { $0.isPlanned && (nextUpID($0) == id || $0.uuid.uuidString == id) }
     }
 
     // MARK: The usual of a meal

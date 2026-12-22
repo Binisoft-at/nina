@@ -68,7 +68,8 @@ public struct AISettingsSection<ExtraRows: View>: View {
                 }
             }
         } header: {
-            Text("AI")
+            // The page is usually titled "AI" already.
+            Text("Anthropic API Key")
         } footer: {
             Text(service.hasKey
                  ? "The key is stored in your iCloud Keychain and shared by all Binisoft apps. Anthropic bills your Claude Console account for what you use."

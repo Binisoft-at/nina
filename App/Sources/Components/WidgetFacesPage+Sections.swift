@@ -79,7 +79,7 @@ struct WidgetGalleryWatch: View {
                     WidgetFaceFrame("Water", width: 60, height: 60, style: .watch) {
                         WatchWaterFace(snapshot: today)
                     }
-                    WidgetFaceFrame("Water · dimmed", width: 60, height: 60, style: .watch) {
+                    WidgetFaceFrame("Dimmed", width: 60, height: 60, style: .watch) {
                         WatchWaterFace(snapshot: today, isDimmed: true)
                             .opacity(0.6)
                     }
@@ -96,7 +96,7 @@ struct WidgetGalleryWatch: View {
                 WidgetFaceFrame("Protein · rectangular", width: 184, height: 74, style: .watch) {
                     NutrientFace(snapshot: today, nutrient: .protein, family: .rectangular)
                 }
-                WidgetFaceFrame("Coach · inline", width: 184, height: 22, style: .watch) {
+                WidgetFaceFrame("Coach · inline", width: 184, height: 22, style: .watch, alignment: .leading) {
                     CoachFace(shown: coach, family: .inline)
                 }
             }

@@ -355,3 +355,26 @@ public enum NextUp {
         meals.first { $0.id == id } ?? MealSlot.defaults.first { $0.id == id }
     }
 }
+
+// MARK: Planned food as one question
+
+extension NextUp.Planned {
+    /// The id planned food is asked about by (`Planned.id`): foods logged together (a saved meal,
+    /// a routine's plan) by their `group`; foods planned one by one by their meal and time
+    /// ("meal:dinner@1110"), so one "Eaten as planned?" covers the whole dinner – never one food
+    /// of it picked at random.
+    public static func groupedID(group: String, meal: String, minutes: Int) -> String {
+        group.isEmpty ? "meal:\(meal)@\(minutes)" : group
+    }
+
+    /// "Salmon, baked" alone; "Salmon, baked + 2 more" for several, led by the food with the most
+    /// energy (the meal's main part, whatever order the foods were planned in; a tie by name).
+    public static func groupName(_ foods: [(name: String, energy: Double)]) -> String {
+        let named = foods.filter { !$0.name.isEmpty }
+        guard var lead = named.first else { return "" }
+        for food in named.dropFirst() where food.energy > lead.energy || (food.energy == lead.energy && food.name < lead.name) {
+            lead = food
+        }
+        return foods.count <= 1 ? lead.name : "\(lead.name) + \(foods.count - 1) more"
+    }
+}

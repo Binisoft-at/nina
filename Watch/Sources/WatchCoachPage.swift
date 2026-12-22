@@ -314,12 +314,13 @@ private struct WatchCheckTile: View {
 
     private var titleText: some View {
         VStack(spacing: 0) {
+            // Up to two lines at one size ("Narrow / waist"), never shrunk tile by tile.
             Text(title)
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(item.state == .skipped ? ForestStyle.secondary : ForestStyle.primary)
-                .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+                .lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
                 .multilineTextAlignment(.center)
-                .minimumScaleFactor(0.75)
+                .fixedSize(horizontal: false, vertical: true)
             if let detail = item.detail, item.state == .open {
                 // "overdue 3 days"
                 Text(detail)
@@ -370,9 +371,10 @@ private struct WatchWeighInRow: View {
     }
 }
 
-/// The pace: "↗ Slower than planned" (the state's symbol in its colour, the words white), "avg 67.1
-/// · +0.11/wk", the plan's corridor with your rate as a dot, this morning's Apple Health weigh-in
-/// from the iPhone, and – under the watch's own numbers – where Health weigh-ins count.
+/// The pace: "Slower than planned" after its symbol (the tortoise, in its colour; the words
+/// white), "avg 67.1 · +0.11/wk", the plan's corridor with your rate as a dot, this morning's
+/// Apple Health weigh-in from the iPhone, and – under the watch's own numbers – where Health
+/// weigh-ins count.
 private struct WatchPaceCard: View {
     let coach: WatchCoachData
 
@@ -392,12 +394,10 @@ private struct WatchPaceCard: View {
         coach.statusIsFromPhone ? "Worked out on your iPhone" : ""
     }
 
-    /// Below the corridor the arrow points down.
+    /// The state's symbol, the same as on the iPhone and the widgets (NinaCore `PaceSymbol`):
+    /// slower than planned is the tortoise, faster the hare.
     private var toneSymbol: String {
-        if tone == .outside, let rate = coach.status?.rate, let pace = coach.pace, pace.side(of: rate) < 0 {
-            return "arrow.down.right"
-        }
-        return tone.symbol
+        PaceSymbol(word: coach.status?.word)?.symbol ?? tone.symbol
     }
 
     var body: some View {

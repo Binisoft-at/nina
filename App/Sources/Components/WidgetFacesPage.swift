@@ -258,10 +258,10 @@ struct WidgetFacesPage: View {
                         NutrientFace(snapshot: today, nutrient: .sugar, family: .rectangular, mode: .vibrant)
                     }
                 }
-                WidgetFaceFrame("Inline", width: 300, height: 24, style: .accessory) {
+                WidgetFaceFrame("Inline", width: 300, height: 24, style: .accessory, alignment: .leading) {
                     TodayFace(snapshot: today, family: .inline, mode: .vibrant)
                 }
-                WidgetFaceFrame("Coach · inline", width: 300, height: 24, style: .accessory) {
+                WidgetFaceFrame("Coach · inline", width: 300, height: 24, style: .accessory, alignment: .leading) {
                     CoachFace(shown: coach, family: .inline, mode: .vibrant)
                 }
             }
@@ -292,8 +292,9 @@ struct WidgetFacesPage: View {
     }
 }
 
-/// One face at its size: a caption, the face with the system's content margins, the background it
-/// gets there.
+/// One face at its size: a caption (no wider than the face, so a long one never widens its
+/// column), the face with the system's content margins, the background it gets there. `alignment`:
+/// where a face smaller than its frame sits (an inline face starts at the leading edge).
 struct WidgetFaceFrame<Face: View>: View {
     enum Style { case home, tinted, accessory, watch, standBy, clearGlass }
 
@@ -301,13 +302,16 @@ struct WidgetFaceFrame<Face: View>: View {
     let width: CGFloat
     let height: CGFloat
     var style: Style = .home
+    var alignment: Alignment = .center
     let face: () -> Face
 
-    init(_ caption: String, width: CGFloat, height: CGFloat, style: Style = .home, @ViewBuilder face: @escaping () -> Face) {
+    init(_ caption: String, width: CGFloat, height: CGFloat, style: Style = .home, alignment: Alignment = .center,
+         @ViewBuilder face: @escaping () -> Face) {
         self.caption = caption
         self.width = width
         self.height = height
         self.style = style
+        self.alignment = alignment
         self.face = face
     }
 
@@ -316,6 +320,9 @@ struct WidgetFaceFrame<Face: View>: View {
             Text(caption)
                 .font(NinaFont.micro)
                 .foregroundStyle(style == .accessory || style == .watch ? Color.white.opacity(0.7) : Color.secondary)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(width: width, alignment: .leading)
             framed
         }
     }
@@ -325,7 +332,7 @@ struct WidgetFaceFrame<Face: View>: View {
     private var framed: some View {
         face()
             .padding(isHomeScreen ? NinaSpace.l : 0)
-            .frame(width: width, height: height)
+            .frame(width: width, height: height, alignment: alignment)
             .background { background }
             .clipShape(.rect(cornerRadius: isHomeScreen ? 22 : 0, style: .continuous))
     }

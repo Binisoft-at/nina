@@ -266,6 +266,8 @@ struct NinaStepButton: View {
         } label: {
             Image(systemName: direction == .increase ? "plus" : "minus")
                 .font(.body.weight(.semibold))
+                // The glyph stops growing at xxxLarge: past it, it overran the 32 pt circle.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .foregroundStyle(isEnabled ? NinaColor.accent : Color.secondary.opacity(0.6))
                 .frame(width: 32, height: 32)
                 .background(Color.secondary.opacity(0.14), in: .circle)

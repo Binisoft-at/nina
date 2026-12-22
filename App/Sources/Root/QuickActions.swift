@@ -30,6 +30,19 @@ final class NinaAppDelegate: NSObject, UIApplicationDelegate {
 /// Only the quick actions while Nina runs (warm start). No `scene(_:openURLContexts:)` or
 /// `scene(_:continue:)` here: SwiftUI keeps delivering links, files and Handoff to the views.
 final class NinaSceneDelegate: UIResponder, UIWindowSceneDelegate {
+    /// A scene delegate of the app's own takes the window's tint from the system, not from the
+    /// AccentColor asset: set it again, so UIKit-drawn parts (tab bar, pickers, the tour card's
+    /// `Color.accentColor`) stay Nina's green.
+    func sceneWillEnterForeground(_ scene: UIScene) { Self.tint(scene) }
+    func sceneDidBecomeActive(_ scene: UIScene) { Self.tint(scene) }
+
+    private static func tint(_ scene: UIScene) {
+        guard let accent = UIColor(named: "AccentColor") else { return }
+        for window in (scene as? UIWindowScene)?.windows ?? [] where window.tintColor != accent {
+            window.tintColor = accent
+        }
+    }
+
     func windowScene(_ windowScene: UIWindowScene, performActionFor shortcutItem: UIApplicationShortcutItem,
                      completionHandler: @escaping (Bool) -> Void) {
         completionHandler(NinaQuickActions.handle(shortcutItem))

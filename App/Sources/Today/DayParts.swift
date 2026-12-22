@@ -352,7 +352,10 @@ struct EntryRow: View {
                 }
                 Spacer(minLength: 0)
             } else {
+                // The name and amount get the room first (the numbers keep their own width), not
+                // half of it next to the spacer: "Salmon, baked", not "Salmon, ba…".
                 titles
+                    .layoutPriority(1)
                 Spacer(minLength: NinaSpace.s)
                 numbers(alignment: .trailing)
             }
@@ -399,7 +402,7 @@ struct EntryRow: View {
                 Text(entry.displayName)
                     .font(NinaFont.row)
                     .foregroundStyle(isSkipped ? Color.secondary : Color.primary)
-                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
                 if !entry.note.isEmpty {
                     Image(systemName: "text.bubble")
                         .font(.footnote)

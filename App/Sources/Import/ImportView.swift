@@ -174,7 +174,7 @@ struct ImportView: View {
     /// The hub (round 6): four cards – the AI Package, the setup prompt, a file or an answer to
     /// bring in (its preview follows), back up & restore – then the formats with their prompts and
     /// exports. Opened for one format (Foods → Import Foods…, Body → Import History…) the formats
-    /// come before the backup, with that format picked.
+    /// come first, with that format picked.
     private var form: some View {
         Form {
             switch style {
@@ -187,12 +187,12 @@ struct ImportView: View {
 
     @ViewBuilder
     private var hub: some View {
+        if formatsFirst { formatsSection }
         aiPackageSection
         setupSection
         bringInSection
         previewSections
         problemSection
-        if formatsFirst { formatsSection }
         backupSections
         if !formatsFirst { formatsSection }
     }
@@ -207,7 +207,7 @@ struct ImportView: View {
         }
     }
 
-    /// Opened for one format: its prompt matters more than the backup.
+    /// Opened for one format: its prompt and export matter more than the rest of the hub.
     private var formatsFirst: Bool { initialKind != nil }
 
     // MARK: Sections
@@ -282,7 +282,8 @@ struct ImportView: View {
         Section {
             if let loadedFile {
                 Label(loadedFile.title, systemImage: "doc.text")
-                    .lineLimit(1)
+                    .lineLimit(2)
+                    .truncationMode(.middle)
             }
         } footer: {
             Text("Nothing changes until you import, and entries you logged are never changed. One Undo takes it all back.")
@@ -366,8 +367,10 @@ struct ImportView: View {
     private var pasteArea: some View {
         if let loadedFile {
             HStack {
+                // Two lines and cut in the middle, so "· 19 rows" stays at the large text sizes.
                 Label(loadedFile.title, systemImage: "doc.text")
-                    .lineLimit(1)
+                    .lineLimit(2)
+                    .truncationMode(.middle)
                 Spacer()
                 Button("Clear", systemImage: "xmark.circle.fill") { clear() }
                     .labelStyle(.iconOnly)
@@ -392,24 +395,46 @@ struct ImportView: View {
         PlatformInfo.isPhone ? "Paste the AI's answer here" : "Paste the AI's answer here, or drop a file"
     }
 
+    /// Side by side; where they don't fit on one line (the large text sizes) stacked, so "Choose
+    /// File…" never breaks mid-word.
     private var importButtons: some View {
-        HStack(spacing: NinaSpace.m) {
-            PasteButton(payloadType: String.self) { strings in
-                Task { @MainActor in pasted(strings) }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: NinaSpace.m) {
+                pasteButton
+                chooseFileButton
+                Spacer(minLength: 0)
+                previewButton
             }
-            .labelStyle(.titleAndIcon)
-            .buttonBorderShape(.capsule)
-            .tint(NinaColor.actionFill)
-            Button("Choose File…", systemImage: "doc") {
-                picker = .csv
-                showFilePicker = true
+            VStack(alignment: .leading, spacing: NinaSpace.m) {
+                pasteButton
+                chooseFileButton
+                previewButton
             }
-            .ninaCardAction()
-            Spacer(minLength: 0)
-            if loadedFile == nil, hasText {
-                Button("Preview", systemImage: "eye") { makePreview(text) }
-                    .ninaLink()
-            }
+        }
+    }
+
+    private var pasteButton: some View {
+        PasteButton(payloadType: String.self) { strings in
+            Task { @MainActor in pasted(strings) }
+        }
+        .labelStyle(.titleAndIcon)
+        .buttonBorderShape(.capsule)
+        .tint(NinaColor.actionFill)
+    }
+
+    private var chooseFileButton: some View {
+        Button("Choose File…", systemImage: "doc") {
+            picker = .csv
+            showFilePicker = true
+        }
+        .ninaCardAction()
+    }
+
+    @ViewBuilder
+    private var previewButton: some View {
+        if loadedFile == nil, hasText {
+            Button("Preview", systemImage: "eye") { makePreview(text) }
+                .ninaLink()
         }
     }
 
@@ -444,7 +469,8 @@ struct ImportView: View {
                 Text("Not Recognised").info(ImportInfo.unrecognisedTitle, ImportInfo.unrecognised)
             }
         }
-        if let headline = answerHeadline {
+        let headline = answerHeadline
+        if let headline {
             ImportAnswerHeadline(headline: headline, addOnly: addOnly)
         }
         ForEach(Array(previews.enumerated()), id: \.offset) { _, preview in
@@ -452,7 +478,9 @@ struct ImportView: View {
                 ImportSettingsPreview(summary: preview.summary, result: settings.result, notes: preview.skipped,
                                       unticked: $untickedBody)
             } else {
-                ImportRowsPreview(preview: preview, offerHealth: offerHealth(preview), addOnly: addOnly, writeToHealth: $writeToHealth)
+                // Under the answer's headline the diary's own summary would say the same again.
+                ImportRowsPreview(preview: preview, offerHealth: offerHealth(preview), addOnly: addOnly,
+                                  showsSummary: headline == nil || preview.kind != .diary, writeToHealth: $writeToHealth)
             }
         }
         if !previews.isEmpty {
@@ -956,6 +984,8 @@ private struct ImportRowsPreview: View {
     let preview: ImportPreview
     let offerHealth: Bool
     let addOnly: Bool
+    /// Off for the diary under the answer's headline, which already says what it adds.
+    let showsSummary: Bool
     @Binding var writeToHealth: Bool
 
     /// Diary rows of up to two weeks are shown day by day (an AI's answer, a few days typed
@@ -966,7 +996,9 @@ private struct ImportRowsPreview: View {
 
     var body: some View {
         Section {
-            Text(preview.summary).font(.headline)
+            if showsSummary {
+                Text(preview.summary).font(.headline)
+            }
             if !byDay {
                 ForEach(preview.lines.prefix(preview.visibleLines)) { line in
                     ImportPreviewLine(line: line)

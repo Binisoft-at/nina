@@ -51,7 +51,8 @@ enum DayTypeChipState: Sendable {
 }
 
 /// The day-type chip's face: emoji · name · quota · chevron, 36 pt high. Put it in a `Menu` label
-/// (as `TodayCoachChip` does); it wraps at the accessibility sizes.
+/// (as `TodayCoachChip` does); it wraps at the accessibility sizes, where the quota stays only
+/// when the whole chip fits on one line ("Tennis", not "Tennis · 2 / of 2 this / week").
 struct DayTypeChip: View {
     let emoji: String
     let title: String
@@ -72,12 +73,26 @@ struct DayTypeChip: View {
     private var wraps: Bool { typeSize.isAccessibilitySize }
 
     var body: some View {
+        if wraps, let quota, !quota.isEmpty {
+            ViewThatFits(in: .horizontal) {
+                face(label, lineLimit: 1)
+                    .fixedSize(horizontal: true, vertical: true)
+                face(Text(title), lineLimit: 3)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        } else {
+            face(label, lineLimit: wraps ? 3 : 1)
+                .fixedSize(horizontal: !wraps, vertical: true)
+        }
+    }
+
+    private func face(_ text: Text, lineLimit: Int) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs + 2) {
             if !emoji.isEmpty {
                 Text(emoji)
             }
-            label
-                .lineLimit(wraps ? 3 : 1)
+            text
+                .lineLimit(lineLimit)
             if showsChevron {
                 Image(systemName: "chevron.down")
                     .font(NinaFont.micro.weight(.bold))
@@ -91,7 +106,6 @@ struct DayTypeChip: View {
         .frame(minHeight: NinaSpace.pillMinHeight)
         .background { background }
         .contentShape(.capsule)
-        .fixedSize(horizontal: !wraps, vertical: true)
     }
 
     /// "Tennis · 2 of 2 this week" with the quota in a lighter weight.
@@ -475,9 +489,9 @@ struct NinaPageTabs<Page: Hashable & Identifiable>: View {
 }
 
 extension View {
-    /// A tab's page switcher under its navigation bar (with the bar's scroll edge): `NinaPageTabs`
-    /// at a compact width (iPhone, a narrow iPad window), the segmented picker at a regular width
-    /// and on the Mac.
+    /// A tab's page switcher under its navigation bar (an inset over the page's top edge – the
+    /// large title stays sharp): `NinaPageTabs` at a compact width (iPhone, a narrow iPad window),
+    /// the segmented picker at a regular width and on the Mac.
     func ninaPageBar<Page: Hashable & Identifiable>(selection: Binding<Page>, pages: [Page], label: String = "Show",
                                                     title: @escaping (Page) -> String) -> some View {
         modifier(NinaPageBar(selection: selection, pages: pages, label: label, title: title))
@@ -503,16 +517,12 @@ struct NinaPageBar<Page: Hashable & Identifiable>: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        // Only the tabs' fill slides; the page itself swaps at once, as before.
-        #if os(iOS)
-        content
-            .animation(nil, value: selection)
-            .safeAreaBar(edge: .top, spacing: 0) { switcher }
-        #else
+        // Only the tabs' fill slides; the page itself swaps at once, as before. An inset, not a
+        // `safeAreaBar`: a bar's scroll edge effect reaches up over the large title and blurred
+        // "Progress" and "Foods" at rest; the navigation bar keeps its own edge effect.
         content
             .animation(nil, value: selection)
             .safeAreaInset(edge: .top, spacing: 0) { switcher }
-        #endif
     }
 
     private var isCompact: Bool {

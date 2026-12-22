@@ -27,12 +27,20 @@ struct GalleryEmpty: View {
                            primary: NinaEmptyAction("Log Food", symbol: "plus") {})
         }
         GalleryCard("NinaEmptyArtView · every food tint", spacing: NinaSpace.s) {
-            HStack(spacing: NinaSpace.l) {
-                NinaEmptyArtView(art: .foods(FoodTint.allCases.prefix(3).map(\.sample)))
-                NinaEmptyArtView(art: .foods(FoodTint.allCases.dropFirst(3).prefix(3).map(\.sample)))
-                NinaEmptyArtView(art: .foods(FoodTint.allCases.dropFirst(6).prefix(3).map(\.sample)))
+            // Side by side where they fit, else stacked: the row was wider than an iPhone and
+            // widened the whole page.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: NinaSpace.l) { tintClusters }
+                VStack(spacing: NinaSpace.l) { tintClusters }
             }
             .frame(maxWidth: .infinity)
         }
+    }
+
+    @ViewBuilder
+    private var tintClusters: some View {
+        NinaEmptyArtView(art: .foods(FoodTint.allCases.prefix(3).map(\.sample)))
+        NinaEmptyArtView(art: .foods(FoodTint.allCases.dropFirst(3).prefix(3).map(\.sample)))
+        NinaEmptyArtView(art: .foods(FoodTint.allCases.dropFirst(6).prefix(3).map(\.sample)))
     }
 }

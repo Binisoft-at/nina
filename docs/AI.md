@@ -10,7 +10,7 @@ nothing and there is no subscription.
 
 ## Where it is
 
-- **iPhone and iPad:** Today → the ✦ button at the top left.
+- **iPhone:** Today → the ✦ button at the top right, next to the calendar. **iPad:** Today → ✦ at the top left.
 - **Mac:** the sidebar → **Ask Nina**, or **Go → Ask Nina** (⌘J).
 - **A link** (Shortcuts, "Open URL"): `nina://ask` opens the chat, `nina://ask?text=How%20did%20my%20week%20go%3F`
   opens it with that question ready in the field. You still tap send.

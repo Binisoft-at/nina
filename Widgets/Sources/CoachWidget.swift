@@ -147,7 +147,7 @@ private struct CoachCornerView: View {
                 gauge.widgetAccentable()
             }
         } else {
-            Text(shown.weight?.word ?? "Nina")
+            Text(PaceSymbol.shortWord(shown.weight?.word) ?? "Nina")
         }
     }
 }

@@ -3,7 +3,7 @@ import SwiftData
 import NinaCore
 
 /// Page 2, Log on the wrist (round 7): the foods come first. The meal it logs to sits in the top
-/// corner ("To Snacks" over the list); planned meals, the foods mostly logged at this meal, saved
+/// corner (its emoji: a tap picks another); planned meals, the foods mostly logged at this meal, saved
 /// meals, favorites and recent foods follow – each with ⊕ for the usual amount in one tap (a tap
 /// on the name sets the amount with the Digital Crown) – then today's entries (swipe to delete).
 /// Dictation, Quick Calories and a glass of water float at the bottom. The ⊕ stays on Log for the
@@ -26,10 +26,12 @@ struct WatchLogPage: View {
     /// so the next tap never hits a row that just moved (`RecentFoods.keptOrder`).
     @State private var keptRecents: WatchKeptRecents?
 
-    /// The meal it logs to: a pick of the last 45 minutes, else the meal of the hour.
+    /// The meal it logs to: a pick of the last 45 minutes, else the meal of the hour (at the
+    /// demo's fixed time in CI shots, `WatchModel.clock`).
     private var meal: String {
-        let suggested = suggestedMeal.isEmpty ? model.store.suggestedMeal().id : suggestedMeal
-        return model.currentLogMeal(suggested: suggested)
+        let now = model.clock()
+        let suggested = suggestedMeal.isEmpty ? model.store.suggestedMeal(now: now).id : suggestedMeal
+        return model.currentLogMeal(suggested: suggested, now: now)
     }
 
     var body: some View {
@@ -37,8 +39,9 @@ struct WatchLogPage: View {
         let lists = model.library.map { (library: FoodLibrary) -> WatchLogLists in
             WatchLogLists(library: library, meal: meal, savedMeals: Set(meals.map(\.uuid)), kept: keptRecents)
         }
+        // No meal row over the list: the meal button in the top corner says where foods go, and
+        // a row here pushed the planned meal under the floating buttons.
         List {
-            WatchMealHeader(slot: model.settings.meal(meal)) { isChoosingMeal = true }
             plannedSection
             if let lists {
                 foodSection(lists.forMeal, meal: meal, header: RecentFoods.hint(forMeal: meal, in: model.settings.meals))
@@ -102,7 +105,7 @@ struct WatchLogPage: View {
     }
 
     private func readSuggestedMeal() {
-        let suggested = model.store.suggestedMeal().id
+        let suggested = model.store.suggestedMeal(now: model.clock()).id
         if suggested != suggestedMeal { suggestedMeal = suggested }
     }
 
@@ -282,33 +285,6 @@ struct WatchLogLists {
         self.forMeal = forMeal
         recent = Array(rest.filter(listed).prefix(max(0, Self.recentLimit - forMeal.count)))
         favorites = library.favorites.filter { !isSavedMeal($0) }
-    }
-}
-
-/// "To 🍎 Snacks ⌄" over the list: where the foods go; a tap picks another meal.
-private struct WatchMealHeader: View {
-    let slot: MealSlot
-    let change: () -> Void
-
-    var body: some View {
-        Button(action: change) {
-            HStack(spacing: NinaSpace.xs) {
-                Text("To \(slot.name)")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(ForestStyle.secondary)
-                    .lineLimit(1)
-                Image(systemName: "chevron.down")
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(ForestStyle.brand)
-                Spacer(minLength: 0)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .listRowBackground(Color.clear)
-        .listRowInsets(EdgeInsets(top: 0, leading: NinaSpace.s, bottom: 0, trailing: NinaSpace.s))
-        .accessibilityLabel("Meal: \(slot.name)")
-        .accessibilityHint("Double tap to change")
     }
 }
 

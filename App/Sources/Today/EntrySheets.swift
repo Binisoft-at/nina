@@ -602,7 +602,9 @@ struct DayNutritionView: View {
                     .tint(NinaColor.actionFill)
                 }
             } footer: {
+                // The Mac's form cut it to one line.
                 Text(weekFooter(offersSwitch: offersSwitch))
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }

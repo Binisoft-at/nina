@@ -15,10 +15,11 @@ extension WatchModel {
                            known: settings.meals.map(\.id))
     }
 
-    /// A meal picked by hand on the Log page: it holds for the next 45 minutes.
+    /// A meal picked by hand on the Log page: it holds for the next 45 minutes (on the model's
+    /// clock, which the Log page reads it with: the demo's fixed time in CI shots).
     func pickLogMeal(_ id: String) {
         logMeal = id
-        logMealPickedAt = Date()
+        logMealPickedAt = clock()
     }
 
     /// Today's calories left (kcal): the target with the activity bonus, minus what's eaten.

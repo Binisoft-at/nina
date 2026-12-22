@@ -99,6 +99,29 @@ struct NextUpTests {
         #expect(!afternoon.contains(.confirmPlanned(id: "d", meal: "dinner")))
     }
 
+    @Test func foodsPlannedOneByOneAreAskedAboutAsOneMeal() {
+        // The same meal and time: one id; a group keeps its own; another time is another question.
+        let dinnerID = NextUp.Planned.groupedID(group: "", meal: "dinner", minutes: 18 * 60 + 30)
+        #expect(dinnerID == "meal:dinner@1110")
+        #expect(NextUp.Planned.groupedID(group: "recipe:A#B", meal: "dinner", minutes: 1110) == "recipe:A#B")
+        #expect(NextUp.Planned.groupedID(group: "", meal: "dinner", minutes: 19 * 60) != dinnerID)
+        #expect(NextUp.Planned.groupedID(group: "", meal: "lunch", minutes: 18 * 60 + 30) != dinnerID)
+        // Named after the food with the most energy, whatever the order.
+        let foods: [(name: String, energy: Double)] = [("Tomato", 44), ("Salmon, baked", 389), ("Potatoes, boiled", 144)]
+        let name = NextUp.Planned.groupName(foods)
+        let reversed = NextUp.Planned.groupName(Array(foods.reversed()))
+        #expect(name == "Salmon, baked + 2 more")
+        #expect(reversed == name)
+        let single: [(name: String, energy: Double)] = [("Pasta", 650)]
+        #expect(NextUp.Planned.groupName(single) == "Pasta")
+        #expect(NextUp.Planned.groupName([]) == "")
+        // One confirmation with the meal's name.
+        let dinner = NextUp.Planned(id: dinnerID, meal: "dinner", name: name, energy: 577, minutes: 18 * 60 + 30)
+        let first = NextUp.first(input(18, 15, logged: ["breakfast", "lunch"], planned: [dinner]))
+        #expect(first.kind == .confirmPlanned(id: "meal:dinner@1110", meal: "dinner"))
+        #expect(first.subtitle == "Dinner · Salmon, baked + 2 more · 577 kcal")
+    }
+
     // MARK: Coach
 
     @Test func weighInComesFirstInTheMorning() {

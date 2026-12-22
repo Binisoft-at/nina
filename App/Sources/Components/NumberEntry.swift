@@ -97,7 +97,8 @@ struct BigNumberEntry: View {
 
     private var field: some View {
         HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs) {
-            TextField(label, text: $text, prompt: Text(placeholder).foregroundStyle(.tertiary))
+            // Secondary: the last value as a hint you can read (tertiary all but vanished).
+            TextField(label, text: $text, prompt: Text(placeholder).foregroundStyle(.secondary))
                 .labelsHidden()
                 .textFieldStyle(.plain)
                 .font(NinaFont.entry(size))

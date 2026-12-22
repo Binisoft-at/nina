@@ -62,7 +62,9 @@ struct AIChatView: View {
         let needsSetup = !ask.isDemo && ask.service.readiness != .ready
         return ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: NinaSpace.l) {
+                // A plain stack: chats are short, and a lazy one at the bottom anchor showed an empty
+                // page at the large text sizes (and opened the Mac's page mid-conversation).
+                VStack(alignment: .leading, spacing: NinaSpace.l) {
                     if lines.isEmpty, !ask.isRunning, !needsSetup {
                         AIChatWelcome { text in ask.send(text, app: app) }
                     }
@@ -88,6 +90,9 @@ struct AIChatView: View {
             }
             .defaultScrollAnchor(.bottom)
             .scrollDismissesKeyboard(.interactively)
+            .onAppear {
+                proxy.scrollTo(Self.endID, anchor: .bottom)
+            }
             .onChange(of: ask.revision) { _, _ in
                 proxy.scrollTo(Self.endID, anchor: .bottom)
             }
@@ -179,6 +184,7 @@ struct AIChatInputBar: View {
         HStack(alignment: .bottom, spacing: NinaSpace.s) {
             TextField("Ask Nina…", text: Binding(get: { ask.draft }, set: { ask.draft = $0 }), axis: .vertical)
                 .lineLimit(1...6)
+                .textFieldStyle(.plain)
                 .font(NinaFont.row)
                 .focused(focus)
                 .submitLabel(.send)
@@ -225,13 +231,18 @@ struct AIChatInputBar: View {
     }
 }
 
-/// iOS: the input floats over the chat (`safeAreaBar`, the soft scroll edge); the Mac: a footer.
+/// iOS: the input floats over the chat (`safeAreaBar`, the soft scroll edge); the Mac: a footer
+/// with its own full-width background, so the chat doesn't show around the field.
 private struct AIChatInputPlacement: ViewModifier {
     let bar: AIChatInputBar
 
     func body(content: Content) -> some View {
         #if os(macOS)
-        content.safeAreaInset(edge: .bottom, spacing: 0) { bar }
+        content.safeAreaInset(edge: .bottom, spacing: 0) {
+            bar
+                .frame(maxWidth: .infinity)
+                .background(.bar)
+        }
         #else
         content.safeAreaBar(edge: .bottom) { bar }
         #endif

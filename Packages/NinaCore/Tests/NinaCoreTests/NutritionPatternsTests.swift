@@ -133,7 +133,7 @@ struct NutritionPatternsTests {
         let found = detect(days)
         let spread = try #require(found.first { $0.kind == .proteinSpread })
         #expect(spread.isPositive)
-        #expect(spread.finding == "On 28 of 28 days you had 3 meals with 25 g of protein or more.")
+        #expect(spread.finding == "On 28 of 28 days you had 3 meals with 25\u{00A0}g of protein or more.")
         let protein = try #require(found.first { $0.kind == .proteinStreak })
         #expect(protein.finding == "Protein goal reached 28 days in a row.")
         let calories = try #require(found.first { $0.kind == .calorieStreak })
@@ -143,7 +143,7 @@ struct NutritionPatternsTests {
         let few = (0..<28).map { patternDay($0, protein: 60, byMeal: ["lunch": NutrientValues([.protein: 40])]) }
         let low = try #require(detect(few).first { $0.kind == .proteinSpread })
         #expect(!low.isPositive)
-        #expect(low.finding == "None of the 28 days had 3 meals with 25 g of protein or more.")
+        #expect(low.finding == "None of the 28 days had 3 meals with 25\u{00A0}g of protein or more.")
         // A broken run: the best one is still worth a mention.
         let broken = (0..<28).map { patternDay($0, protein: $0 < 2 || $0 > 15 ? 50 : 120) }
         let best = try #require(detect(broken).first { $0.kind == .proteinStreak })

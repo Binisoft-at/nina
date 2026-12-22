@@ -50,6 +50,8 @@ struct NinaApp: App {
                 .environment(app)
                 .modelContainer(app.container)
                 .appearanceFromSettings()
+                // Nina's green for every control, also where the window lost the asset's accent.
+                .tint(NinaColor.accent)
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
                         app.becameActive()

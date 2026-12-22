@@ -174,11 +174,11 @@ private struct QuickLogTile: View {
                     .font(.title3)
             }
             VStack(alignment: .leading, spacing: 0) {
+                // Two lines where the tile has room, never shrunk: every name the same size.
                 Text(item.name)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(Color.primary)
-                    .lineLimit(showsDetail ? 1 : 2)
-                    .minimumScaleFactor(0.8)
+                    .lineLimit(2)
                 if showsDetail, let detail {
                     Text(detail)
                         .font(.caption2)

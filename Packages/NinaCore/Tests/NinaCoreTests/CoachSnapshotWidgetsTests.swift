@@ -78,13 +78,14 @@ struct CoachSnapshotWidgetsTests {
         let pace = CoachSnapshot.Pace(plannedLow: 0.1, plannedHigh: 0.2, corridorLow: 0.05, corridorHigh: 0.25)
         let chart = try #require(CoachTrendChart(trend: points, pace: pace, padding: 0.3, calendar: cwUTC))
         #expect(chart.days == 28)
-        #expect(abs(chart.low - 73.7) < 1e-9 && abs(chart.high - 74.9) < 1e-9)
+        // Four weeks at 0.05…0.25 kg a week from 74.0: 74.2…75.0 at the end – the frame reaches
+        // the corridor's end (75.0 + 0.3), so the band isn't cut flat at the top.
+        #expect(abs(chart.low - 73.7) < 1e-9 && abs(chart.high - 75.3) < 1e-9)
         #expect(chart.line.map(\.x) == [0, 0.5, 1])
-        #expect(abs(chart.line[0].y - 0.25) < 1e-9)
-        #expect(abs(chart.line[2].y - 0.75) < 1e-9)
-        // Four weeks at 0.05…0.25 kg a week from 74.0: 74.2…75.0 at the end (75.0 leaves the frame).
-        #expect(abs(chart.bandLow[1].y - (74.2 - 73.7) / 1.2) < 1e-9)
-        #expect(chart.bandHigh[1].y > 1)
+        #expect(abs(chart.line[0].y - 0.3 / 1.6) < 1e-9)
+        #expect(abs(chart.line[2].y - 0.9 / 1.6) < 1e-9)
+        #expect(abs(chart.bandLow[1].y - (74.2 - 73.7) / 1.6) < 1e-9)
+        #expect(abs(chart.bandHigh[1].y - (75.0 - 73.7) / 1.6) < 1e-9)
         #expect(chart.bandLow[0] == chart.bandHigh[0])
         #expect(chart.endsInCorridor == true)
         #expect(chart.spoken(word: "In range") == "Weight trend over 4 weeks: from 74.0 to 74.6 kilograms, in range")
@@ -92,6 +93,20 @@ struct CoachSnapshotWidgetsTests {
         let plain = try #require(CoachTrendChart(trend: points, pace: nil, calendar: cwUTC))
         #expect(plain.bandLow.isEmpty && plain.endsInCorridor == nil)
         #expect(CoachTrendChart(trend: Array(points.prefix(1)), pace: pace, calendar: cwUTC) == nil)
+    }
+
+    @Test func theCorridorStaysInTheFrameOnACut() throws {
+        // A cut losing more slowly than planned: 80.0 → 79.5 while the corridor runs to 76.0…79.0.
+        let points = [
+            CoachSnapshot.TrendPoint(day: cwDay("2030-01-01"), average: 80.0),
+            CoachSnapshot.TrendPoint(day: cwDay("2030-01-29"), average: 79.5),
+        ]
+        let pace = CoachSnapshot.Pace(plannedLow: -0.75, plannedHigh: -0.5, corridorLow: -1.0, corridorHigh: -0.25)
+        let chart = try #require(CoachTrendChart(trend: points, pace: pace, padding: 0.3, calendar: cwUTC))
+        #expect(abs(chart.low - 75.7) < 1e-9 && abs(chart.high - 80.3) < 1e-9)
+        let ys = chart.line.map(\.y) + chart.bandLow.map(\.y) + chart.bandHigh.map(\.y)
+        #expect(ys.allSatisfy { $0 >= 0 && $0 <= 1 })
+        #expect(chart.endsInCorridor == false)
     }
 
     // MARK: Every check

@@ -51,7 +51,9 @@ struct SiriShortcutsView: View {
     var body: some View {
         Form {
             #if os(iOS)
-            if tipVisible {
+            // Not in a demo run: the simulator shows the tip as an empty loading box (as
+            // `NinaSiriTips` leaves its tips out of demo runs).
+            if tipVisible, !app.launch.isDemo {
                 Section {
                     SiriTipView(intent: LogFoodIntent(), isVisible: $tipVisible)
                 }

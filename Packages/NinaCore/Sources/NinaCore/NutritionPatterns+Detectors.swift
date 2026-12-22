@@ -129,10 +129,11 @@ extension NutritionPatterns {
         let hits = days.filter { $0.proteinMeals(minimum: minimumProtein($0)) >= 3 }
         let share = Double(hits.count) / Double(days.count)
         let minimums = Set(days.map { minimumProtein($0) })
-        let gram = minimums.count == 1 ? "\(DisplayNumber.plain(minimums.first ?? 25, decimals: 0)) g" : "your minimum"
+        // A no-break space: "25 g" never breaks between the number and its unit.
+        let gram = minimums.count == 1 ? "\(DisplayNumber.plain(minimums.first ?? 25, decimals: 0))\u{00A0}g" : "your minimum"
         let figures = [Figure(label: "3 protein meals", value: share, text: "\(ofText(hits.count, days.count)) days",
                               detail: "Meals with \(gram) of protein or more", bar: share)]
-        let method = "Days with at least 3 meals of \(gram) of protein or more (the plan's minimum per meal, else 25 g)."
+        let method = "Days with at least 3 meals of \(gram) of protein or more (the plan's minimum per meal, else 25\u{00A0}g)."
         if share >= 0.6 {
             return [Pattern(id: Kind.proteinSpread.rawValue, kind: .proteinSpread, isPositive: true, title: "Protein over the day",
                             finding: "On \(ofText(hits.count, days.count)) days you had 3 meals with \(gram) of protein or more.",

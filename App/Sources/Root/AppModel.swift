@@ -1484,7 +1484,12 @@ final class AppModel {
         case "aipackage":
             sheet = .aiPackage
         case "settings":
+            // The Mac shows its Settings window for this shot (MacRoot), not the iPhone's sheet.
+            #if os(macOS)
+            break
+            #else
             sheet = .settings
+            #endif
         case "nutrition":
             sheet = .dayNutrition(today)
         // Round 6: the gallery, the widget faces and the screens the groups restyle.

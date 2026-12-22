@@ -636,14 +636,12 @@ struct DayView: View {
                 calendarButton
             }
         }
-        // Round 8: Ask Nina (AIChatView), while "Use AI in Nina" is on.
-        if AskNina.isOn(app), !editMode.isEditing {
+        // Round 8: Ask Nina (AIChatView), while "Use AI in Nina" is on. iPad: at the leading edge;
+        // iPhone: with the calendar and ••• (beside the inline title iOS would fold it into a
+        // second ••• menu).
+        if AskNina.isOn(app), !editMode.isEditing, !isCompactWidth {
             ToolbarItem(placement: .topBarLeading) {
-                Button {
-                    app.askNina()
-                } label: {
-                    Label("Ask Nina", systemImage: "sparkles")
-                }
+                askNinaButton
             }
         }
         if !editMode.isEditing {
@@ -656,9 +654,17 @@ struct DayView: View {
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
         }
         if isCompactWidth {
-            // iPhone: the title is inline, the calendar joins the ••• menu's group.
-            ToolbarItem(placement: .topBarTrailing) {
-                calendarButton
+            // iPhone: the title is inline and only two buttons fit beside •••; a third is folded
+            // into a second ••• by iOS. With Ask Nina on, ✦ takes the calendar's place (Pick a Date…
+            // stays in the title's menu); without it, the calendar.
+            if AskNina.isOn(app), !editMode.isEditing {
+                ToolbarItem(placement: .topBarTrailing) {
+                    askNinaButton
+                }
+            } else {
+                ToolbarItem(placement: .topBarTrailing) {
+                    calendarButton
+                }
             }
         }
         ToolbarItem(placement: .topBarTrailing) {
@@ -710,6 +716,15 @@ struct DayView: View {
     }
 
     #if os(iOS)
+    /// ✦: Ask Nina, the AI chat (a sheet on iPhone and iPad).
+    private var askNinaButton: some View {
+        Button {
+            app.askNina()
+        } label: {
+            Label("Ask Nina", systemImage: "sparkles")
+        }
+    }
+
     /// •••: Undo the last change (for 2 minutes), select entries, share the day, create, the day's
     /// nutrients, "Not Everything Is Logged", Goals & Plan, the tour and Settings.
     private var moreMenu: some View {

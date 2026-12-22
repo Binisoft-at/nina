@@ -4,8 +4,8 @@ import BinisoftKit
 import NinaCore
 
 /// The week ahead (round 6, §6 Plan tab): My Plan, then a week board – each of the next 7 days
-/// with what's planned (the foods' emoji, "577 of 2,400 kcal" and a thin bar) or, with nothing
-/// planned, the day's target ("Gym day · 2,450 kcal") – the quick ways to plan, and the routines
+/// with what's planned (the foods' emoji, "577 planned of 2,400 kcal" and a thin bar) or, with
+/// nothing planned, the day's target ("Gym day · 2,450 kcal") – the quick ways to plan, and the routines
 /// that plan themselves. Planned food counts once confirmed – logging becomes one tap. Built from
 /// `app.today` (with "Day starts at"), so its seven days move on with the day.
 ///
@@ -30,6 +30,8 @@ private struct PlanWeekView: View {
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
+    /// At the accessibility sizes the week glance leaves its bars out: so does its footer.
+    @Environment(\.dynamicTypeSize) private var typeSize
     private let today: DayKey
     private let days: [DayKey]
 
@@ -139,10 +141,17 @@ private struct PlanWeekView: View {
             Section {
                 PlanWeekGlance(summary: summary) { day in app.show(day: day) }
             } footer: {
-                Text(summary.hasGoals ? "Each bar is a day\u{2019}s goal; the green part is planned (today: eaten, then planned)."
-                                      : "Each day\u{2019}s type at a glance.")
+                Text(weekFooter(summary))
             }
         }
+    }
+
+    /// What the glance shows; at the accessibility sizes (no bars) only the day types or the tap.
+    private func weekFooter(_ summary: WeekSummary) -> String {
+        if summary.hasGoals, !typeSize.isAccessibilitySize {
+            return "Each bar is a day\u{2019}s goal; the green part is planned (today: eaten, then planned)."
+        }
+        return summary.hasDayTypes ? "Each day\u{2019}s type at a glance." : "Tap a day to open it."
     }
 
     private var weekSummary: WeekSummary {
@@ -436,8 +445,8 @@ private struct PlanDayTypeButton: View {
 }
 
 /// One day of the week board: the date (weekday letter over the number, today in the accent),
-/// "Today" / "Tomorrow" / "Thu, 3 Dec", then what's planned – the foods' emoji, "577 of 2,400
-/// kcal" and a thin bar – or, with nothing planned, the day's target ("Gym day · 2,450 kcal").
+/// "Today" / "Tomorrow" / "Thu, 3 Dec", then what's planned – the foods' emoji, "577 planned of
+/// 2,400 kcal" and a thin bar – or, with nothing planned, the day's target ("Gym day · 2,450 kcal").
 private struct PlanBoardDayRow: View {
     let day: DayKey
     let today: DayKey
@@ -498,7 +507,7 @@ private struct PlanBoardDayRow: View {
         return "\(Fmt.energy(target)) goal"
     }
 
-    /// The foods' emoji, "577 of 2,400 kcal" and a thin bar of the planned share.
+    /// The foods' emoji, "577 planned of 2,400 kcal" and a thin bar of the planned share.
     private var plannedSummary: some View {
         VStack(alignment: .leading, spacing: NinaSpace.xs + 2) {
             ViewThatFits(in: .horizontal) {
@@ -518,10 +527,11 @@ private struct PlanBoardDayRow: View {
         }
     }
 
+    /// "577 planned of 2,400 kcal" (not "577 of 2,400", which reads as the day's total).
     private var plannedText: some View {
         let amount = Fmt.energy(plannedEnergy, showUnit: false)
-        let text = target > 0 ? "\(amount) of \(Fmt.energy(target))" : Fmt.energy(plannedEnergy)
-        // Two lines rather than "577 of 2,450 k…" at the large text sizes.
+        let text = target > 0 ? "\(amount) planned of \(Fmt.energy(target))" : "\(Fmt.energy(plannedEnergy)) planned"
+        // Two lines rather than "577 planned of 2,4…" at the large text sizes.
         return Text(text)
             .font(NinaFont.metricXS)
             .foregroundStyle(.secondary)
@@ -540,7 +550,7 @@ private struct PlanBoardDayRow: View {
         return result
     }
 
-    /// "Tomorrow, gym day. Planned: Oat porridge, Blueberries, 577 of 2,400 kilocalories."
+    /// "Tomorrow, gym day. Planned: Oat porridge, Blueberries, 577 planned of 2,400 kcal."
     private var spokenText: String {
         var parts: [String] = [Fmt.dayTitle(day, today: today)]
         if let chip { parts.append(chip.title) }
@@ -549,7 +559,8 @@ private struct PlanBoardDayRow: View {
         } else {
             let names = entries.map(\.displayName).joined(separator: ", ")
             let energy = Fmt.energy(plannedEnergy, showUnit: false)
-            parts.append("Planned: \(names), \(energy) of \(Fmt.energy(target))")
+            let amount = target > 0 ? "\(energy) planned of \(Fmt.energy(target))" : "\(Fmt.energy(plannedEnergy)) planned"
+            parts.append("Planned: \(names), \(amount)")
         }
         return parts.joined(separator: ". ")
     }
