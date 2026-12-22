@@ -318,16 +318,16 @@ private enum PlanInfo {
     /// "Next 7 days".
     static func days(hasDayTypes: Bool) -> (title: String, text: String) {
         #if os(macOS)
-        let open = "Click a day to open it."
+        let open = "Click a day to open it, or right-click it to plan food there."
         let types = " The button on the right is the day's type, with its own calories – click it to change it; filled means you picked it by hand."
         #else
-        let open = "Tap a day to open it."
+        let open = "Tap a day to open it, or swipe it to the right to plan food there."
         let types = " The button on the right is the day's type, with its own calories – tap it to change it; filled means you picked it by hand."
         #endif
         let planned = "Each day shows what's planned against its goal, or the goal when nothing is planned yet. Planned food "
             + "counts once you mark it eaten – or answer the reminder."
         guard hasDayTypes else {
-            return ("Planned food", "\(planned) \(open) To plan food, swipe a day to the right – or switch on Plan for Later as you log it.")
+            return ("Planned food", "\(planned) \(open) Food logged on a day ahead is planned; on today, switch on Plan for Later.")
         }
         return ("Planned food and day types", "\(planned) \(open)" + types)
     }
