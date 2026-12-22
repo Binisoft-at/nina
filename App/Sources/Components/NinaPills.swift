@@ -4,7 +4,7 @@ import SwiftUI
 // floating controls. Colour never stands alone: every state has a symbol and a word.
 //
 //     StatusPill(tone: .outside, text: "Slower than planned")
-//     StatusPill(tone: .outside, text: "Faster than planned", symbol: "gauge.with.dots.needle.67percent")
+//     StatusPill(tone: .outside, text: "Faster than planned", symbol: "hare.fill")
 //     Menu { … } label: { DayTypeChip(emoji: "🎾", title: "Tennis", quota: "2 of 2 this week", state: .manual) }
 //         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
 //     Button { tick() } label: { CheckPill(title: "Creatine", emoji: "💊", state: .done) }.buttonStyle(.plain)

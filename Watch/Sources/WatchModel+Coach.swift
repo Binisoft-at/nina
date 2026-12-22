@@ -175,7 +175,11 @@ extension WatchModel {
         // Siri on the watch hears the plan's day types and checks by name (`WatchIntents`).
         WatchShortcutNames.update(plan: settings.plan)
         guard settings.plan.isSetUp else {
-            if coach != nil { coach = nil }
+            if coach != nil {
+                coach = nil
+                // The coach complication leaves the plan's checks and day type behind too.
+                WidgetBridge.publishCoach(store.watchCoachSnapshot(phone: WatchPhoneLink.phoneCoach))
+            }
             coachToken = nil
             return
         }
@@ -192,6 +196,9 @@ extension WatchModel {
         AppLog.info("coach load \(Int(Date().timeIntervalSince(started) * 1_000)) ms", category: "perf")
         #endif
         coach = loaded
+        // The watch's own coach complications (`CoachWidget`): typed weigh-ins and the iPhone's
+        // status line, never Apple Health; written and reloaded only when something changed.
+        WidgetBridge.publishCoach(store.watchCoachSnapshot(phone: WatchPhoneLink.phoneCoach))
     }
 
     /// The weekly tape opens: its sites' last readings are read now (not with every coach load).

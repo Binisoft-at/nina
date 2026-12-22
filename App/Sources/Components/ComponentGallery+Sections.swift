@@ -217,7 +217,7 @@ struct GalleryStates: View {
             NinaFlow {
                 StatusPill(tone: .onTrack, text: "On track")
                 StatusPill(tone: .outside, text: "Slower than planned")
-                StatusPill(tone: .outside, text: "Faster than planned", symbol: "gauge.with.dots.needle.67percent")
+                StatusPill(tone: .outside, text: "Faster than planned", symbol: "hare.fill")
                 StatusPill(tone: .under, text: "Under")
                 StatusPill(tone: .body, text: "Running · week 4 of 15")
                 StatusPill(tone: .neutral, text: "Learning your trend")

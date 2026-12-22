@@ -172,6 +172,10 @@ struct DayView: View {
             .onChange(of: entries.map(\.uuid)) { _, ids in
                 selection = selection.intersection(ids)
             }
+            #if os(iOS)
+            // Edit → Delete Selected Entries (⌘⌫) and Copy Selected to Today on an iPad's keyboard.
+            .focusedSceneValue(\.diarySelection, diarySelection)
+            #endif
             .task(id: coachKey) {
                 let state = app.coachState(for: day)
                 if state != coach { coach = state }
@@ -396,6 +400,22 @@ struct DayView: View {
         guard !app.isSandbox, app.todaySelecting != editing else { return }
         app.todaySelecting = editing
     }
+
+    #if os(iOS)
+    /// The selection for the Edit menu's commands (`FocusedValues.diarySelection`); nil without one.
+    private var diarySelection: DiarySelection? {
+        let chosen = selectedEntries
+        guard !chosen.isEmpty else { return nil }
+        return DiarySelection(
+            count: chosen.count, day: day,
+            delete: {
+                app.trash(chosen)
+                selection = []
+            },
+            copyToToday: { app.copy(chosen, to: app.today) }
+        )
+    }
+    #endif
 
     #if os(macOS)
     /// The activity bonus comes from Apple Health, which only the iPhone reads: the Mac's budget

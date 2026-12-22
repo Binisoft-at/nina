@@ -29,16 +29,11 @@ enum CheckInSheetStyle {
         }
     }
 
-    // PaceSymbol: the pace against the plan as a speedometer (round 7) – the needle low for
-    // slower, high for faster – not as arrows, which read as the weight going down or up (a slower
-    // cut is weight going down, just less). Off target keeps the exclamation mark; in range has no
-    // symbol of its own. Shared NinaCore `PaceSymbol` (another work package) is the same mapping;
-    // switch to it once both are in.
+    /// Slower, faster and off target use the same symbols as Today, Body, the widgets and the
+    /// watch (NinaCore `PaceSymbol`); in range and gathering keep the tone's own.
     private static func paceSymbol(_ verdict: CheckInVerdict) -> String? {
         switch verdict {
-        case .slower: "gauge.with.dots.needle.33percent"
-        case .faster: "gauge.with.dots.needle.67percent"
-        case .offTarget: "exclamationmark.circle"
+        case .slower, .faster, .offTarget: PaceSymbol(verdict).symbol
         case .inRange, .gathering, .checkpoint: nil
         }
     }

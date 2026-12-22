@@ -86,104 +86,49 @@ struct FoodLibraryView: View {
 
     private var library: FoodLibrary { app.library }
 
-    private var allTags: [String] {
-        Array(Set(library.records.flatMap(\.tags))).sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+    /// The list worked out once per change (NinaCore `FoodListModel`: filters, groups, order, tags,
+    /// count), not on every redraw. Nil until the first change; the body works it out then.
+    @State private var listModel: FoodListModel?
+
+    /// Everything the list depends on; the library's `version` stands for its contents.
+    private var listKey: FoodListModel.Key {
+        FoodListModel.Key(
+            libraryVersion: library.version, query: query,
+            filters: FoodListModel.Filters(scope: FoodListModel.Scope(rawValue: scope.rawValue) ?? .all,
+                                           categories: categories, highlights: highlights, tags: tags),
+            grouping: FoodListModel.Grouping(rawValue: grouping.rawValue) ?? .category,
+            sorting: FoodListModel.Sorting(rawValue: sorting.rawValue) ?? .name,
+            language: app.language
+        )
     }
 
-    private var filtered: [FoodRecord] {
-        let base = query.trimmingCharacters(in: .whitespaces).isEmpty
-            ? library.records.filter { $0.ref.kind != .recipe }
-            : library.search(query, limit: 400).filter { $0.ref.kind != .recipe }
-        return base.filter { record in
-            switch scope {
-            case .all: break
-            case .favorites: guard record.isFavorite else { return false }
-            case .mine: guard library.isOwn(record) else { return false }
-            case .catalog: guard record.ref.kind == .catalog else { return false }
-            }
-            if !categories.isEmpty, !categories.contains(record.category) { return false }
-            if !highlights.isEmpty, !highlights.isSubset(of: Set(record.highlights)) { return false }
-            if !tags.isEmpty, tags.isDisjoint(with: Set(record.tags)) { return false }
-            return true
-        }
+    private func makeListModel(_ key: FoodListModel.Key) -> FoodListModel {
+        let library = self.library
+        let typed = key.query.trimmingCharacters(in: .whitespaces)
+        return FoodListModel(
+            records: library.records,
+            searchResults: typed.isEmpty ? nil : library.search(key.query, limit: 400),
+            filters: key.filters, grouping: key.grouping, sorting: key.sorting, language: key.language,
+            usage: library.usage, nameOrder: library.nameOrder(), highlights: library.highlights,
+            isOwn: { library.isOwn($0) }
+        )
     }
 
-    /// `order`: each food's place in the A–Z list (worked out once per library rebuild).
-    private func sorted(_ records: [FoodRecord], order: [FoodRef: Int]) -> [FoodRecord] {
-        switch sorting {
-        case .name:
-            guard query.isEmpty else { return records }
-            return records.sorted { (lhs: FoodRecord, rhs: FoodRecord) -> Bool in
-                let left: Int = order[lhs.ref] ?? Int.max
-                let right: Int = order[rhs.ref] ?? Int.max
-                return left < right
-            }
-        case .mostUsed:
-            return records.sorted { (library.usage(of: $0.ref)?.count ?? 0) > (library.usage(of: $1.ref)?.count ?? 0) }
-        case .recent:
-            return records.sorted { (library.usage(of: $0.ref)?.lastUsed ?? .distantPast) > (library.usage(of: $1.ref)?.lastUsed ?? .distantPast) }
-        case .lightest:
-            return records.sorted { $0.energyPer100 < $1.energyPer100 }
-        case .richest:
-            return records.sorted { $0.energyPer100 > $1.energyPer100 }
-        case .protein:
-            return records.sorted { $0.proteinPer100kcal > $1.proteinPer100kcal }
-        }
-    }
+    /// The model for this redraw: the kept one, or worked out now when there is none yet.
+    private var model: FoodListModel { listModel ?? makeListModel(listKey) }
 
-    struct FoodGroup: Identifiable {
-        let title: String
-        let records: [FoodRecord]
-        var id: String { title }
-    }
-
-    /// The list's sections: filtered, grouped and sorted once per redraw.
-    private var groups: [FoodGroup] {
-        let records = filtered
-        let order = sorting == .name && query.isEmpty ? library.nameOrder() : [:]
-        switch grouping {
-        case .none:
-            return [FoodGroup(title: "", records: sorted(records, order: order))]
-        case .category:
-            let byCategory = Dictionary(grouping: records, by: \.category)
-            return FoodCategory.allCases.compactMap { category in
-                guard let list = byCategory[category], !list.isEmpty else { return nil }
-                return FoodGroup(title: "\(category.emoji) \(category.title)", records: sorted(list, order: order))
-            }
-        case .brand:
-            let byBrand = Dictionary(grouping: records) { $0.brand.isEmpty ? "No brand" : $0.brand }
-            return byBrand.keys.sorted().map { FoodGroup(title: $0, records: sorted(byBrand[$0] ?? [], order: order)) }
-        case .tag:
-            var result: [FoodGroup] = []
-            for tag in allTags {
-                let list = records.filter { $0.tags.contains(tag) }
-                if !list.isEmpty { result.append(FoodGroup(title: "#" + tag, records: sorted(list, order: order))) }
-            }
-            let untagged = records.filter { $0.tags.isEmpty }
-            if !untagged.isEmpty { result.append(FoodGroup(title: "No tag", records: sorted(untagged, order: order))) }
-            return result
-        case .letter:
-            let language = app.language
-            let byLetter = Dictionary(grouping: records) { record -> String in
-                let first = SearchText.normalize(record.displayName(language)).prefix(1).uppercased()
-                return first.isEmpty ? "#" : first
-            }
-            return byLetter.keys.sorted().map { FoodGroup(title: $0, records: sorted(byLetter[$0] ?? [], order: order)) }
-        }
-    }
+    private var allTags: [String] { model.tags }
 
     private var activeFilterCount: Int { categories.count + highlights.count + tags.count }
 
     /// The foods the list can show (meals and recipes live on their own page).
-    private var foodCount: Int {
-        library.records.reduce(0) { count, record in record.ref.kind == .recipe ? count : count + 1 }
-    }
+    private var foodCount: Int { model.foodCount }
 
     var body: some View {
-        let groups = self.groups
-        list(groups)
+        let model = self.model
+        list(model.sections)
             .overlay {
-                if groups.allSatisfy(\.records.isEmpty) { emptyOverlay }
+                if model.isEmpty { emptyOverlay }
             }
             .searchable(text: $query, prompt: "Search \(foodCount) foods")
             .navigationTitle("Foods")
@@ -195,12 +140,13 @@ struct FoodLibraryView: View {
                 FoodFilterSheet(categories: $categories, highlights: $highlights, tags: $tags, scope: $scope, allTags: allTags)
             }
             .onAppear(perform: restoreFilters)
+            .task(id: listKey) { listModel = makeListModel(listKey) }
             .onChange(of: filterText) { _, text in
                 if restoredFilters { storedFilters = text }
             }
     }
 
-    private func list(_ groups: [FoodGroup]) -> some View {
+    private func list(_ groups: [FoodListModel.Section]) -> some View {
         List {
             if !library.records.isEmpty {
                 Section {
@@ -283,12 +229,7 @@ struct FoodLibraryView: View {
 
     /// Your tags (the ones that are on first), eight at most unless more are on; the rest are in
     /// Filters.
-    private var shownTags: [String] {
-        let all = allTags
-        let on = all.filter { tags.contains($0) }
-        let off = all.filter { !tags.contains($0) }
-        return Array((on + off).prefix(max(8, on.count)))
-    }
+    private var shownTags: [String] { model.shownTags(selected: tags) }
 
     private func toggle(_ highlight: FoodHighlight) {
         if highlights.contains(highlight) { highlights.remove(highlight) } else { highlights.insert(highlight) }

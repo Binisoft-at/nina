@@ -317,13 +317,15 @@ final class HealthBackgroundDelivery {
     private func readReadings(weight: Bool) async -> Bool {
         guard let app, UIApplication.shared.isProtectedDataAvailable else { return false }
         let health = app.health
-        let weights = health.weightSamples
+        // `weightsVersion` moves on whenever the weigh-ins change – no copy of every sample to compare.
+        let weights = health.weightsVersion
         let active = health.activeEnergyToday
         await health.refreshReadings()
         // Health was read in this run of the app: the watch may get the coach part now.
         if !health.weightSamples.isEmpty { PhoneWatchLink.shared.healthRead = true }
-        guard health.weightSamples != weights || health.activeEnergyToday != active else { return false }
-        let what = health.weightSamples != weights ? "weigh-ins" : "active energy"
+        let weightsChanged = health.weightsVersion != weights
+        guard weightsChanged || health.activeEnergyToday != active else { return false }
+        let what = weightsChanged ? "weigh-ins" : "active energy"
         AppLog.info("Health: new \(what) read (\(UIApplication.shared.applicationState == .background ? "background" : "front"))",
                     category: "health")
         CoachContext.latestHealthReadings = app.healthWeightReadings
