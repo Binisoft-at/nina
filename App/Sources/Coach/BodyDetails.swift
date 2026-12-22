@@ -446,6 +446,6 @@ struct BodyDetailsCheckInsView: View {
     /// Reload on data changes and when Apple Health weigh-ins arrive (the average and rate of a
     /// check-in that used them are recomputed live, never stored).
     private var loadKey: String {
-        "\(app.dataVersion)-\(app.health.weightSamples.count)"
+        "\(app.dataVersion)-\(app.health.weightsVersion)"
     }
 }

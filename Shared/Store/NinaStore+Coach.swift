@@ -178,7 +178,7 @@ struct CoachProfileFields: Equatable {
         targetWeight = profile.targetWeight
     }
 
-    var plan: CoachPlan { CoachPlan(encoded: coachPlan) }
+    var plan: CoachPlan { CoachPlan.decoded(coachPlan) }
 
     func write(to profile: NinaProfile) {
         profile.coachPlan = coachPlan
@@ -251,21 +251,27 @@ struct CoachUndo {
 
 extension NinaStore {
     /// Every live body measurement, oldest first.
+    /// Read once per change of the store (`StoreReads`), as the reads below that the coach asks
+    /// for several times after every save.
     func measurements() -> [BodyMeasurement] {
-        let descriptor = FetchDescriptor<BodyMeasurement>(
-            predicate: #Predicate<BodyMeasurement> { $0.deletedAt == nil },
-            sortBy: [SortDescriptor(\.day), SortDescriptor(\.time)]
-        )
-        return (try? context.fetch(descriptor)) ?? []
+        kept("measurements") {
+            let descriptor = FetchDescriptor<BodyMeasurement>(
+                predicate: #Predicate<BodyMeasurement> { $0.deletedAt == nil },
+                sortBy: [SortDescriptor(\.day), SortDescriptor(\.time)]
+            )
+            return (try? context.fetch(descriptor)) ?? []
+        }
     }
 
     func measurements(kind: BodyRecordKind) -> [BodyMeasurement] {
         let raw = kind.rawValue
-        let descriptor = FetchDescriptor<BodyMeasurement>(
-            predicate: #Predicate<BodyMeasurement> { $0.kind == raw && $0.deletedAt == nil },
-            sortBy: [SortDescriptor(\.day), SortDescriptor(\.time)]
-        )
-        return (try? context.fetch(descriptor)) ?? []
+        return kept("measurements|" + raw) {
+            let descriptor = FetchDescriptor<BodyMeasurement>(
+                predicate: #Predicate<BodyMeasurement> { $0.kind == raw && $0.deletedAt == nil },
+                sortBy: [SortDescriptor(\.day), SortDescriptor(\.time)]
+            )
+            return (try? context.fetch(descriptor)) ?? []
+        }
     }
 
     func measurements(from start: DayKey, through end: DayKey) -> [BodyMeasurement] {
@@ -285,11 +291,13 @@ extension NinaStore {
     /// Live day marks of a kind, oldest day first (newest change last within a day).
     func dayMarks(_ kind: DayMarkKind) -> [DayMark] {
         let raw = kind.rawValue
-        let descriptor = FetchDescriptor<DayMark>(
-            predicate: #Predicate<DayMark> { $0.kind == raw && $0.deletedAt == nil },
-            sortBy: [SortDescriptor(\.day), SortDescriptor(\.modifiedAt)]
-        )
-        return (try? context.fetch(descriptor)) ?? []
+        return kept("marks|" + raw) {
+            let descriptor = FetchDescriptor<DayMark>(
+                predicate: #Predicate<DayMark> { $0.kind == raw && $0.deletedAt == nil },
+                sortBy: [SortDescriptor(\.day), SortDescriptor(\.modifiedAt)]
+            )
+            return (try? context.fetch(descriptor)) ?? []
+        }
     }
 
     func dayMarks(_ kind: DayMarkKind, from start: DayKey, through end: DayKey) -> [DayMark] {
@@ -319,22 +327,24 @@ extension NinaStore {
     func dayMarksIncludingCleared(_ kind: DayMarkKind, from start: DayKey? = nil, through end: DayKey? = nil) -> [DayMark] {
         let raw = kind.rawValue
         let first = start?.rawValue ?? "", last = end?.rawValue ?? "9999-12-31"
-        let descriptor = FetchDescriptor<DayMark>(
-            predicate: #Predicate<DayMark> { $0.kind == raw && $0.day >= first && $0.day <= last },
-            sortBy: [SortDescriptor(\.day), SortDescriptor(\.modifiedAt)]
-        )
-        return (try? context.fetch(descriptor)) ?? []
+        return kept("marksWithCleared|" + raw + "|" + first + "|" + last) {
+            let descriptor = FetchDescriptor<DayMark>(
+                predicate: #Predicate<DayMark> { $0.kind == raw && $0.day >= first && $0.day <= last },
+                sortBy: [SortDescriptor(\.day), SortDescriptor(\.modifiedAt)]
+            )
+            return (try? context.fetch(descriptor)) ?? []
+        }
     }
 
     /// Every day-type mark as DayKey raw value → type id (what `NinaSettings.dayTypeMarks` holds):
     /// the newest per day, a newer "Back to schedule" included.
     func dayTypeMarks() -> [String: String] {
-        dayMarksIncludingCleared(.dayType).dayTypeMap
+        kept("dayTypeMarks") { dayMarksIncludingCleared(.dayType).dayTypeMap }
     }
 
     /// The check states of a day: check id → done or skipped (missing = open).
     func checkStates(on day: DayKey) -> [String: CheckState] {
-        dayMarksIncludingCleared(.check, from: day, through: day).checkStates(on: day)
+        kept("checkStates|" + day.rawValue) { dayMarksIncludingCleared(.check, from: day, through: day).checkStates(on: day) }
     }
 
     /// The checks ticked done, by day.
@@ -354,30 +364,27 @@ extension NinaStore {
 
     /// Every saved check-in, oldest first (one per week).
     func checkIns() -> [CheckInSnapshot] {
-        var newest: [String: DayMark] = [:]
-        for mark in dayMarks(.checkIn) {
-            if let current = newest[mark.key], current.modifiedAt >= mark.modifiedAt { continue }
-            newest[mark.key] = mark
-        }
-        return newest.values.compactMap(\.checkInSnapshot).sorted { $0.day < $1.day }
+        kept("checkIns") { savedCheckIns().map(\.snapshot) }
     }
 
     /// The keys of the saved check-ins ("week-2030-01-07").
     func checkInKeys() -> Set<String> {
-        Set(dayMarks(.checkIn).map(\.key))
+        kept("checkInKeys") { Set(dayMarks(.checkIn).map(\.key)) }
     }
 
     /// Every saved check-in with the time its record was last saved, oldest first (the newest
     /// mark per week, as `checkIns()`).
     func savedCheckIns() -> [CheckInEngine.SavedCheckIn] {
-        var newest: [String: DayMark] = [:]
-        for mark in dayMarks(.checkIn) {
-            if let current = newest[mark.key], current.modifiedAt >= mark.modifiedAt { continue }
-            newest[mark.key] = mark
+        kept("savedCheckIns") {
+            var newest: [String: DayMark] = [:]
+            for mark in dayMarks(.checkIn) {
+                if let current = newest[mark.key], current.modifiedAt >= mark.modifiedAt { continue }
+                newest[mark.key] = mark
+            }
+            return newest.values.compactMap { mark -> CheckInEngine.SavedCheckIn? in
+                mark.checkInSnapshot.map { CheckInEngine.SavedCheckIn(snapshot: $0, savedAt: mark.modifiedAt) }
+            }.sorted { $0.snapshot.day < $1.snapshot.day }
         }
-        return newest.values.compactMap { mark -> CheckInEngine.SavedCheckIn? in
-            mark.checkInSnapshot.map { CheckInEngine.SavedCheckIn(snapshot: $0, savedAt: mark.modifiedAt) }
-        }.sorted { $0.snapshot.day < $1.snapshot.day }
     }
 
     /// The change of the latest check-in that is missing from the plan because another device
@@ -385,7 +392,7 @@ extension NinaStore {
     /// none or it isn't certain. Reads only.
     func missingCheckInChange(today: DayKey, now: Date = Date()) -> CheckInEngine.MissingChange? {
         let profile = self.profile()
-        let plan = CoachPlan(encoded: profile?.coachPlan ?? "")
+        let plan = CoachPlan.decoded(profile?.coachPlan ?? "")
         guard plan.isSetUp else { return nil }
         // The earlier versions are read only when a change looks missing.
         return CheckInEngine.missingApplied(plan: plan, checkIns: savedCheckIns(), today: today, now: now,
@@ -406,13 +413,17 @@ extension NinaStore {
     /// checkpoint needs a decision on or after the day it was reached, a ceiling a decision made
     /// while it was reached (`PhaseReviews`).
     func phaseReviews() -> PhaseReviews {
+        kept("phaseReviews") { readPhaseReviews() }
+    }
+
+    private func readPhaseReviews() -> PhaseReviews {
         let decisions = dayMarks(.phase).compactMap { mark -> (phaseID: String, event: PhaseEvent, day: DayKey, ceilings: [BodyCeiling]?)? in
             guard let event = mark.phaseEvent else { return nil }
             return (phaseID: mark.key, event: event, day: mark.dayKey,
                     ceilings: PhaseReviews.ceilings(fromMeta: mark.metaText[PhaseReviews.ceilingsKey]))
         }
         // A decision from before its phase started belongs to an older phase with that id.
-        return PhaseReviews(decisions: decisions, plan: CoachPlan(encoded: profile()?.coachPlan ?? ""))
+        return PhaseReviews(decisions: decisions, plan: CoachPlan.decoded(profile()?.coachPlan ?? ""))
     }
 
     /// Days from `start` through `end` marked "Log Is Incomplete" on Today: left out of logged
@@ -424,12 +435,16 @@ extension NinaStore {
 
     /// Tape records for trends, the tape estimate and the measuring schedule.
     func tapeRecords() -> [BodyTapeRecord] {
-        measurements(kind: .tape).compactMap(\.tapeRecord)
+        kept("tapeRecords") { measurements(kind: .tape).compactMap(\.tapeRecord) }
     }
 
     /// Days with a body-fat assessment, oldest first. With `method` a smart scale or Automatic,
     /// the days body fat was typed with a weigh-in count too (`BodySchedule.assessmentDays`).
     func assessmentDays(method: BodyMethod?) -> [DayKey] {
+        kept("assessmentDays|" + (method?.rawValue ?? "")) { readAssessmentDays(method: method) }
+    }
+
+    private func readAssessmentDays(method: BodyMethod?) -> [DayKey] {
         let records = measurements(kind: .assessment).map(\.dayKey)
         guard BodySchedule.countsWeighInBodyFat(method: method) else { return Array(Set(records)).sorted() }
         let none = 0.0
@@ -447,7 +462,8 @@ extension NinaStore {
 
     /// The typed weigh-ins as readings, plus the ones read live from Apple Health.
     func weightReadings(adding health: [WeightSignal.Reading] = []) -> [WeightSignal.Reading] {
-        weights().map(\.reading) + health
+        let typed: [WeightSignal.Reading] = kept("typedReadings") { weights().map(\.reading) }
+        return typed + health
     }
 
     /// The morning weight signal over the typed weigh-ins and `health` (live Apple Health

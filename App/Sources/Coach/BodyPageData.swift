@@ -128,6 +128,9 @@ struct BodyPageWeightChart {
     /// First ticks of checks that move the scale (creatine), inside the range.
     let events: [BodyPageEvent]
     let yDomain: ClosedRange<Double>
+    /// Over six months: the lines are weekly means and the dots each week's lightest and heaviest
+    /// weigh-in (`ChartThinning`); the scale still spans every value.
+    var isThinned = false
 
     var isEmpty: Bool { mornings.isEmpty && others.isEmpty }
     var hasTagged: Bool { mornings.contains { $0.isTagged } }
@@ -688,18 +691,18 @@ extension BodyPageData {
         start = min(start, today)
         let last = min(end, today)
 
-        let mornings: [BodyPageWeightDot] = signal.mornings(from: start, through: last).map { reading in
+        var mornings: [BodyPageWeightDot] = signal.mornings(from: start, through: last).map { reading in
             BodyPageWeightDot(id: "m-\(reading.day.rawValue)", day: reading.day, date: reading.day.date(calendar: calendar),
                               kilograms: reading.kilograms, isTagged: reading.isTagged, isHealth: reading.source == .health)
         }
-        let others: [BodyPageWeightDot] = signal.others.filter { $0.day >= start && $0.day <= last }.enumerated().map { index, reading in
+        var others: [BodyPageWeightDot] = signal.others.filter { $0.day >= start && $0.day <= last }.enumerated().map { index, reading in
             BodyPageWeightDot(id: "o-\(index)-\(reading.day.rawValue)", day: reading.day, date: reading.day.date(calendar: calendar),
                               kilograms: reading.kilograms, isTagged: reading.isTagged, isHealth: reading.source == .health)
         }
-        let averages: [BodyPageWeightValue] = signal.averages(from: start, through: last).map { point in
+        var averages: [BodyPageWeightValue] = signal.averages(from: start, through: last).map { point in
             BodyPageWeightValue(id: "a-\(point.day.rawValue)", date: point.day.date(calendar: calendar), kilograms: point.kilograms)
         }
-        let trend: [BodyPageWeightValue] = mornings.compactMap { dot in
+        var trend: [BodyPageWeightValue] = mornings.compactMap { dot in
             signal.trend(on: dot.day).map { BodyPageWeightValue(id: "t-\(dot.day.rawValue)", date: dot.date, kilograms: $0) }
         }
         var corridor: [BodyPageBand] = []
@@ -741,10 +744,37 @@ extension BodyPageData {
         let fallback = context.bodyWeight?.kilograms ?? NinaSettings.fallbackWeightKg
         let low = ((values.min() ?? fallback) - 0.5).rounded(.down)
         let high = max(((values.max() ?? fallback) + 0.5).rounded(.up), low + 1)
+        // Over six months, per week (the scale above already spans every value): thousands of
+        // marks fewer to draw and to compare on every redraw.
+        let isThinned = ChartThinning.isLong(from: start, through: end, calendar: calendar)
+        if isThinned {
+            mornings = thinnedDots(mornings, calendar: calendar)
+            others = thinnedDots(others, calendar: calendar)
+            averages = weeklyMeans(averages, prefix: "a", calendar: calendar)
+            trend = weeklyMeans(trend, prefix: "t", calendar: calendar)
+            let bands = corridor.map { ChartThinning.Band(day: DayKey(date: $0.date, calendar: calendar), low: $0.low, high: $0.high) }
+            corridor = ChartThinning.weeklyMeans(bands, calendar: calendar).map { band in
+                BodyPageBand(id: "c-\(band.day.rawValue)", date: band.day.date(calendar: calendar), low: band.low, high: band.high)
+            }
+        }
         return BodyPageWeightChart(
             range: range, start: start.date(calendar: calendar), end: end.adding(days: 1, calendar: calendar).date(calendar: calendar),
             mornings: mornings, others: others, averages: averages, trend: trend, corridor: corridor, pauses: pauses, target: target,
-            review: review, phaseEnd: phaseEnd, events: chartEvents, yDomain: low...high)
+            review: review, phaseEnd: phaseEnd, events: chartEvents, yDomain: low...high, isThinned: isThinned)
+    }
+
+    /// Each week's lightest and heaviest weigh-in (the real dots, with their ids).
+    private static func thinnedDots(_ dots: [BodyPageWeightDot], calendar: Calendar) -> [BodyPageWeightDot] {
+        let values = dots.map { ChartThinning.Value(day: $0.day, kilograms: $0.kilograms) }
+        return ChartThinning.weeklyExtremes(values, calendar: calendar).map { dots[$0] }
+    }
+
+    /// A line's weekly means, on a day inside each week.
+    private static func weeklyMeans(_ points: [BodyPageWeightValue], prefix: String, calendar: Calendar) -> [BodyPageWeightValue] {
+        let values = points.map { ChartThinning.Value(day: DayKey(date: $0.date, calendar: calendar), kilograms: $0.kilograms) }
+        return ChartThinning.weeklyMeans(values, calendar: calendar).map { point in
+            BodyPageWeightValue(id: "\(prefix)-\(point.day.rawValue)", date: point.day.date(calendar: calendar), kilograms: point.kilograms)
+        }
     }
 
     // MARK: Tape

@@ -44,6 +44,19 @@ public struct SyncedSettings: Equatable, Sendable {
         self.values = values
     }
 
+    /// `SyncedSettings(encoded:)`, decoded once per text (the last few texts are kept): the
+    /// settings are read after every save, the text changes rarely.
+    public static func decoded(_ text: String) -> SyncedSettings {
+        decoded(text, in: decodedTexts)
+    }
+
+    static func decoded(_ text: String, in memo: RecentMemo<String, SyncedSettings>) -> SyncedSettings {
+        guard !text.isEmpty else { return SyncedSettings() }
+        return memo.value(for: text) { SyncedSettings(encoded: $0) }
+    }
+
+    static let decodedTexts = RecentMemo<String, SyncedSettings>(capacity: 4)
+
     /// The text for the profile: compact JSON with sorted keys and every unknown key kept, plus
     /// "v" – never lowered, so a newer version's text keeps its number.
     public var encoded: String {

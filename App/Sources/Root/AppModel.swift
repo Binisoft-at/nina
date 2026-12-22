@@ -97,7 +97,7 @@ final class AppModel {
     @ObservationIgnored private var lastRefresh: Date?
     /// The Health weigh-ins as weight-signal readings, made once per new read of Apple Health
     /// (`healthWeightReadings`), with the samples and the day start they were made from.
-    @ObservationIgnored private var readingsCache: (samples: [HealthWeightSample], dayStartHour: Int, readings: [WeightSignal.Reading])?
+    @ObservationIgnored private var readingsCache: (version: Int, dayStartHour: Int, readings: [WeightSignal.Reading])?
     /// Wakes the app at the next diary day start.
     @ObservationIgnored private var dayTask: Task<Void, Never>?
     @ObservationIgnored private var nextDayStart: Date?
@@ -121,7 +121,12 @@ final class AppModel {
         self.health = HealthService(enabled: !isSandbox && !launch.isDemo, storeIsSaved: AppModel.keepsData(mode))
         self.thalia = ThaliaDelivery(container: container, canWrite: !isSandbox && !launch.isDemo && AppModel.keepsData(mode))
         let store = NinaStore(context: container.mainContext)
-        let settings = store.coachSettings()
+        // The first frame without the whole weight signal: the body weight the last refresh
+        // worked out (device only), corrected by the first refresh. The demo and the practice
+        // page work it out as before, so their screens never change.
+        let quickLaunch = !isSandbox && !launch.isDemo && AppModel.keepsData(mode)
+        var settings = quickLaunch ? store.settings : store.coachSettings()
+        if quickLaunch { settings.bodyWeightKg = LaunchBodyWeight.read() }
         self.settings = settings
         let today = settings.today()
         self.today = today
@@ -150,6 +155,8 @@ final class AppModel {
         thalia.start()
         applyLaunchOptions()
         if !launch.isDemo { startLaunchWork() }
+        // The real body weight (typed and Health weigh-ins) right after the first frame.
+        if quickLaunch { scheduleRefresh() }
         HealthBackgroundDelivery.start(app: self) // Health weigh-ins in the background (iPhone/iPad, HealthService+Background.swift)
     }
 
@@ -241,13 +248,17 @@ final class AppModel {
         // isn't saved (an empty in-memory fallback would empty the widget, reminders and Health).
         guard !isSandbox, !launch.isDemo, AppModel.keepsData(mode) else { return }
         CoachContext.latestHealthReadings = readings
+        LaunchBodyWeight.keep(newSettings.bodyWeightKg)
         #if os(iOS)
         // Once per burst of saves while the app is in front (`NinaStore.publishesWidgetOnSave`),
         // and after anything that didn't go through NinaStore: ⌘Z or shake to undo, an import
         // from another device, a new day, a new read of Apple Health. The Mac has no widgets.
-        WidgetBridge.publish(store.todaySnapshot())
+        let snapshot = store.todaySnapshot()
+        WidgetBridge.publish(snapshot)
+        // The one send to the watch per change, with what was just built (new Health weigh-ins
+        // reach the watch right after they are read).
+        PhoneWatchLink.refreshed(snapshot: snapshot, settings: newSettings, signal: signal, health: readings)
         #endif
-        PhoneWatchLink.refreshed() // new Health weigh-ins reach the watch right after they are read
         CoachWidgetFeed.publish(app: self)
         health.scheduleSync(container: container)
         NotificationScheduler.shared.reschedule(context: container.mainContext, settings: settings, signal: signal)
@@ -260,6 +271,8 @@ final class AppModel {
         guard !isSandbox, !launch.isDemo else { return }
         // Apple Health is read again now: its weigh-ins are made into readings once more.
         readingsCache = nil
+        // Belt and braces: whatever another process wrote while Nina was away is read afresh.
+        StoreReads.forgetAll()
         let newDay = rollDay()
         if !newDay, launchPlansDone { store.materializePlans(today: today) }
         thalia.becameActive()
@@ -267,12 +280,12 @@ final class AppModel {
         checkClipboardForImport()
         let health = self.health
         Task { @MainActor [weak self] in
-            let weights = health.weightSamples
+            let weights = health.weightsVersion
             let active = health.activeEnergyToday
             await health.refreshReadings()
             // New Health weigh-ins change the body weight, the weight signal and the coach board;
             // new active energy the budget on the widget.
-            if health.weightSamples != weights || health.activeEnergyToday != active { self?.scheduleRefresh() }
+            if health.weightsVersion != weights || health.activeEnergyToday != active { self?.scheduleRefresh() }
         }
         if newDay || !refreshedRecently { scheduleRefresh() }
     }
@@ -816,15 +829,16 @@ final class AppModel {
     /// cache goes when the samples change – whoever read them again – and when the app comes to
     /// the front.
     var healthWeightReadings: [WeightSignal.Reading] {
-        let samples = health.weightSamples
+        // Keyed on Health's version number, not by comparing up to 2,000 samples on every access.
+        let version = health.weightsVersion
         let dayStartHour = settings.dayStartHour
-        if let cache = readingsCache, cache.dayStartHour == dayStartHour, cache.samples == samples {
+        if let cache = readingsCache, cache.dayStartHour == dayStartHour, cache.version == version {
             return cache.readings
         }
-        let readings = samples.map {
+        let readings = health.weightSamples.map {
             WeightSignal.Reading(time: $0.date, kilograms: $0.kilograms, source: .health, dayStartHour: dayStartHour)
         }
-        readingsCache = (samples: samples, dayStartHour: dayStartHour, readings: readings)
+        readingsCache = (version: version, dayStartHour: dayStartHour, readings: readings)
         return readings
     }
 

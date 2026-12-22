@@ -1,5 +1,6 @@
 import SwiftUI
 import Charts
+import Observation
 import BinisoftKit
 import NinaCore
 
@@ -227,12 +228,16 @@ struct BodyPageWeightStats: View {
 }
 
 /// The weight chart of one range. Scrub (drag, or hover on the Mac) to read a day: a rule and a
-/// callout with that day's 7-day average and morning weight.
+/// callout with that day's 7-day average and morning weight (over six months, the week's).
+///
+/// The scrubbed day lives in its own observable object (`BodyPageChartSelection`) that only the
+/// layer over the chart reads (the rule, the callout, the tick): scrubbing redraws that layer, not
+/// the hundreds of marks underneath.
 struct BodyPageWeightChartView: View {
     let chart: BodyPageWeightChart
     /// What VoiceOver reads for the chart.
     var summary: String = ""
-    @State private var selection: Date?
+    @State private var selection = BodyPageChartSelection()
 
     var body: some View {
         Chart {
@@ -243,44 +248,24 @@ struct BodyPageWeightChartView: View {
             morningMarks
             averageMarks
             lineMarks
-            selectionMarks
         }
         .chartXScale(domain: chart.start...chart.end)
         .chartYScale(domain: chart.yDomain)
         .ninaChartAxes()
-        .chartXSelection(value: $selection)
-        .sensoryFeedback(NinaHaptic.selection, trigger: selectedDay)
-        .overlay(alignment: .topLeading) {
-            callout
+        .chartXSelection(value: $selection.date)
+        .chartOverlay { proxy in
+            BodyPageChartSelectionLayer(chart: chart, selection: selection, proxy: proxy)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Weight chart")
-        .accessibilityValue(summary)
+        .accessibilityValue(accessibilitySummary)
     }
 
-    // MARK: Selection
-
-    private var selectedDay: DayKey? {
-        selection.map { DayKey(date: $0) }
-    }
-
-    @ViewBuilder
-    private var callout: some View {
-        if let day = selectedDay, let reading = BodyPageChartReading(chart: chart, day: day) {
-            NinaChartCallout(title: reading.title, value: reading.value, unit: "kg")
-                .padding(NinaSpace.xs)
-                .allowsHitTesting(false)
-                .transition(.opacity)
-        }
-    }
-
-    @ChartContentBuilder
-    private var selectionMarks: some ChartContent {
-        if let selection {
-            RuleMark(x: .value("Selected", selection))
-                .lineStyle(StrokeStyle(lineWidth: 1))
-                .foregroundStyle(Color.secondary.opacity(0.5))
-        }
+    /// Over six months the chart shows weekly values: VoiceOver says so.
+    private var accessibilitySummary: String {
+        guard chart.isThinned else { return summary }
+        let note = "Beyond six months, the chart shows one value per week."
+        return summary.isEmpty ? note : summary + " " + note
     }
 
     // MARK: Marks
@@ -402,12 +387,60 @@ struct BodyPageWeightChartView: View {
     }
 }
 
+/// The day being scrubbed on a weight chart (nil while nobody scrubs). Observed only by the layer
+/// over the chart (`BodyPageChartSelectionLayer`).
+@Observable
+final class BodyPageChartSelection {
+    var date: Date?
+
+    /// The scrubbed day.
+    var day: DayKey? { date.map { DayKey(date: $0) } }
+}
+
+/// The scrubbed day over the chart: a thin rule, the callout and a tick per new day. Passes every
+/// touch through to the chart underneath.
+private struct BodyPageChartSelectionLayer: View {
+    let chart: BodyPageWeightChart
+    let selection: BodyPageChartSelection
+    let proxy: ChartProxy
+
+    var body: some View {
+        // Read here, in the body, so every scrub step redraws this layer (not only once the
+        // geometry closure runs).
+        let selected = selection.date
+        GeometryReader { geometry in
+            if let date = selected, let plotFrame = proxy.plotFrame, let x = proxy.position(forX: date) {
+                let frame = geometry[plotFrame]
+                Rectangle()
+                    .fill(Color.secondary.opacity(0.5))
+                    .frame(width: 1, height: frame.height)
+                    .position(x: frame.minX + x, y: frame.midY)
+            }
+        }
+        .overlay(alignment: .topLeading) {
+            if let day = selection.day, let reading = BodyPageChartReading(chart: chart, day: day) {
+                NinaChartCallout(title: reading.title, value: reading.value, unit: "kg")
+                    .padding(NinaSpace.xs)
+                    .transition(.opacity)
+            }
+        }
+        .sensoryFeedback(NinaHaptic.selection, trigger: selection.day)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 /// The values of one day under the scrubbing finger: the 7-day average (else the morning weight).
+/// On a chart thinned per week, the week's: its average, and its lightest and heaviest morning.
 struct BodyPageChartReading {
     let title: String
     let value: String
 
     init?(chart: BodyPageWeightChart, day: DayKey) {
+        if chart.isThinned {
+            self.init(week: day, chart: chart)
+            return
+        }
         let average = chart.averages.first { DayKey(date: $0.date) == day }?.kilograms
         let morning = chart.mornings.first { $0.day == day }?.kilograms
         let dayText = Fmt.shortDay(day)
@@ -417,6 +450,27 @@ struct BodyPageChartReading {
             self.init(title: title, value: average.formatted(.number.precision(.fractionLength(1))))
         } else if let morning {
             self.init(title: dayText + " · morning", value: morning.formatted(.number.precision(.fractionLength(1))))
+        } else {
+            return nil
+        }
+    }
+
+    /// The week `day` falls in (Monday to Sunday), on a chart thinned per week.
+    private init?(week day: DayKey, chart: BodyPageWeightChart) {
+        let week = day.startOfWeek()
+        let average = chart.averages.first { DayKey(date: $0.date).startOfWeek() == week }?.kilograms
+        let mornings = chart.mornings.filter { $0.day.startOfWeek() == week }.map(\.kilograms)
+        let weekText = "Week of " + Fmt.shortDay(week)
+        var range: String?
+        if let low = mornings.min(), let high = mornings.max() {
+            range = low == high ? "morning " + Fmt.kilograms(low) : "mornings " + Fmt.kilograms(low) + "–" + Fmt.kilograms(high)
+        }
+        if let average {
+            let title = [weekText + " · average", range].compactMap { $0 }.joined(separator: " · ")
+            self.init(title: title, value: average.formatted(.number.precision(.fractionLength(1))))
+        } else if let low = mornings.min() {
+            let title = [weekText, range].compactMap { $0 }.joined(separator: " · ")
+            self.init(title: title, value: low.formatted(.number.precision(.fractionLength(1))))
         } else {
             return nil
         }

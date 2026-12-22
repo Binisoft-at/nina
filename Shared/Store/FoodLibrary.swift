@@ -49,11 +49,12 @@ struct QuickMatch: Identifiable {
 /// recipes and diary entries) skips those, and an unchanged food keeps its prepared search entry,
 /// so only what changed is read again.
 ///
-/// The store is read on the main actor; the rest – decoding the bundled catalog the first time,
-/// merging, sorting and the search index (`LibraryBuild`) – runs off the main thread with
-/// `rebuildInBackground` (the app and the watch). The library keeps showing what it has until the
-/// new build lands, then publishes it all at once (`version` grows). `rebuild` does everything
-/// right away (Siri, the demo, the tour's practice page).
+/// A few counts are read on the main actor; the rest – reading what changed in a context of its
+/// own, decoding the bundled catalog the first time, merging, sorting and the search index
+/// (`LibraryBuild`) – runs off the main thread with `rebuildInBackground` (the app and the
+/// watch). The library keeps showing what it has until the new build lands, then publishes it all
+/// at once (`version` grows). `rebuild` does everything right away (Siri, the demo, the tour's
+/// practice page).
 @MainActor
 @Observable
 final class FoodLibrary {
@@ -64,6 +65,9 @@ final class FoodLibrary {
     private(set) var records: [FoodRecord] = []
     private(set) var byRef: [FoodRef: FoodRecord] = [:]
     private(set) var usage: [FoodRef: FoodUsage] = [:]
+    /// Each food's highlights ("High protein", "Low sugar"), worked out with the build – not from
+    /// the nutrients on every render (`FoodListModel` filters with them).
+    private(set) var highlights: [FoodRef: Set<FoodHighlight>] = [:]
     /// Grows with every rebuild that changed something, so views can refresh.
     private(set) var version = 0
     private let givenCatalog: FoodCatalog?
@@ -83,6 +87,10 @@ final class FoodLibrary {
     /// was overtaken by a newer one is dropped when it lands.
     @ObservationIgnored private var buildTask: Task<Void, Never>?
     @ObservationIgnored private var generation = 0
+    /// Reads the change token asked for and no build has done yet: kept until a build lands, so a
+    /// build overtaken by a newer one hands its reads on.
+    @ObservationIgnored private var owesFoods = false
+    @ObservationIgnored private var owesUsage = false
 
     /// The last index built per language, shared by every library in the process (the app, the
     /// Siri intent, the watch): its catalog entries are reused instead of being prepared again.
@@ -96,32 +104,51 @@ final class FoodLibrary {
     /// when it returns (also over a background build still on its way, which is then dropped).
     func rebuild(context: ModelContext, language: FoodLanguage, usageDays: Int = 180) {
         let started = Date()
-        let changed = PerfTrace.measure("libraryRead") {
-            read(context: context, language: language, usageDays: usageDays, started: started)
-        }
+        let since = Self.usageStart(days: usageDays)
+        let changed = noteChanges(context: context, language: language, since: since, started: started)
         guard changed || buildTask != nil else { return }
         generation += 1
         buildTask = nil
-        let input = nextInput()
-        publish(PerfTrace.measure("libraryBuild") { LibraryBuild.run(input) }, started: started)
+        readOwed(context: context, since: since)
+        publish(PerfTrace.measure("libraryBuild") { LibraryBuild.run(nextInput()) }, started: started)
     }
 
-    /// Reads what changed on the main actor and builds the rest off the main thread; the library
-    /// keeps what it has until then. `ready()` waits for it.
+    /// Reads the change token on the main actor (a few counts); what changed – the own foods and
+    /// recipes, the diary's usage – is read off the main thread in a context of its own, and the
+    /// library is built there too. The library keeps what it has until then. `ready()` waits for it.
+    /// The demo's and the tour's in-memory stores, and a context with unsaved changes, are read
+    /// here: a context of its own sees only what is saved.
     func rebuildInBackground(context: ModelContext, language: FoodLanguage, usageDays: Int = 180) {
         let started = Date()
-        let changed = PerfTrace.measure("libraryRead") {
-            read(context: context, language: language, usageDays: usageDays, started: started)
-        }
-        guard changed else { return }
+        let since = Self.usageStart(days: usageDays)
+        guard noteChanges(context: context, language: language, since: since, started: started) else { return }
         generation += 1
         let build = generation
-        let input = nextInput()
+        guard Self.readsOffMain(context) else {
+            readOwed(context: context, since: since)
+            let input = nextInput()
+            buildTask = Task { @MainActor [weak self] in
+                let result = await Task.detached(priority: .userInitiated) { () -> LibraryBuild.Result in
+                    PerfTrace.measure("libraryBuild") { LibraryBuild.run(input) }
+                }.value
+                self?.finish(result, read: nil, build: build, started: started)
+            }
+            return
+        }
+        let container = context.container
+        let readsFoods = owesFoods, readsUsage = owesUsage
+        let known = LibraryBuild.Input(catalog: givenCatalog, own: own, usage: latestUsage, language: latestLanguage,
+                                       previousRecords: records, previousIndex: index, sharedIndex: Self.sharedIndexes[latestLanguage])
         buildTask = Task { @MainActor [weak self] in
-            let result = await Task.detached(priority: .userInitiated) { () -> LibraryBuild.Result in
-                PerfTrace.measure("libraryBuild") { LibraryBuild.run(input) }
+            let done = await Task.detached(priority: .userInitiated) { () -> LibraryBackgroundBuild in
+                let background = ModelContext(container)
+                var input = known
+                if readsFoods { input.own = FoodLibrary.readOwn(context: background) }
+                if readsUsage { input.usage = FoodLibrary.readUsage(context: background, since: since, countedOnly: true) }
+                let read = LibraryOwnRead(own: input.own, usage: input.usage)
+                return LibraryBackgroundBuild(result: PerfTrace.measure("libraryBuild") { LibraryBuild.run(input) }, read: read)
             }.value
-            self?.finish(result, build: build, started: started)
+            self?.finish(done.result, read: done.read, build: build, started: started)
         }
     }
 
@@ -132,31 +159,55 @@ final class FoodLibrary {
         }
     }
 
-    private func finish(_ result: LibraryBuild.Result, build: Int, started: Date) {
-        // A newer build (background or right away) is on its way or already in.
+    private func finish(_ result: LibraryBuild.Result, read: LibraryOwnRead?, build: Int, started: Date) {
+        // A newer build (background or right away) is on its way or already in: it reads again
+        // what this one owed (`owesFoods`, `owesUsage` stay set until a build lands).
         guard build == generation else { return }
         buildTask = nil
+        if let read {
+            own = read.own
+            latestUsage = read.usage
+        }
+        owesFoods = false
+        owesUsage = false
         publish(result, started: started)
     }
 
-    /// Reads the change token and, when something changed, the own foods, recipes and usage
-    /// (plain values) for the next build. False when nothing the library shows changed.
-    private func read(context: ModelContext, language: FoodLanguage, usageDays: Int, started: Date) -> Bool {
-        let since = DayKey.today().adding(days: -usageDays).rawValue
+    /// The first diary day counted for usage.
+    private static func usageStart(days: Int) -> String {
+        DayKey.today().adding(days: -days).rawValue
+    }
+
+    /// Whether a context of its own sees what `context` sees: not for an in-memory store (the
+    /// demo, the tour's practice page) or while `context` has unsaved changes.
+    private static func readsOffMain(_ context: ModelContext) -> Bool {
+        guard !context.hasChanges else { return false }
+        return !context.container.configurations.contains { $0.isStoredInMemoryOnly }
+    }
+
+    /// Reads the change token and notes what must be read again (`owesFoods`, `owesUsage`). False
+    /// when nothing the library shows changed. A new diary entry reads only the usage again: a
+    /// usual amount it remembers stamps the food's change date (`NinaStore.rememberAmount`), so the
+    /// foods' token catches it.
+    private func noteChanges(context: ModelContext, language: FoodLanguage, since: String, started: Date) -> Bool {
         let next = LibraryToken.read(context: context, language: language, since: since)
         let previous = token
         let isStale = started.timeIntervalSince(lastFullRead) > 300
         if let previous, previous == next, !isStale { return false }
-
-        let usageChanged = isStale || previous?.usage != next.usage
-        // A new diary entry can carry a new usual amount for an own food (saved without a change date).
-        let foodsChanged = isStale || usageChanged || previous?.foods != next.foods || previous?.language != language
-        if foodsChanged { own = readOwn(context: context) }
-        if usageChanged { latestUsage = readUsage(context: context, since: since) }
+        if isStale || previous?.usage != next.usage { owesUsage = true }
+        if isStale || previous?.foods != next.foods || previous?.language != language { owesFoods = true }
         latestLanguage = language
         token = next
-        if usageChanged { lastFullRead = started }
+        if owesFoods, owesUsage { lastFullRead = started }
         return true
+    }
+
+    /// Reads what is owed in `context`, on the main actor.
+    private func readOwed(context: ModelContext, since: String) {
+        if owesFoods { own = Self.readOwn(context: context) }
+        if owesUsage { latestUsage = Self.readUsage(context: context, since: since) }
+        owesFoods = false
+        owesUsage = false
     }
 
     /// The next build from what was read last, against what the library shows now.
@@ -175,6 +226,7 @@ final class FoodLibrary {
             Self.sharedIndexes[built.language] = built
             records = result.records
             byRef = result.byRef
+            if let found = result.highlights { highlights = found }
         }
         if result.usage != usage { usage = result.usage }
         version += 1
@@ -183,7 +235,8 @@ final class FoodLibrary {
     }
 
     /// The person's foods (visible ones, and the refs of hidden ones) and recipes, in fetch order.
-    private func readOwn(context: ModelContext) -> LibraryBuild.Own {
+    /// Plain values only: called on the main actor or in a context of its own off it.
+    nonisolated private static func readOwn(context: ModelContext) -> LibraryBuild.Own {
         var own = LibraryBuild.Own()
         let foods = (try? context.fetch(FetchDescriptor<Food>(predicate: #Predicate<Food> { $0.deletedAt == nil }))) ?? []
         for food in foods {
@@ -201,11 +254,17 @@ final class FoodLibrary {
 
     /// Usage from the diary: how often, how recently and how much – overall and per meal (the
     /// log sheet's Recent list leads with the foods mostly logged at the meal being logged).
-    private func readUsage(context: ModelContext, since: String) -> [FoodRef: FoodUsage] {
-        let descriptor = FetchDescriptor<LogEntry>(
+    /// `countedOnly`: reads only the fields it counts (not the nutrients, names or notes of months
+    /// of entries) – only in a context of its own, whose entries go with it; the app's own context
+    /// keeps whole entries, since its views show them.
+    nonisolated private static func readUsage(context: ModelContext, since: String, countedOnly: Bool = false) -> [FoodRef: FoodUsage] {
+        var descriptor = FetchDescriptor<LogEntry>(
             predicate: #Predicate<LogEntry> { $0.day >= since && $0.deletedAt == nil && $0.foodRef != "" },
             sortBy: [SortDescriptor(\.time)]
         )
+        if countedOnly {
+            descriptor.propertiesToFetch = [\.foodRef, \.status, \.meal, \.time, \.quantity, \.unitAmount, \.groupID]
+        }
         var counts: [FoodRef: FoodUsage] = [:]
         var meals: [SavedMealUse.Logged] = []
         for entry in (try? context.fetch(descriptor)) ?? [] where entry.isEaten {
@@ -308,6 +367,19 @@ final class FoodLibrary {
         guard let item = items.first else { return false }
         return item.quantity != nil || item.unit != nil
     }
+}
+
+/// What a background build read in a context of its own (plain values; outside the main-actor
+/// library, so the detached task makes it freely).
+private struct LibraryOwnRead: Sendable {
+    var own: LibraryBuild.Own
+    var usage: [FoodRef: FoodUsage]
+}
+
+/// A background build with what it read.
+private struct LibraryBackgroundBuild: Sendable {
+    var result: LibraryBuild.Result
+    var read: LibraryOwnRead
 }
 
 /// What the library was built from, read with a few counting queries: when it matches the last

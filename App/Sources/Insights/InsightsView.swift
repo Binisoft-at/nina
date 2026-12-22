@@ -273,7 +273,7 @@ struct InsightsView: View {
     /// Reload on range and data changes, when Apple Health weights arrive (read live, never
     /// stored) and when a tape formula is picked.
     private var loadKey: String {
-        "\(range.rawValue)-\(app.dataVersion)-\(app.health.weights.count)-\(app.health.weightSamples.count)-\(navyFormula)"
+        "\(range.rawValue)-\(app.dataVersion)-\(app.health.weightsVersion)-\(navyFormula)"
     }
 
     // MARK: Toolbar

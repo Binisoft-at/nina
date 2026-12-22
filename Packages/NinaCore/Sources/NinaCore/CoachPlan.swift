@@ -68,6 +68,22 @@ public struct CoachPlan: Codable, Equatable, Sendable {
         self = plan
     }
 
+    /// `CoachPlan(encoded:)`, decoded once per text: the last few texts read are kept with their
+    /// plan, so the settings read again and again after every save (the app, Siri, the watch)
+    /// don't decode the same JSON each time. A changed text (an edit, a sync) decodes anew. Use it
+    /// for the stored plan; an earlier version shown once can use `init(encoded:)`.
+    public static func decoded(_ text: String) -> CoachPlan {
+        decoded(text, in: decodedPlans)
+    }
+
+    static func decoded(_ text: String, in memo: RecentMemo<String, CoachPlan>) -> CoachPlan {
+        guard !text.isEmpty else { return CoachPlan() }
+        return memo.value(for: text) { CoachPlan(encoded: $0) }
+    }
+
+    /// The plans decoded last, by their exact text (the stored plan, and the one before an edit).
+    static let decodedPlans = RecentMemo<String, CoachPlan>(capacity: 4)
+
     enum CodingKeys: String, CodingKey, CaseIterable {
         case v, dayTypes, phases, longTerm, protein, checks, routine, adjust, pauses, notes
     }
