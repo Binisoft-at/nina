@@ -119,9 +119,9 @@ public struct PaceSymbol: Equatable, Hashable, Sendable {
     public init(_ line: WeightSignal.StatusLine) {
         switch line.state {
         case .status(let status): self.init(status)
-        case .offTrack: state = .offTrack
-        case .newTargets: state = .newTargets
-        case .paused: state = .paused
+        case .offTrack: self.init(State.offTrack)
+        case .newTargets: self.init(State.newTargets)
+        case .paused: self.init(State.paused)
         }
     }
 
