@@ -29,3 +29,13 @@
 "Mark ${check} done in ${applicationName}" = "Mark ${check} done in ${applicationName}";
 "${check} done in ${applicationName}" = "${check} done in ${applicationName}";
 "Tick off a check in ${applicationName}" = "Tick off a check in ${applicationName}";
+
+/* Eaten as Planned ("Lunch eaten in Nina": the meal's planned food is marked eaten) */
+"Eaten as planned in ${applicationName}" = "Eaten as planned in ${applicationName}";
+"${meal} eaten in ${applicationName}" = "${meal} eaten in ${applicationName}";
+"I had my planned ${meal} in ${applicationName}" = "I had my planned ${meal} in ${applicationName}";
+
+/* Log Saved Meal ("Log Overnight Oats in Nina") */
+"Log ${savedMeal} in ${applicationName}" = "Log ${savedMeal} in ${applicationName}";
+"I had ${savedMeal} in ${applicationName}" = "I had ${savedMeal} in ${applicationName}";
+"Log a saved meal in ${applicationName}" = "Log a saved meal in ${applicationName}";
