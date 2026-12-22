@@ -80,17 +80,22 @@ public struct AIPackageItem: Codable, Equatable, Identifiable, Sendable {
 public struct AIPackageList: Codable, Equatable, Sendable {
     public var version: Int
     public var items: [AIPackageItem]
+    /// What the AI should do (round 8); nil before anything was asked.
+    public var request: AIPackageRequest?
 
-    public init(items: [AIPackageItem]) {
+    public init(items: [AIPackageItem], request: AIPackageRequest? = nil) {
         version = 1
         self.items = items
+        self.request = request
     }
 
-    private enum CodingKeys: String, CodingKey { case version, items }
+    private enum CodingKeys: String, CodingKey { case version, items, request }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         version = try container.decodeIfPresent(Int.self, forKey: .version) ?? 1
+        // A damaged request never costs the photos.
+        request = try? container.decodeIfPresent(AIPackageRequest.self, forKey: .request)
         var list = try container.nestedUnkeyedContainer(forKey: .items)
         var items: [AIPackageItem] = []
         while !list.isAtEnd {
@@ -234,19 +239,27 @@ public enum AIPackage {
 
     /// Every file of the zip, in order: the README, items.csv, the photos (photos/01.jpg … in the
     /// list's order), then inventory/.
+    /// With `planning` (a request, round 8) also days/days.csv and days/diary.csv after the photos;
+    /// without photos or notes there is no items.csv.
     public static func entries(items: [AIPackageItem], inventory: Inventory, appName: String, created: Date,
-                               timeZone: TimeZone = .current) -> [Entry] {
+                               timeZone: TimeZone = .current, planning: Planning? = nil) -> [Entry] {
         let paths = photoPaths(items)
         let info = ReadmeInfo(appName: appName, created: created, timeZone: timeZone,
                               photos: paths.count, notes: items.count - paths.count,
                               myFoods: rowCount(inventory.myFoods), mealsAndRecipes: recipeCount(inventory.mealsAndRecipes),
-                              builtInFoods: rowCount(inventory.builtInFoods))
-        var entries = [
-            Entry(path: readmePath, content: .text(readme(info))),
-            Entry(path: itemsPath, content: .text(itemsCSV(items, photoPaths: paths, timeZone: timeZone))),
-        ]
+                              builtInFoods: rowCount(inventory.builtInFoods), planning: planning)
+        var entries = [Entry(path: readmePath, content: .text(readme(info)))]
+        if !items.isEmpty || planning == nil {
+            entries.append(Entry(path: itemsPath, content: .text(itemsCSV(items, photoPaths: paths, timeZone: timeZone))))
+        }
         for item in items where item.hasPhoto {
             if let path = paths[item.id] { entries.append(Entry(path: path, content: .photo(item.id))) }
+        }
+        if let planning {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = timeZone
+            entries.append(Entry(path: daysPath, content: .text(daysCSV(planning, calendar: calendar))))
+            entries.append(Entry(path: diaryPath, content: .text(diaryCSV(planning))))
         }
         entries += [
             Entry(path: myFoodsPath, content: .text(inventory.myFoods)),

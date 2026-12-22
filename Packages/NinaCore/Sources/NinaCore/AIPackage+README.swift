@@ -18,9 +18,11 @@ extension AIPackage {
         public var myFoods: Int
         public var mealsAndRecipes: Int
         public var builtInFoods: Int
+        /// The request with its days (round 8); nil: photos and notes only.
+        public var planning: Planning?
 
         public init(appName: String, created: Date, timeZone: TimeZone = .current, photos: Int, notes: Int, myFoods: Int,
-                    mealsAndRecipes: Int, builtInFoods: Int) {
+                    mealsAndRecipes: Int, builtInFoods: Int, planning: Planning? = nil) {
             self.appName = appName
             self.created = created
             self.timeZone = timeZone
@@ -29,7 +31,11 @@ extension AIPackage {
             self.myFoods = myFoods
             self.mealsAndRecipes = mealsAndRecipes
             self.builtInFoods = builtInFoods
+            self.planning = planning
         }
+
+        /// Photos or notes are in the package.
+        public var hasItems: Bool { photos + notes > 0 }
     }
 
     public static func readme(_ info: ReadmeInfo) -> String {
@@ -37,23 +43,67 @@ extension AIPackage {
         let foods = FoodCSV.prompt(appName: app)
         let recipes = RecipeCSV.prompt(appName: app, existingNames: [])
         let day = String(timestamp(info.created, timeZone: info.timeZone).prefix(10))
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = info.timeZone
+        let planning = info.planning
         var lines: [String] = []
         lines.append("# \(app) AI Package – instructions for the AI")
         lines.append("")
-        lines.append("I use the nutrition app \(app). Instead of typing my foods in, I took photos and wrote notes. Turn them into ONE CSV file that \(app) imports: new foods, my usual meals and my recipes. Read this whole file first, then do exactly what it says. Don't ask me anything back – do your best, and write any doubt into the notes column of that row.")
+        if planning != nil {
+            let extra = info.hasItems ? " I also added photos and notes of foods." : ""
+            lines.append("I use the nutrition app \(app). I have a request for you – it is right below.\(extra) Answer with ONE CSV file that \(app) imports: new foods, my usual meals and recipes if my photos and notes have any, and the diary rows my request needs. Read this whole file first, then do exactly what it says. Don't ask me anything back – do your best, and write any doubt into the notes column of that row.")
+        } else {
+            lines.append("I use the nutrition app \(app). Instead of typing my foods in, I took photos and wrote notes. Turn them into ONE CSV file that \(app) imports: new foods, my usual meals and my recipes. Read this whole file first, then do exactly what it says. Don't ask me anything back – do your best, and write any doubt into the notes column of that row.")
+        }
         lines.append("")
-        lines.append("Package made \(day): \(countText(photos: info.photos, notes: info.notes)).")
+        if planning != nil {
+            let what = info.hasItems ? "my request, \(countText(photos: info.photos, notes: info.notes))" : "my request, no photos or notes"
+            lines.append("Package made \(day): \(what).")
+        } else {
+            lines.append("Package made \(day): \(countText(photos: info.photos, notes: info.notes)).")
+        }
         lines.append("")
+        if let planning {
+            let clock = String(timestamp(info.created, timeZone: info.timeZone).dropFirst(11).prefix(5))
+            lines.append(contentsOf: requestSection(planning, appName: app, clock: clock, calendar: calendar))
+            lines.append("")
+        }
         lines.append("## What is in this zip")
         lines.append("")
         lines.append("- `\(readmePath)` – this file: the whole task.")
-        lines.append("- `\(itemsPath)` – one row per thing I added, in order. Columns: `file` (the photo in `photos/`; empty for a note without a photo), `kind` (\(AIPackageKind.allCases.map(\.fileValue).joined(separator: ", "))), `note` (my words: what it is, amounts), `added` (when I added it).")
-        lines.append(info.photos > 0 ? "- `photos/` – my photos: `01.jpg`, `02.jpg` …" : "- No photos this time – only notes.")
+        if info.hasItems || planning == nil {
+            lines.append("- `\(itemsPath)` – one row per thing I added, in order. Columns: `file` (the photo in `photos/`; empty for a note without a photo), `kind` (\(AIPackageKind.allCases.map(\.fileValue).joined(separator: ", "))), `note` (my words: what it is, amounts), `added` (when I added it).")
+            lines.append(info.photos > 0 ? "- `photos/` – my photos: `01.jpg`, `02.jpg` …" : "- No photos this time – only notes.")
+        } else {
+            lines.append("- No photos or notes this time – only my request.")
+        }
+        if planning != nil {
+            lines.append("- `\(daysPath)` – one row per day of my request: its day type, its goals (kcal, protein, carbs, fat, fiber, water), what is eaten and planned, the kcal and protein left, water so far and the meals still empty.")
+            lines.append("- `\(diaryPath)` – every entry those days already have, in \(app)'s diary format (the columns of part 3, and base – g, ml or serving – when some entry isn't in grams; nutrition values are the totals of each row; status empty means eaten). Never write them again.")
+        }
         lines.append("- `\(myFoodsPath)` – the \(count(info.myFoods, "food")) I already have in \(app) (\(app)'s foods format, values per 100 g or 100 ml).")
         lines.append("- `\(mealsPath)` – my \(count(info.mealsAndRecipes, "saved meal or recipe", plural: "saved meals and recipes")) (\(app)'s meals & recipes format, one row per ingredient).")
         lines.append("- `\(builtInPath)` – the \(count(info.builtInFoods, "basic food")) built into \(app): name (English), name_de (German), aliases, category, unit, kcal, protein, carbs and fat per 100 g or 100 ml, and typical portions in g or ml.")
         lines.append("- `\(settingsPath)` – my goals, meals and meal times, only so you know me. Don't change them and don't answer with settings.")
         lines.append("")
+        if info.hasItems || planning == nil {
+            lines.append(contentsOf: itemsSection(app))
+        }
+        lines.append(contentsOf: namesSection(app, planning: planning != nil))
+        lines.append(contentsOf: partsSection(foods: foods, recipes: recipes, app: app))
+        lines.append(contentsOf: exampleSection(planning: planning != nil))
+        if let planning {
+            lines.append(contentsOf: diarySection(planning, appName: app, calendar: calendar))
+            lines.append("")
+        }
+        lines.append(contentsOf: checkSection(planning: planning != nil))
+        lines.append(contentsOf: answerSection(planning: planning != nil))
+        return lines.joined(separator: "\n") + "\n"
+    }
+
+    /// What to make of each kind of photo or note.
+    static func itemsSection(_ app: String) -> [String] {
+        var lines: [String] = []
         lines.append("## What to do with each row of items.csv")
         lines.append("")
         lines.append("Read the note, look at the photo, then:")
@@ -65,15 +115,29 @@ extension AIPackage {
         lines.append("")
         lines.append("Several rows can be one thing: the front and the back of the same pack, or a photo of my breakfast and a note with its amounts – combine them. If a kind doesn't fit what you see, follow the photo and the note and say so in notes. Leave out a photo you can't read; never guess label values.")
         lines.append("")
+        return lines
+    }
+
+    /// Reusing Nina's names. `planning`: diary rows use them too.
+    static func namesSection(_ app: String, planning: Bool) -> [String] {
+        var lines: [String] = []
         lines.append("## Use the names \(app) already has – no duplicates")
         lines.append("")
-        lines.append("- Before you write a food in part 1, look for it in my-foods.csv and built-in-foods.csv (name, name_de and aliases). If it is there, don't write it again: use its name in part 2.")
+        lines.append(planning
+            ? "- Before you write a food in part 1, look for it in my-foods.csv and built-in-foods.csv (name, name_de and aliases). If it is there, don't write it again: use its name in part 2 and part 3."
+            : "- Before you write a food in part 1, look for it in my-foods.csv and built-in-foods.csv (name, name_de and aliases). If it is there, don't write it again: use its name in part 2.")
         lines.append("- Each ingredient in part 2 must be exactly a name from the name column of built-in-foods.csv or my-foods.csv, or a food you write in part 1 – letter for letter, commas included. Only an ingredient that is in none of them and not worth a food of its own (a spice paste, a sauce) gets its own name – with its values filled in (see part 2).")
         lines.append("- Write one of my foods (my-foods.csv) again only when a photo or my note gives new values for it: copy its row, keep its id, name and brand, and change only what is new. \(app) then updates it instead of adding a second one.")
         lines.append("- A meal or recipe from meals-and-recipes.csv: write it only when my notes change it – with exactly the same recipe name and all of its rows, the unchanged ones copied as they are (the rows you write replace the old ones).")
         lines.append("- My notes may use German or Austrian words (Topfen, Paradeiser, Semmel, Erdäpfel, Schlagobers …): built-in-foods.csv has the German names and aliases to match them. A new food gets its English name in name and the German one in name_de.")
         lines.append("- Never invent a brand, a barcode or label values. Leave a cell empty when you don't know it.")
         lines.append("")
+        return lines
+    }
+
+    /// Parts 1 and 2: foods, then meals & recipes, with their columns and rules.
+    static func partsSection(foods: AIImportPrompt, recipes: AIImportPrompt, app: String) -> [String] {
+        var lines: [String] = []
         lines.append("## Part 1 – foods (one row per food)")
         lines.append("")
         lines.append("Header line, exactly:")
@@ -104,7 +168,13 @@ extension AIPackage {
         lines.append("Also:")
         lines.append(contentsOf: recipes.rules.map { "- " + $0 })
         lines.append("")
-        lines.append("## Example")
+        return lines
+    }
+
+    /// The example answer of parts 1 and 2.
+    static func exampleSection(planning: Bool) -> [String] {
+        var lines: [String] = []
+        lines.append(planning ? "## Example of parts 1 and 2" : "## Example")
         lines.append("")
         lines.append("Say items.csv has photos/01.jpg (package label), photos/02.jpg (food: a bakery roll), a note without a photo (usual meal: my breakfast), photos/03.jpg (recipe) and photos/04.jpg (usual meal: my afternoon snack). The answer:")
         lines.append("")
@@ -112,20 +182,41 @@ extension AIPackage {
         lines.append(exampleAnswer.trimmingCharacters(in: .newlines))
         lines.append("```")
         lines.append("")
+        return lines
+    }
+
+    /// The check list. `planning`: also the diary rows'.
+    static func checkSection(planning: Bool) -> [String] {
+        var lines: [String] = []
         lines.append("## Check before you answer")
         lines.append("")
         lines.append("1. Every ingredient in part 2 with empty values is a name from built-in-foods.csv, my-foods.csv or part 1, letter for letter; any other ingredient has its kcal, protein, carbs and fat filled in.")
         lines.append("2. Every food in part 1 has kcal, protein, carbs and fat per 100 g (or 100 ml).")
         lines.append("3. Estimated values say \"estimated\" in notes, and every doubt is in notes too.")
         lines.append("4. Nothing from built-in-foods.csv or my-foods.csv is written again in part 1 without new values.")
+        if planning {
+            lines.append("5. Part 3 has rows only for the days of my request and only what is missing: nothing from days/diary.csv again, no skipped meal filled.")
+            lines.append("6. Every diary row with empty values names a food from built-in-foods.csv, my-foods.csv, part 1 or a recipe of mine, letter for letter, and has grams; each day comes close to its kcal and protein left.")
+            lines.append("7. Diary rows for what I haven't eaten yet say planned.")
+        }
         lines.append("")
+        return lines
+    }
+
+    /// The exact output, last. `planning`: three parts.
+    static func answerSection(planning: Bool) -> [String] {
+        var lines: [String] = []
         lines.append("## Your answer: one file, \(answerFileName)")
         lines.append("")
         lines.append("- One CSV file named `\(answerFileName)` for me to download. If you can't make files, answer with its whole text in ONE ```csv code block and nothing else.")
-        lines.append("- Part 1 (foods) first, then exactly one empty line, then part 2 (meals & recipes). Each part starts with its header line exactly as above. Leave out a part, with its header, when there is nothing for it.")
+        if planning {
+            lines.append("- Part 1 (foods) first, then exactly one empty line, then part 2 (meals & recipes), then exactly one empty line, then part 3 (diary rows). Each part starts with its header line exactly as above. Leave out a part, with its header, when there is nothing for it.")
+        } else {
+            lines.append("- Part 1 (foods) first, then exactly one empty line, then part 2 (meals & recipes). Each part starts with its header line exactly as above. Leave out a part, with its header, when there is nothing for it.")
+        }
         lines.append("- No titles, comments or other lines in the file.")
         lines.append("- Comma separated, UTF-8. Put a value in \"double quotes\" when it contains a comma, a quote or a line break (\"Skyr, plain\"). Decimal point, not comma (4.5). No units in number cells.")
-        return lines.joined(separator: "\n") + "\n"
+        return lines
     }
 
     /// The README's example: two foods, then two meals and a recipe, as Nina's import reads them.

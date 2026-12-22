@@ -95,7 +95,7 @@ public enum DiaryCSV {
         .init("saturated_fat", "Total saturated fat in g."),
         .init("salt", "Total salt in g."),
         .init("note", "Anything else."),
-        .init("status", "eaten (default) or planned."),
+        .init("status", "eaten or planned. Empty: eaten up to today, planned on a day ahead."),
     ]
 
     public static var header: [String] { columns.map(\.name) }
@@ -109,6 +109,9 @@ public enum DiaryCSV {
         public var given: [Set<Nutrient>] = []
         /// What the preview says about numbers like "1.050" (`ImportNumbers`); no row is left out for them.
         public var notes: [String] = []
+        /// The keys of rows whose status cell says something: a row without one is eaten up to
+        /// today and planned on a day ahead (`DiaryImportMerge`).
+        public var statusKeys: Set<String> = []
     }
 
     public static func parse(_ text: String) -> Parsed {
@@ -167,6 +170,12 @@ public enum DiaryCSV {
             }
             parsed.rows.append((key, draft))
             parsed.given.append(Set(nutrients.known))
+            // A key written twice keeps its last row (`ImportPlan`), and so its last status cell.
+            if (record["status"] ?? "").trimmingCharacters(in: .whitespaces).isEmpty {
+                parsed.statusKeys.remove(key)
+            } else {
+                parsed.statusKeys.insert(key)
+            }
         }
         parsed.notes = numbers.notes
         return parsed
@@ -277,11 +286,17 @@ public enum DiaryCSV {
         plan(parse(text), existing: existing, meals: meals)
     }
 
-    public static func plan(_ parsed: Parsed, existing: [String: DiaryDraft], meals: [MealSlot] = MealSlot.defaults) -> ImportPlan<DiaryDraft> {
+    /// `today`: a row for a day ahead whose status cell is empty keeps the stored entry's status (an
+    /// empty cell there means planned, not eaten – importing a file again never turns a planned entry
+    /// into an eaten one, and an export's eaten entry on a day ahead stays eaten).
+    public static func plan(_ parsed: Parsed, existing: [String: DiaryDraft], meals: [MealSlot] = MealSlot.defaults,
+                            today: DayKey? = nil) -> ImportPlan<DiaryDraft> {
         let incoming = parsed.rows.enumerated().map { index, row -> (key: String, record: DiaryDraft) in
             guard let stored = existing[row.key] else { return (row.key, row.draft) }
             let given = index < parsed.given.count ? parsed.given[index] : Set(row.draft.nutrients.known)
-            return (row.key, merge(row.draft, over: stored, columns: parsed.columns, given: given, meals: meals))
+            var draft = row.draft
+            if let today, draft.day > today, !parsed.statusKeys.contains(row.key) { draft.status = stored.status }
+            return (row.key, merge(draft, over: stored, columns: parsed.columns, given: given, meals: meals))
         }
         return ImportPlan(incoming: incoming, existing: existing, skipped: parsed.skipped)
     }

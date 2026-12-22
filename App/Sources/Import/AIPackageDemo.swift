@@ -6,7 +6,8 @@ import NinaCore
 
 /// Made-up items for the demo (`-Demo -DemoScreen aipackage`, the screenshots) and the tour's
 /// practice page: drawn placeholder images labelled "SAMPLE" – a nutrition label, a bakery roll,
-/// a recipe card – and a note, written to a temporary folder. Never a real photo.
+/// a recipe card – and a note, written to a temporary folder, and the request "Plan the next 3
+/// days". Never a real photo. `answer(today:)` is a made-up AI answer for the import preview.
 enum AIPackageDemo {
     static func seed(into folder: URL) -> [AIPackageItem] {
         let start = Date().addingTimeInterval(-3_600)
@@ -34,6 +35,47 @@ enum AIPackageDemo {
         items.append(AIPackageItem(kind: .meal, note: "Every weekday: 50 g rolled oats, 150 g skyr, 1 banana, 10 g chia seeds, 15 g walnuts, cinnamon",
                                    added: start.addingTimeInterval(300), hasPhoto: false))
         return items
+    }
+
+    /// The demo's request: "Plan the next 3 days" (the screenshot of the AI Package shows it).
+    static var request: AIPackageRequest {
+        var request = AIPackageRequest()
+        request.choose(.planNextDays)
+        return request
+    }
+
+    /// A made-up answer of an AI (`-DemoScreen aipackageanswer`): one new food, then diary rows for
+    /// today and the two days after – two of today's rows repeat the demo diary's skyr and planned
+    /// salmon ("already there"), the rest fill the empty meals, planned.
+    static func answer(today: DayKey) -> String {
+        let food = [",Protein pudding chocolate,Protein-Pudding Schoko,Muster,dairy,,g,74,10,5.6,1.3,0.6,4.2,0.8,0.2,cup=200,,,estimated"]
+        func row(_ offset: Int, _ time: String, _ meal: String, _ name: String, _ amount: String, _ unit: String, _ grams: String,
+                 note: String = "") -> String {
+            let quoted = name.contains(",") ? "\"\(name)\"" : name
+            let day = today.adding(days: offset).rawValue
+            return ",\(day),\(time),\(meal),\(quoted),,\(amount),\(unit),\(grams),,,,,,,,,\(note),planned"
+        }
+        let diary = [
+            row(0, "16:00", "Snacks", "Skyr, plain", "1", "pot", "150"),
+            row(0, "18:30", "Dinner", "Salmon, baked", "1", "fillet", "154"),
+            row(0, "21:00", "Snacks", "Protein pudding chocolate", "1", "cup", "200", note: "for protein"),
+            row(1, "07:30", "Breakfast", "Rolled oats", "60", "g", "60"),
+            row(1, "07:30", "Breakfast", "Skyr, plain", "150", "g", "150"),
+            row(1, "07:30", "Breakfast", "Banana", "1", "piece", "120"),
+            row(1, "12:30", "Lunch", "Chicken breast, roasted", "150", "g", "150", note: "for protein"),
+            row(1, "12:30", "Lunch", "White rice, cooked", "200", "g", "200"),
+            row(1, "16:00", "Snacks", "Apple", "1", "piece", "180"),
+            row(1, "18:30", "Dinner", "Salmon, cooked", "150", "g", "150"),
+            row(1, "18:30", "Dinner", "Potato, boiled", "250", "g", "250"),
+            row(2, "07:30", "Breakfast", "Rolled oats", "60", "g", "60"),
+            row(2, "07:30", "Breakfast", "Walnuts", "15", "g", "15"),
+            row(2, "12:30", "Lunch", "Chicken breast, roasted", "150", "g", "150"),
+            row(2, "12:30", "Lunch", "White rice, cooked", "200", "g", "200"),
+            row(2, "16:00", "Snacks", "Protein pudding chocolate", "1", "cup", "200"),
+            row(2, "18:30", "Dinner", "Spaghetti with tomato sauce", "350", "g", "350"),
+        ]
+        return ([FoodCSV.header.joined(separator: ",")] + food).joined(separator: "\n") + "\n\n"
+            + ([DiaryCSV.header.joined(separator: ",")] + diary).joined(separator: "\n") + "\n"
     }
 
     // MARK: Drawings (900 × 1200, origin bottom left)

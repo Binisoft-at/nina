@@ -109,9 +109,24 @@ struct AIPackageCameraPresenter: ViewModifier {
 
 extension ImportInfo {
     static let aiPackageTitle = "AI package"
-    static let aiPackage = "The easiest way to get your foods in: take photos of labels, foods and recipes, add notes about the meals "
-        + "you eat again and again, and send the package to any AI. It answers with one file that Nina imports in one go, "
-        + "with a preview and one Undo."
+    static let aiPackage = "The easiest way to get your foods in – and to have your days planned: ask for what you need (\u{201C}Plan "
+        + "the next 3 days\u{201D}), add photos of labels, foods and recipes or notes about the meals you eat again and again, "
+        + "and send the package to any AI. It answers with one file that Nina imports in one go, with a preview and one Undo – "
+        + "it only adds what is missing."
+
+    // Round 8: diary rows against what their days already have (`DiaryImportMerge`).
+    static let diaryPreview = "Each day lists what Import adds: new adds an entry, update changes only what the file changed "
+        + "(a row with an id from Nina's export). A row with the same food and amount in the same meal as an entry you have "
+        + "is already there and isn't added twice. Rows on a day ahead come in planned unless they say eaten. Orange text "
+        + "says what can't be used as written."
+    static let diaryAddOnlyPreview = "Each day lists what Import adds. Nothing you logged changes or goes away: a row with the "
+        + "same food and amount in the same meal as one of your entries is already there and isn't added twice, and a row "
+        + "that would change an entry is left out. Rows on a day ahead come in planned unless they say eaten. Orange text "
+        + "says what can't be used as written."
+    static let addOnlyTitle = "Only adds"
+    static let addOnly = "An answer to your AI Package adds new foods, meals and recipes (one of yours changes only when the "
+        + "AI wrote new values for it – the preview says so) and the diary entries your days are missing. Diary entries you "
+        + "logged are never changed or removed, and what is already there isn't added twice. One Undo takes the whole import back."
 }
 
 /// Words and symbols of the AI package.
@@ -134,13 +149,17 @@ enum AIPackageText {
         #endif
     }
 
-    static let addTitle = "Photos and notes"
-    static let addInfo = "Take or choose photos of nutrition labels, packages, foods and recipes, or add a note like \u{201C}every day: 50 g oats, 150 g Greek yoghurt, 1 banana\u{201D}. The kind tells the AI what to make of each one; a usual meal becomes a saved meal with these amounts, which you can change whenever you log it."
+    static let addTitle = "Ask and add"
+    static let addInfo = "Tell the AI what to do – fill today's missing meals, plan tomorrow or the next days, or log what you ate – and pick the days. Add photos of nutrition labels, packages, foods and recipes, or a note like \u{201C}every day: 50 g oats, 150 g Greek yoghurt, 1 banana\u{201D}: the kind tells the AI what to make of each one; a usual meal becomes a saved meal with these amounts, which you can change whenever you log it. A request, photos or both."
+    static let requestTitle = "Your request"
+    static let requestInfo = "Write what you want in your own words – \u{201C}Plan the next 3 days, high protein, no fish\u{201D} – or tap a suggestion. The days below go into the package: each day's goals and day type, everything you logged or planned and your water. The AI answers with entries for exactly those days and only adds what is missing – Nina never changes or removes what you logged. Days ahead come in planned. Past days work too, for \u{201C}log what I ate\u{201D}. Your words stay on this device until you send the package."
+    static let requestPlaceholder = "For example: plan the next 3 days, high protein, no fish"
+    static let requestFooter = "These days go into the package with their goals and what you logged. The AI only adds what is missing."
     static let downloadInfoTitle = "The AI package"
-    static let downloadInfo = "One zip: your photos and notes, a README that tells the AI exactly what to do, and what Nina already has – your foods, meals & recipes, goals and the built-in foods – so the AI reuses their names instead of making duplicates. Send it with the message to ChatGPT or any AI that reads zip files."
+    static let downloadInfo = "One zip: your request with its days (goals, day type, everything logged or planned, water), your photos and notes, a README that tells the AI exactly what to do, and what Nina already has – your foods, meals & recipes, goals and the built-in foods – so the AI reuses their names instead of making duplicates. Nothing read from Apple Health goes in. Send it with the message to ChatGPT or any AI that reads zip files."
     static let importInfoTitle = "Import the answer"
-    static let importInfo = "The AI answers with one CSV file: new foods, then saved meals and recipes. You see a preview first – nothing changes until you import, and one Undo takes it all back. Foods Nina already knows get Nina's values."
-    static let empty = "Nothing here yet. Start with a photo of a nutrition label, or a note like \u{201C}every day: 50 g oats, 150 g Greek yoghurt, 1 banana\u{201D}."
+    static let importInfo = "The AI answers with one CSV file: new foods, saved meals and recipes, then the entries your days are missing. You see a preview first, day by day – nothing changes until you import, entries you logged are never changed, and one Undo takes it all back. Foods Nina already knows get Nina's values."
+    static let empty = "No photos or notes yet – a request alone is fine. Or start with a photo of a nutrition label, or a note like \u{201C}every day: 50 g oats, 150 g Greek yoghurt, 1 banana\u{201D}."
 
     @MainActor
     static var addFooter: String {

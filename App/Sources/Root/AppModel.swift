@@ -1525,6 +1525,9 @@ final class AppModel {
         case "reminders":
             // Settings → Reminders with the water reminders (HealthAndReminders.swift).
             sheet = .reminders
+        // Round 8: an AI Package answer in the import preview – only adds, day by day.
+        case "aipackageanswer":
+            sheet = .quickImport(ImportLoadedFile(name: AIPackage.answerFileName, text: AIPackageDemo.answer(today: today)))
         default:
             // "gallery", "gallery:<section>", "widgets" (ComponentGallery.swift).
             if let screen = launch.screen, let page = DemoPage.demo(screen) { sheet = .demo(page) }

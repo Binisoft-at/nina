@@ -5,7 +5,8 @@ import NinaCore
 
 // Making the AI package: what Nina already has comes from the exports of Import & Export (own
 // foods, meals & recipes, goals & settings – the same files, so ids and names are the ones an
-// import matches), the built-in foods from the bundled catalog, then everything is streamed into
+// import matches), the built-in foods from the bundled catalog, the request's days (round 8:
+// goals, entries and water of each day), then everything is streamed into
 // "Nina AI Package 2030-01-07.zip" in a new temporary folder, off the main thread. The share
 // sheet gets the zip only when the person picks where it goes; the Mac's save panel gets a copy.
 // The zips live in tmp/AI Package Zips: one is removed once it is ten minutes old (or right after
@@ -17,7 +18,7 @@ enum AIPackageExport {
     enum Failure: LocalizedError {
         case empty
 
-        var errorDescription: String? { "There is nothing in the package yet." }
+        var errorDescription: String? { "There is nothing in the package yet – ask for something or add a photo or a note." }
     }
 
     /// The folders of the zips made since launch, removed once they are ten minutes old (the share
@@ -31,11 +32,14 @@ enum AIPackageExport {
         FileManager.default.temporaryDirectory.appendingPathComponent("AI Package Zips", isDirectory: true)
     }
 
-    /// Writes the zip and, with `marksSent`, marks its items as sent; returns its URL.
+    /// Writes the zip and, with `marksSent`, marks its items and its request as sent; returns its URL.
+    /// With a request the zip also has its days (`AIPackageDays`).
     static func write(app: AppModel, store: AIPackageStore, marksSent: Bool = true) async throws -> URL {
         store.flush()
         let items = store.items
-        guard !items.isEmpty else { throw Failure.empty }
+        let today = app.today
+        let planning = store.request.isActive ? AIPackageDays.planning(store.request, app: app) : nil
+        guard !items.isEmpty || planning != nil else { throw Failure.empty }
         var photos: [UUID: URL] = [:]
         for item in items where item.hasPhoto {
             if let url = store.photoURL(item.id) { photos[item.id] = url }
@@ -59,11 +63,15 @@ enum AIPackageExport {
             let inventory = AIPackage.Inventory(myFoods: myFoods, mealsAndRecipes: meals,
                                                 builtInFoods: AIPackage.catalogCSV(FoodCatalog.bundled.foods, hidden: hidden),
                                                 settings: settings)
-            let entries = AIPackage.entries(items: items, inventory: inventory, appName: appName, created: created)
+            let entries = AIPackage.entries(items: items, inventory: inventory, appName: appName, created: created, planning: planning)
             return try AIPackageZipFile.write(entries, photos: photos, to: folder.appendingPathComponent(name), created: created)
         }.value
-        if marksSent { store.markSent(items.map(\.id), at: created) }
-        AppLog.info("AI package made: \(items.count) items", category: "import")
+        if marksSent {
+            store.markSent(items.map(\.id), at: created)
+            if planning != nil { store.markRequestSent(today: today) }
+        }
+        // Counts only: the request's words stay out of the log (the log is copied for support).
+        AppLog.info("AI package made: \(items.count) items, \(planning?.days.count ?? 0) days", category: "import")
         return url
     }
 
@@ -80,6 +88,31 @@ enum AIPackageExport {
         guard madeFolders.contains(where: { $0.url.standardizedFileURL == folder.standardizedFileURL }) else { return }
         try? FileManager.default.removeItem(at: folder)
         madeFolders.removeAll { $0.url.standardizedFileURL == folder.standardizedFileURL }
+    }
+}
+
+/// The days of the request as the package shows them: each day's plan targets and day type, its
+/// live entries (any status) and its water. Only what Nina keeps – nothing read from Apple Health
+/// (no active energy, no Health weigh-ins); the goals are the plan's.
+@MainActor
+enum AIPackageDays {
+    static func planning(_ request: AIPackageRequest, app: AppModel) -> AIPackage.Planning {
+        let today = app.today
+        let range = request.range(today: today)
+        let settings = app.settings
+        var entries: [String: [DiaryDraft]] = [:]
+        for entry in app.store.entries(from: range.start, through: range.end) {
+            entries[entry.day, default: []].append(entry.draft)
+        }
+        var water: [String: Double] = [:]
+        for log in app.store.water(from: range.start, through: range.end) {
+            water[log.day, default: 0] += log.amount
+        }
+        let days = range.all.map { day in
+            AIPackageDay(day: day, dayType: settings.dayType(for: day)?.name ?? "", targets: settings.targets(for: day),
+                         entries: entries[day.rawValue] ?? [], water: water[day.rawValue] ?? 0)
+        }
+        return AIPackage.Planning(text: request.trimmedText, days: days, meals: settings.meals, today: today)
     }
 }
 

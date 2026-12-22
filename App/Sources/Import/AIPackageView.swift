@@ -5,8 +5,10 @@ import BinisoftKit
 import NinaCore
 
 /// The AI package (`AppSheet.aiPackage`), round 6: a "Step 1 of 3" header and the three steps as a
-/// timeline. 1. Photos of labels, foods, recipes and usual meals, and notes – a grid of tiles with
-/// their kind; a tap changes the kind and the note; they stay on this device. 2. Download: one zip
+/// timeline. 1. What the AI should do (round 8: the words, quick picks and the days – the package
+/// then carries those days and the README asks for diary rows that only add), and photos of
+/// labels, foods, recipes and usual meals, and notes – a grid of tiles with their kind; a tap
+/// changes the kind and the note; they stay on this device. 2. Download: one zip
 /// with the photos, the notes, a README for the AI and what Nina already has, to send to any AI
 /// with a short message – the sheet's primary button (iPhone: the bottom bar; Mac: the footer).
 /// 3. Import the answer: the AI's CSV file (chosen, shared to Nina, dropped or pasted) goes into
@@ -27,6 +29,8 @@ struct AIPackageView: View {
     @State private var zipName = ""
     /// The items in the zip the Mac's save panel has: sent once it is saved.
     @State private var savingIDs: [UUID] = []
+    /// The zip in the Mac's save panel has the request: sent once it is saved.
+    @State private var savingRequest = false
     /// The AI's answer, open in the import preview.
     @State private var answer: AIPackageAnswer?
     /// The answer was imported (set by the preview), so closing it offers to remove what was sent.
@@ -84,14 +88,20 @@ struct AIPackageView: View {
     }
 
     private var page: some View {
-        let current = AIPackage.currentStep(items: store.items)
+        let today = app.today
+        let current = AIPackage.currentStep(items: store.items, request: store.request, today: today)
+        let note = AIPackage.stepNote(items: store.items, request: store.request, today: today)
         return ScrollView {
             VStack(alignment: .leading, spacing: NinaSpace.xl) {
-                StepHeader(index: current, count: 3, title: AIPackageText.stepTitle(current), note: AIPackage.stepNote(items: store.items))
+                StepHeader(index: current, count: 3, title: AIPackageText.stepTitle(current), note: note)
                 VStack(alignment: .leading, spacing: 0) {
-                    AIPackageStep(number: 1, title: "Add Photos and Notes", state: .of(0, current: current),
+                    AIPackageStep(number: 1, title: AIPackageText.stepTitle(0), state: .of(0, current: current),
                                   info: NinaInfo(AIPackageText.addTitle, AIPackageText.addInfo)) {
-                        addStep
+                        VStack(alignment: .leading, spacing: NinaSpace.l) {
+                            AIPackageRequestBlock(store: store, today: today, onClear: clearRequest)
+                            Divider()
+                            addStep
+                        }
                     }
                     AIPackageStep(number: 2, title: "Download the Package", state: .of(1, current: current),
                                   info: NinaInfo(AIPackageText.downloadInfoTitle, AIPackageText.downloadInfo)) {
@@ -111,6 +121,7 @@ struct AIPackageView: View {
             .padding(NinaSpace.l)
             .readableWidth()
         }
+        .scrollDismissesKeyboard(.interactively)
         .background(NinaColor.screen)
         .dropDestination(for: AIPackageDropped.self) { items, _ in
             let handled = dropped(items)
@@ -125,6 +136,9 @@ struct AIPackageView: View {
 
     private var addStep: some View {
         VStack(alignment: .leading, spacing: NinaSpace.m) {
+            Text(store.request.isActive ? "Photos and notes (if you like)" : "Photos and notes")
+                .font(NinaFont.label)
+                .foregroundStyle(.secondary)
             NinaFlow {
                 addButtons
             }
@@ -213,7 +227,7 @@ struct AIPackageView: View {
                 .fixedSize(horizontal: false, vertical: true)
             NinaFlow {
                 Button(messageCopied ? "Message Copied" : "Copy the Message", systemImage: messageCopied ? "checkmark" : "doc.on.doc") {
-                    ImportClipboard.copy(AIPackage.message(appName: AppInfo.name))
+                    ImportClipboard.copy(message)
                     messageCopied = true
                 }
                 .ninaCardAction()
@@ -222,23 +236,41 @@ struct AIPackageView: View {
                     Label("Share…", systemImage: "square.and.arrow.up")
                 }
                 .ninaCardAction()
-                .disabled(store.items.isEmpty)
+                .disabled(!hasContent)
                 #endif
             }
         }
+        .onChange(of: message) { _, _ in messageCopied = false }
     }
 
-    /// "12 photos and 2 notes, about 2.4 MB – with a README for the AI." / what to do first.
+    /// Something to send: a request or a photo or note.
+    private var hasContent: Bool {
+        !store.items.isEmpty || store.request.isActive
+    }
+
+    /// The days of the request in the package (0 without one).
+    private var requestDays: Int {
+        store.request.isActive ? store.request.range(today: app.today).days : 0
+    }
+
+    /// "Your request for Thu 10 – Sat 12 Jan, 2 photos, about 2.4 MB – with a README for the AI." /
+    /// what to do first.
     private var downloadSummary: String {
-        guard !store.items.isEmpty else { return "Add a photo or a note first – then the package is one tap away." }
+        guard hasContent else { return "Ask for something or add a photo or a note first – then the package is one tap away." }
         let size = AIPackage.sizeText(bytes: AIPackage.estimatedBytes(photoBytes: store.photoBytes))
-        return "\(AIPackage.countText(photos: store.photoCount, notes: store.noteCount)), about \(size) – with a README for the AI."
+        var parts: [String] = []
+        if store.request.isActive {
+            let range = store.request.range(today: app.today)
+            parts.append("Your request for \(AIPackageRequest.rangeText(range, today: app.today)) (\(AIPackageRequest.daysText(range.days)))")
+        }
+        if !store.items.isEmpty { parts.append(AIPackage.countText(photos: store.photoCount, notes: store.noteCount)) }
+        return parts.joined(separator: ", ") + ", about \(size) – with a README for the AI."
     }
 
     /// The Mac's footer button: the zip is made, then the save panel opens.
     private var downloadAction: SheetAction {
-        SheetAction(AIPackage.downloadTitle(photos: store.photoCount, notes: store.noteCount, photoBytes: store.photoBytes),
-                    symbol: "arrow.down.circle", isDisabled: store.items.isEmpty, isWorking: isBuilding) {
+        SheetAction(AIPackage.downloadTitle(days: requestDays, photos: store.photoCount, notes: store.noteCount, photoBytes: store.photoBytes),
+                    symbol: "arrow.down.circle", isDisabled: !hasContent, isWorking: isBuilding) {
             saveZip()
         }
     }
@@ -250,7 +282,7 @@ struct AIPackageView: View {
             downloadLabel
         }
         .ninaPrimaryAction()
-        .disabled(store.items.isEmpty)
+        .disabled(!hasContent)
         .padding(.horizontal, NinaSpace.l)
         .padding(.top, NinaSpace.s)
         .padding(.bottom, NinaSpace.xs)
@@ -261,23 +293,26 @@ struct AIPackageView: View {
         VStack(spacing: 1) {
             Label("Download AI Package", systemImage: "arrow.down.circle")
                 .font(.headline)
-            if !store.items.isEmpty {
-                Text(AIPackage.downloadDetail(photos: store.photoCount, notes: store.noteCount, photoBytes: store.photoBytes))
+            if hasContent {
+                Text(AIPackage.downloadDetail(days: requestDays, photos: store.photoCount, notes: store.noteCount,
+                                              photoBytes: store.photoBytes))
                     .font(NinaFont.note)
             }
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 2)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(AIPackage.downloadTitle(photos: store.photoCount, notes: store.noteCount, photoBytes: store.photoBytes))
+        .accessibilityLabel(AIPackage.downloadTitle(days: requestDays, photos: store.photoCount, notes: store.noteCount,
+                                                    photoBytes: store.photoBytes))
     }
 
     private var shareFile: AIPackageShareFile {
         AIPackageShareFile(app: app, store: store)
     }
 
+    /// What to paste with the zip; with a request its words and days.
     private var message: String {
-        AIPackage.message(appName: AppInfo.name)
+        AIPackage.message(appName: AppInfo.name, request: store.request, today: app.today)
     }
 
     // MARK: 3. Import the answer
@@ -433,6 +468,17 @@ struct AIPackageView: View {
         return true
     }
 
+    // MARK: The request
+
+    /// Clears the words and days, with Undo.
+    private func clearRequest() {
+        let store = self.store
+        let before = store.request
+        guard before != AIPackageRequest() else { return }
+        store.clearRequest()
+        app.toasts.show("Request cleared", symbol: "xmark.circle") { store.restoreRequest(before) }
+    }
+
     // MARK: Removing
 
     /// Takes items off the package, with Undo. `afterImport`: the import's toast keeps its Undo –
@@ -472,12 +518,14 @@ struct AIPackageView: View {
             do {
                 // The items `write` takes (nothing runs in between on the main actor).
                 let ids = store.items.map(\.id)
+                let asked = store.request.isActive
                 let url = try await AIPackageExport.write(app: app, store: store, marksSent: false)
                 // Mapped, not read into memory: the temporary file can go right away.
                 let data = try await Task.detached(priority: .userInitiated) { try Data(contentsOf: url, options: .alwaysMapped) }.value
                 AIPackageExport.discard(url)
                 zipName = url.deletingPathExtension().lastPathComponent
                 savingIDs = ids
+                savingRequest = asked
                 zipDocument = AIPackageZipDocument(data: data)
             } catch {
                 problem = "The AI package couldn't be made: \(error.localizedDescription)"
@@ -490,7 +538,9 @@ struct AIPackageView: View {
         switch result {
         case .success(let url):
             store.markSent(savingIDs, at: Date())
+            if savingRequest { store.markRequestSent(today: app.today) }
             savingIDs = []
+            savingRequest = false
             app.toasts.show("Saved: \(url.lastPathComponent)", symbol: "arrow.down.circle.fill")
         case .failure(let error):
             if (error as? CocoaError)?.code != .userCancelled { problem = "The AI package wasn't saved: \(error.localizedDescription)" }
