@@ -42,6 +42,12 @@ extension AIAssistant {
             (per serving for some recipes and meals) and the household portions in grams or ml. \
             Search one food per call, by its plain name in English or German ("skyr", "Haferflocken").
             """
+        case .getMarkers:
+            markersDescription
+        case .getPatterns:
+            patternsDescription
+        case .getDaySummary:
+            daySummaryDescription
         case .proposeChanges:
             """
             Call this to add anything to Nina: new foods, new saved meals or recipes, diary entries \
@@ -77,6 +83,12 @@ extension AIAssistant {
                 ("query", stringSchema("One food's name, e.g. \"skyr\" or \"Vollkornbrot\".", minLength: 1, maxLength: 80)),
                 ("limit", integerSchema("How many matches (default 6).", minimum: 1, maximum: maxSearchResults)),
             ], required: ["query"])
+        case .getMarkers:
+            markersSchema
+        case .getPatterns:
+            objectSchema([], required: [])
+        case .getDaySummary:
+            daySummarySchema
         case .proposeChanges:
             proposalSchema
         }
@@ -308,10 +320,20 @@ extension AIAssistant {
         case .searchFoods:
             let query = (input["query"]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             return query.isEmpty ? "Searched foods" : "Searched foods: \(query)"
+        case .getMarkers:
+            return markerWindow(input) == .month ? "Checked 4-week markers" : "Checked nutrient markers"
+        case .getPatterns:
+            return "Looked at patterns"
+        case .getDaySummary:
+            let reference = today ?? DayKey(year: 2000, month: 1, day: 1)
+            if case .success(let day) = summaryDay(input, today: reference, calendar: calendar), today != nil {
+                return day == today ? "Summed up today" : "Summed up " + shortDay(day, calendar: calendar)
+            }
+            return "Summed up a day"
         case .proposeChanges:
             return "Prepared a preview"
         case nil:
-            // A tool added later: its name in words ("get_markers" → "Markers").
+            // A tool added later: its name in words ("get_week_review" → "Week review").
             var words = name.split(separator: "_").map(String.init)
             if let first = words.first, ["get", "read", "find", "list"].contains(first) { words.removeFirst() }
             let text = words.joined(separator: " ")
@@ -326,6 +348,9 @@ extension AIAssistant {
         case .getDays: "calendar"
         case .getHistorySummary: "chart.line.uptrend.xyaxis"
         case .searchFoods: "magnifyingglass"
+        case .getMarkers: "gauge.with.dots.needle.67percent"
+        case .getPatterns: "repeat"
+        case .getDaySummary: "moon.stars"
         case .proposeChanges: "list.bullet.clipboard"
         case nil: "sparkle.magnifyingglass"
         }
