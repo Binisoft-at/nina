@@ -1400,6 +1400,14 @@ final class AppModel {
         case "add-tomorrow":
             // The log sheet on tomorrow: "Plan Food" – what is added there is planned.
             sheet = .addFood(day: today.adding(days: 1), meal: "dinner")
+        // Round 8: nutrient markers, patterns and the "Your day" detail (of yesterday, a full day).
+        case "markers":
+            sheet = .markers(nil)
+        case "patterns":
+            sheet = .patterns(nil)
+        case "daysummary":
+            selectedDay = today.adding(days: -1)
+            sheet = .daySummary(today.adding(days: -1))
         default:
             // "gallery", "gallery:<section>", "widgets" (ComponentGallery.swift).
             if let screen = launch.screen, let page = DemoPage.demo(screen) { sheet = .demo(page) }

@@ -32,7 +32,7 @@ extension NutrientMarkers {
             let liters = sex == .male ? 2.5 : 2.0
             return Reference(min: liters, source: "EFSA 2010",
                              detail: "EFSA's adequate intake (2010): 2.0 l of water a day for women and 2.5 l for men, from drinks and food together.",
-                             note: sexNote(sex, male: "for men", female: "for women", unspecified: "2.5 l for men"))
+                             note: sexNote(sex, male: "men", female: "women", unspecified: "the lower value (men: 2.5 l)"))
         case .salt:
             return Reference(max: 5, source: "WHO 2012",
                              detail: "WHO's guideline (2012): under 5 g of salt (2 g of sodium) a day. EFSA (2019) calls 2 g of sodium safe and enough for adults.")
@@ -58,37 +58,37 @@ extension NutrientMarkers {
             let young = (person.age ?? 25) < 25
             return Reference(min: young ? 1000 : 950, source: "EFSA 2015",
                              detail: "EFSA's population reference intake (2015): 1,000 mg of calcium a day from 18 to 24, 950 mg from 25.",
-                             note: young ? "for ages 18 to 24" : "from age 25")
+                             note: young ? "ages 18 to 24" : "from age 25")
         case .iron:
             let female = sex == .female && (person.age ?? 0) < 50
             return Reference(min: female ? 16 : 11, source: "EFSA 2015",
                              detail: "EFSA's population reference intake (2015): 11 mg of iron a day for men and for women after menopause, 16 mg for women before.",
-                             note: female ? "for women before menopause" : sexNote(sex, male: "for men", female: "after menopause",
-                                                                                  unspecified: "16 mg for women before menopause"))
+                             note: female ? "women before menopause" : sexNote(sex, male: "men", female: "women after menopause",
+                                                                              unspecified: "the lower value (women before menopause: 16 mg)"))
         case .magnesium:
             return Reference(min: sex == .male ? 350 : 300, source: "EFSA 2015",
                              detail: "EFSA's adequate intake (2015): 350 mg of magnesium a day for men, 300 mg for women.",
-                             note: sexNote(sex, male: "for men", female: "for women", unspecified: "350 mg for men"))
+                             note: sexNote(sex, male: "men", female: "women", unspecified: "the lower value (men: 350 mg)"))
         case .zinc:
             return Reference(min: sex == .male ? 11.7 : 9.3, source: "EFSA 2014",
                              detail: "EFSA's population reference intake (2014) depends on phytate (whole grains, legumes): 7.5–12.7 mg of zinc a day for women and 9.4–16.3 mg for men. Nina uses the values for a moderate intake: 9.3 mg and 11.7 mg.",
-                             note: sexNote(sex, male: "for men, moderate phytate", female: "for women, moderate phytate",
-                                           unspecified: "11.7 mg for men"))
+                             note: sexNote(sex, male: "men, moderate phytate", female: "women, moderate phytate",
+                                           unspecified: "the lower value (men: 11.7 mg)"))
         case .vitaminA:
             return Reference(min: sex == .male ? 750 : 650, source: "EFSA 2015",
                              detail: "EFSA's population reference intake (2015): 750 µg of vitamin A a day for men, 650 µg for women.",
-                             note: sexNote(sex, male: "for men", female: "for women", unspecified: "750 µg for men"))
+                             note: sexNote(sex, male: "men", female: "women", unspecified: "the lower value (men: 750 µg)"))
         case .vitaminC:
             return Reference(min: sex == .male ? 110 : 95, source: "EFSA 2013",
                              detail: "EFSA's population reference intake (2013): 110 mg of vitamin C a day for men, 95 mg for women.",
-                             note: sexNote(sex, male: "for men", female: "for women", unspecified: "110 mg for men"))
+                             note: sexNote(sex, male: "men", female: "women", unspecified: "the lower value (men: 110 mg)"))
         case .vitaminD:
             return Reference(min: 15, source: "EFSA 2016",
                              detail: "EFSA's adequate intake (2016): 15 µg of vitamin D a day, assuming little sun on the skin. Most vitamin D is made in the skin in sunlight.")
         case .vitaminE:
             return Reference(min: sex == .male ? 13 : 11, source: "EFSA 2015",
                              detail: "EFSA's adequate intake (2015): 13 mg of vitamin E a day for men, 11 mg for women.",
-                             note: sexNote(sex, male: "for men", female: "for women", unspecified: "13 mg for men"))
+                             note: sexNote(sex, male: "men", female: "women", unspecified: "the lower value (men: 13 mg)"))
         case .vitaminB12:
             return Reference(min: 4, source: "EFSA 2015",
                              detail: "EFSA's adequate intake (2015): 4 µg of vitamin B12 a day.")
@@ -98,7 +98,7 @@ extension NutrientMarkers {
         }
     }
 
-    /// The note for a value that depends on sex; without one, which other value exists.
+    /// Who a value that depends on sex applies to; without a sex, that it's the lower value.
     static func sexNote(_ sex: Sex, male: String, female: String, unspecified: String) -> String {
         switch sex {
         case .male: male
@@ -107,10 +107,21 @@ extension NutrientMarkers {
         }
     }
 
+    /// A line of the sources list: a marker and who says what about it.
+    public struct Source: Equatable, Sendable, Identifiable {
+        public var id: MarkerID
+        public var text: String
+
+        public init(id: MarkerID, text: String) {
+            self.id = id
+            self.text = text
+        }
+    }
+
     /// The sources list of the info sheet: every marker's reference, one line each.
-    public static func sources(person: Person) -> [(id: MarkerID, text: String)] {
+    public static func sources(person: Person) -> [Source] {
         MarkerID.allCases.map { id in
-            (id, reference(for: id, person: person)?.detail ?? proteinDetail)
+            Source(id: id, text: reference(for: id, person: person)?.detail ?? proteinDetail)
         }
     }
 

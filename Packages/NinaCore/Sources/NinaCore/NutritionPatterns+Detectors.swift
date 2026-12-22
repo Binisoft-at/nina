@@ -372,7 +372,7 @@ extension NutritionPatterns {
         var found: [Pattern] = []
         if best.share >= 0.7 {
             found.append(Pattern(id: Kind.dayTypeAdherence.rawValue + "." + best.id, kind: .dayTypeAdherence, isPositive: true,
-                                 title: "Strong \(best.name) days",
+                                 title: "\(best.name) days on target",
                                  finding: "On \(best.name) days you hit your calories \(ofText(best.hits, best.days.count)) times.",
                                  suggestion: "Whatever you do on these days works – borrow it for the others.",
                                  strength: (0.3 + 0.5 * clamp((best.share - 0.7) / 0.3)) * confidence(best.days.count, full: 12),
@@ -381,7 +381,7 @@ extension NutritionPatterns {
         if worst.share <= 0.5, best.share - worst.share >= 0.25 {
             let over = worst.balance > 0
             found.append(Pattern(id: Kind.dayTypeAdherence.rawValue + "." + worst.id, kind: .dayTypeAdherence, isPositive: false,
-                                 title: "\(worst.name) days miss",
+                                 title: "\(worst.name) days off target",
                                  finding: "On \(worst.name) days you hit your calories only \(ofText(worst.hits, worst.days.count)) times – mostly \(over ? "over" : "under").",
                                  suggestion: over
                                     ? "\(worst.name) days have their own goal – plan them ahead so the difference doesn't catch you out."

@@ -156,7 +156,7 @@ public enum DaySummary {
 
         /// Everything in a few sentences (VoiceOver, the AI chat).
         public var text: String {
-            ([verdict.title + ".", headline] + (planEffect.map { [$0.text] } ?? []) + notes.map(\.text) + ["Tomorrow: " + tip])
+            ([verdict.title + ".", headline] + (planEffect.map { [$0.text] } ?? []) + notes.map(\.text) + [tip])
                 .joined(separator: " ")
         }
     }
@@ -310,7 +310,7 @@ public enum DaySummary {
         }
         if day.targets.protein > 0, !day.isProteinReached {
             let gap = max(0, day.targets.protein - day.eaten.value(.protein))
-            return "Add a protein food to breakfast tomorrow – today was \(grams((gap / 5).rounded() * 5)) short."
+            return "Add a protein food to breakfast tomorrow – you were \(grams((gap / 5).rounded() * 5)) short."
         }
         let band = Adherence.kcalBand(target: day.targets.energy)
         if day.energy > day.targets.energy + band {

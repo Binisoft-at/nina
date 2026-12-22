@@ -183,7 +183,8 @@ public enum NutrientMarkers {
         public var source: String
         /// One sentence for the sources list: who says what.
         public var detail: String
-        /// For whom this value is ("for women before menopause"), "" when it is the same for everyone.
+        /// Who the value applies to ("women before menopause", "the lower value (men: 350 mg)"), ""
+        /// when it is the same for every adult.
         public var note: String
 
         public init(min: Double? = nil, max: Double? = nil, source: String, detail: String, note: String = "") {
@@ -327,11 +328,28 @@ public enum NutrientMarkers {
         return MarkerID.allCases.map { marker($0, week: week, month: counted, current: currentDay, person: person) }
     }
 
-    /// The card's markers: clearly the ones out of range first (furthest out first), then the
-    /// rest in `MarkerID.priority` order; information after them; never one without enough data.
-    public static func top(_ markers: [Marker], count: Int = 6) -> [Marker] {
-        let shown = markers.filter { $0.status != .notEnoughData }
-        let sorted = shown.sorted { lhs, rhs in
+    /// The card's markers: the ones out of range first (furthest out first, at most `maximumOut`
+    /// of them, so the card also shows what goes well), then the rest in `MarkerID.priority`
+    /// order; information after them; never one without enough data. With fewer in range, more
+    /// out of range fill the card.
+    public static func top(_ markers: [Marker], count: Int = 6, maximumOut: Int = 4) -> [Marker] {
+        let sorted = ranked(markers)
+        let out = sorted.filter(\.status.isOut), other = sorted.filter { !$0.status.isOut }
+        let outShown = max(min(out.count, maximumOut), count - other.count)
+        let chosen = Array(out.prefix(max(0, outShown))) + other
+        return Array(chosen.prefix(max(0, count)))
+    }
+
+    /// Markers out of range that `top` leaves off the card (they are in "All Markers").
+    public static func hiddenOutOfRange(_ markers: [Marker], count: Int = 6, maximumOut: Int = 4) -> Int {
+        let shown = top(markers, count: count, maximumOut: maximumOut).filter(\.status.isOut).count
+        return markers.filter(\.status.isOut).count - shown
+    }
+
+    /// Out of range first (furthest out first), then in range, information, not enough data
+    /// dropped; ties in `MarkerID.priority` order.
+    static func ranked(_ markers: [Marker]) -> [Marker] {
+        markers.filter { $0.status != .notEnoughData }.sorted { lhs, rhs in
             let left = tier(lhs.status), right = tier(rhs.status)
             if left != right { return left < right }
             if lhs.status.isOut {
@@ -340,7 +358,6 @@ public enum NutrientMarkers {
             }
             return lhs.id.priority < rhs.id.priority
         }
-        return Array(sorted.prefix(max(0, count)))
     }
 
     /// Low and high first, then in range, then information, then not enough data.
@@ -378,8 +395,7 @@ public enum NutrientMarkers {
             today = one.value
             todayCoverage = one.coverage
         }
-        let resolved = reference ?? Reference(source: "EFSA 2012", detail: proteinDetail,
-                                              note: "Log your weight to compare protein with it.")
+        let resolved = reference ?? Reference(source: "EFSA 2012", detail: proteinDetail)
         let perKilogram: Double?
         if id == .protein, let weight = person.weightKg, let value = chosen.value { perKilogram = value / weight } else { perKilogram = nil }
         let marker = Marker(id: id, reference: resolved, week: weekAverage, month: monthAverage, today: today,

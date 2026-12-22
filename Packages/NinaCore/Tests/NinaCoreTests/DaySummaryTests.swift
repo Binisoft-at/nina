@@ -101,7 +101,7 @@ struct DaySummaryTests {
     @Test func oneTipForTomorrow() {
         let tomorrow = DailyTargets(energy: 2400, protein: 140, carbs: 260, fat: 80)
         #expect(summarize(.init(day: summaryNutritionDay(energy: 2000, protein: 80))).tip
-            == "Add a protein food to breakfast tomorrow – today was 45 g short.")
+            == "Add a protein food to breakfast tomorrow – you were 45 g short.")
         #expect(summarize(.init(day: summaryNutritionDay(energy: 2600), tomorrow: tomorrow)).tip
             == "Don't make up for it by eating less tomorrow – just go back to your 2,400 kcal.")
         #expect(summarize(.init(day: summaryNutritionDay(energy: 1500), tomorrow: tomorrow)).tip

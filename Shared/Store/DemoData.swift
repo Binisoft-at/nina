@@ -653,7 +653,9 @@ struct DemoCoach {
     var drinks: [Drink] {
         var list: [Drink] = []
         for offset in (1...DemoCoach.history).reversed() where isLogged(offset) {
-            for index in 0..<(7 + offset % 3) { list.append(Drink(day: day(offset), minutes: 480 + index * 90, amount: 250)) }
+            // Three glasses fewer on gym days: the Patterns card's "Less water on training days".
+            let glasses = 7 + offset % 3 - (typeID(on: day(offset)) == "gym" ? 3 : 0)
+            for index in 0..<glasses { list.append(Drink(day: day(offset), minutes: 480 + index * 90, amount: 250)) }
         }
         for index in 0..<5 { list.append(Drink(day: today, minutes: 480 + index * 90, amount: 250)) }
         return list

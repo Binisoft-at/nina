@@ -240,6 +240,13 @@ struct NutrientMarkersTests {
         // the ones in range by priority.
         #expect(top.map(\.id) == [.vitaminD, .potassium, .salt, .fiber, .protein, .calcium])
         #expect(!top.contains { $0.status == .notEnoughData })
+        #expect(NutrientMarkers.hiddenOutOfRange(markers) == 0)
+        // At most 2 out of range: the third goes to "All Markers"; with 1 in range, the card
+        // fills up with the ones out of range again.
+        #expect(NutrientMarkers.top(markers, count: 4, maximumOut: 2).map(\.id) == [.vitaminD, .potassium, .fiber, .protein])
+        #expect(NutrientMarkers.hiddenOutOfRange(markers, count: 4, maximumOut: 2) == 1)
+        let fewInRange = markers.filter { $0.status.isOut || $0.id == .fiber }
+        #expect(NutrientMarkers.top(fewInRange, count: 4, maximumOut: 2).map(\.id) == [.vitaminD, .potassium, .salt, .fiber])
         let summary = top[0].summary
         #expect(summary == "Vitamin D: 3 µg a day (7-day average) – low; reference at least 15 µg (EFSA 2016).")
     }
