@@ -318,7 +318,7 @@ extension AIPackageText {
     /// The current step's title in the header.
     static func stepTitle(_ index: Int) -> String {
         switch index {
-        case 0: "Add Photos and Notes"
+        case 0: "Ask and Add"
         case 1: "Download the Package"
         default: "Import the Answer"
         }

@@ -6,7 +6,7 @@ import BinisoftKit
 import NinaCore
 
 // The AI package's photos and notes on this device: Application Support/AI Package holds the
-// JPEGs, their thumbnails and items.json. Nothing of it is in SwiftData, so it is never synced
+// JPEGs, their thumbnails and items.json (with the request – what the AI should do – since round 8). Nothing of it is in SwiftData, so it is never synced
 // and never in Nina's backups; the folder is also left out of the device's own backup. A photo
 // keeps its full size and quality (`AIPackage.keeping`): an upright JPEG keeps its own bytes with
 // its location and camera details taken out; HEIC, PNG and turned photos are saved upright as a
@@ -28,6 +28,8 @@ final class AIPackageStore {
     }
 
     private(set) var items: [AIPackageItem] = []
+    /// What the AI should do (round 8): the words, the days, and how it last went into a package.
+    private(set) var request = AIPackageRequest()
     /// Photos being read and saved right now.
     private(set) var working = 0
     let isDemo: Bool
@@ -88,13 +90,16 @@ final class AIPackageStore {
             if let folder { try? FileManager.default.removeItem(at: folder) }
             guard let folder = madeFolder() else { return }
             items = AIPackageDemo.seed(into: folder)
+            request = AIPackageDemo.request
             flush()
             return
         }
         guard let folder else { return }
         let data = try? Data(contentsOf: folder.appendingPathComponent(AIPackage.listFile))
+        let list = AIPackageList.decode(data)
+        request = list.request ?? AIPackageRequest()
         // A photo whose file is gone is left out.
-        items = AIPackageList.decode(data).items.filter { item in
+        items = list.items.filter { item in
             guard item.hasPhoto, let url = photoURL(item.id) else { return true }
             return FileManager.default.fileExists(atPath: url.path(percentEncoded: false))
         }
@@ -110,7 +115,10 @@ final class AIPackageStore {
         saveTask = nil
         guard isLoaded, let folder = madeFolder() else { return }
         do {
-            try AIPackageList(items: items).encoded().write(to: folder.appendingPathComponent(AIPackage.listFile), options: .atomic)
+            // An empty request isn't kept.
+            let asked = request == AIPackageRequest() ? nil : request
+            try AIPackageList(items: items, request: asked).encoded().write(to: folder.appendingPathComponent(AIPackage.listFile),
+                                                                             options: .atomic)
         } catch {
             AppLog.error("AI package list: \(LogText.error(error))", category: "import")
         }
@@ -192,6 +200,46 @@ final class AIPackageStore {
     func markSent(_ ids: [UUID], at date: Date) {
         let sent = Set(ids)
         for index in items.indices where sent.contains(items[index].id) { items[index].sent = date }
+        flush()
+    }
+
+    // MARK: The request
+
+    /// The words as they are typed (saved a moment after the last keystroke).
+    func setRequestText(_ text: String) {
+        guard request.text != text else { return }
+        request.text = text
+        saveSoon()
+    }
+
+    /// A quick pick: its days, and its words unless the field has words of one's own.
+    func choose(_ pick: AIPackageRequest.Pick) {
+        request.choose(pick)
+        flush()
+    }
+
+    /// Days set by hand (1 to 14, from 30 days back to 30 ahead).
+    func setRange(start: DayKey, days: Int, today: DayKey) {
+        request.setRange(start: start, days: days, today: today)
+        flush()
+    }
+
+    /// The request is empty again.
+    func clearRequest() {
+        request.clear()
+        flush()
+    }
+
+    /// Undo of `clearRequest`.
+    func restoreRequest(_ request: AIPackageRequest) {
+        self.request = request
+        flush()
+    }
+
+    /// The request went into a package as it reads today.
+    func markRequestSent(today: DayKey) {
+        guard request.isActive else { return }
+        request.sentAs = request.fingerprint(today: today)
         flush()
     }
 

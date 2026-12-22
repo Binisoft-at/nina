@@ -17,13 +17,28 @@ struct ImportPreview {
         var warning = false
     }
 
+    /// One day of a diary file (round 8): what it adds, then what is already there.
+    struct DiaryDay: Identifiable {
+        let day: DayKey
+        /// "Today, Wed 9 Jan", "Thu 10 Jan".
+        let title: String
+        /// "4 to add · 1 already there".
+        let detail: String
+        /// What it adds, updates or can't find.
+        let lines: [Line]
+        /// "Already there: Rolled oats, Banana"; empty when nothing is.
+        let already: String
+
+        var id: String { day.rawValue }
+    }
+
     let kind: ImportKind
     let lines: [Line]
     let skipped: [String]
     let summary: String
     let hasChanges: Bool
     private var foodPlan: ImportPlan<FoodDraft>?
-    private var diaryPlan: ImportPlan<DiaryDraft>?
+    private var diaryMerge: DiaryImportMerge.Result?
     private var recipePlan: ImportPlan<RecipeDraft>?
     /// Goals & settings: what the file changes (preview groups, body records, plan) and the
     /// settings before.
@@ -36,9 +51,17 @@ struct ImportPreview {
     private var historyText: String?
     /// Diary rows to add or change from the last 14 days (the ones Apple Health is written for).
     private(set) var recentRows = 0
-    /// The names (normalised) of the foods this part adds or changes, so later parts of the same
-    /// answer find them.
+    /// The names (normalised) of the foods, meals and recipes this part adds or changes, so later
+    /// parts of the same answer find them.
     private(set) var foodNames: Set<String> = []
+    /// A diary file's days (`DiaryDay`), in order.
+    private(set) var diaryDays: [DiaryDay] = []
+    /// Foods or meals & recipes: how many the file adds and changes (for the answer's headline).
+    private(set) var creates = 0
+    private(set) var updates = 0
+
+    /// What the diary rows do against what their days have (`DiaryImportMerge`).
+    var diaryResult: DiaryImportMerge.Result? { diaryMerge }
 
     /// Every changed setting is shown; rows of other files up to ten.
     var visibleLines: Int { kind == .settings ? 50 : 10 }
@@ -49,16 +72,18 @@ struct ImportPreview {
         return settings.result.removingBodyValues(unticked).hasChanges
     }
 
-    /// `bundleFoods`: foods (normalised names) an earlier part of the same answer adds.
+    /// `bundleFoods`: foods, meals and recipes (normalised names) an earlier part of the same
+    /// answer adds. `mode`: `.addOnly` for the AI Package's answer – no diary entry changes.
     @MainActor
-    static func make(kind: ImportKind, text: String, app: AppModel, bundleFoods: Set<String> = []) async -> ImportPreview {
+    static func make(kind: ImportKind, text: String, app: AppModel, bundleFoods: Set<String> = [],
+                     mode: DiaryImportMerge.Mode = .update) async -> ImportPreview {
         switch kind {
         case .settings:
             return settingsPreview(text, app: app)
         case .foods:
             return await foodsPreview(text, app: app)
         case .diary:
-            return await diaryPreview(text, app: app, bundleFoods: bundleFoods)
+            return await diaryPreview(text, app: app, bundleFoods: bundleFoods, mode: mode)
         case .recipes:
             return await recipesPreview(text, app: app, bundleFoods: bundleFoods)
         case .measurements:
@@ -138,13 +163,19 @@ struct ImportPreview {
         var preview = ImportPreview(kind: .foods, lines: lines, skipped: parsed.notes + plan.skipped, summary: plan.summary,
                                     hasChanges: plan.hasChanges, foodPlan: plan)
         preview.foodNames = Set(plan.entries.filter { $0.action != .unchanged }.map { SearchText.normalize($0.record.name) })
+        preview.creates = plan.creates
+        preview.updates = plan.updates
         return preview
     }
 
     // MARK: Diary
 
+    /// The file's rows against the stored entries by key (`DiaryCSV.plan`), then against what
+    /// their days already have (`DiaryImportMerge`): a row that repeats a live entry is "already
+    /// there", rows on a day ahead come in planned, and in add-only mode no entry changes.
     @MainActor
-    private static func diaryPreview(_ text: String, app: AppModel, bundleFoods: Set<String>) async -> ImportPreview {
+    private static func diaryPreview(_ text: String, app: AppModel, bundleFoods: Set<String>,
+                                     mode: DiaryImportMerge.Mode) async -> ImportPreview {
         let parsed = await Task.detached(priority: .userInitiated) { DiaryCSV.parse(text) }.value
         let wanted = Set(parsed.rows.map(\.key))
         var existing: [String: DiaryDraft] = [:]
@@ -157,29 +188,88 @@ struct ImportPreview {
         let known = existing
         let meals = app.settings.meals
         let plan = await Task.detached(priority: .userInitiated) { ImportBox(value: DiaryCSV.plan(parsed, existing: known, meals: meals)) }.value.value
+        // The foods the rows without values mean, looked up once (also for the lines): a row whose
+        // food nothing has is left out; the exact food helps find an entry under its other name.
+        var found: [String: FoodRecord] = [:]
+        var unavailable = Set<String>()
+        var refs: [String: String] = [:]
+        for entry in plan.entries where entry.record.needsLookup {
+            if let food = app.library.bestMatch(entry.record.name) {
+                found[entry.key] = food
+                if let ref = DiaryImportMerge.exactRef(name: entry.record.name, record: food) { refs[entry.key] = ref }
+            } else if !bundleFoods.contains(SearchText.normalize(entry.record.name)) {
+                unavailable.insert(entry.key)
+            }
+        }
+        // What the new rows' days already have (any status, not the trash).
+        let newDays = Array(Set(plan.entries.filter { $0.action == .create }.map(\.record.day.rawValue))).sorted()
+        let live = entries(onDays: newDays, app: app).map { entry -> DiaryImportMerge.Live in
+            let draft = entry.draft
+            return DiaryImportMerge.Live(keys: DiaryCSV.storedKeys(uuid: entry.uuid, importKey: entry.importKey, draft: { draft }),
+                                         draft: draft, foodRef: entry.foodRef)
+        }
+        let planBox = ImportBox(value: plan)
+        let statusKeys = parsed.statusKeys
+        let today = app.today
+        let lookups = (unavailable: unavailable, refs: refs)
+        let merge = await Task.detached(priority: .userInitiated) {
+            ImportBox(value: DiaryImportMerge.merge(planBox.value, statusKeys: statusKeys, live: live, meals: meals, mode: mode,
+                                                    today: today, unavailable: lookups.unavailable, refs: lookups.refs))
+        }.value.value
         let settings = app.settings
-        let recent = app.today.adding(days: -14)
-        let lines = plan.entries.map { entry -> Line in
-            let draft = entry.record
-            let meal = settings.meal(DiaryCSV.mealID(draft, in: meals)).name
+        let language = app.language
+        func line(_ row: DiaryImportMerge.Row, withDate: Bool) -> Line {
+            let draft = row.record
+            var parts = withDate ? [draft.day.rawValue] : []
+            parts.append(settings.meal(row.meal).name)
+            parts.append(draft.storedAmount().text)
             var warning = false
-            let value: String
-            if !draft.needsLookup {
-                value = Fmt.energy(draft.nutrients.energy)
-            } else if let food = app.library.bestMatch(draft.name) {
-                value = "looked up: \(food.displayName(app.language))"
+            if row.outcome == .notFound {
+                parts.append("not found – left out")
+                warning = true
+            } else if !draft.needsLookup {
+                parts.append(Fmt.energy(draft.nutrients.energy))
+            } else if let food = found[row.key] {
+                parts.append("looked up: \(food.displayName(language))")
             } else if bundleFoods.contains(SearchText.normalize(draft.name)) {
-                value = "from this import"
+                parts.append("from this import")
             } else {
-                value = "not found – skipped"
+                parts.append("not found – skipped")
                 warning = true
             }
-            return Line(title: draft.name, detail: "\(draft.day.rawValue) · \(meal) · \(value)", action: label(entry.action), warning: warning)
+            if draft.status != .eaten, row.outcome == .add || row.outcome == .update { parts.append(draft.status.rawValue) }
+            return Line(title: draft.name, detail: parts.joined(separator: " · "), action: DiaryImportMerge.label(row.outcome),
+                        warning: warning)
         }
-        var preview = ImportPreview(kind: .diary, lines: lines, skipped: parsed.notes + plan.skipped, summary: plan.summary,
-                                    hasChanges: plan.hasChanges, diaryPlan: plan)
-        preview.recentRows = plan.entries.filter { $0.action != .unchanged && $0.record.day >= recent && $0.record.status == .eaten }.count
+        var preview = ImportPreview(kind: .diary, lines: merge.rows.map { line($0, withDate: true) }, skipped: parsed.notes + plan.skipped,
+                                    summary: merge.summary, hasChanges: merge.hasChanges, diaryMerge: merge)
+        preview.diaryDays = merge.byDay(meals: meals).map { day, rows in
+            let shown = rows.filter { $0.outcome == .add || $0.outcome == .update || $0.outcome == .notFound }
+            let there = rows.filter { $0.outcome == .alreadyThere || $0.outcome == .keptAsIs }
+            let names = there.map(\.record.name)
+            let already = names.isEmpty ? "" : "Already there: " + names.prefix(12).joined(separator: ", ")
+                + (names.count > 12 ? " and \(names.count - 12) more" : "")
+            let title = AIPackageRequest.rangeText(AIPackageRequest.DayRange(start: day, days: 1), today: today)
+            return DiaryDay(day: day, title: title, detail: DiaryImportMerge.dayDetail(rows),
+                            lines: shown.map { line($0, withDate: false) }, already: already)
+        }
+        let recent = today.adding(days: -14)
+        preview.recentRows = merge.rows.filter {
+            ($0.outcome == .add || $0.outcome == .update) && $0.record.day >= recent && $0.record.status == .eaten
+        }.count
         return preview
+    }
+
+    /// The live diary entries of these days (any status), oldest first.
+    @MainActor
+    static func entries(onDays days: [String], app: AppModel) -> [LogEntry] {
+        let context = app.store.context
+        var found: [LogEntry] = []
+        for chunk in chunks(days) {
+            let descriptor = FetchDescriptor<LogEntry>(predicate: #Predicate<LogEntry> { chunk.contains($0.day) && $0.deletedAt == nil })
+            found += (try? context.fetch(descriptor)) ?? []
+        }
+        return found.sorted { ($0.day, $0.time) < ($1.day, $1.time) }
     }
 
     /// The live diary entries a file's rows can match (`DiaryCSV.Lookup`: its Nina ids, its keys
@@ -247,8 +337,13 @@ struct ImportPreview {
             return Line(title: record.name, detail: detail, action: label(entry.action), lookups: lookups.joined(separator: " · "),
                         warning: !missing.isEmpty)
         }
-        return ImportPreview(kind: .recipes, lines: lines, skipped: skipped, summary: plan.summary, hasChanges: plan.hasChanges,
-                             recipePlan: plan)
+        var preview = ImportPreview(kind: .recipes, lines: lines, skipped: skipped, summary: plan.summary, hasChanges: plan.hasChanges,
+                                    recipePlan: plan)
+        // A diary row of the same answer may log a meal or recipe it adds.
+        preview.foodNames = Set(plan.entries.filter { $0.action != .unchanged }.map { SearchText.normalize($0.record.name) })
+        preview.creates = plan.creates
+        preview.updates = plan.updates
+        return preview
     }
 
     // MARK: Importing
@@ -285,8 +380,15 @@ struct ImportPreview {
         }
         var count = ImportCount()
         var undo = ImportRowsUndo()
+        if let merge = diaryMerge {
+            // Only what is new (and, outside add-only, what changed): nothing already there is touched.
+            ImportApply.diary(merge.rows, app: app, writeToHealth: writeToHealth, count: &count, undo: &undo)
+            AppLog.info("Import diary (\(merge.mode.rawValue)): \(count.created) new, \(count.updated) updated, "
+                        + "\(merge.alreadyThere) already there, \(count.skipped) not found", category: "import")
+            return (DiaryImportMerge.importedText(added: count.created, days: count.days.count, updated: count.updated,
+                                                  notFound: count.skipped), nil, undo)
+        }
         if let plan = foodPlan { ImportApply.foods(plan, app: app, count: &count, undo: &undo) }
-        if let plan = diaryPlan { ImportApply.diary(plan, app: app, writeToHealth: writeToHealth, count: &count, undo: &undo) }
         if let plan = recipePlan { ImportApply.recipes(plan, app: app, count: &count, undo: &undo) }
         AppLog.info("Import \(kind.rawValue): \(count.created) new, \(count.updated) updated, \(count.skipped) skipped", category: "import")
         return (count.text, nil, undo)
@@ -303,6 +405,8 @@ struct ImportCount {
     var notSaved: [String] = []
     /// Updated foods' saved meals and recipes: "also in 2 meals" (`FoodUseUpdate.text`).
     var uses: String?
+    /// The days new diary entries went to.
+    var days: Set<String> = []
 
     /// "Imported: 3 new, 1 updated, 2 not found · also in 2 meals".
     var text: String {
@@ -355,10 +459,12 @@ enum ImportApply {
         store.save()
     }
 
-    static func diary(_ plan: ImportPlan<DiaryDraft>, app: AppModel, writeToHealth: Bool, count: inout ImportCount,
+    /// The rows of `DiaryImportMerge`: `.add` creates an entry, `.update` changes the one it names;
+    /// a row that is already there, kept as it is or not found changes nothing.
+    static func diary(_ rows: [DiaryImportMerge.Row], app: AppModel, writeToHealth: Bool, count: inout ImportCount,
                       undo: inout ImportRowsUndo) {
         let store = app.store
-        let updates = plan.entries.filter { $0.action == .update }
+        let updates = rows.filter { $0.outcome == .update }
         let wanted = Set(updates.map(\.key))
         var byKey: [String: LogEntry] = [:]
         for entry in ImportPreview.matchingEntries(DiaryCSV.lookup(updates.map { (key: $0.key, draft: $0.record) }), app: app) {
@@ -367,9 +473,11 @@ enum ImportApply {
             }
         }
         let settings = app.settings
-        for row in plan.entries where row.action != .unchanged {
+        for row in rows {
             let draft = row.record
-            if row.action == .update, let entry = byKey[row.key] {
+            if row.outcome == .notFound { count.skipped += 1 }
+            guard row.outcome == .add || row.outcome == .update else { continue }
+            if row.outcome == .update, let entry = byKey[row.key] {
                 let state = ImportEntryState(entry)
                 guard update(entry, to: draft, app: app, settings: settings) else {
                     count.skipped += 1
@@ -379,7 +487,7 @@ enum ImportApply {
                 count.updated += 1
                 continue
             }
-            let mealID = DiaryCSV.mealID(draft, in: settings.meals)
+            let mealID = row.meal
             var values = draft.nutrients
             var lookedUp: (amount: Double, unit: BaseUnit)?
             var food: FoodRecord?
@@ -411,6 +519,7 @@ enum ImportApply {
             entry.importKey = row.key
             entry.touch()
             count.created += 1
+            count.days.insert(draft.day.rawValue)
         }
         store.save()
     }

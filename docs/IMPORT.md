@@ -71,44 +71,87 @@ the clipboard holds one of Nina's files, **Import CSV** opens by itself with the
 Choose File…), check the preview, Import. **All Import & Export Options** at the bottom opens the
 full hub (prompts, formats, exports, backups, the AI Package).
 
-## AI Package – photos in, one file back
+## AI Package – ask, add photos, one file back
 
-The easiest way to get your foods into Nina without typing: ⋯ → Create… → **AI Package** (on the
-Mac also File → AI Package…, or the top of Import & Export). One screen, three steps:
+The easiest way to get your foods into Nina without typing – and to have the AI fill or plan your
+days: ⋯ → Create… → **AI Package** (on the Mac also File → AI Package…, or the top of Import &
+Export). One screen, three steps:
 
-1. **Add photos and notes.** **Take Photos** (iPhone and iPad: the camera stays open, one photo
-   after the other, ✕ when you're done), **Choose Photos** (several at once), on the Mac also
-   **Choose Images…** or drag image files onto the list; **Add a Note** for things without a
-   photo, e.g. "every weekday: 50 g oats, 150 g Greek yoghurt, 1 banana, 10 g chia seeds". Each
-   photo or note has a kind – **Package label** (the default for photos), **Food**, **Recipe** or
-   **Usual meal** (the default for notes) – and a note field for what it is and the amounts. Swipe
-   left (Mac: the − button or right-click) to remove one; Undo brings it back. Photos keep their
-   full size and quality – only their location and camera details are left out (a JPEG keeps its
-   own picture; HEIC photos, the iPhone's usual format, become a full-size JPEG at 95 %, because not
-   every AI reads HEIC). Everything here stays on this
-   device – not in iCloud, not in Nina's backups – until you remove it.
+1. **Ask and add.**
+   - **What should the AI do?** Write it in your own words – "Plan the next 3 days, high protein,
+     no fish", "Fill the missing meals of today, I have 40 minutes to cook" – or tap a suggestion:
+     **Fill Today** (the missing meals of today), **Tomorrow** (plan tomorrow), **Next 3 Days**,
+     **This Week** (today through Sunday; on Saturday and Sunday the week ahead too) or
+     **Yesterday** (log what I ate). A suggestion fills in its words and its days; your own words
+     stay when you tap another one. Under it are the days: **From** (the first day) and how many
+     (1 to 14). Days from a month back to a month ahead work – past days for "log what I ate". A
+     suggestion keeps its days fresh ("Tomorrow" is always tomorrow); days you set yourself stay on
+     their dates. ⓧ clears the request (with Undo). A request alone is enough: photos and notes are
+     optional.
+   - **Photos and notes.** **Take Photos** (iPhone and iPad: the camera stays open, one photo
+     after the other, ✕ when you're done), **Choose Photos** (several at once), on the Mac also
+     **Choose Images…** or drag image files onto the list; **Add a Note** for things without a
+     photo, e.g. "every weekday: 50 g oats, 150 g Greek yoghurt, 1 banana, 10 g chia seeds". Each
+     photo or note has a kind – **Package label** (the default for photos), **Food**, **Recipe** or
+     **Usual meal** (the default for notes) – and a note field for what it is and the amounts. Swipe
+     left (Mac: the − button or right-click) to remove one; Undo brings it back. Photos keep their
+     full size and quality – only their location and camera details are left out (a JPEG keeps its
+     own picture; HEIC photos, the iPhone's usual format, become a full-size JPEG at 95 %, because
+     not every AI reads HEIC).
+   - Everything here – the request too – stays on this device (not in iCloud, not in Nina's
+     backups) until you remove it.
 2. **Download AI Package.** Makes `Nina AI Package 2030-01-07.zip` and opens the share sheet
    (ChatGPT, Save to Files, AirDrop …); on the Mac a save panel (Share… is next to it). **Copy the
-   Message** copies the line to send with it: "Here is my Nina AI package. Open README-for-AI.md
-   in the zip and do exactly what it says. Answer with one CSV file." The zip holds:
-   - `README-for-AI.md` – the whole task for the AI, so it needs nothing else: what to make of each
-     kind (a label becomes a food with the label's values per 100 g; a food photo a food with
-     typical values marked "estimated"; a recipe a recipe; a usual meal a saved meal with each
-     part's usual amount), to use the names Nina already has instead of making duplicates, never to
-     invent brands, to ask nothing back, and the exact answer format;
-   - `items.csv` – one row per photo or note: file, kind, note, when you added it;
+   Message** copies the line to send with it, with your request and its days: "Here is my Nina AI
+   package. My request: Plan the next 3 days. Days: Thu 8 – Sat 10 Jan. Open README-for-AI.md in
+   the zip and do exactly what it says. Answer with one CSV file." The zip holds:
+   - `README-for-AI.md` – the whole task for the AI, so it needs nothing else. With a request it
+     starts with it, word for word, then one line per day – "Thursday 2030-01-08 · Gym day:
+     Breakfast logged (420 kcal); Lunch, Dinner, Snacks empty; 1,980 kcal left of 2,400; 112 g
+     protein left of 140; water 750 of 3,000 ml." – and what to do: **add only what is missing**,
+     never write, change or remove an entry you have, fit each day to its goals, leave a skipped
+     meal empty, use Nina's foods and your meals and recipes, define a new food first (part 1, values
+     per 100 g), and write days ahead as planned. Then what to make of each kind of photo or note
+     (a label becomes a food with the label's values per 100 g; a food photo a food with typical
+     values marked "estimated"; a recipe a recipe; a usual meal a saved meal with each part's usual
+     amount), to use the names Nina already has instead of making duplicates, never to invent
+     brands, to ask nothing back, and the exact answer format with an example of each part;
+   - `days/days.csv` (with a request) – one row per day: day type, the goals (kcal, protein,
+     carbs, fat, fiber, water), what is eaten and planned, kcal and protein left, water so far and
+     the meals still empty. The goals are your plan's: nothing read from Apple Health (no active
+     energy, no Health weigh-ins) is in the package;
+   - `days/diary.csv` (with a request) – every entry those days have, eaten, planned or skipped, in
+     the diary format below (without ids – the AI never writes them again);
+   - `items.csv` – one row per photo or note: file, kind, note, when you added it (only with photos
+     or notes);
    - `photos/01.jpg` …;
    - `inventory/` – what Nina already has: `my-foods.csv` and `meals-and-recipes.csv` (the same as
      the exports), `built-in-foods.csv` (Nina's 1,081 basic foods with their English and German
      names, aliases, values per 100 g or 100 ml and portions) and `settings.csv` (goals, meals and
      meal times, for context).
 3. **Import the answer.** The AI answers with one file, `nina-import.csv`: your new foods, one
-   empty line, then your meals & recipes. **Choose the CSV File…**, share the file to Nina from
-   the AI's app, drop it on the window (Mac, iPad), or copy the answer and tap **Paste**. You get
-   Import & Export's preview, nothing changes until you import, and one Undo takes it all back.
-   Ingredients Nina knows (built-in foods, your foods, the new foods of the same answer) get Nina's
-   values for the usual amount. Afterwards Nina asks "Remove the 12 photos you sent?" – **Remove**
-   (with Undo) or **Keep** them to send them again.
+   empty line, your meals & recipes, one empty line, then the diary rows for your days (each part
+   only when it has something). **Choose the CSV File…**, share the file to Nina from the AI's app,
+   drop it on the window (Mac, iPad), or copy the answer and tap **Paste**. You get Import &
+   Export's preview, headed "Adds 9 entries on 3 days · 2 already there · 1 new food", then each
+   day with what it adds by meal and one line "Already there: …". Nothing changes until you import,
+   and one Undo takes it all back. Ingredients and diary rows Nina knows (built-in foods, your
+   foods, your meals and recipes, the new ones of the same answer) get Nina's values for that
+   amount. Afterwards Nina asks "Remove the 12 photos you sent?" – **Remove** (with Undo) or
+   **Keep** them to send them again.
+
+**The answer only adds.** An answer from the AI Package – opened from its screen, or a file named
+`nina-import.csv` (also "nina-import (1).csv") opened anywhere – never changes or removes an entry
+you logged:
+
+- a diary row with the same day, meal, food and amount as an entry you have is **already there**
+  and left out – the food by its name, or by the food it means ("Rolled oats" finds the entry you
+  logged as "Haferflocken"); the amount in its unit ("0.15 kg" is the 150 g pot, "2 slices" is
+  2 × slice). Each entry counts once: two coffees in the answer and one in your diary add one;
+- a row that would change one of your entries is left as it is;
+- a row whose food Nina doesn't know (no values, no food of that name) is left out ("not found");
+- rows on a day ahead come in **planned** unless the row says eaten; today and earlier, eaten
+  unless it says planned.
 
 A usual meal arrives as a saved meal: one tap in search logs all its parts at their usual amounts.
 
@@ -404,6 +447,14 @@ number is how many there will be).
   back. The food editor does the same ("Updated “Greek yogurt” · also in 2 meals", with Undo), and
   so does **Reset to Built-in Values** on a built-in food you changed: your meals get the built-in
   values back. Diary entries you already logged keep their values.
+- **Diary rows, day by day**: a diary file of up to two weeks shows each day with what it adds by
+  meal ("Lunch · 150 g · looked up: Chicken breast, roasted · planned"), what it can't find in
+  orange and one line "Already there: Rolled oats, Banana". A row with the same day, meal, food and
+  amount as an entry you have is **already there** and isn't added again – in every import, so
+  importing the same file twice never doubles your diary. A row without a status on a day ahead
+  comes in **planned**; up to today, **eaten**. Longer files (a year's export) show the usual list.
+  An AI Package answer **only adds** (see AI Package above); any other diary file still updates the
+  entries whose id it has (an export edited in Numbers), as before.
 - **Diary rows and Apple Health**: when this device writes your meals to Apple Health and the file
   has rows from the last 14 days, the preview asks **Also write these to Apple Health** – off by
   default, because rows from another app (Yazio, MyFitnessPal …) are usually in Health already.
@@ -1142,7 +1193,7 @@ id,date,time,meal,food,brand,amount,unit,grams,kcal,protein,carbs,fat,fiber,suga
 | saturated_fat | Total saturated fat in g. | no |
 | salt | Total salt in g. | no |
 | note | Anything else. | no |
-| status | eaten (default) or planned. | no |
+| status | eaten or planned. Empty: eaten up to today, planned on a day ahead. | no |
 
 ## Names that already exist in Nina (reuse them exactly)
 - Meals: Breakfast, Lunch, Snacks, Dinner

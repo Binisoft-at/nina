@@ -218,7 +218,7 @@ struct ImportView: View {
             ImportAIPackageStrip()
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(NinaColor.forestGradient)
-            Text("Photos of labels and meals → your AI → import its answer.")
+            Text("Ask for a plan or add photos of labels and meals → your AI → import its answer.")
                 .font(NinaFont.row)
                 .fixedSize(horizontal: false, vertical: true)
                 .info(ImportInfo.aiPackageTitle, ImportInfo.aiPackage)
@@ -285,7 +285,7 @@ struct ImportView: View {
                     .lineLimit(1)
             }
         } footer: {
-            Text("Nothing changes until you import. One Undo takes it all back.")
+            Text("Nothing changes until you import, and entries you logged are never changed. One Undo takes it all back.")
         }
         previewSections
         problemSection
@@ -444,17 +444,37 @@ struct ImportView: View {
                 Text("Not Recognised").info(ImportInfo.unrecognisedTitle, ImportInfo.unrecognised)
             }
         }
+        if let headline = answerHeadline {
+            ImportAnswerHeadline(headline: headline, addOnly: addOnly)
+        }
         ForEach(Array(previews.enumerated()), id: \.offset) { _, preview in
             if let settings = preview.settings {
                 ImportSettingsPreview(summary: preview.summary, result: settings.result, notes: preview.skipped,
                                       unticked: $untickedBody)
             } else {
-                ImportRowsPreview(preview: preview, offerHealth: offerHealth(preview), writeToHealth: $writeToHealth)
+                ImportRowsPreview(preview: preview, offerHealth: offerHealth(preview), addOnly: addOnly, writeToHealth: $writeToHealth)
             }
         }
         if !previews.isEmpty {
             importSection
         }
+    }
+
+    /// The AI Package's answer – a file named like it, or opened from the AI Package: its diary rows
+    /// only add, nothing logged changes (`DiaryImportMerge.Mode.addOnly`).
+    private var addOnly: Bool {
+        style == .answer || AIPackage.isAnswerFile(loadedFile?.name)
+    }
+
+    /// Over the previews of an answer with diary rows: "Adds 9 entries on 3 days · 2 already there ·
+    /// 1 new food" – also for a diary file alone in add-only mode.
+    private var answerHeadline: String? {
+        guard let diary = previews.first(where: { $0.kind == .diary })?.diaryResult else { return nil }
+        guard previews.count > 1 || addOnly else { return nil }
+        let foods = previews.first { $0.kind == .foods }
+        let recipes = previews.first { $0.kind == .recipes }
+        return DiaryImportMerge.headline(diary: diary, newFoods: foods?.creates ?? 0, updatedFoods: foods?.updates ?? 0,
+                                         newRecipes: recipes?.creates ?? 0, updatedRecipes: recipes?.updates ?? 0)
     }
 
     /// Under the preview. The Mac: Import (All) with the ⓘ about Undo beside it; iPhone and iPad
@@ -503,10 +523,12 @@ struct ImportView: View {
 
     private var importButtonFooter: String {
         #if os(macOS)
-        return "Nothing changes until you click Import. Importing again updates instead of duplicating, and only what the file changed."
+        let until = "Nothing changes until you click Import."
         #else
-        return "Nothing changes until you tap Import. Importing again updates instead of duplicating, and only what the file changed."
+        let until = "Nothing changes until you tap Import."
         #endif
+        if addOnly { return until + " Entries you logged stay as they are, and what is already there isn't added twice." }
+        return until + " Importing again updates instead of duplicating, and only what the file changed."
     }
 
     /// Diary rows from the last 14 days while Nina writes meals to Apple Health on this device.
@@ -532,6 +554,7 @@ struct ImportView: View {
         writeToHealth = false
         isReading = true
         let selected = kind
+        let mode: DiaryImportMerge.Mode = addOnly ? .addOnly : .update
         Task {
             let split = await Task.detached(priority: .userInitiated) { ImportBundle.split(text) }.value
             var parts = split.parts.map { (kind: $0.kind, text: $0.text) }
@@ -546,7 +569,7 @@ struct ImportView: View {
             var built: [ImportPreview] = []
             var foods = Set<String>()
             for part in parts.sorted(by: { order($0.kind) < order($1.kind) }) {
-                let preview = await ImportPreview.make(kind: part.kind, text: part.text, app: app, bundleFoods: foods)
+                let preview = await ImportPreview.make(kind: part.kind, text: part.text, app: app, bundleFoods: foods, mode: mode)
                 foods.formUnion(preview.foodNames)
                 built.append(preview)
             }
@@ -932,16 +955,25 @@ private struct ImportExportMenu: View {
 private struct ImportRowsPreview: View {
     let preview: ImportPreview
     let offerHealth: Bool
+    let addOnly: Bool
     @Binding var writeToHealth: Bool
+
+    /// Diary rows of up to two weeks are shown day by day (an AI's answer, a few days typed
+    /// elsewhere); a longer file as a list.
+    private var byDay: Bool {
+        preview.kind == .diary && !preview.diaryDays.isEmpty && preview.diaryDays.count <= AIPackageRequest.maxDays
+    }
 
     var body: some View {
         Section {
             Text(preview.summary).font(.headline)
-            ForEach(preview.lines.prefix(preview.visibleLines)) { line in
-                ImportPreviewLine(line: line)
-            }
-            if preview.lines.count > preview.visibleLines {
-                Text("… and \(preview.lines.count - preview.visibleLines) more").foregroundStyle(.secondary)
+            if !byDay {
+                ForEach(preview.lines.prefix(preview.visibleLines)) { line in
+                    ImportPreviewLine(line: line)
+                }
+                if preview.lines.count > preview.visibleLines {
+                    Text("… and \(preview.lines.count - preview.visibleLines) more").foregroundStyle(.secondary)
+                }
             }
             ForEach(preview.skipped.prefix(8), id: \.self) { reason in
                 Text(reason).font(NinaFont.note).foregroundStyle(NinaColor.outsideInk)
@@ -957,13 +989,93 @@ private struct ImportRowsPreview: View {
                 }
             }
         } header: {
-            Text("Preview · \(preview.kind.title)").info(ImportInfo.previewTitle, ImportInfo.preview(preview.kind))
+            Text("Preview · \(preview.kind.title)").info(ImportInfo.previewTitle, infoText)
+        }
+        if byDay {
+            ForEach(preview.diaryDays) { day in
+                ImportDiaryDaySection(day: day)
+            }
+        }
+    }
+
+    private var infoText: String {
+        guard preview.kind == .diary else { return ImportInfo.preview(preview.kind) }
+        return addOnly ? ImportInfo.diaryAddOnlyPreview : ImportInfo.diaryPreview
+    }
+}
+
+/// One day of a diary preview: what it adds (by meal), then one line with what is already there.
+private struct ImportDiaryDaySection: View {
+    let day: ImportPreview.DiaryDay
+
+    /// Twelve lines a day; the rest as a count.
+    private let visible = 12
+
+    var body: some View {
+        Section {
+            ForEach(day.lines.prefix(visible)) { line in
+                ImportPreviewLine(line: line)
+            }
+            if day.lines.count > visible {
+                Text("… and \(day.lines.count - visible) more").foregroundStyle(.secondary)
+            }
+            if !day.already.isEmpty {
+                Label {
+                    Text(day.already)
+                        .font(NinaFont.note)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(3)
+                } icon: {
+                    Image(systemName: "checkmark.circle")
+                        .foregroundStyle(.secondary)
+                }
+            }
+        } header: {
+            HStack(alignment: .firstTextBaseline) {
+                Text(day.title)
+                Spacer(minLength: NinaSpace.s)
+                Text(day.detail)
+                    .font(NinaFont.note)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            .accessibilityElement(children: .combine)
+        }
+    }
+}
+
+/// The answer's headline over its previews, with what add-only means.
+private struct ImportAnswerHeadline: View {
+    let headline: String
+    let addOnly: Bool
+
+    var body: some View {
+        Section {
+            Text(headline)
+                .font(NinaFont.cardTitle)
+                .fixedSize(horizontal: false, vertical: true)
+            if addOnly {
+                Label {
+                    Text("Only adds to your diary – nothing you logged changes.")
+                        .font(NinaFont.note)
+                        .foregroundStyle(.secondary)
+                        .info(ImportInfo.addOnlyTitle, ImportInfo.addOnly)
+                } icon: {
+                    Image(systemName: "plus.circle")
+                        .foregroundStyle(NinaColor.accent)
+                }
+            }
         }
     }
 }
 
 private struct ImportPreviewLine: View {
     let line: ImportPreview.Line
+
+    private var actionColor: Color {
+        if line.action == "new" { return NinaColor.accent }
+        return line.warning ? NinaColor.outsideInk : Color.secondary
+    }
 
     var body: some View {
         HStack {
@@ -977,7 +1089,7 @@ private struct ImportPreviewLine: View {
                 }
             }
             Spacer()
-            Text(line.action).font(NinaFont.label).foregroundStyle(line.action == "new" ? NinaColor.accent : Color.secondary)
+            Text(line.action).font(NinaFont.label).foregroundStyle(actionColor)
         }
     }
 }

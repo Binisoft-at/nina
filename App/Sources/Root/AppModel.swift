@@ -1400,6 +1400,9 @@ final class AppModel {
         case "add-tomorrow":
             // The log sheet on tomorrow: "Plan Food" – what is added there is planned.
             sheet = .addFood(day: today.adding(days: 1), meal: "dinner")
+        // Round 8: an AI Package answer in the import preview – only adds, day by day.
+        case "aipackageanswer":
+            sheet = .quickImport(ImportLoadedFile(name: AIPackage.answerFileName, text: AIPackageDemo.answer(today: today)))
         default:
             // "gallery", "gallery:<section>", "widgets" (ComponentGallery.swift).
             if let screen = launch.screen, let page = DemoPage.demo(screen) { sheet = .demo(page) }
