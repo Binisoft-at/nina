@@ -360,7 +360,7 @@ struct DayView: View {
     private func hero(protein: ProteinMeals.Day?, isWide: Bool) -> some View {
         // Protein meals count what was eaten, so a day still ahead shows none; a past day's checks
         // are in the day tools.
-        DaySummaryCard(day: day, progress: progress, focus: settings.focus, isTrainingDay: settings.isTrainingDay(day),
+        TodayHero(day: day, progress: progress, focus: settings.focus, isTrainingDay: settings.isTrainingDay(day),
                        chip: chip, phase: coach.phaseLine, weekAverage: coach.weekAverageText,
                        protein: day <= app.today ? protein : nil, checks: day >= app.today ? coach.stripInput : nil,
                        isWide: isWide)
@@ -734,20 +734,9 @@ struct DayView: View {
         }
     }
 
-    /// The day as text: each meal with its foods, the totals against the goal, water.
+    /// The day as text: each meal with its foods, the totals against the goal, water (TodayShare.swift).
     private var daySummaryText: String {
-        let meals: [DaySummaryText.Meal] = slots.map { (slot: MealSlot) -> DaySummaryText.Meal in
-            let foods = entries.filter { $0.meal == slot.id }.map { (entry: LogEntry) -> DaySummaryText.Food in
-                DaySummaryText.Food(name: entry.displayName, amount: entry.amountDescription, energy: entry.energy,
-                                    isPlanned: entry.isPlanned, isSkipped: entry.entryStatus == .skipped)
-            }
-            return DaySummaryText.Meal(name: slot.name, emoji: slot.emoji, foods: foods)
-        }
-        let date = day.date().formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
-        let input = DaySummaryText.Input(title: date, dayType: chip?.title, meals: meals,
-                                         eaten: progress.totals.eaten, targets: settings.targets(for: day),
-                                         water: water.map(\.amount).reduce(0, +), waterGoal: settings.targets(for: day).water)
-        return DaySummaryText.make(input)
+        app.daySummaryText(for: day, entries: entries, water: water)
     }
 
     /// The month calendar: picking a day shows it at once.
