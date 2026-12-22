@@ -199,7 +199,7 @@ struct FoodSearchView: View {
                 }
             } label: {
                 HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs) {
-                    Text("\(plansAhead ? "For" : "To") \(slot.emoji) \(slot.name)")
+                    Text("\(menuWord) \(slot.emoji) \(slot.name)")
                         .font(.subheadline.weight(.semibold))
                     Image(systemName: "chevron.down")
                         .font(.caption.weight(.bold))
@@ -235,6 +235,9 @@ struct FoodSearchView: View {
     private var plansAhead: Bool {
         mode.isLogging && day > app.today
     }
+
+    /// The meal menu's first word: "To 🍝 Dinner", on a day ahead "For 🍝 Dinner".
+    private var menuWord: String { plansAhead ? "For" : "To" }
 
     @ViewBuilder
     private var proteinHintText: some View {

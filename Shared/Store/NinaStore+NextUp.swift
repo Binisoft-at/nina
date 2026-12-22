@@ -33,12 +33,12 @@ extension NinaStore {
     /// water when the caller fetched them already (the widget snapshot did); `usual`: the usual
     /// meals when the caller has them (Today's suggestions) – else read here for the meals that
     /// need one (today: the meal of the hour; a day ahead: each meal with nothing there yet).
-    func nextUpInput(day: DayKey, now: Date = Date(), settings given: NinaSettings? = nil, entries given: [LogEntry]? = nil,
-                     water givenWater: Double? = nil, usual givenUsual: [String: NextUp.Usual]? = nil,
-                     coach: NextUpCoach = NextUpCoach()) -> NextUp.Input {
-        let settings = given ?? self.settings
+    func nextUpInput(day: DayKey, now: Date = Date(), settings givenSettings: NinaSettings? = nil,
+                     entries givenEntries: [LogEntry]? = nil, water givenWater: Double? = nil,
+                     usual givenUsual: [String: NextUp.Usual]? = nil, coach: NextUpCoach = NextUpCoach()) -> NextUp.Input {
+        let settings = givenSettings ?? self.settings
         let today = settings.today(now: now, calendar: calendar)
-        let entries = (given ?? self.entries(on: day)).filter { $0.deletedAt == nil }
+        let entries = (givenEntries ?? self.entries(on: day)).filter { $0.deletedAt == nil }
         let water = givenWater ?? self.water(on: day).map(\.amount).reduce(0, +)
         let minutes = ClockTime.minutes(of: now, calendar: calendar)
         let logged = Array(Set(entries.filter { !$0.isPlanned }.map(\.meal))).sorted()
