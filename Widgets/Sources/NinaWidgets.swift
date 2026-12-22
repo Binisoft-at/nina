@@ -4,9 +4,9 @@ import NinaCore
 
 /// Today's numbers on the Home Screen, Lock Screen and watch face. Widgets only read the small
 /// snapshots the app writes to the shared App Group (WidgetBridge) – never the diary itself.
-/// The same source builds the iPhone widget extension and the watch complications; the coach
-/// and water widgets and the controls (Control Center, Lock Screen, Action button) are iPhone
-/// only. The faces themselves are plain views in Shared/UI/WidgetFaces*.swift (the app shows
+/// The same source builds the iPhone widget extension and the watch complications: Today, Coach
+/// and Nutrient on both; Water, Week, Quick Log and the controls (Control Center, Lock Screen,
+/// Action button) on the iPhone; the Log and Water launchers on the watch. The faces themselves are plain views in Shared/UI/WidgetFaces*.swift (the app shows
 /// them on `-Demo -DemoScreen widgets`). Buttons on the iPhone's faces run intents the app
 /// applies (Shared/Store/WidgetActions.swift); a tap that waits for the app is drawn as done
 /// (`TodaySnapshot.applying`).
@@ -17,9 +17,16 @@ struct NinaWidgets: WidgetBundle {
         TodayWidget()
         WaterWidget()
         CoachWidget()
+        NutrientWidget()
+        WeekWidget()
+        QuickLogWidget()
         NinaControlsBundle().body
         #else
         TodayWidget()
+        CoachWidget()
+        NutrientWidget()
+        WatchLogLauncher()
+        WatchWaterComplication()
         #endif
     }
 }
@@ -61,11 +68,9 @@ struct TodayWidgetData {
             base = base.current(today: today)
         }
         let snapshot = base.applying(pending, last: last)
-        #if os(iOS)
+        // The watch writes its own coach.json too (round 7), so its Today complication shows the
+        // next check and the weigh-in as well.
         let coach = WidgetBridge.readCoach()?.applying(pending)
-        #else
-        let coach: CoachSnapshot? = nil
-        #endif
         return TodayWidgetData(snapshot: snapshot, coach: coach, pending: pending, last: last, isEmpty: stored == nil)
     }
 

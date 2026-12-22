@@ -1,15 +1,16 @@
-#if os(iOS)
 import WidgetKit
 import SwiftUI
 import NinaCore
 
-/// The coach on the Home Screen and the Lock Screen: the day type with its kcal, the 7-day
-/// average with the pace gauge and the status words, the weigh-in while it is open, the next body
-/// measurement and the open daily checks. It reads only the small snapshot the app writes to the
-/// App Group (`WidgetBridge.readCoach`, `CoachSnapshot`) – never the diary – and moves past the
-/// morning cutoff and into the next day on its own. Taps open Nina where it helps (the widget
-/// never writes the diary itself): nina://weigh, nina://measure, nina://check/<id> (ticks it in
-/// Nina, with Undo), nina://progress (iPhone only). The faces are in Shared/UI/WidgetFaces+Coach.swift.
+/// The coach on the Home Screen, the Lock Screen and the watch face: the day type with its kcal,
+/// the 7-day average with the pace gauge and the status words, four weeks of the trend (large),
+/// the weigh-in while it is open, the next body measurement and the day's checks – ticked right
+/// on the medium and large widgets (`WidgetCheckToggle`; the app writes the tick, with Undo). It
+/// reads only the small snapshot the app writes to the App Group (`WidgetBridge.readCoach`,
+/// `CoachSnapshot`) – never the diary – and moves past the morning cutoff and into the next day on
+/// its own. On the watch the watch app writes its own snapshot (typed weigh-ins, the iPhone's
+/// status line; never Apple Health). Taps open Nina where it helps: nina://weigh, nina://measure,
+/// nina://check/<id>, nina://progress. The faces are in Shared/UI/WidgetFaces+Coach*.swift.
 struct CoachWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetBridge.coachKind, provider: CoachProvider()) { entry in
@@ -19,8 +20,16 @@ struct CoachWidget: Widget {
                 }
         }
         .configurationDisplayName("Coach")
-        .description("Today's day type, your 7-day average and pace, the next measurement and the checks still open.")
-        .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline])
+        .description("Today's day type, your 7-day average, trend and pace, the next measurement and your daily checks – tick them right here.")
+        .supportedFamilies(families)
+    }
+
+    private var families: [WidgetFamily] {
+        #if os(watchOS)
+        [.accessoryCircular, .accessoryRectangular, .accessoryInline, .accessoryCorner]
+        #else
+        [.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline]
+        #endif
     }
 }
 
@@ -74,14 +83,72 @@ struct CoachWidgetView: View {
     @Environment(\.widgetRenderingMode) private var renderingMode
     let entry: CoachEntry
 
-    /// What a tap on the widget opens (the rows of the medium widget have their own links).
+    /// What a tap on the widget opens (the lines of the medium and large widgets have their own).
     private var primaryURL: URL {
         entry.isEmpty ? WidgetFace.url("today") : CoachFaceText(shown: entry.shown).primaryURL
     }
 
     var body: some View {
+        #if os(watchOS)
+        if family == .accessoryCorner {
+            CoachCornerView(entry: entry, isFullColor: renderingMode == .fullColor)
+                .widgetURL(primaryURL)
+        } else {
+            face
+        }
+        #else
+        face
+        #endif
+    }
+
+    private var face: some View {
         CoachFace(shown: entry.shown, family: WidgetFaceFamily(family), mode: WidgetFaceMode(renderingMode), isEmpty: entry.isEmpty)
             .widgetURL(primaryURL)
+    }
+}
+
+#if os(watchOS)
+/// The watch's corner: the checks ("2/4") on the curve with a gauge along the edge; else the
+/// weigh-in, a measurement due or the day type, with the status word.
+private struct CoachCornerView: View {
+    let entry: CoachEntry
+    let isFullColor: Bool
+
+    private var shown: CoachSnapshot.Shown { entry.shown }
+
+    private var curved: String {
+        if entry.isEmpty { return "Coach" }
+        switch shown.glance {
+        case .empty: return "Coach"
+        case .paused: return "Paused"
+        case .weighIn: return "Weigh in"
+        case .checks(let handled, let total): return "\(handled)/\(total)"
+        case .measure: return shown.measurement?.title ?? "Measure"
+        case .dayType: return shown.dayType?.name ?? "Coach"
+        }
+    }
+
+    var body: some View {
+        Text(curved)
+            .widgetCurvesContent()
+            .widgetLabel {
+                label
+            }
+            .accessibilityLabel(shown.glanceSpoken)
+    }
+
+    @ViewBuilder
+    private var label: some View {
+        if case .checks(let handled, let total) = shown.glance, total > 0 {
+            let gauge = Gauge(value: Double(handled) / Double(total)) { Text("Checks") }
+            if isFullColor {
+                gauge.tint(NinaColor.lime)
+            } else {
+                gauge.widgetAccentable()
+            }
+        } else {
+            Text(shown.weight?.word ?? "Nina")
+        }
     }
 }
 #endif

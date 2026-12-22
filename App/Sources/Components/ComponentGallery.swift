@@ -49,19 +49,26 @@ enum GallerySection: String, CaseIterable, Identifiable, Sendable {
 /// Demo-only pages opened as a sheet by `-DemoScreen` (AppModel.applyLaunchOptions).
 enum DemoPage: Hashable, Sendable {
     case gallery(GallerySection)
-    /// Every widget face in frames (G5 fills WidgetFacesPage.swift).
-    case widgets
+    /// Every widget face in frames (WidgetFacesPage.swift); one section of them (round 7:
+    /// "widgets:<section>", each about one iPhone screen for CI), nil: all of them.
+    case widgets(WidgetGallerySection?)
 
     var id: String {
         switch self {
         case .gallery(let section): "gallery-" + section.rawValue
-        case .widgets: "widgets"
+        case .widgets(let section): section.map { "widgets-" + $0.rawValue } ?? "widgets"
         }
     }
 
-    /// "gallery" → the first section, "gallery:<section>" → that one, "widgets".
+    /// "gallery" → the first section, "gallery:<section>" → that one, "widgets" → every widget
+    /// face, "widgets:<section>" → one section of them.
     static func demo(_ screen: String) -> DemoPage? {
-        if screen == "widgets" { return .widgets }
+        if screen == "widgets" { return .widgets(nil) }
+        let widgetsPrefix = "widgets:"
+        if screen.hasPrefix(widgetsPrefix) {
+            guard let section = WidgetGallerySection(rawValue: String(screen.dropFirst(widgetsPrefix.count))) else { return nil }
+            return .widgets(section)
+        }
         if screen == "gallery" { return .gallery(.colors) }
         let prefix = "gallery:"
         guard screen.hasPrefix(prefix), let section = GallerySection(rawValue: String(screen.dropFirst(prefix.count))) else { return nil }
@@ -77,8 +84,8 @@ struct DemoPageSheet: View {
         switch page {
         case .gallery(let section):
             ComponentGallery(section: section)
-        case .widgets:
-            WidgetFacesPage()
+        case .widgets(let section):
+            WidgetFacesPage(section: section)
         }
     }
 }

@@ -3,6 +3,7 @@ import BinisoftKitCore
 import NinaCore
 #if os(iOS)
 import WidgetKit
+import AppIntents
 #endif
 
 // The Quick Log widget's list (`<group>/Nina/quick-items.json`, NinaCore `QuickLogList`): the
@@ -40,3 +41,75 @@ extension WidgetBridge {
         }
     }
 }
+
+#if os(iOS)
+// MARK: - The controls' intents
+
+/// The Daily Check control (Control Center, the Lock Screen, the Action button): one of the plan's
+/// checks ticked or open again without opening Nina – the toast in the app says it came from
+/// Control Center. A `SetValueIntent`: the control's toggle sets `value` to the new state.
+struct NinaControlCheckIntent: SetValueIntent, LiveActivityIntent {
+    static let title: LocalizedStringResource = "Tick a Daily Check"
+    static var isDiscoverable: Bool { false }
+
+    @Parameter(title: "Check")
+    var checkID: String
+
+    /// Done (true) or open again (false).
+    @Parameter(title: "Done")
+    var value: Bool
+
+    init() {}
+
+    init(checkID: String) {
+        self.checkID = checkID
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        guard !checkID.isEmpty else { return .result() }
+        await NinaWidgetActions.perform(.setCheck(id: checkID, done: value), source: .control)
+        return .result()
+    }
+}
+
+/// The Log a Favorite control: logs the picked favourite to the meal of the hour without opening
+/// Nina (a food at the amount it was last eaten, a saved meal as saved).
+struct NinaControlLogItemIntent: AppIntent, LiveActivityIntent {
+    static let title: LocalizedStringResource = "Log a Favorite"
+    static var isDiscoverable: Bool { false }
+
+    /// The `FoodRef` ("recipe:<uuid>", "usda:09040").
+    @Parameter(title: "Item")
+    var item: String
+
+    @Parameter(title: "Meal")
+    var meal: String
+
+    @Parameter(title: "Name")
+    var name: String
+
+    @Parameter(title: "Amount")
+    var amount: String?
+
+    @Parameter(title: "Calories")
+    var energy: Double
+
+    init() {}
+
+    init(_ quick: TodaySnapshot.QuickItem, meal: String) {
+        item = quick.id
+        self.meal = meal
+        name = quick.name
+        amount = quick.amount
+        energy = quick.energy
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        guard !item.isEmpty else { return .result() }
+        await NinaWidgetActions.perform(.logItem(item: item, meal: meal, name: name, amount: amount, energy: energy), source: .control)
+        return .result()
+    }
+}
+#endif

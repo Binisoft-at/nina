@@ -264,7 +264,7 @@ private struct TodayEmptyFace: View {
 
 /// The round backdrop of a circular Lock Screen face (WidgetKit's `AccessoryWidgetBackground`
 /// where it exists).
-private struct AccessoryWidgetBackdrop: View {
+struct AccessoryWidgetBackdrop: View {
     var body: some View {
         #if os(iOS) || os(watchOS)
         AccessoryWidgetBackground()
