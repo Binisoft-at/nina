@@ -8,13 +8,14 @@ import NinaCore
 // extensions: they have no store).
 
 extension NinaStore {
-    /// Adds the Nutrient widget's nutrients (today's values with their goals, 0 = none) and – on
-    /// the iPhone, where the Week widget lives – the other days of today's week to `snapshot`.
+    /// Adds the Nutrient widget's nutrients (today's values with their goals, 0 = none) and – not
+    /// on the watch, which has no Week widget (the Mac for the widget gallery) – the other days of
+    /// today's week to `snapshot`.
     func addWidgetKinds(to snapshot: inout TodaySnapshot, progress: DayProgress, today: DayKey, settings: NinaSettings) {
         snapshot.nutrients = TodaySnapshot.widgetNutrients(
             value: { (nutrient: Nutrient) -> Double in progress.totals.eaten.value(nutrient) },
             goal: { (nutrient: Nutrient) -> Double? in progress.targets.target(for: nutrient) })
-        #if os(iOS)
+        #if !os(watchOS)
         snapshot.week = widgetWeek(around: today, settings: settings)
         #endif
     }

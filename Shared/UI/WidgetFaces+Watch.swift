@@ -2,8 +2,9 @@ import SwiftUI
 import NinaCore
 
 // The watch face's launchers (round 7): Log – one tap opens the watch's log screen on the meal of
-// the hour – and Water, the day's water as a gauge; a tap adds a glass on the watch, with Undo. Plain views, so the iPhone's widget gallery
-// draws them too; the watch's widget extension wraps them (Widgets/Sources/WatchLaunchers.swift).
+// the hour – and Water, the day's water as a gauge; a tap adds a glass on the watch, with Undo.
+// Plain views, so the iPhone's widget gallery draws them too; the watch's widget extension wraps
+// them (Widgets/Sources/WatchLaunchers.swift).
 // With the face dimmed (always on, `isLuminanceReduced`) the gauge's colour is dimmed too.
 
 /// The Log launcher, circular: a fork and knife with a plus on the round backdrop.

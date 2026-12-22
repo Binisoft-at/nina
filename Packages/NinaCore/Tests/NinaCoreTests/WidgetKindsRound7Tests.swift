@@ -237,4 +237,16 @@ struct QuickLogListTests {
         #expect(changed.hasSameContent(as: list))
         #expect(!list.hasSameContent(as: nil))
     }
+
+    @Test func theNewKindsAreDistinctAndReloadWithToday() {
+        let kinds = [WidgetKinds.today, WidgetKinds.water, WidgetKinds.coach, WidgetKinds.nutrient, WidgetKinds.week,
+                     WidgetKinds.quickLog, WidgetKinds.log, WidgetKinds.waterControl, WidgetKinds.checkControl,
+                     WidgetKinds.favoriteControl]
+        #expect(Set(kinds).count == kinds.count)
+        // The watch's Log launcher follows the meal of the hour and what's logged.
+        #expect(WidgetKinds.todayData.contains(WidgetKinds.log))
+        // The controls reload with their own files (coach.json, quick-items.json).
+        #expect(!WidgetKinds.todayControls.contains(WidgetKinds.checkControl))
+        #expect(!WidgetKinds.todayControls.contains(WidgetKinds.favoriteControl))
+    }
 }

@@ -18,7 +18,7 @@ public enum WidgetKinds {
 
     /// Every kind drawn from today's snapshot (`today.json`): reloaded when today's numbers change.
     /// A kind no widget has (yet) costs nothing.
-    public static let todayData: [String] = [today, water, nutrient, week, quickLog]
+    public static let todayData: [String] = [today, water, nutrient, week, quickLog, log]
 
     /// The Add Water control (Control Center, Lock Screen, Action button; the watch shows the
     /// iPhone's controls too).
