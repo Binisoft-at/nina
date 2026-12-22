@@ -311,6 +311,27 @@ extension AIAssistant {
             + "What's behind it in my diary, what does it mean for my plan, and what should I try?"
     }
 
+    /// The note that goes with "Explain with Nina" on the Patterns card and page (an `<app_note>`,
+    /// hidden in the chat): the patterns as the person sees them.
+    public static func patternsNote(_ result: NutritionPatterns.Result) -> String {
+        var lines = ["The person tapped Explain with Nina on Insights → Patterns (last 8 weeks, "
+            + "\(result.countedDays) days counted). Nina shows:"]
+        lines += result.positive.map { "- Good – " + $0.summary }
+        lines += result.negative.map { "- Worth a look – " + $0.summary }
+        return lines.joined(separator: "\n")
+    }
+
+    /// The note that goes with "Explain with Nina" on one pattern: the pattern and its numbers.
+    public static func patternNote(_ pattern: NutritionPatterns.Pattern) -> String {
+        let kind = pattern.isPositive ? "good" : "worth a look"
+        let days = pattern.evidenceDays.count == 1 ? "1 day" : "\(pattern.evidenceDays.count) days"
+        var lines = ["The person tapped Explain with Nina on one of Nina's patterns (\(kind), \(clearness(pattern.strength)), "
+            + "\(days)): \(pattern.summary)"]
+        lines += pattern.figures.map { "- \($0.label): \($0.text)" + ($0.detail.isEmpty ? "" : " (\($0.detail))") }
+        if !pattern.method.isEmpty { lines.append("How Nina works it out: " + pattern.method) }
+        return lines.joined(separator: "\n")
+    }
+
     /// "Tuesday, 10 March".
     static func longDay(_ day: DayKey, calendar: Calendar) -> String {
         let weekday = Weekdays.longNames[day.weekday(calendar: calendar) - 1]

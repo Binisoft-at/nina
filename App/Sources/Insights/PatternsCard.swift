@@ -42,7 +42,7 @@ struct PatternsCard: View {
                     group(PatternsText.worthALook, symbol: "eye", result.negative)
                 }
                 if app.asksNina {
-                    PatternsExplainButton(question: AIAssistant.patternsQuestion)
+                    PatternsExplainButton(question: AIAssistant.patternsQuestion, note: AIAssistant.patternsNote(result))
                 }
             }
         }
@@ -147,16 +147,18 @@ extension NutritionPatterns.Kind {
     }
 }
 
-/// "Explain with Nina": opens Ask Nina in a new chat with the question ready (the person sends
-/// it; nothing goes out on its own). The assistant reads the patterns itself (get_patterns).
+/// "Explain with Nina": opens Ask Nina in a new chat with the question ready and the patterns as
+/// context (`note`, unseen in the chat). The person sends it; nothing goes out on its own. The
+/// assistant can read more with get_patterns.
 struct PatternsExplainButton: View {
     let question: String
+    let note: String
 
     @Environment(AppModel.self) private var app
 
     var body: some View {
         Button {
-            app.askNina(question, newChat: true)
+            app.askNina(question, newChat: true, note: note)
         } label: {
             Label(PatternsText.explain, systemImage: "sparkles")
         }

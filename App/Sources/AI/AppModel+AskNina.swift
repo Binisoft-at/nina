@@ -7,15 +7,20 @@ extension AppModel {
     /// ready in the question field (`nina://ask?text=…`, "Ask Nina about this day"). The person
     /// sends it; nothing goes out on its own.
     ///
-    /// - Parameter newChat: start a fresh chat for the text (a question about something else than
-    ///   the chat on screen).
-    func askNina(_ text: String? = nil, newChat: Bool = false) {
+    /// - Parameters:
+    ///   - newChat: start a fresh chat for the text (a question about something else than the chat
+    ///     on screen).
+    ///   - note: context that goes with the question, unseen in the chat (`AskNina.attach(note:)`):
+    ///     "Explain with Nina" sends the patterns this way.
+    func askNina(_ text: String? = nil, newChat: Bool = false, note: String? = nil) {
         let ask = AskNina.current(self)
         ask.loadIfNeeded(today: today)
         let prepared = (text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         if !prepared.isEmpty, !ask.isRunning {
-            if newChat, !ask.chat.isEmpty { ask.newChat() }
+            // A fresh chat – also when an empty one still holds a note from an earlier tap.
+            if newChat, !ask.chat.isEmpty || !ask.chat.pendingNotes.isEmpty { ask.newChat() }
             ask.draft = prepared
+            if let note { ask.attach(note: note) }
             ask.focusRequest += 1
         }
         #if os(macOS)

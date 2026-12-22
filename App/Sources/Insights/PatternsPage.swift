@@ -62,7 +62,7 @@ struct PatternsPage: View {
                 section(PatternsText.worthALook, result.negative)
                 if app.asksNina, !result.isEmpty {
                     Section {
-                        PatternsExplainButton(question: AIAssistant.patternsQuestion)
+                        PatternsExplainButton(question: AIAssistant.patternsQuestion, note: AIAssistant.patternsNote(result))
                     }
                 }
                 Section {
@@ -129,7 +129,7 @@ struct PatternDetailView: View {
                     .font(NinaFont.rowDetail)
                     .fixedSize(horizontal: false, vertical: true)
                 if app.asksNina {
-                    PatternsExplainButton(question: AIAssistant.patternQuestion(pattern))
+                    PatternsExplainButton(question: AIAssistant.patternQuestion(pattern), note: AIAssistant.patternNote(pattern))
                 }
             }
             if !pattern.figures.isEmpty {

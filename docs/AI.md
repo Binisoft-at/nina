@@ -61,7 +61,8 @@ nutrient markers", "Looked at patterns" or "Summed up …" when it does.
   and in its detail (**More**). Opens a new chat with the question ready: how the day went, what it
   means for your plan and your health, and one thing to do tomorrow.
 - **Explain with Nina** – on Insights → Patterns, on the Patterns page and on each pattern. Opens a
-  new chat asking what's behind your patterns (or that one pattern) and what to change first.
+  new chat asking what's behind your patterns (or that one pattern) and what to change first; the
+  patterns as Nina shows them go along with your question.
 
 Both only fill in the question; you tap send. They show only while **Use AI in Nina** is on.
 

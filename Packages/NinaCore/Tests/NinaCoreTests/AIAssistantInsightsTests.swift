@@ -222,4 +222,30 @@ struct AIAssistantInsightsTests {
         #expect(question.contains("On 9 days you ate 600 kcal after 21:00."))
         #expect(AIAssistant.patternsQuestion.contains("last 8 weeks"))
     }
+
+    @Test func notesThatGoWithExplainWithNina() {
+        let weekend = NutritionPatterns.Pattern(
+            id: "weekendEnergy", kind: .weekendEnergy, isPositive: false, title: "Weekends run higher",
+            finding: "On weekends you eat 500 kcal more.", suggestion: "Plan the weekend.", strength: 0.8,
+            evidenceDays: [DayKey(year: 2030, month: 3, day: 9), DayKey(year: 2030, month: 3, day: 10)],
+            figures: [NutritionPatterns.Figure(label: "Weekends", value: 2500, text: "2,500 kcal", detail: "16 days")],
+            method: "Average kcal on weekends against weekdays.")
+        let streak = NutritionPatterns.Pattern(id: "proteinStreak", kind: .proteinStreak, isPositive: true, title: "Protein streak",
+                                               finding: "Protein reached 12 days in a row.", suggestion: "Keep it up.",
+                                               strength: 0.5, evidenceDays: [today])
+        let all = AIAssistant.patternsNote(NutritionPatterns.Result(positive: [streak], negative: [weekend], countedDays: 40))
+        #expect(all == """
+            The person tapped Explain with Nina on Insights → Patterns (last 8 weeks, 40 days counted). Nina shows:
+            - Good – Protein streak: Protein reached 12 days in a row. Keep it up.
+            - Worth a look – Weekends run higher: On weekends you eat 500 kcal more. Plan the weekend.
+            """)
+        let one = AIAssistant.patternNote(weekend)
+        #expect(one.hasPrefix("The person tapped Explain with Nina on one of Nina's patterns (worth a look, strong, 2 days): "
+            + "Weekends run higher: On weekends you eat 500 kcal more. Plan the weekend."))
+        #expect(one.contains("\n- Weekends: 2,500 kcal (16 days)\n"))
+        #expect(one.hasSuffix("How Nina works it out: Average kcal on weekends against weekdays."))
+        // It goes as an app note, which the chat never shows.
+        let message = AIMessage.user([AIBlock.text(AIAssistant.note(one)), AIBlock.text("Explain it")])
+        #expect(AIAssistant.question(in: message) == "Explain it")
+    }
 }
