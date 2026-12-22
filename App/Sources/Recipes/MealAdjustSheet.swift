@@ -11,6 +11,10 @@ import NinaCore
 /// control (`AmountControl`) under or beside its numbers, the total with macro meters, and the
 /// primary button in the action bar the content scrolls under (iPhone) or a footer – Cancel ·
 /// the meal · Log – on the Mac.
+///
+/// Round 7 (iPhone and iPad): where it goes is the first row under the name – "To 🥐 Breakfast ·
+/// Today ⌄", the log sheet's own menu (`MealTargetMenu`) – instead of a menu in the toolbar, and
+/// each food has its badge.
 struct MealAdjustSheet: View {
     let session: MealAdjustSession
 
@@ -76,20 +80,41 @@ struct MealAdjustSheet: View {
 
     // MARK: Sections
 
-    /// The saved meal's name in full (the inline title would cut it at large text) and what is in it.
+    /// The saved meal's name in full (the inline title would cut it at large text) and what is in
+    /// it; iPhone and iPad: where it goes under it (the Mac has the meal in its footer).
     private var headerSection: some View {
         Section {
-            SheetHero(session.title, subtitle: headerSubtitle, alignment: .leading)
+            VStack(alignment: .leading, spacing: NinaSpace.s) {
+                SheetHero(session.title, subtitle: headerSubtitle, alignment: .leading)
+                #if os(iOS)
+                targetMenu
+                #endif
+            }
         }
         // On the screen, not a card; the rows' own insets keep it in line with the foods.
         .listRowBackground(Color.clear)
     }
 
-    /// "3 foods · today", "4 foods · yesterday".
+    /// "3 foods · today", "4 foods · yesterday"; iPhone and iPad "3 foods" (the day is in the
+    /// meal menu under it).
     private var headerSubtitle: String {
         let count = parts.filter(\.isIncluded).count
         let foods = count == 1 ? "1 food" : "\(count) foods"
+        #if os(iOS)
+        return foods
+        #else
         return "\(foods) · \(Fmt.dayTitle(session.day, today: app.today))"
+        #endif
+    }
+
+    /// "To 🥐 Breakfast · Today ⌄" (a day ahead: "For …", it is planned there).
+    private var targetMenu: some View {
+        let ahead = session.day > app.today
+        let name = app.settings.meal(meal).name
+        let dayTitle = Fmt.dayTitle(session.day, today: app.today)
+        return MealTargetMenu(meal: $meal, meals: app.settings.meals, word: ahead ? "For" : "To", dayText: dayTitle,
+                              spoken: "\(ahead ? "Plan for" : "Log to") \(name), \(dayTitle)",
+                              hint: "Choose the meal to log to")
     }
 
     private var partsSection: some View {
@@ -106,10 +131,16 @@ struct MealAdjustSheet: View {
         }
     }
 
-    /// "Foods", or "Foods · Yesterday" for another day than today.
+    /// "Foods", or "Foods · Yesterday" for another day than today (not while logging on iPhone and
+    /// iPad: the meal menu above says the day).
     private var partsHeader: String {
         let day = session.day
-        guard day != app.today else { return "Foods" }
+        #if os(iOS)
+        let saysDay = !session.isLogging
+        #else
+        let saysDay = true
+        #endif
+        guard day != app.today, saysDay else { return "Foods" }
         return "Foods · \(Fmt.dayTitle(day, today: app.today))"
     }
 
@@ -140,11 +171,6 @@ struct MealAdjustSheet: View {
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
             Button("Cancel", action: cancel)
-        }
-        if session.isLogging {
-            ToolbarItem(placement: .primaryAction) {
-                mealMenu
-            }
         }
     }
     #endif
@@ -178,6 +204,7 @@ struct MealAdjustSheet: View {
     }
     #endif
 
+    #if os(macOS)
     /// The meal it is logged to (the usual one first).
     private var mealMenu: some View {
         Menu {
@@ -191,6 +218,7 @@ struct MealAdjustSheet: View {
         }
         .accessibilityLabel("Log to \(app.settings.meal(meal).name)")
     }
+    #endif
 
     private var primaryAction: SheetAction {
         SheetAction(primaryTitle, symbol: primarySymbol, isDisabled: isFinishDisabled, isDefault: true, action: finish)
@@ -243,13 +271,24 @@ private struct MealAdjustRow: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    /// The tick's column: the second line starts under the name.
-    private let indent: CGFloat = NinaSpace.hitTarget + NinaSpace.s
+    /// The badge's column grows with the text (at most 1.6 ×, as far as a food badge grows).
+    @ScaledMetric(relativeTo: .body) private var badgeColumn: CGFloat = 32
+
+    private var badgeSide: CGFloat { min(badgeColumn, 32 * 1.6) }
+
+    /// The tick's and the badge's columns: the second line starts under the name.
+    private var indent: CGFloat { NinaSpace.hitTarget + NinaSpace.s + badgeSide + NinaSpace.s }
 
     var body: some View {
         VStack(alignment: .leading, spacing: NinaSpace.xxs) {
             HStack(alignment: .center, spacing: NinaSpace.s) {
                 tick
+                // The badge draws itself at 32 pt (or grows on its own); its column is fixed, so
+                // the second line keeps starting under the name.
+                CategoryBadge(category: part.category, emoji: FoodEmoji.emoji(for: [part.name], category: part.category), size: 32)
+                    .frame(width: badgeSide, height: badgeSide)
+                    .opacity(part.isIncluded ? 1 : 0.45)
+                    .accessibilityHidden(true)
                 Text(part.name)
                     .font(NinaFont.row)
                     .foregroundStyle(part.isIncluded ? Color.primary : Color.secondary)

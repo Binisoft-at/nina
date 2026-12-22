@@ -23,6 +23,12 @@ struct NinaCommands: Commands {
         CommandMenu("Go") {
             NinaGoCommands(app: app)
         }
+        #if os(iOS)
+        // iPad with a keyboard: what the Mac does with Delete and Copy on Today's selection.
+        CommandGroup(after: .pasteboard) {
+            NinaSelectionCommands(app: app)
+        }
+        #endif
         #if os(macOS)
         CommandGroup(before: .windowList) {
             NinaWindowCommand()
@@ -176,6 +182,7 @@ private struct NinaGoCommands: View {
         NinaCommandButton(title: "Goals & Plan…", shortcut: KeyboardShortcut("g", modifiers: [.command, .shift]), isDisabled: busy) {
             app.commandTarget.sheet = .goals
         }
+        NinaCommandButton(title: "Guided Goal Setup…", isDisabled: busy) { app.commandTarget.openGoalSetup() }
         NinaCommandButton(title: "My Plan…", isDisabled: busy) { app.commandTarget.sheet = .plan }
     }
 
@@ -188,6 +195,49 @@ private struct NinaGoCommands: View {
         if item == .body { app.progressPage = .body }
     }
 }
+
+/// Today's selected entries (iPad: Select Entries), published by Today with
+/// `.focusedSceneValue(\.diarySelection, …)` while some are selected, for the Edit menu's
+/// commands. The actions go through the store with an Undo toast, as Today's own menu does.
+struct DiarySelection {
+    /// How many entries are selected.
+    let count: Int
+    /// The day they are on.
+    let day: DayKey
+    /// To Recently Deleted, with Undo.
+    let delete: () -> Void
+    /// Copied to today (as eaten), with Undo.
+    let copyToToday: () -> Void
+}
+
+struct DiarySelectionKey: FocusedValueKey {
+    typealias Value = DiarySelection
+}
+
+extension FocusedValues {
+    var diarySelection: DiarySelection? {
+        get { self[DiarySelectionKey.self] }
+        set { self[DiarySelectionKey.self] = newValue }
+    }
+}
+
+#if os(iOS)
+/// Edit → Delete Selected Entries (⌘⌫) and Copy Selected to Today, for an iPad's keyboard. ⌘C and
+/// ⌘V stay with text fields.
+private struct NinaSelectionCommands: View {
+    let app: AppModel
+    @FocusedValue(\.diarySelection) private var selection
+
+    var body: some View {
+        let count = selection?.count ?? 0
+        Button(count > 1 ? "Delete \(count) Selected Entries" : "Delete Selected Entry") { selection?.delete() }
+            .keyboardShortcut(.delete, modifiers: .command)
+            .disabled(count == 0 || app.sheet != nil)
+        Button("Copy Selected to Today") { selection?.copyToToday() }
+            .disabled(count == 0 || app.sheet != nil || selection?.day == app.today)
+    }
+}
+#endif
 
 #if os(macOS)
 /// Window → Nina (⌘0): the main window back, also after ⌘W. Its `openWindow` works with no window

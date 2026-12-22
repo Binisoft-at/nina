@@ -8,6 +8,10 @@ import NinaCore
 /// planned, the day's target ("Gym day · 2,450 kcal") – the quick ways to plan, and the routines
 /// that plan themselves. Planned food counts once confirmed – logging becomes one tap. Built from
 /// `app.today` (with "Day starts at"), so its seven days move on with the day.
+///
+/// Round 7: the week at a glance on top (`PlanWeekGlance`: day types and planned against the
+/// goal), a day's swipe and menu plan food there ("Plan Food…", "Copy Today Here", "Like Last
+/// Week"), the + is a menu (plan tomorrow, a new routine), and iPhone has the ••• menu.
 struct PlanView: View {
     @Environment(AppModel.self) private var app
 
@@ -21,7 +25,11 @@ struct PlanView: View {
 private struct PlanWeekView: View {
     @Environment(AppModel.self) private var app
     @Query(filter: #Predicate<PlanRule> { $0.deletedAt == nil }, sort: \PlanRule.minutes) private var rules: [PlanRule]
-    @Query private var planned: [LogEntry]
+    /// The seven days' entries (planned, and what today has eaten for the week glance).
+    @Query private var weekEntries: [LogEntry]
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
     private let today: DayKey
     private let days: [DayKey]
 
@@ -30,13 +38,19 @@ private struct PlanWeekView: View {
         let end = today.adding(days: 6)
         days = DayKey.range(today, through: end)
         let first = today.rawValue, last = end.rawValue
-        _planned = Query(filter: #Predicate<LogEntry> { $0.day >= first && $0.day <= last && $0.deletedAt == nil && $0.status == "planned" },
-                         sort: [SortDescriptor(\LogEntry.day), SortDescriptor(\LogEntry.time), SortDescriptor(\LogEntry.sortOrder)])
+        _weekEntries = Query(filter: #Predicate<LogEntry> { $0.day >= first && $0.day <= last && $0.deletedAt == nil },
+                             sort: [SortDescriptor(\LogEntry.day), SortDescriptor(\LogEntry.time), SortDescriptor(\LogEntry.sortOrder)])
+    }
+
+    /// The planned food of the seven days.
+    private var planned: [LogEntry] {
+        weekEntries.filter { $0.entryStatus == .planned }
     }
 
     var body: some View {
         List {
             myPlanSection
+            weekSection
             daysSection
             quickSection
             routinesSection
@@ -45,15 +59,44 @@ private struct PlanWeekView: View {
         .listStyle(.insetGrouped)
         #endif
         .navigationTitle("Plan")
-        .toolbar {
+        .toolbar { toolbar }
+    }
+
+    /// + (plan food for tomorrow, tomorrow like today, a new routine); iPhone: then •••.
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .primaryAction) {
+            addMenu
+        }
+        #if os(iOS)
+        if sizeClass == .compact {
+            ToolbarSpacer(.fixed, placement: .primaryAction)
             ToolbarItem(placement: .primaryAction) {
-                Button {
-                    app.sheet = .planRule(nil, recipe: nil)
-                } label: {
-                    Label("New Routine", systemImage: "plus")
-                }
+                NinaAppMenu()
             }
         }
+        #endif
+    }
+
+    private var addMenu: some View {
+        Menu {
+            Button("Plan Food for Tomorrow\u{2026}", systemImage: "fork.knife") {
+                app.sheet = .addFood(day: today.adding(days: 1), meal: nil)
+            }
+            Button("Plan Tomorrow Like Today", systemImage: "calendar.badge.plus") {
+                planTomorrowLikeToday()
+            }
+            Divider()
+            Button("New Routine\u{2026}", systemImage: "repeat") {
+                app.sheet = .planRule(nil, recipe: nil)
+            }
+        } label: {
+            Label("Add", systemImage: "plus")
+        }
+        .accessibilityHint("Plan food or set up a routine")
+        #if os(macOS)
+        .help("Plan food or set up a routine")
+        #endif
     }
 
     // MARK: My Plan
@@ -85,6 +128,37 @@ private struct PlanWeekView: View {
         return "Phases, day types and daily checks"
     }
 
+    // MARK: The week at a glance
+
+    /// The seven days side by side: day types and planned against each day's goal. Left out when
+    /// there is neither a goal nor a day type to show.
+    @ViewBuilder
+    private var weekSection: some View {
+        let summary = weekSummary
+        if summary.hasGoals || summary.hasDayTypes {
+            Section {
+                PlanWeekGlance(summary: summary) { day in app.show(day: day) }
+            } footer: {
+                Text(summary.hasGoals ? "Each bar is a day\u{2019}s goal; the green part is planned (today: eaten, then planned)."
+                                      : "Each day\u{2019}s type at a glance.")
+            }
+        }
+    }
+
+    private var weekSummary: WeekSummary {
+        let settings = app.settings
+        let entries = weekEntries.compactMap { (entry: LogEntry) -> WeekSummary.Entry? in
+            let status = entry.entryStatus
+            guard status != .skipped else { return nil }
+            return WeekSummary.Entry(day: entry.dayKey, energy: entry.energy, isPlanned: status == .planned)
+        }
+        return WeekSummary(days: days, today: today, entries: entries, goal: { settings.targets(for: $0).energy }) { day in
+            guard let chip = settings.todayCoachChip(for: day, today: today) else { return nil }
+            return WeekSummary.DayType(id: chip.id, name: chip.name, emoji: chip.emoji,
+                                       source: chip.isManual ? .manual : .schedule)
+        }
+    }
+
     // MARK: The week board
 
     private var daysSection: some View {
@@ -98,7 +172,8 @@ private struct PlanWeekView: View {
         }
     }
 
-    /// A day: tap to open it; with plan day types its type on the right sets the type.
+    /// A day: tap to open it; with plan day types its type on the right sets the type. Swipe right
+    /// (or the menu) to plan food there.
     private func dayRow(_ day: DayKey) -> some View {
         let entries = planned.filter { $0.day == day.rawValue }
         let chip: CoachBoard.Chip? = app.settings.todayCoachChip(for: day, today: today)
@@ -110,18 +185,42 @@ private struct PlanWeekView: View {
                                 target: app.settings.targets(for: day).energy)
             }
             .buttonStyle(.plain)
+            .accessibilityHint("Opens this day on Today")
             if let chip {
                 PlanDayTypeButton(chip: chip, day: day, today: today)
             }
+        }
+        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+            Button(planFoodTitle(day), systemImage: "plus") { planFood(on: day) }
+                .tint(NinaColor.accent)
         }
         .contextMenu {
             dayMenu(day, entries: entries, chip: chip)
         }
     }
 
-    /// Touch and hold (right-click on the Mac): the day type, then the planned food.
+    /// "Plan Food" on a day ahead, "Log Food" on today (it is eaten there).
+    private func planFoodTitle(_ day: DayKey) -> String {
+        day > today ? "Plan Food" : "Log Food"
+    }
+
+    /// The log sheet for `day`: food added there is planned on a day ahead (`defaultStatus`).
+    private func planFood(on day: DayKey) {
+        app.sheet = .addFood(day: day, meal: nil)
+    }
+
+    /// Touch and hold (right-click on the Mac): plan food there, the day type, then the planned food.
     @ViewBuilder
     private func dayMenu(_ day: DayKey, entries: [LogEntry], chip: CoachBoard.Chip?) -> some View {
+        Button("\(planFoodTitle(day))\u{2026}", systemImage: "plus") { planFood(on: day) }
+        if day > today {
+            Button("Copy Today Here", systemImage: "doc.on.doc") { copyToday(to: day) }
+            if entries.isEmpty {
+                // Fills a day with nothing planned yet (`planLikeLastWeek`).
+                Button("Plan Like Last Week", systemImage: "calendar") { app.planLikeLastWeek([day]) }
+            }
+        }
+        Divider()
         if let chip {
             Menu {
                 TodayCoachDayTypeMenu(chip: chip, day: day)
@@ -166,12 +265,17 @@ private struct PlanWeekView: View {
     /// Today's foods (not the skipped ones) planned for tomorrow; a routine's meal that tomorrow
     /// already has stays out.
     private func planTomorrowLikeToday() {
+        copyToday(to: today.adding(days: 1))
+    }
+
+    /// Today's foods (not the skipped ones) planned on `day`.
+    private func copyToday(to day: DayKey) {
         let todays = app.store.entries(on: today).filter { $0.entryStatus != .skipped }
         guard !todays.isEmpty else {
             app.toasts.show("Nothing logged today yet", symbol: "info.circle")
             return
         }
-        app.copy(todays, to: today.adding(days: 1), status: .planned)
+        app.copy(todays, to: day, status: .planned)
     }
 
     // MARK: Routines
@@ -214,16 +318,16 @@ private enum PlanInfo {
     /// "Next 7 days".
     static func days(hasDayTypes: Bool) -> (title: String, text: String) {
         #if os(macOS)
-        let open = "Click a day to open it."
+        let open = "Click a day to open it, or right-click it to plan food there."
         let types = " The button on the right is the day's type, with its own calories – click it to change it; filled means you picked it by hand."
         #else
-        let open = "Tap a day to open it."
+        let open = "Tap a day to open it, or swipe it to the right to plan food there."
         let types = " The button on the right is the day's type, with its own calories – tap it to change it; filled means you picked it by hand."
         #endif
         let planned = "Each day shows what's planned against its goal, or the goal when nothing is planned yet. Planned food "
             + "counts once you mark it eaten – or answer the reminder."
         guard hasDayTypes else {
-            return ("Planned food", "\(planned) \(open) To plan a food, switch on Plan for later as you log it.")
+            return ("Planned food", "\(planned) \(open) Food logged on a day ahead is planned; on today, switch on Plan for Later.")
         }
         return ("Planned food and day types", "\(planned) \(open)" + types)
     }

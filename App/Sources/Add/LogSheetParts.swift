@@ -2,8 +2,9 @@ import SwiftUI
 import BinisoftKit
 import NinaCore
 
-// Parts of the log sheet (FoodSearchView): where its context bar sits, and one understood line of
-// a quick add.
+// Parts of the log sheet (FoodSearchView): where its context bar sits, where the food goes
+// (`MealTargetMenu`, also Adjust & Log's), its Scan and Quick Calories buttons, the day picker,
+// and one understood line of a quick add.
 
 /// Puts the log sheet's context bar on top of the list: iPhone and iPad a `safeAreaBar` (the list
 /// scrolls under it with the soft scroll edge, under the search field's drawer); the Mac an inset
@@ -189,7 +190,8 @@ struct SavedMealTile: View {
     let name: String
     let symbol: String
     let detail: String
-    let width: CGFloat
+    /// nil: as wide as the row (a single saved meal spans the sheet).
+    let width: CGFloat?
     let height: CGFloat
     let log: () -> Void
     let adjust: () -> Void
@@ -247,6 +249,7 @@ struct SavedMealTile: View {
         }
         .padding(NinaSpace.s + 2)
         .frame(width: width, height: height, alignment: .topLeading)
+        .frame(maxWidth: width ?? .infinity, alignment: .topLeading)
         .background(Self.tileFill, in: .rect(cornerRadius: NinaRadius.inner, style: .continuous))
         .contentShape(.rect(cornerRadius: NinaRadius.inner, style: .continuous))
     }
@@ -260,4 +263,201 @@ struct SavedMealTile: View {
     private static var tileFill: Color { NinaColor.card }
     private static var badgeFill: Color { NinaColor.inner }
     #endif
+}
+
+// MARK: Where it goes
+
+/// The log sheet's device-only choices (`@AppStorage`, never synced).
+enum LogSheetStorage {
+    /// The meal menu's "Close After Adding".
+    static let closesAfterAdd = "nina.log.closesAfterAdd"
+}
+
+/// "To 🍝 Dinner · Today ⌄": the meal (and day) food goes to, as a menu – the meals first, then
+/// what the caller adds (the log sheet: the day and "Close After Adding"). Used by the log sheet's
+/// context bar and Adjust & Log's first row.
+struct MealTargetMenu<Extra: View>: View {
+    @Binding var meal: String
+    let meals: [MealSlot]
+    /// "To", "For" (a day ahead).
+    let word: String
+    /// "Today", "Yesterday", "Mon 3 Mar"; nil leaves the day out (no room, or no day to show).
+    let dayText: String?
+    /// The whole line as VoiceOver reads it: "Log to Dinner, today".
+    let spoken: String
+    let hint: String
+    let extra: Extra
+
+    init(meal: Binding<String>, meals: [MealSlot], word: String, dayText: String?, spoken: String,
+         hint: String = "Choose the meal to log to", @ViewBuilder extra: () -> Extra) {
+        _meal = meal
+        self.meals = meals
+        self.word = word
+        self.dayText = dayText
+        self.spoken = spoken
+        self.hint = hint
+        self.extra = extra()
+    }
+
+    private var slot: MealSlot {
+        meals.first { $0.id == meal }
+            ?? MealSlot(id: meal, name: meal.hasPrefix("meal-") ? "Other meal" : meal.capitalized, emoji: "🍽️", minutes: 12 * 60)
+    }
+
+    var body: some View {
+        Menu {
+            Section("Meal") {
+                Picker("Meal", selection: $meal) {
+                    ForEach(meals) { (option: MealSlot) in
+                        Text("\(option.emoji) \(option.name)").tag(option.id)
+                    }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            }
+            extra
+        } label: {
+            label
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .accessibilityLabel(spoken)
+        .accessibilityHint(hint)
+    }
+
+    private var label: some View {
+        HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs) {
+            Text("\(word) \(slot.emoji) \(slot.name)")
+                .foregroundStyle(NinaColor.accent)
+            if let dayText {
+                Text("\u{00B7} \(dayText)")
+                    .foregroundStyle(.secondary)
+            }
+            Image(systemName: "chevron.down")
+                .font(.footnote.weight(.bold))
+                .imageScale(.small)
+                .foregroundStyle(NinaColor.accent)
+                .accessibilityHidden(true)
+        }
+        .font(.subheadline.weight(.semibold))
+        .lineLimit(1)
+        .padding(.vertical, NinaSpace.xs)
+        .contentShape(.rect)
+    }
+}
+
+extension MealTargetMenu where Extra == EmptyView {
+    init(meal: Binding<String>, meals: [MealSlot], word: String, dayText: String?, spoken: String,
+         hint: String = "Choose the meal to log to") {
+        self.init(meal: meal, meals: meals, word: word, dayText: dayText, spoken: spoken, hint: hint) { EmptyView() }
+    }
+}
+
+/// The log sheet's day choices inside its meal menu: Yesterday, Today and Tomorrow (the current
+/// one ticked; another day it is on joins them, ticked), then "Other Day…", which opens the
+/// calendar (`LogDayPickerSheet`).
+struct LogDayMenuSection: View {
+    let day: DayKey
+    let today: DayKey
+    let choose: (DayKey) -> Void
+    let other: () -> Void
+
+    private var days: [DayKey] {
+        let near = LogDayChoice.allCases.compactMap { $0.day(today: today) }
+        return near.contains(day) ? near : near + [day]
+    }
+
+    var body: some View {
+        Section("Day") {
+            Picker("Day", selection: Binding(get: { day }, set: { choose($0) })) {
+                ForEach(days, id: \.self) { (option: DayKey) in
+                    Text(Fmt.dayTitle(option, today: today)).tag(option)
+                }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+            Button(LogDayChoice.other.title, systemImage: "calendar", action: other)
+        }
+    }
+}
+
+/// A day for the log sheet from a calendar (its "Other Day…"): a tap on a day picks it and closes.
+struct LogDayPickerSheet: View {
+    @Binding var day: DayKey
+    let today: DayKey
+
+    @Environment(\.dismiss) private var dismiss
+
+    private var date: Binding<Date> {
+        Binding {
+            day.date()
+        } set: { picked in
+            let key = DayKey(date: picked)
+            guard key != day else { return }
+            day = key
+            dismiss()
+        }
+    }
+
+    /// Five years back to a year ahead.
+    private var range: ClosedRange<Date> {
+        today.adding(days: -5 * 366).date()...today.adding(days: 366).date()
+    }
+
+    var body: some View {
+        NavigationStack {
+            // Scrolls at large text sizes rather than cutting the calendar off.
+            ScrollView {
+                DatePicker("Day", selection: date, in: range, displayedComponents: .date)
+                    .datePickerStyle(.graphical)
+                    .labelsHidden()
+                    .tint(NinaColor.accent)
+                    .padding(.horizontal, NinaSpace.l)
+            }
+            .navigationTitle("Log to Another Day")
+            .inlineNavigationTitle()
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Today") {
+                        day = today
+                        dismiss()
+                    }
+                    .disabled(day == today)
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .sheetFrame(minWidth: 360, minHeight: 420)
+    }
+}
+
+/// A round icon button in the log sheet's context bar (Scan, Quick Calories): the accent symbol,
+/// a full 44-point target, its name for VoiceOver and as the Mac's tooltip.
+struct LogToolButton: View {
+    let title: String
+    let symbol: String
+    let action: () -> Void
+
+    init(_ title: String, symbol: String, action: @escaping () -> Void) {
+        self.title = title
+        self.symbol = symbol
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(NinaColor.accent)
+                .frame(width: NinaSpace.hitTarget, height: NinaSpace.hitTarget)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(title)
+        .help(title)
+    }
 }

@@ -159,6 +159,8 @@ enum AppSheet: Identifiable {
     case dayNutrition(DayKey)
     case copyEntries([LogEntry])
     case goals
+    /// The guided goal setup (GoalSetupFlow.swift), on `start` or its first open step.
+    case goalSetup(start: GoalSetupFlowModel.Page?)
     case importData(ImportKind?)
     /// Import CSV (`ImportView(quick:)`): paste or choose a file, its preview, Import. With a file:
     /// text found on the clipboard, read in at once (`AppModel.checkClipboardForImport`).
@@ -199,6 +201,7 @@ enum AppSheet: Identifiable {
         case .dayNutrition(let day): "nutrition-\(day)"
         case .copyEntries: "copy-entries"
         case .goals: "goals"
+        case .goalSetup: "goal-setup"
         case .importData: "import"
         case .quickImport: "quick-import"
         case .aiPackage: "ai-package"

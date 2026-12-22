@@ -134,6 +134,34 @@ extension AppModel {
         present(.addFood(day: day, meal: meal))
     }
 
+    // MARK: From Search (round 7)
+
+    /// A diary entry found in Search: its day on Today, the entry tinted for a moment
+    /// (`highlightedEntry`, read by `.diaryHighlight(_:)` on the day's rows).
+    func showEntry(_ entry: LogEntry) {
+        let id = entry.uuid
+        show(day: entry.dayKey)
+        highlightedEntry = id
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(2400))
+            if self?.highlightedEntry == id { self?.highlightedEntry = nil }
+        }
+    }
+
+    /// A food logged straight from Search: its usual amount, today, to the meal of the hour
+    /// (or `meal`), with the Undo toast.
+    func logFromSearch(_ record: FoodRecord, meal: String? = nil) {
+        let amount = record.initialAmount(language: language)
+        log(record, amount: amount, day: today, meal: meal ?? suggestedMeal().id, source: "search")
+    }
+
+    /// Search's "Log “2 eggs and a toast”…": the log sheet on today with the text typed in, so
+    /// quick add shows what it understood.
+    func logTyped(_ text: String) {
+        pendingSearchText = text
+        present(.addFood(day: today, meal: nil))
+    }
+
     /// The meal to log to now: the meal of the hour, or a main meal whose time has passed with
     /// nothing logged yet today – a late breakfast goes to breakfast, not to Snacks.
     func suggestedMeal(now: Date = Date()) -> MealSlot {

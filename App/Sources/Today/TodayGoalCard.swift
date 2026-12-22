@@ -3,8 +3,9 @@ import BinisoftKit
 import NinaCore
 
 /// "Set your goal" on Today for people who haven't told Nina about themselves yet: no coach plan,
-/// and the starting targets or no body data (`GoalSetupPrompt`). One line why, a button to Goals &
-/// Plan, "Not Now" (back in 7 days) and "Don't Show Again" – both with Undo in the toast. The choice
+/// and the starting targets or no body data (`GoalSetupPrompt`). One line why, a button to the
+/// guided goal setup (`GoalSetupFlow`, round 7), "Not Now" (back in 7 days) and "Don't Show
+/// Again" – both with Undo in the toast. The choice
 /// stays on this device (UserDefaults, never synced): Today owns it (`@AppStorage(storageKey)`)
 /// and hands it in, so the card goes the moment it is put away.
 struct TodayGoalCard: View {
@@ -76,12 +77,13 @@ struct TodayGoalCard: View {
 
     private var openButton: some View {
         Button("Set Your Goal") {
-            app.sheet = .goals
+            // Round 7: four short steps (GoalSetupFlow) instead of the whole Goals & Plan page.
+            app.openGoalSetup()
         }
         .buttonStyle(.borderedProminent)
         .tint(NinaColor.actionFill)
         .lineLimit(1)
-        .accessibilityHint("Opens Goals & Plan")
+        .accessibilityHint("Asks four short questions and works out your targets")
     }
 
     @ViewBuilder

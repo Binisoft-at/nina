@@ -12,6 +12,11 @@ import NinaCore
 /// saved meals as cards; rows that never cut the portion; quick add as a card whose "Add All"
 /// sits in the action bar above the keyboard; "Can't find it?" as three tiles. The Mac's search
 /// field is a large Spotlight-style field at the top (↑/↓, Return opens, ⌘Return adds).
+///
+/// Round 7: Scan and Quick Calories as icons next to "To 🍝 Dinner · Today ⌄", whose menu also
+/// picks the day (Yesterday, Today, Tomorrow, Other Day…) and whether the sheet closes after
+/// adding (device-only); "No food called …" offers Create, Scan and Quick Calories right there;
+/// an iPad keyboard moves through the results like the Mac's (↑/↓, ⌘Return).
 struct FoodSearchView: View {
     let mode: FoodPickMode
 
@@ -52,6 +57,14 @@ struct FoodSearchView: View {
     @State private var proteinHint: String? = nil
     /// The saved meals' own emoji (`Recipe.symbol`) for their cards, read once per library build.
     @State private var mealSymbols: [UUID: String] = [:]
+    /// "Other Day…" in the meal menu: the calendar.
+    @State private var showDayPicker = false
+    /// The meal menu's "Close After Adding" (this device only): the sheet closes once something
+    /// was added, for logging one thing at a time.
+    @AppStorage(LogSheetStorage.closesAfterAdd) private var closesAfterAdd = false
+    /// An add with "Close After Adding" closes the sheet a moment later: a second tap in that
+    /// moment adds nothing more.
+    @State private var isClosing = false
     @FocusState private var searchFocused: Bool
     /// The meal cards grow with the text size.
     @ScaledMetric(relativeTo: .subheadline) private var mealCardWidth: CGFloat = 156
@@ -119,9 +132,10 @@ struct FoodSearchView: View {
                 .task(id: library.version) {
                     mealSymbols = loadMealSymbols()
                 }
-                #if os(macOS)
-                .background { macKeys }
-                #endif
+                .sheet(isPresented: $showDayPicker) {
+                    LogDayPickerSheet(day: $day, today: app.today)
+                }
+                .background { resultKeys }
         }
         .sheetFrame(minWidth: 560, minHeight: 560)
     }
@@ -136,17 +150,23 @@ struct FoodSearchView: View {
                     quickSection
                 }
                 resultsSection
-                if results.isEmpty, !text.isEmpty, !isQuick, shownKey == searchKey {
+                if showsNotFound {
                     notFound
+                } else {
+                    actionsSection
                 }
-                actionsSection
             }
-            #if os(macOS)
+            // ↑/↓ (Mac, an iPad keyboard): the list follows the highlighted result.
             .onChange(of: highlightMoves) {
                 if let highlighted { proxy.scrollTo(highlighted) }
             }
-            #endif
         }
+    }
+
+    /// Nothing found for the text: "No food called …" with its own Create, Scan and Quick Calories
+    /// (the "Can't find it?" tiles would repeat them).
+    private var showsNotFound: Bool {
+        results.isEmpty && !text.trimmingCharacters(in: .whitespaces).isEmpty && !isQuick && shownKey == searchKey
     }
 
     private static let searchPrompt = "Food, or \u{201C}2 eggs and a toast\u{201D}"
@@ -171,62 +191,69 @@ struct FoodSearchView: View {
         .padding(.bottom, NinaSpace.s)
     }
 
-    /// "To 🍝 Dinner ⌄ · Yesterday" on the left, "+18 g protein to reach 35" on the right; one under
-    /// the other when they don't fit side by side.
+    /// "To 🍝 Dinner · Today ⌄" with Scan and Quick Calories on the right (iPhone and iPad; the Mac
+    /// has them in its search field), then "+18 g protein to reach 35". Without room for the day,
+    /// it shows only when it isn't today; without room for the icons, they go under the menu.
     private var contextLine: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline, spacing: NinaSpace.s) {
-                destinationMenu
-                Spacer(minLength: NinaSpace.s)
-                proteinHintText
+        VStack(alignment: .leading, spacing: NinaSpace.xxs) {
+            ViewThatFits(in: .horizontal) {
+                destinationRow(showsDay: true)
+                destinationRow(showsDay: day != app.today)
+                VStack(alignment: .leading, spacing: 0) {
+                    destinationMenu(showsDay: true)
+                    #if os(iOS)
+                    logTools
+                        .padding(.leading, -NinaSpace.m)
+                    #endif
+                }
             }
-            VStack(alignment: .leading, spacing: NinaSpace.xs) {
-                destinationMenu
-                proteinHintText
+            proteinHintText
+        }
+    }
+
+    private func destinationRow(showsDay: Bool) -> some View {
+        HStack(alignment: .center, spacing: NinaSpace.s) {
+            destinationMenu(showsDay: showsDay)
+            Spacer(minLength: NinaSpace.s)
+            #if os(iOS)
+            logTools
+                .padding(.trailing, -NinaSpace.m)
+            #endif
+        }
+    }
+
+    /// The meal it logs to, the day (when `showsDay`), as a menu that also changes the day and
+    /// whether the sheet closes after adding.
+    private func destinationMenu(showsDay: Bool) -> some View {
+        MealTargetMenu(meal: $meal, meals: app.settings.meals, word: menuWord,
+                       dayText: showsDay ? Fmt.dayTitle(day, today: app.today) : nil,
+                       spoken: destinationSpoken, hint: "Choose the meal and day to log to") {
+            LogDayMenuSection(day: day, today: app.today, choose: { day = $0 }, other: { showDayPicker = true })
+            Section {
+                Toggle("Close After Adding", systemImage: "rectangle.portrait.and.arrow.right", isOn: $closesAfterAdd)
             }
         }
     }
 
-    /// The meal it logs to (a menu) and, on another day than today, the day.
-    private var destinationMenu: some View {
-        let slot = app.settings.meal(meal)
-        return HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs + 2) {
-            Menu {
-                Picker("Meal", selection: $meal) {
-                    ForEach(app.settings.meals) { (option: MealSlot) in
-                        Text("\(option.emoji) \(option.name)").tag(option.id)
-                    }
-                }
-            } label: {
-                HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs) {
-                    Text("\(menuWord) \(slot.emoji) \(slot.name)")
-                        .font(.subheadline.weight(.semibold))
-                    Image(systemName: "chevron.down")
-                        .font(.caption.weight(.bold))
-                        .accessibilityHidden(true)
-                }
-                .foregroundStyle(NinaColor.accent)
-                .padding(.vertical, NinaSpace.xs)
-                .contentShape(.rect)
-            }
-            .menuStyle(.button)
-            .buttonStyle(.plain)
-            .menuIndicator(.hidden)
-            .accessibilityLabel(destinationSpoken)
-            .accessibilityHint("Choose the meal to log to")
-            if day != app.today {
-                Text("· \(Fmt.dayTitle(day, today: app.today))")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
-            }
+    /// Scan a Barcode and Quick Calories as icons: the two other ways to log, one tap away.
+    private var logTools: some View {
+        HStack(spacing: 0) {
+            LogToolButton(scanTitle, symbol: scanSymbol, action: scan)
+            LogToolButton("Quick Calories", symbol: "bolt.fill", action: quickCalories)
         }
     }
 
-    /// "Log to Dinner, yesterday"; a day ahead: "Plan for Dinner, tomorrow".
+    #if os(iOS)
+    private var scanTitle: String { "Scan a Barcode" }
+    private var scanSymbol: String { "barcode.viewfinder" }
+    #else
+    private var scanTitle: String { "Look Up a Barcode" }
+    private var scanSymbol: String { "barcode" }
+    #endif
+
+    /// "Log to Dinner, today"; a day ahead: "Plan for Dinner, tomorrow".
     private var destinationSpoken: String {
         let name = app.settings.meal(meal).name
-        guard day != app.today else { return "Log to \(name)" }
         let verb = plansAhead ? "Plan for" : "Log to"
         return "\(verb) \(name), \(Fmt.dayTitle(day, today: app.today))"
     }
@@ -300,6 +327,11 @@ struct FoodSearchView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Clear")
+            }
+            if mode.isLogging {
+                Divider()
+                    .frame(height: 20)
+                logTools
             }
         }
         .padding(.horizontal, NinaSpace.m)
@@ -509,26 +541,50 @@ struct FoodSearchView: View {
                     .disabled(true)
             }
             Button("Add \(Fmt.amount(record.initialAmount(language: app.language)))", systemImage: "plus") { quickAdd(record) }
+            if closesAfterAdd, mode.isLogging {
+                Button("Add and Keep Open", systemImage: "plus.square.on.square") { quickAdd(record, keepsOpen: true) }
+            }
             Button(record.isFavorite ? "Remove from Favorites" : "Add to Favorites", systemImage: "star") { app.toggleFavorite(record) }
         }
     }
 
-    /// Mac: the highlighted result (↑/↓, Return) is tinted.
+    /// The highlighted result (↑/↓, Return) is tinted: on the Mac always, on iPhone and iPad once
+    /// an arrow key was used (a keyboard is attached).
     private func rowBackground(_ record: FoodRecord) -> Color? {
         #if os(macOS)
-        record.ref == highlighted && results.count > 1 ? NinaColor.accent.opacity(0.14) : nil
+        let usesKeys = true
         #else
-        nil
+        let usesKeys = highlightMoves > 0
         #endif
+        return usesKeys && record.ref == highlighted && results.count > 1 ? NinaColor.accent.opacity(0.14) : nil
     }
 
+    /// Nothing found: create it right here (the name typed in), scan it, or log just the calories.
     private var notFound: some View {
         ContentUnavailableView {
-            Label("No food called \u{201C}\(text)\u{201D}", systemImage: "magnifyingglass")
+            Label("No food called \u{201C}\(trimmedText)\u{201D}", systemImage: "magnifyingglass")
         } description: {
-            Text("Create it from the label, scan its barcode, or log just the calories.")
+            Text(mode.isLogging ? "Create it from the label, scan its barcode, or log just the calories."
+                                : "Create it from the label.")
+        } actions: {
+            Button(action: createFood) {
+                Label("Create \u{201C}\(trimmedText)\u{201D}", systemImage: "square.and.pencil")
+                    .lineLimit(1)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(NinaColor.actionFill)
+            if mode.isLogging {
+                // Each its own tap target in the list row (a row's plain buttons would all fire).
+                Button(scanTitle, systemImage: scanSymbol, action: scan)
+                    .buttonStyle(.borderless)
+                Button("Quick Calories", systemImage: "bolt.fill", action: quickCalories)
+                    .buttonStyle(.borderless)
+            }
         }
+        .listRowBackground(Color.clear)
     }
+
+    private var trimmedText: String { text.trimmingCharacters(in: .whitespaces) }
 
     // MARK: Your meals
 
@@ -553,7 +609,16 @@ struct FoodSearchView: View {
     @ViewBuilder
     private var savedMealsRow: some View {
         let meals = savedMeals
-        if !meals.isEmpty {
+        if meals.count == 1, let only = meals.first {
+            // One saved meal: one card across the sheet, not a lone card and an empty strip.
+            Section("Your meals") {
+                savedMealCard(only, width: nil)
+                    .padding(.vertical, NinaSpace.xs)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            }
+        } else if !meals.isEmpty {
             // With Reduce Motion a card half out of view only fades.
             let still = reduceMotion
             // The cards sit on the sheet's background, lined up with the cards below; the strip
@@ -583,8 +648,12 @@ struct FoodSearchView: View {
 
     /// A saved meal as a card (`SavedMealTile`): a tap logs it, touch and hold for "Adjust & Log…".
     private func savedMealCard(_ record: FoodRecord) -> some View {
+        savedMealCard(record, width: mealCardWidth)
+    }
+
+    private func savedMealCard(_ record: FoodRecord, width: CGFloat?) -> some View {
         SavedMealTile(name: record.displayName(app.language), symbol: mealSymbol(record),
-                      detail: mealCardDetail(record), width: mealCardWidth, height: mealCardHeight,
+                      detail: mealCardDetail(record), width: width, height: mealCardHeight,
                       log: { quickAdd(record) }, adjust: { adjust(record) })
     }
 
@@ -679,24 +748,27 @@ struct FoodSearchView: View {
     @ViewBuilder
     private var actionTiles: some View {
         if mode.isLogging {
-            actionTile("Quick Calories", symbol: "bolt.fill", hue: .food) {
-                app.present(.quickCalories(day: day, meal: meal))
-            }
-            #if os(iOS)
-            actionTile("Scan a Barcode", symbol: "barcode.viewfinder", hue: .app) {
-                app.present(.scanBarcode(day: day, meal: meal))
-            }
-            #else
-            actionTile("Look Up a Barcode", symbol: "barcode", hue: .app) {
-                app.present(.scanBarcode(day: day, meal: meal))
-            }
-            #endif
+            actionTile("Quick Calories", symbol: "bolt.fill", hue: .food, action: quickCalories)
+            actionTile(scanTitle, symbol: scanSymbol, hue: .app, action: scan)
         }
-        actionTile("Create a Food", symbol: "square.and.pencil", hue: .food) {
-            var draft = FoodDraft(name: text.trimmingCharacters(in: .whitespaces), nutrients: .zero)
-            draft.category = .other
-            path.append(.newFood(LogNewFoodRequest(draft: draft)))
-        }
+        actionTile("Create a Food", symbol: "square.and.pencil", hue: .food, action: createFood)
+    }
+
+    /// Quick Calories for this meal and day (the sheet swaps).
+    private func quickCalories() {
+        app.present(.quickCalories(day: day, meal: meal))
+    }
+
+    /// The barcode sheet for this meal and day (iPhone and iPad: the camera; Mac: type the code).
+    private func scan() {
+        app.present(.scanBarcode(day: day, meal: meal))
+    }
+
+    /// A new food named as typed, logged once saved.
+    private func createFood() {
+        var draft = FoodDraft(name: trimmedText, nutrients: .zero)
+        draft.category = .other
+        path.append(.newFood(LogNewFoodRequest(draft: draft)))
     }
 
     private func actionTile(_ title: String, symbol: String, hue: NinaTileHue, action: @escaping () -> Void) -> some View {
@@ -724,8 +796,9 @@ struct FoodSearchView: View {
         case .portion(let record, let created):
             PortionView(record: record, mode: mode, day: day, meal: $meal) { count in
                 added += count
-                // A food created here was the one thing missing: logged, the sheet's job is done.
-                if created, mode.isLogging {
+                // A food created here was the one thing missing: logged, the sheet's job is done –
+                // as it is after every add with "Close After Adding".
+                if mode.isLogging, created || closesAfterAdd {
                     dismiss()
                 } else {
                     finishAfterPortion()
@@ -759,9 +832,9 @@ struct FoodSearchView: View {
         #endif
     }
 
-    #if os(macOS)
-    /// ↑ and ↓ move the highlighted result, ⌘Return adds it (Return in the search field opens it).
-    private var macKeys: some View {
+    /// ↑ and ↓ move the highlighted result, ⌘Return adds it (Return in the search field opens it):
+    /// on the Mac and with an iPad's (or iPhone's) keyboard, where holding ⌘ lists them.
+    private var resultKeys: some View {
         Group {
             Button("Previous Result") { moveHighlight(by: -1) }
                 .keyboardShortcut(.upArrow, modifiers: [])
@@ -792,7 +865,6 @@ struct FoodSearchView: View {
             quickAdd(record)
         }
     }
-    #endif
 
     // MARK: Actions
 
@@ -813,6 +885,10 @@ struct FoodSearchView: View {
         if app.launch.isDemo, app.launch.screen == "add-quick", text.isEmpty, added == 0 {
             text = "2 eggs, 1 toast and 200 ml milk"
         }
+        // `-DemoScreen add-notfound`: a food Nina doesn't know, so "No food called …" and its actions show.
+        if app.launch.isDemo, app.launch.screen == "add-notfound", text.isEmpty, added == 0 {
+            text = "Zwetschkenfleck"
+        }
         searchFocused = true
     }
 
@@ -826,12 +902,16 @@ struct FoodSearchView: View {
         return app.settings.meals.first { !logged.contains($0.id) }?.id ?? now
     }
 
-    private func quickAdd(_ record: FoodRecord) {
+    /// Adds the food's usual amount; with "Close After Adding" the sheet then closes (after the ✓
+    /// had a moment), unless `keepsOpen` ("Add and Keep Open").
+    private func quickAdd(_ record: FoodRecord, keepsOpen: Bool = false) {
         let amount = record.initialAmount(language: app.language)
         switch mode {
         case .log:
+            guard !isClosing else { return }
             app.log(record, amount: amount, day: day, meal: meal)
             added += 1
+            if closesAfterAdd, !keepsOpen { closeAfterAdding() }
         case .pick(let onPick):
             onPick(RecipeLine(record: record, amount: amount, language: app.language))
             dismiss()
@@ -868,6 +948,15 @@ struct FoodSearchView: View {
             return
         }
         dismiss()
+    }
+
+    /// Closes the sheet a moment after an add, so the row's ✓ and the haptic still show.
+    private func closeAfterAdding() {
+        isClosing = true
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(350))
+            dismiss()
+        }
     }
 
     private func submit() {

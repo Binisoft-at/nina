@@ -85,6 +85,9 @@ final class AppModel {
     /// nina://add?text=…: what the log sheet types into its search when it opens, once
     /// (FoodSearchView reads it on appear and sets it back to nil – quick add then shows its lines).
     var pendingSearchText: String? = nil
+    /// A diary entry opened from Search: its day's list scrolls to it and tints it for a moment
+    /// (`showEntry`, AppModel+Diary.swift; rows read it with `.diaryHighlight(_:)`).
+    var highlightedEntry: UUID? = nil
 
     // MARK: Round 7 (Today)
 
@@ -1208,6 +1211,8 @@ final class AppModel {
         tour = nil
         tourModel = nil
         offerCoachRemindersIfNeeded()
+        // Still on the starting targets after the first tour: the guided goal setup, once.
+        offerGoalSetupIfNeeded()
         // What's new after an update came first; a CSV copied before opening Nina is offered now.
         checkClipboardForImport()
     }
@@ -1475,6 +1480,19 @@ final class AppModel {
             // The full summary card, the end of the day (water, the day's tools), an empty morning
             // with the usual meals as chips (TodayDemo.swift).
             prepareTodayDemo(launch.screen ?? "")
+        case "add-notfound":
+            // The log sheet with a food Nina doesn't know: Create, Scan and Quick Calories right there.
+            sheet = .addFood(day: today, meal: "dinner")
+        case "goalsetup":
+            // The guided goal setup on its first page (GoalSetupFlow.swift).
+            sheet = .goalSetup(start: .about)
+        case "goalsetup:result":
+            // The guided goal setup's last page: the targets it worked out.
+            sheet = .goalSetup(start: .targets)
+        case let screen? where screen.hasPrefix("search:"):
+            // `search:egg`: Search with "egg" typed in (GlobalSearchView reads the text).
+            tab = .search
+            sidebar = .search
         default:
             // "gallery", "gallery:<section>", "widgets" (ComponentGallery.swift).
             if let screen = launch.screen, let page = DemoPage.demo(screen) { sheet = .demo(page) }

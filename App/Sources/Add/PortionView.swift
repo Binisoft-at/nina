@@ -7,6 +7,9 @@ import NinaCore
 /// +, unit and quick chips), what it does to your day ("leaves 540 kcal", the macros after it), the
 /// nutrition facts, the meal and "plan for later" in one line, and "Add · 248 kcal" in the action
 /// bar (a footer with Return on the Mac).
+///
+/// Round 7: where it goes sits right under the amount (the two things decided here), with
+/// "Plan for Later" as its own switch; the amount needs no header under the "Amount" title.
 struct PortionView: View {
     let record: FoodRecord
     let mode: FoodPickMode
@@ -56,19 +59,20 @@ struct PortionView: View {
                 Section {
                     AmountEntry(record: record, language: app.language, amount: $amount)
                         .padding(.vertical, NinaSpace.xs)
-                } header: {
-                    Text("Amount")
+                } footer: {
+                    // The page's title says "Amount"; the ⓘ stays with the amount.
+                    Text("Everything below follows the amount.")
                         .info(LogInfo.amount.title, LogInfo.amount.text)
                 }
+            }
+            if mode.isLogging {
+                mealSection
             }
             impactSection
             Section {
                 DisclosureGroup("Nutrition facts", isExpanded: $showsLabel) {
                     NutritionLabel(record: record, amount: isSavedMeal ? nil : amount)
                 }
-            }
-            if mode.isLogging {
-                mealSection
             }
         }
         .formStyle(.grouped)
@@ -197,8 +201,8 @@ struct PortionView: View {
 
     // MARK: Meal and time
 
-    /// "To 🍝 Dinner · now ⌄": a menu with the meals and Plan for Later; a planned food gets its time
-    /// under it.
+    /// "To 🍝 Dinner · now ⌄": a menu with the meals; "Plan for Later" as its own switch (today and
+    /// days ahead – on a day ahead it starts on); a planned food gets its time under it.
     private var mealSection: some View {
         Section {
             Menu {
@@ -207,8 +211,8 @@ struct PortionView: View {
                         Text("\(slot.emoji) \(slot.name)").tag(slot.id)
                     }
                 }
-                Divider()
-                Toggle("Plan for Later", isOn: $planLater)
+                .pickerStyle(.inline)
+                .labelsHidden()
             } label: {
                 HStack(spacing: NinaSpace.s) {
                     Text(mealLine)
@@ -226,7 +230,13 @@ struct PortionView: View {
             .buttonStyle(.plain)
             .menuIndicator(.hidden)
             .accessibilityLabel(mealLine)
-            .accessibilityHint("Choose the meal, or plan it for later")
+            .accessibilityHint("Choose the meal")
+            if showsPlanToggle {
+                Toggle(isOn: $planLater) {
+                    Label("Plan for Later", systemImage: "clock")
+                }
+                .tint(NinaColor.accent)
+            }
             if planLater {
                 DatePicker("At", selection: timeBinding, displayedComponents: .hourAndMinute)
             }
@@ -235,12 +245,19 @@ struct PortionView: View {
         }
     }
 
-    /// "To 🍝 Dinner · now", "To 🍝 Dinner · Yesterday", "To 🍝 Dinner · planned".
+    /// "To 🍝 Dinner · now", "To 🍝 Dinner · Yesterday"; planned: "For 🍝 Dinner · Tomorrow".
     private var mealLine: String {
         let slot = app.settings.meal(meal)
+        let dayTitle = Fmt.dayTitle(day, today: app.today)
+        if planLater { return "For \(slot.emoji) \(slot.name) · \(dayTitle)" }
         let target = "To \(slot.emoji) \(slot.name)"
-        if planLater { return "\(target) · planned" }
-        return day == app.today ? "\(target) · now" : "\(target) · \(Fmt.dayTitle(day, today: app.today))"
+        return day == app.today ? "\(target) · now" : "\(target) · \(dayTitle)"
+    }
+
+    /// "Plan for Later" on today and days ahead (a past day is logged as eaten); also whenever it
+    /// is on, so it can always be switched off.
+    private var showsPlanToggle: Bool {
+        day >= app.today || planLater
     }
 
     private var timeBinding: Binding<Date> {
