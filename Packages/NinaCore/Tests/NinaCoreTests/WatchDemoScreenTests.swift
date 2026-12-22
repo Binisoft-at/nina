@@ -25,8 +25,10 @@ struct WatchDemoScreenTests {
 
     @Test func innerScreensOpenOnTheirPage() {
         let pages = WatchDemoScreen.Name.allCases.map { WatchDemoScreen(name: $0).page }
-        #expect(pages == ["today", "log", "coach", "log", "log", "coach", "today", "coach"])
+        #expect(pages == ["today", "log", "coach", "log", "log", "log", "coach", "today", "coach"])
         #expect(WatchDemoScreen(name: .amount).pushesScreen)
+        #expect(WatchDemoScreen.parse("quick:ax") == WatchDemoScreen(name: .quick, largeText: true))
+        #expect(WatchDemoScreen(name: .quick).pushesScreen)
         #expect(WatchDemoScreen(name: .weighin).pushesScreen)
         #expect(!WatchDemoScreen(name: .log).pushesScreen)
     }

@@ -144,28 +144,3 @@ struct FoodBadge: View {
         }
     }
 }
-
-extension FoodRecord {
-    /// What the portion screen starts with: the usual amount, the first portion, or 100 g/ml.
-    func initialAmount(language: FoodLanguage) -> AmountText {
-        if usualAmount > 0 {
-            for serving in servings where serving.amount > 0 {
-                let count = usualAmount / serving.amount
-                if abs(count - count.rounded()) < 0.02, count.rounded() >= 1, count.rounded() <= 6 {
-                    return AmountText(quantity: count.rounded(), unitLabel: serving.label(language), unitAmount: serving.amount, baseUnit: unit)
-                }
-            }
-            if unit == .serving {
-                return AmountText(quantity: usualAmount, unitLabel: BaseUnit.serving.symbol, unitAmount: 1, baseUnit: .serving)
-            }
-            return AmountText(quantity: usualAmount.rounded(), unitLabel: unit.symbol, unitAmount: 1, baseUnit: unit)
-        }
-        if let serving = servings.first {
-            return AmountText(quantity: 1, unitLabel: serving.label(language), unitAmount: serving.amount, baseUnit: unit)
-        }
-        if unit == .serving {
-            return AmountText(quantity: 1, unitLabel: BaseUnit.serving.symbol, unitAmount: 1, baseUnit: .serving)
-        }
-        return AmountText(quantity: 100, unitLabel: unit.symbol, unitAmount: 1, baseUnit: unit)
-    }
-}

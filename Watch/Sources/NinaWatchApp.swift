@@ -383,13 +383,15 @@ final class WatchModel {
     }
 
     /// Logs the dictated lines found (NinaStore+Diary: a saved meal still planned there is eaten as
-    /// planned); lines not found are named in the Undo bar. One Undo takes it all back.
-    func logMatches(_ matches: [QuickMatch], meal: String) {
+    /// planned); lines not found are named in the Undo bar. One Undo takes it all back. Returns
+    /// what was logged (Siri says it, `WatchIntents`).
+    @discardableResult
+    func logMatches(_ matches: [QuickMatch], meal: String) -> QuickLogResult {
         let before = goalTotals()
         let logged = store.logQuickMatches(matches, day: today, meal: meal, source: "watch", language: settings.language)
         guard !logged.isEmpty else {
             WatchHaptics.play(.success)
-            return
+            return logged
         }
         let reached = reachedGoals(since: before)
         WatchHaptics.play(reached.isEmpty ? .success : .goal)
@@ -402,6 +404,7 @@ final class WatchModel {
             for plan in plans.reversed() { self?.store.undo(plan) }
             self?.store.purge(created)
         }
+        return logged
     }
 
     func logRecipe(_ recipe: Recipe, meal: String) {
@@ -459,12 +462,14 @@ final class WatchModel {
         }
     }
 
-    /// "Added Skyr · 180 kcal" (or "Protein goal reached · Added Skyr · 180 kcal"); Undo deletes
-    /// what was just added.
+    /// "Added Skyr · 180 kcal · 710 left" (or "Protein goal reached · Added Skyr · 180 kcal");
+    /// Undo deletes what was just added.
     private func offerAdded(_ entries: [LogEntry], name: String, reached: [Nutrient]) {
         WatchHaptics.play(reached.isEmpty ? .success : .goal)
         let energy = entries.map(\.energy).reduce(0, +)
-        offerUndo(goalMessage(reached, "Added \(name) · \(Fmt.energy(energy))"),
+        // What's left after it, for food eaten today (`WatchModel+Log`); a goal reached says that instead.
+        let left = reached.isEmpty && !entries.isEmpty && entries.allSatisfy(\.isEaten) ? " · \(leftNote())" : ""
+        offerUndo(goalMessage(reached, "Added \(name) · \(Fmt.energy(energy))\(left)"),
                   symbol: reached.isEmpty ? "checkmark.circle.fill" : "star.fill") { [weak self] in
             self?.store.purge(entries)
         }
