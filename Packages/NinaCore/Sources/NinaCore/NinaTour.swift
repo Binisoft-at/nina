@@ -357,8 +357,8 @@ public enum NinaTour {
             ),
             TourStep(
                 id: "nutritionPatterns", since: 11, symbol: "sparkles", title: "Patterns in your eating",
-                body: "Progress → Nutrition also shows Patterns: what repeats over your last 8 weeks, like weekends, late snacks or water on training days. Tap one to see the numbers behind it.",
-                macBody: "Nutrition (⌘5) also shows Patterns: what repeats over your last 8 weeks – weekends, late snacks, protein over the day, water on training days – sorted into Good and Worth a look. Click one to see the numbers and the days behind it.",
+                body: "Progress → Nutrition also shows Patterns: what repeats over your last 8 weeks, like weekends, late snacks or water on training days. When a new one shows up, the evening Your day card tells you – tap it for the numbers behind it.",
+                macBody: "Nutrition (⌘5) also shows Patterns: what repeats over your last 8 weeks – weekends, late snacks, protein over the day, water on training days – sorted into Good and Worth a look. Click one to see the numbers and the days behind it. When a new pattern shows up, the evening Your day card in the day column tells you: click it to see the numbers, or ✕ to put it away.",
                 goal: .none
             ),
             TourStep(

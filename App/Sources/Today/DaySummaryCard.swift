@@ -9,6 +9,7 @@ import NinaCore
 // minutes after the last meal slot, once something is eaten, and on past days with food logged;
 // never on days ahead, on the tour's practice page, or (for today) in the demo, whose screenshots
 // must look the same at any hour. DayView lists it under the coach cards (one line per layout).
+// Today's and yesterday's card end with "New pattern" when one showed up (YourDayPatternNews.swift).
 
 /// Reads what the summary needs (the day and the 4 weeks before it, off the main thread) and
 /// works it out.
@@ -144,7 +145,8 @@ struct YourDaySection: View {
 }
 
 /// "Your day": the verdict pill, the lines – or, with Settings → AI → "Evening summary with AI",
-/// the note Ask Nina wrote (`AIDayNotes`) – then "More" and "Ask Nina about this day".
+/// the note Ask Nina wrote (`AIDayNotes`) – then "More" and "Ask Nina about this day"; on today's
+/// and yesterday's card "New pattern" under them when one showed up (YourDayPatternNews.swift).
 struct YourDayCard: View {
     let day: DayKey
     /// Today's 5-minute clock: a new value redraws the card, so it loads once more at 19:00 (when
@@ -153,11 +155,16 @@ struct YourDayCard: View {
 
     @Environment(AppModel.self) private var app
     @State private var loaded: YourDayLoaded?
+    /// The 8 weeks' patterns, for "New pattern" (YourDayPatternNews.swift).
+    @State private var patterns: NutritionPatterns.Result?
 
     var body: some View {
         NinaCard(YourDayText.title, symbol: "moon.stars.fill", status: loaded?.summary.pill) {
             if let loaded {
                 YourDayCardContent(day: day, loaded: loaded)
+                if let news = patternNews {
+                    YourDayPatternNewsRow(pattern: news)
+                }
             } else {
                 ProgressView()
                     .frame(maxWidth: .infinity, minHeight: 60)
@@ -171,6 +178,19 @@ struct YourDayCard: View {
                 AIDayNotes.current(app).dayLoaded(app: app, facts: facts, fingerprint: fingerprint)
             }
         }
+        .task(id: Self.patternsKey(app: app, day: day)) {
+            guard Self.tellsPatterns(app: app, day: day) else { return }
+            let insights = await NutritionInsights.load(app: app)
+            guard !Task.isCancelled else { return }
+            PatternNewsMemory.current(app).remember(insights.patterns)
+            patterns = insights.patterns
+        }
+    }
+
+    /// The strongest pattern not told yet, on today's and yesterday's card.
+    private var patternNews: NutritionPatterns.Pattern? {
+        guard Self.tellsPatterns(app: app, day: day), let patterns else { return nil }
+        return PatternNewsMemory.current(app).news(patterns, today: app.today)
     }
 
     /// The day's data, the evening summary's switch, and whether it is evening yet.

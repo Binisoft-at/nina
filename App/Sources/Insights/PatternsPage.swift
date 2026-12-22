@@ -3,7 +3,8 @@ import BinisoftKit
 import NinaCore
 
 /// The patterns as a sheet (`AppSheet.patterns`): "Good" and "Worth a look", each opening its
-/// detail (`PatternDetailView`) – opened straight on one when the card's row was tapped.
+/// detail (`PatternDetailView`) – opened straight on one when the card's row (or the Your day
+/// card's "New pattern") was tapped. What it shows counts as told (`PatternNewsMemory`).
 struct PatternsPage: View {
     /// The pattern to open first; nil starts on the list.
     let focus: String?
@@ -39,6 +40,8 @@ struct PatternsPage: View {
             let loaded = await NutritionInsights.load(app: app)
             guard !Task.isCancelled else { return }
             insights = loaded
+            // Seen here: none of them is news on the Your day card any more (YourDayPatternNews.swift).
+            PatternNewsMemory.current(app).seen(loaded.patterns)
             if !openedFocus, let focus, loaded.pattern(focus) != nil {
                 openedFocus = true
                 path = [focus]

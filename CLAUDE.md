@@ -126,9 +126,11 @@ click below and the occasional account step you ask for.
 - Round 8: NinaCore `NutritionDay`, `NutrientMarkers` (+References: EFSA/WHO with sources; no vitamin A),
   `NutritionPatterns`, `DaySummary`; off-main reads in `Shared/Store/NinaStore+Markers.swift`
   (`NutritionRead`); `Insights/Markers*.swift`, `Patterns*.swift`, `Today/DaySummaryCard.swift` (`YourDayCard`),
-  `DaySummaryDetail.swift`. AI Package request: `AIPackageRequest`, `AIPackage+Days` (`days/*.csv`),
-  `DiaryImportMerge` (add-only: `ImportView.style == .answer` or `AIPackage.isAnswerFile`),
-  `Import/AIPackageRequestBlock.swift`, `AIPackageDays.planning` (goals from the plan, never Health).
+  `DaySummaryDetail.swift`; `PatternNews` (a new pattern on today's/yesterday's Your day card, told keys
+  device-only in UserDefaults `nina.patterns.told`) with `Today/YourDayPatternNews.swift`.
+  AI Package request: `AIPackageRequest`, `AIPackage+Days` (`days/*.csv`), `DiaryImportMerge`
+  (add-only: `ImportView.style == .answer` or `AIPackage.isAnswerFile`), `Import/AIPackageRequestBlock.swift`,
+  `AIPackageDays.planning` (goals from the plan, never Health).
 - Ask Nina (round 8, docs/AI.md): the AI chat on the owner's own Anthropic key, built on the handbook
   kit's BinisoftAI (`Vendor/BinisoftKit/.../AI`: key in the shared Keychain group – Info.plist
   `BinisoftSharedKeychainGroup` –, consent, the model list from Anthropic, streaming, tools). NinaCore

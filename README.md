@@ -38,6 +38,8 @@ itself stays in your training app.
   EFSA and WHO reference values for healthy adults – a guide from your food log, not a diagnosis
   ("Not enough data" with fewer than 4 logged days, or when foods with values make up less than
   60 % of your calories). **Patterns**: what repeats over the last 8 weeks, once 14 days count.
+  When a new one shows up, the evening Your day card tells you – tap it for the numbers, ✕ puts it
+  away.
 - **Your day** – from 19:00 (or 30 minutes after your last meal time), a card on Today sums up the
   day: on plan or not, calories and protein, what the week means for your plan, one tip for
   tomorrow.
