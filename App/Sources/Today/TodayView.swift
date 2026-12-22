@@ -493,6 +493,16 @@ struct DayView: View {
                 calendarPicker
             }
         }
+        // Round 8: Ask Nina (AIChatView), while "Use AI in Nina" is on.
+        if AskNina.isOn(app), !editMode.isEditing {
+            ToolbarItem(placement: .topBarLeading) {
+                Button {
+                    app.askNina()
+                } label: {
+                    Label("Ask Nina", systemImage: "sparkles")
+                }
+            }
+        }
         if !editMode.isEditing {
             // The screen's one prominent action, apart from the ••• menu.
             ToolbarItem(placement: .topBarTrailing) {

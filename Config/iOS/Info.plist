@@ -33,6 +33,8 @@
 	<string>$(SHARED_CLOUDKIT_CONTAINER)</string>
 	<key>SharedAppGroup</key>
 	<string>$(SHARED_APP_GROUP)</string>
+	<key>BinisoftSharedKeychainGroup</key>
+	<string>$(SHARED_KEYCHAIN_GROUP)</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>

@@ -1,0 +1,356 @@
+import SwiftUI
+import BinisoftKit
+import NinaCore
+
+/// An Ask Nina preview (`propose_changes`): per day its meals and foods with kcal and protein,
+/// carbs and fat, the day's total before → after against its goal, new foods and meals (an
+/// estimate is marked), and what was left out and why. Each line can be unticked; Confirm saves
+/// what is ticked in one go with one Undo, Not Now saves nothing. Afterwards the card says what
+/// happened.
+struct AIProposalCard: View {
+    let proposal: AIProposal
+    let ask: AskNina
+
+    @Environment(AppModel.self) private var app
+
+    private var isPending: Bool { proposal.state == .pending }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: NinaSpace.l) {
+            header
+            if !proposal.note.isEmpty {
+                Text(proposal.note)
+                    .font(NinaFont.rowDetail)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            ForEach(proposal.days) { day in
+                AIProposalDay(day: day, proposal: proposal, ask: ask)
+            }
+            if !proposal.foods.isEmpty || !proposal.meals.isEmpty {
+                newThings
+            }
+            if !proposal.notes.isEmpty {
+                leftOut
+            }
+            footer
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .ninaCard()
+        .accessibilityElement(children: .contain)
+    }
+
+    private var header: some View {
+        HStack(alignment: .firstTextBaseline, spacing: NinaSpace.s) {
+            Label("Preview", systemImage: "sparkles")
+                .font(NinaFont.cardTitle)
+                .foregroundStyle(NinaColor.accentInk)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: NinaSpace.s)
+            StatusPill(tone: tone, text: stateText)
+        }
+    }
+
+    private var tone: NinaTone {
+        switch proposal.state {
+        case .pending: .neutral
+        case .confirmed: .onTrack
+        case .declined, .undone: .neutral
+        }
+    }
+
+    private var stateText: String {
+        switch proposal.state {
+        case .pending: "Not saved yet"
+        case .confirmed: "Saved"
+        case .declined: "Not saved"
+        case .undone: "Undone"
+        }
+    }
+
+    // MARK: New foods and meals
+
+    private var newThings: some View {
+        VStack(alignment: .leading, spacing: NinaSpace.s) {
+            Text("New in your foods")
+                .font(NinaFont.label)
+                .foregroundStyle(.secondary)
+            ForEach(proposal.foods) { food in
+                AIProposalTick(isOn: food.isIncluded, isEnabled: isPending, label: food.name) {
+                    ask.setIncluded(food.id, !food.isIncluded, in: proposal.id)
+                } content: {
+                    VStack(alignment: .leading, spacing: NinaSpace.xxs) {
+                        HStack(spacing: NinaSpace.xs) {
+                            Text(food.name)
+                            if food.isEstimate { AIEstimateTag() }
+                        }
+                        .font(NinaFont.row)
+                        Text("Per 100 \(food.unit.symbol): " + AIProposalText.macros(food.per100))
+                            .font(NinaFont.note)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            ForEach(proposal.meals) { meal in
+                AIProposalTick(isOn: meal.isIncluded, isEnabled: isPending, label: meal.name) {
+                    ask.setIncluded(meal.id, !meal.isIncluded, in: proposal.id)
+                } content: {
+                    VStack(alignment: .leading, spacing: NinaSpace.xxs) {
+                        Text(meal.name)
+                            .font(NinaFont.row)
+                        Text((meal.kind == .recipe ? "Recipe · per serving: " : "Saved meal · ")
+                             + AIProposalText.macros(meal.kind == .recipe ? meal.perServing : meal.totals))
+                            .font(NinaFont.note)
+                            .foregroundStyle(.secondary)
+                        Text(meal.parts.map(\.name).joined(separator: ", "))
+                            .font(NinaFont.note)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                    }
+                }
+            }
+        }
+        .ninaInner()
+    }
+
+    private var leftOut: some View {
+        VStack(alignment: .leading, spacing: NinaSpace.xs) {
+            Label("Left out", systemImage: "info.circle")
+                .font(NinaFont.label)
+                .foregroundStyle(.secondary)
+            ForEach(proposal.notes, id: \.self) { note in
+                Text(note)
+                    .font(NinaFont.note)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    // MARK: Confirm
+
+    @ViewBuilder
+    private var footer: some View {
+        switch proposal.state {
+        case .pending:
+            let selection = proposal.selection()
+            VStack(alignment: .leading, spacing: NinaSpace.m) {
+                Text(selection.isEmpty ? "Nothing ticked." : "Saves " + AIAssistant.summary(selection) + ".")
+                    .font(NinaFont.note)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: NinaSpace.m) {
+                    Button("Not Now") { ask.decline(proposal.id) }
+                        .ninaSecondaryAction()
+                    Button {
+                        ask.confirm(proposal.id, app: app)
+                    } label: {
+                        NinaButtonLabel("Confirm", symbol: "checkmark")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .ninaPrimaryAction()
+                    .disabled(selection.isEmpty)
+                }
+            }
+        case .confirmed:
+            Label(proposal.outcome.isEmpty ? "Saved." : proposal.outcome, systemImage: "checkmark.circle.fill")
+                .font(NinaFont.rowDetail)
+                .foregroundStyle(NinaColor.accentInk)
+                .fixedSize(horizontal: false, vertical: true)
+        case .declined:
+            Label("Nothing was saved.", systemImage: "xmark.circle")
+                .font(NinaFont.rowDetail)
+                .foregroundStyle(.secondary)
+        case .undone:
+            Label("Undone – nothing from this preview is saved.", systemImage: "arrow.uturn.backward.circle")
+                .font(NinaFont.rowDetail)
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// One day of a preview: its meals, the water, and the day's total before → after.
+private struct AIProposalDay: View {
+    let day: AIProposal.Day
+    let proposal: AIProposal
+    let ask: AskNina
+
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        let after = proposal.after(day)
+        VStack(alignment: .leading, spacing: NinaSpace.m) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(Fmt.dayTitle(day.day, today: app.today))
+                    .font(NinaFont.cardTitle)
+                    .accessibilityAddTraits(.isHeader)
+                if let type = day.dayType {
+                    Text(type)
+                        .font(NinaFont.note)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+            }
+            AIProposalTotals(day: day, after: after)
+            ForEach(day.groups) { group in
+                VStack(alignment: .leading, spacing: NinaSpace.xs) {
+                    Text(group.emoji.isEmpty ? group.name : group.emoji + " " + group.name)
+                        .font(NinaFont.label)
+                        .foregroundStyle(.secondary)
+                    ForEach(group.items) { item in
+                        AIProposalTick(isOn: item.isIncluded, isEnabled: proposal.state == .pending, label: item.name) {
+                            ask.setIncluded(item.id, !item.isIncluded, in: proposal.id)
+                        } content: {
+                            AIProposalItemRow(item: item, isApplied: proposal.applies(item))
+                        }
+                    }
+                }
+            }
+            ForEach(day.water) { water in
+                AIProposalTick(isOn: water.isIncluded, isEnabled: proposal.state == .pending, label: "Water") {
+                    ask.setIncluded(water.id, !water.isIncluded, in: proposal.id)
+                } content: {
+                    HStack {
+                        Label("Water", systemImage: "drop.fill")
+                            .foregroundStyle(NinaColor.waterInk)
+                        Spacer(minLength: NinaSpace.s)
+                        Text("+" + Fmt.milliliters(water.milliliters))
+                            .monospacedDigit()
+                    }
+                    .font(NinaFont.row)
+                }
+            }
+        }
+        .ninaInner()
+    }
+}
+
+/// "1,180 → 2,372 kcal of 2,400 · protein 158 of 160 g" with a thin bar.
+private struct AIProposalTotals: View {
+    let day: AIProposal.Day
+    let after: NutrientValues
+
+    var body: some View {
+        let before = day.before[.energy] ?? 0
+        let energy = after[.energy] ?? 0
+        let protein = after[.protein] ?? 0
+        VStack(alignment: .leading, spacing: NinaSpace.xs) {
+            HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs) {
+                if before > 0 {
+                    Text(Fmt.energy(before, showUnit: false))
+                        .foregroundStyle(.secondary)
+                    Image(systemName: "arrow.right")
+                        .font(NinaFont.micro)
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                }
+                Text(Fmt.energy(energy))
+                    .font(NinaFont.metricXS)
+                if day.goalEnergy > 0 {
+                    Text("of " + Fmt.energy(day.goalEnergy, showUnit: false))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .font(NinaFont.rowDetail)
+            if day.goalEnergy > 0 {
+                ProgressView(value: min(energy / day.goalEnergy, 1))
+                    .tint(energy > day.goalEnergy * 1.1 ? NinaColor.outside : NinaColor.accent)
+                    .accessibilityHidden(true)
+            }
+            Text(day.goalProtein > 0
+                 ? "Protein \(Fmt.number(protein)) of \(Fmt.number(day.goalProtein)) g · carbs \(Fmt.number(after[.carbs] ?? 0)) g · fat \(Fmt.number(after[.fat] ?? 0)) g"
+                 : AIProposalText.macros(after))
+                .font(NinaFont.note)
+                .foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(accessibilityText(before: before, energy: energy, protein: protein))
+    }
+
+    private func accessibilityText(before: Double, energy: Double, protein: Double) -> String {
+        var text = before > 0 ? "From \(Fmt.energy(before)) to \(Fmt.energy(energy))" : Fmt.energy(energy)
+        if day.goalEnergy > 0 { text += " of \(Fmt.energy(day.goalEnergy))" }
+        if day.goalProtein > 0 { text += ", protein \(Fmt.number(protein)) of \(Fmt.number(day.goalProtein)) grams" }
+        return text
+    }
+}
+
+private struct AIProposalItemRow: View {
+    let item: AIProposal.Item
+    let isApplied: Bool
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: NinaSpace.s) {
+            VStack(alignment: .leading, spacing: NinaSpace.xxs) {
+                HStack(spacing: NinaSpace.xs) {
+                    Text(item.name)
+                        .font(NinaFont.row)
+                    if item.isEstimate { AIEstimateTag() }
+                }
+                Text(detail)
+                    .font(NinaFont.note)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: NinaSpace.s)
+            Text(Fmt.energy(item.nutrients[.energy] ?? 0))
+                .font(NinaFont.metricXS)
+                .foregroundStyle(isApplied ? .primary : .secondary)
+        }
+        .opacity(isApplied ? 1 : 0.55)
+    }
+
+    private var detail: String {
+        var parts = [Fmt.amount(item.amount.text)]
+        parts.append("P \(Fmt.number(item.nutrients[.protein] ?? 0)) · C \(Fmt.number(item.nutrients[.carbs] ?? 0)) · F \(Fmt.number(item.nutrients[.fat] ?? 0)) g")
+        if item.status == .planned { parts.append("planned") }
+        return parts.joined(separator: " · ")
+    }
+}
+
+/// A tick in front of a preview line (a checkbox on every platform).
+private struct AIProposalTick<Content: View>: View {
+    let isOn: Bool
+    let isEnabled: Bool
+    let label: String
+    let toggle: () -> Void
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        Button(action: toggle) {
+            HStack(alignment: .firstTextBaseline, spacing: NinaSpace.m) {
+                Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(isOn ? NinaColor.accent : Color.secondary)
+                    .font(NinaFont.row)
+                    .opacity(isEnabled ? 1 : 0.5)
+                content()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!isEnabled)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isOn ? [.isSelected] : [])
+        .accessibilityHint(isEnabled ? (isOn ? "Leaves \(label) out" : "Adds \(label) back") : "")
+    }
+}
+
+/// "Estimate": nutrients the assistant estimated (no label given).
+struct AIEstimateTag: View {
+    var body: some View {
+        Text("Estimate")
+            .font(NinaFont.micro)
+            .foregroundStyle(NinaColor.underInk)
+            .padding(.horizontal, NinaSpace.xs)
+            .padding(.vertical, NinaSpace.xxs)
+            .background(NinaColor.under.opacity(0.18), in: .capsule)
+            .accessibilityLabel("estimated values")
+    }
+}
+
+enum AIProposalText {
+    /// "72 kcal · P 9 · C 5 · F 1.6 g"
+    static func macros(_ values: NutrientValues) -> String {
+        "\(Fmt.energy(values[.energy] ?? 0)) · P \(Fmt.number(values[.protein] ?? 0, decimals: 1)) · C \(Fmt.number(values[.carbs] ?? 0, decimals: 1)) · F \(Fmt.number(values[.fat] ?? 0, decimals: 1)) g"
+    }
+}

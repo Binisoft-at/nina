@@ -94,6 +94,12 @@ struct SettingsView: View {
             } label: {
                 SettingsTileRow("Reminders", symbol: "bell.fill", hue: .app)
             }
+            // Round 8: Ask Nina's key, model and switches (AISettings.swift).
+            NavigationLink {
+                AISettingsView()
+            } label: {
+                SettingsTileRow("AI", symbol: "sparkles", hue: .app, value: AskNina.isOn(app) ? "On" : "Off")
+            }
         }
     }
 

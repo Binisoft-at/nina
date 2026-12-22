@@ -1274,6 +1274,8 @@ final class AppModel {
             sidebar = .foods
         case .settings:
             present(.settings)
+        case .ask(let text):
+            askNina(text) // AppModel+AskNina.swift
         }
     }
 
@@ -1400,6 +1402,15 @@ final class AppModel {
         case "add-tomorrow":
             // The log sheet on tomorrow: "Plan Food" – what is added there is planned.
             sheet = .addFood(day: today.adding(days: 1), meal: "dinner")
+        // Round 8: Ask Nina's made-up chat (no network) and Settings → AI.
+        case "aichat":
+            #if os(macOS)
+            sidebar = .ask
+            #else
+            sheet = .aiChat
+            #endif
+        case "aisettings":
+            sheet = .aiSettings
         default:
             // "gallery", "gallery:<section>", "widgets" (ComponentGallery.swift).
             if let screen = launch.screen, let page = DemoPage.demo(screen) { sheet = .demo(page) }

@@ -103,6 +103,7 @@ Undo in the message.
 | `nina://review/<phase id>` | A phase's review |
 | `nina://foods` | Foods |
 | `nina://settings` | Settings |
+| `nina://ask` | Ask Nina, the AI chat (`?text=How%20did%20my%20week%20go%3F`: that question ready in the field – you send it). Needs “Use AI in Nina” on (Settings → AI) |
 
 Day type and check ids are the ones in your plan (My Plan). A link Nina doesn't know opens Today.
 

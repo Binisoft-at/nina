@@ -12,7 +12,7 @@ import NinaCore
 
 /// The tabs, the one shown last remembered on this Mac.
 enum MacSettingsTab: String, CaseIterable, Hashable {
-    case general, goals, plan, meals, reminders, data, about
+    case general, goals, plan, meals, reminders, ai, data, about
 
     /// The tab shown last (UserDefaults, this Mac only).
     static let storageKey = "nina.mac.settingsTab"
@@ -64,6 +64,9 @@ struct MacSettingsTabs: View {
             }
             Tab("Reminders", systemImage: "bell.badge", value: MacSettingsTab.reminders) {
                 page { RemindersView() }
+            }
+            Tab("AI", systemImage: "sparkles", value: MacSettingsTab.ai) {
+                page { AISettingsView() }
             }
             Tab("Data", systemImage: "externaldrive", value: MacSettingsTab.data) {
                 page { MacDataSettings(open: open) }

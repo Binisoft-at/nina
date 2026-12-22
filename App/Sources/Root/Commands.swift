@@ -163,6 +163,12 @@ private struct NinaGoCommands: View {
         NinaCommandButton(title: SidebarItem.insights.title, shortcut: KeyboardShortcut("5")) { go(.insights, tab: .insights) }
         NinaCommandButton(title: SidebarItem.body.title, shortcut: KeyboardShortcut("6")) { go(.body, tab: .insights) }
         Divider()
+        // Round 8: the Mac's sidebar page, the iPad's sheet (AppModel+AskNina.swift).
+        NinaCommandButton(title: SidebarItem.ask.title, shortcut: KeyboardShortcut("j"),
+                          isDisabled: !AskNina.isOn(app) || app.isSandbox) {
+            app.askNina()
+        }
+        Divider()
         NinaCommandButton(title: "Search Everything", shortcut: KeyboardShortcut("f", modifiers: [.command, .shift])) {
             go(.search, tab: .search)
             app.searchFocusRequest += 1
