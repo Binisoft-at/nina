@@ -118,7 +118,7 @@ struct TodayGoalCard: View {
         withAnimation(.snappy) {
             choice = dismissal.stored
         }
-        app.toasts.show(message, symbol: symbol) {
+        app.undoable(message, symbol: symbol) {
             withAnimation(.snappy) {
                 stored.wrappedValue = previous
             }
