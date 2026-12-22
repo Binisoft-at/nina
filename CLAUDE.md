@@ -118,6 +118,11 @@ click below and the occasional account step you ask for.
     `WidgetDay.swift` (`WidgetKinds`); `Shared/Store/WidgetActions.swift` (also in both widget targets),
     `Services/WidgetActionRunner.swift`, `WidgetFaces+Actions/+Water/+Large.swift`, `WaterWidget.swift`. Taps
     run in the app; not started, they wait in `<group>/Nina/actions`, drawn at once, applied once.
+    More kinds: NinaCore `QuickLogList`, `WidgetWeek`, `CoachSnapshot` (checks, trend) with
+    `Shared/Store/NinaStore+WidgetKinds.swift`, `WidgetLists.swift`; `Widgets/Sources/` `QuickLogWidget`,
+    `NutrientWidget`, `WeekWidget`, `CheckControl`, `WatchLaunchers` (watch face); faces in
+    `WidgetFaces+CoachLarge/+Nutrient/+QuickLog/+Week/+Watch.swift`; the watch writes its own coach
+    file (`NinaStore+CoachSnapshot.swift`, typed weigh-ins only, never Health).
 - Round 8: NinaCore `NutritionDay`, `NutrientMarkers` (+References: EFSA/WHO with sources; no vitamin A),
   `NutritionPatterns`, `DaySummary`; off-main reads in `Shared/Store/NinaStore+Markers.swift`
   (`NutritionRead`); `Insights/Markers*.swift`, `Patterns*.swift`, `Today/DaySummaryCard.swift` (`YourDayCard`),

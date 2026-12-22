@@ -77,7 +77,7 @@ extension NinaTour {
         symbol: "sparkles",
         stepIDs: ["create", "setup-ai", "aiPackage", "aiPackageFillDays", "clipboardImport", "heroBand", "usualMeal", "logTools",
                   "adjustMeal", "quickAddSmarter", "recentsPerMeal", "searchLog", "undoBar", "undoLater", "dragdrop", "watchCoach",
-                  "watchPages", "watchLog", "watchHealth", "coachWidget", "widgetButtons", "siri", "reminderAnswers", "menubar",
+                  "watchPages", "watchLog", "watchHealth", "coachWidget", "widgetButtons", "moreWidgets", "siri", "reminderAnswers", "menubar",
                   "menubarChecks", "healthBody", "history", "backup", "autobackup", "backupList", "thalia", "thaliaChecks",
                   "backgroundWeighIns", "everywhere"]
     )

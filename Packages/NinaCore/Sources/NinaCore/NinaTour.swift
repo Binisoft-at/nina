@@ -386,6 +386,12 @@ public enum NinaTour {
                 goal: .none
             ),
             TourStep(
+                id: "moreWidgets", since: 11, symbol: "square.grid.3x3", title: "New widgets and watch faces",
+                body: "Edit your Home Screen → Add Widget → Nina for the new Coach widgets (tick your checks right on them), Nutrient, Week and Quick Log. On your Apple Watch, touch and hold the face → Edit to add Nina's Coach, a nutrient, Log Food or Water.",
+                macBody: "On your iPhone, Edit Home Screen → Add Widget → Nina now has a large Coach widget with your last four weeks and checks you tick right on it, plus Nutrient, Week and Quick Log. Control Center adds Daily Check and Log a Favorite, and your Apple Watch face can show Coach, a nutrient, Log Food and Water.",
+                goal: .none
+            ),
+            TourStep(
                 id: "siri", since: 11, symbol: "waveform", title: "Siri, Shortcuts and controls",
                 body: "Say \u{201C}Lunch eaten in Nina\u{201D}, \u{201C}Log Overnight Oats in Nina\u{201D} or \u{201C}Log weight in Nina\u{201D} – German works too (\u{201C}Heute ist ein Tennistag in Nina\u{201D}), and Settings → Siri & Shortcuts lists every phrase. In Control Center, tap + and then Add a Control → Nina: Add Water adds a glass without opening Nina, and Scan Barcode opens the camera.",
                 macBody: "Ask Siri or use the Shortcuts app: \u{201C}Lunch eaten in Nina\u{201D}, \u{201C}Log Overnight Oats in Nina\u{201D}, \u{201C}Log weight in Nina\u{201D}, \u{201C}Today is a Gym day in Nina\u{201D} – in English or German (\u{201C}Gewicht in Nina eintragen\u{201D}). Settings (⌘,) → Siri lists every phrase and what Siri shows; Shortcuts has Get My Day, Log a Food and Open Food.",
