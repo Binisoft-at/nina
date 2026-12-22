@@ -126,7 +126,8 @@ struct MarkerRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(marker.spokenText)
-        .accessibilityValue(showsExplanation ? marker.explanation : "")
+        // The label already carries the explanation without enough data.
+        .accessibilityValue(showsExplanation && marker.status != .notEnoughData ? marker.explanation : "")
     }
 
     private var title: some View {
@@ -161,35 +162,53 @@ struct MarkerRangeBar: View {
     var body: some View {
         let scale = marker.scale
         GeometryReader { proxy in
-            let width = proxy.size.width
-            ZStack(alignment: .leading) {
-                Capsule()
-                    .fill(NinaColor.neutral.opacity(0.16))
-                if scale.bandEnd > scale.bandStart {
-                    Capsule()
-                        .fill(NinaColor.accent.opacity(NinaColor.tintOpacity(scheme) * 2))
-                        .frame(width: max(height, width * (scale.bandEnd - scale.bandStart)))
-                        .offset(x: width * scale.bandStart)
-                }
-                if let line = scale.line {
-                    Rectangle()
-                        .fill(Color.primary.opacity(0.45))
-                        .frame(width: 2, height: height + 6)
-                        .offset(x: min(width - 2, max(0, width * line - 1)))
-                }
-                if let position = scale.position {
-                    Circle()
-                        .fill(dotColor)
-                        .overlay(Circle().strokeBorder(NinaColor.card, lineWidth: 2))
-                        .frame(width: height + 6, height: height + 6)
-                        .offset(x: min(width - height - 6, max(0, width * position - (height + 6) / 2)))
-                }
-            }
-            .frame(height: height + 6)
+            bar(scale, width: proxy.size.width)
         }
-        .frame(height: height + 6)
+        .frame(height: knob)
         .accessibilityHidden(true)
         .ninaAnimation(NinaMotion.fill, value: scale.position ?? 0)
+    }
+
+    /// The dot's size and the line's height: a little taller than the bar.
+    private var knob: CGFloat { height + 6 }
+
+    /// The bar `height` tall, the line and the dot `knob` tall, all in plain CGFloat math.
+    private func bar(_ scale: NutrientMarkers.Scale, width: CGFloat) -> some View {
+        let bandStart = CGFloat(scale.bandStart)
+        let bandWidth = CGFloat(scale.bandEnd - scale.bandStart)
+        return ZStack(alignment: .leading) {
+            Capsule()
+                .fill(NinaColor.neutral.opacity(0.16))
+                .frame(height: height)
+            if bandWidth > 0 {
+                Capsule()
+                    .fill(NinaColor.accent.opacity(NinaColor.tintOpacity(scheme) * 2))
+                    .frame(width: max(height, width * bandWidth), height: height)
+                    .offset(x: width * bandStart)
+            }
+            if let line = scale.line {
+                Rectangle()
+                    .fill(Color.primary.opacity(0.45))
+                    .frame(width: 2, height: knob)
+                    .offset(x: lineOffset(CGFloat(line), width: width))
+            }
+            if let position = scale.position {
+                Circle()
+                    .fill(dotColor)
+                    .overlay(Circle().strokeBorder(NinaColor.card, lineWidth: 2))
+                    .frame(width: knob, height: knob)
+                    .offset(x: dotOffset(CGFloat(position), width: width))
+            }
+        }
+        .frame(width: width, height: knob, alignment: .leading)
+    }
+
+    private func lineOffset(_ fraction: CGFloat, width: CGFloat) -> CGFloat {
+        min(width - 2, max(0, width * fraction - 1))
+    }
+
+    private func dotOffset(_ fraction: CGFloat, width: CGFloat) -> CGFloat {
+        min(width - knob, max(0, width * fraction - knob / 2))
     }
 
     private var dotColor: Color {

@@ -29,7 +29,11 @@ struct MarkersPage: View {
                             #endif
                     }
                     ToolbarItem(placement: .primaryAction) {
-                        NavigationLink(value: MarkersRoute.sources) {
+                        // A button on the path, not a NavigationLink: links in a toolbar don't
+                        // push reliably on every platform.
+                        Button {
+                            path.append(.sources)
+                        } label: {
                             Label("Sources", systemImage: "books.vertical.fill")
                         }
                     }
@@ -117,9 +121,12 @@ struct MarkerDetailView: View {
             Section {
                 VStack(alignment: .leading, spacing: NinaSpace.m) {
                     MarkerRow(marker: marker)
-                    Text(marker.explanation)
-                        .font(NinaFont.rowDetail)
-                        .fixedSize(horizontal: false, vertical: true)
+                    // Without enough data the row already says why.
+                    if marker.status != .notEnoughData {
+                        Text(marker.explanation)
+                            .font(NinaFont.rowDetail)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 .padding(.vertical, NinaSpace.xs)
             }
@@ -141,7 +148,17 @@ struct MarkerDetailView: View {
                     ValueRow(label: "Reference", value: marker.rangeText)
                 }
                 if !marker.reference.note.isEmpty {
-                    ValueRow(label: "Applies to", value: marker.reference.note)
+                    // Notes can be long ("the lower value (women before menopause: 16 mg)"): they
+                    // wrap instead of a one-line metric value.
+                    VStack(alignment: .leading, spacing: NinaSpace.xxs) {
+                        Text("Applies to")
+                            .font(NinaFont.row)
+                        Text(marker.reference.note)
+                            .font(NinaFont.rowDetail)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .accessibilityElement(children: .combine)
                 }
                 if let target = marker.personalTarget {
                     ValueRow(label: "Your goal", value: NutrientMarkers.amountText(target, .grams))
