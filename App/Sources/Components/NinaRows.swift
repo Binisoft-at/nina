@@ -76,7 +76,7 @@ enum NinaRowIcon {
     case tile(String, NinaTileHue)
     /// A plain symbol in a colour (`.hierarchical`).
     case symbol(String, Color)
-    /// A 40 pt badge with an emoji (foods, entries, saved meals).
+    /// A 40 pt badge with an emoji (foods, entries, saved meals), growing with the text size.
     case emoji(String)
 }
 
@@ -146,11 +146,7 @@ struct NinaRow: View {
                 .frame(minWidth: 30)
                 .accessibilityHidden(true)
         case .emoji(let emoji):
-            Text(emoji)
-                .font(.title3)
-                .frame(width: 40, height: 40)
-                .background(NinaColor.inner, in: .rect(cornerRadius: NinaRadius.badge(40), style: .continuous))
-                .accessibilityHidden(true)
+            SymbolBadge(emoji, size: NinaBadge.row)
         }
     }
 

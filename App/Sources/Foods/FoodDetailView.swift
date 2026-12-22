@@ -269,7 +269,7 @@ struct FoodDetailView: View {
             app.toggleFavorite(food)
         } label: {
             Image(systemName: isOn ? "star.fill" : "star")
-                .foregroundStyle(.yellow)
+                .foregroundStyle(NinaColor.favorite)
         }
         .accessibilityLabel("Favorite")
         .accessibilityAddTraits(isOn ? .isSelected : [])

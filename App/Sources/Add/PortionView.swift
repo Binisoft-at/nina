@@ -132,7 +132,7 @@ struct PortionView: View {
             app.toggleFavorite(record)
         } label: {
             Image(systemName: isOn ? "star.fill" : "star")
-                .foregroundStyle(.yellow)
+                .foregroundStyle(NinaColor.favorite)
         }
         .accessibilityLabel("Favorite")
         .accessibilityAddTraits(isOn ? .isSelected : [])

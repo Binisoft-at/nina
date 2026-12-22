@@ -309,7 +309,7 @@ struct FoodLibraryView: View {
     private func row(_ record: FoodRecord) -> some View {
         NavigationLink(value: record) {
             FoodRow(record: record, language: app.language, usage: library.usage(of: record.ref),
-                    showsHighlights: sorting == .protein || !highlights.isEmpty, transition: zoomSource)
+                    showsHighlights: sorting == .protein || !highlights.isEmpty, query: query, transition: zoomSource)
         }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             Button("Log", systemImage: "plus") {
@@ -322,7 +322,7 @@ struct FoodLibraryView: View {
             Button(record.isFavorite ? "Unfavorite" : "Favorite", systemImage: record.isFavorite ? "star.slash" : "star") {
                 app.toggleFavorite(record)
             }
-            .tint(.yellow)
+            .tint(NinaColor.favorite)
         }
         .contextMenu { FoodActions(record: record) }
     }
