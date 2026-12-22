@@ -55,7 +55,7 @@ struct TodayWorkoutCard: View {
                 app.dismissCard(suggestion.key)
             } label: {
                 Image(systemName: "xmark")
-                    .font(.caption.weight(.bold))
+                    .font(NinaFont.micro)
                     .foregroundStyle(.secondary)
                     .frame(width: 28, height: 28)
                     .background(NinaColor.inner, in: .circle)

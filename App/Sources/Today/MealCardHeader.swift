@@ -83,7 +83,7 @@ struct MealCardHeader: View {
                     .foregroundStyle(.primary)
                     .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
                 Image(systemName: "chevron.down")
-                    .font(.caption2.weight(.bold))
+                    .font(NinaFont.micro)
                     .foregroundStyle(.secondary)
             }
             .frame(minHeight: 28, alignment: .leading)
