@@ -150,9 +150,13 @@ public enum WatchSnapshotRelay {
         /// counts it, on its diary day `activeEnergyDay` (the day the iPhone's own ring adds it to).
         public var activeEnergy: Double
         public var activeEnergyDay: String
+        /// A finished Health workout that suggests another day type (round 7: "Tennis workout found –
+        /// make it a tennis day?" on the watch, where the workout happened). Optional: a missing key
+        /// (an older iPhone) reads as none, and an older watch ignores it.
+        public var workout: Workout?
 
         public init(day: String, freshness: Date?, healthWeighIns: Bool, healthMorning: Morning?, status: WatchCoach.Status?,
-                    activeEnergy: Double, activeEnergyDay: String) {
+                    activeEnergy: Double, activeEnergyDay: String, workout: Workout? = nil) {
             self.day = day
             self.freshness = freshness
             self.healthWeighIns = healthWeighIns
@@ -160,6 +164,40 @@ public enum WatchSnapshotRelay {
             self.status = status
             self.activeEnergy = activeEnergy
             self.activeEnergyDay = activeEnergyDay
+            self.workout = workout
+        }
+
+        /// The iPhone's day-type suggestion from a workout (`WorkoutSuggestion`), as plain values.
+        /// Only the person's tap on the watch writes the day type (a `DayMark`, as the iPhone's
+        /// chip does); the workout itself stays in the watch's device-only file.
+        public struct Workout: Codable, Equatable, Sendable {
+            /// The diary day of the workout.
+            public var day: String
+            /// The day type it suggests, its name and emoji.
+            public var typeID: String
+            public var typeName: String
+            public var emoji: String
+            /// The Health activity ("tennis").
+            public var activity: String
+            /// The day's kcal as that type.
+            public var energy: Double
+
+            public init(day: String, typeID: String, typeName: String, emoji: String, activity: String, energy: Double) {
+                self.day = day
+                self.typeID = typeID
+                self.typeName = typeName
+                self.emoji = emoji
+                self.activity = activity
+                self.energy = energy
+            }
+
+            public init(_ suggestion: WorkoutSuggestion) {
+                self.init(day: suggestion.day.rawValue, typeID: suggestion.typeID, typeName: suggestion.typeName,
+                          emoji: suggestion.emoji, activity: suggestion.activity, energy: suggestion.energy)
+            }
+
+            /// "Tennis workout found".
+            public var found: String { "\(HealthWorkouts.title(of: activity)) workout found" }
         }
 
         /// JSON with dates as plain seconds, so a freshness compares exactly after the trip.
@@ -193,9 +231,10 @@ public enum WatchSnapshotRelay {
     /// The iPhone's part on `today`: `signal` over the typed and the live Health weigh-ins,
     /// `freshness` from its store (`NinaStore.watchLinkCoachFreshness`), `activeEnergy` from Health
     /// as the iPhone counts it on its diary day `activeEnergyDay` (normally `today`).
+    /// `workout`: the iPhone's day-type suggestion from a Health workout, if any.
     public static func phoneCoach(signal: WeightSignal, plan: CoachPlan, checkIns: [CheckInSnapshot], today: DayKey,
                                   freshness: Date?, activeEnergy: Double, activeEnergyDay: DayKey,
-                                  calendar: Calendar = .current) -> PhoneCoach {
+                                  workout: WorkoutSuggestion? = nil, calendar: Calendar = .current) -> PhoneCoach {
         var status: WatchCoach.Status?
         if plan.isSetUp {
             status = WatchCoach.status(summary: signal.summary(on: today, plan: plan), plan: plan, checkIns: checkIns,
@@ -206,8 +245,21 @@ public enum WatchSnapshotRelay {
         }
         let usesHealth = signal.usesHealth(from: today.adding(days: -(healthDays - 1), calendar: calendar), through: today)
         let energy = activeEnergy.isFinite ? max(0, activeEnergy) : 0
+        // Only today's, while the plan is set up (the iPhone offers it only then).
+        let offer = workout.flatMap { $0.day == today && plan.isSetUp ? PhoneCoach.Workout($0) : nil }
         return PhoneCoach(day: today.rawValue, freshness: freshness, healthWeighIns: usesHealth, healthMorning: morning,
-                          status: status, activeEnergy: energy, activeEnergyDay: activeEnergyDay.rawValue)
+                          status: status, activeEnergy: energy, activeEnergyDay: activeEnergyDay.rawValue, workout: offer)
+    }
+
+    /// The workout suggestion the watch offers on its diary day `watchToday`: the iPhone's, while
+    /// it is of that day and the day still follows its default type there (`currentTypeID`, the
+    /// watch's day type of the day; `currentIsDefault`: it is the plan's default type). Once the day
+    /// type is picked – on the watch, the iPhone or anywhere – the suggestion goes, as on the iPhone.
+    public static func workoutOffer(_ phone: PhoneCoach?, watchToday: String, currentTypeID: String?,
+                                    currentIsDefault: Bool) -> PhoneCoach.Workout? {
+        guard let workout = phone?.workout, workout.day == watchToday, currentIsDefault,
+              !workout.typeID.isEmpty, workout.typeID != currentTypeID else { return nil }
+        return workout
     }
 
     /// The coach part the watch keeps after a newer message (`isNewer`): the message's own, else
