@@ -32,6 +32,8 @@ extension WatchModel {
             openMeasure(sites ?? [.waist])
         case .confirm:
             route = .confirm(WatchDemoScreen.dictation, meal: store.suggestedMeal(now: clock()).id)
+        case .quick:
+            route = .quickCalories(meal: store.suggestedMeal(now: clock()).id)
         case .amount:
             let meal = store.suggestedMeal(now: clock()).id
             Task { @MainActor [weak self] in

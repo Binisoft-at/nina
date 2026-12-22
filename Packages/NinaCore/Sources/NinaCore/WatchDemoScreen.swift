@@ -1,7 +1,7 @@
 import Foundation
 
 /// The watch's demo screens for CI screenshots (round 7): `-Demo -DemoScreen <name>[:variant…]`,
-/// e.g. `today`, `amount`, `today:aod`, `log:ax`, `today:workout`. The screenshot script passes the
+/// e.g. `today`, `amount`, `quick`, `today:aod`, `log:ax`, `today:workout`. The screenshot script passes the
 /// name as given and writes "today-aod.png" (':' becomes '-'). Names open a page and, for the inner
 /// screens, push one; the variants dim the screen as with the wrist down (Always On), turn on a
 /// large text size, or show a made-up workout suggestion. Only with the demo store.
@@ -11,6 +11,8 @@ public struct WatchDemoScreen: Equatable, Sendable {
         case today, log, coach
         /// The Crown amount for a demo food, and what dictation understood ("2 eggs and a toast").
         case amount, confirm
+        /// Quick Calories with the Digital Crown (round 7).
+        case quick
         /// The weigh-in, the day types and the weekly tape.
         case weighin, daytype, measure
     }
@@ -45,7 +47,7 @@ public struct WatchDemoScreen: Equatable, Sendable {
     public var page: String {
         switch name {
         case .today, .daytype: "today"
-        case .log, .amount, .confirm: "log"
+        case .log, .amount, .confirm, .quick: "log"
         case .coach, .weighin, .measure: "coach"
         }
     }
@@ -54,7 +56,7 @@ public struct WatchDemoScreen: Equatable, Sendable {
     public var pushesScreen: Bool {
         switch name {
         case .today, .log, .coach: false
-        case .amount, .confirm, .weighin, .daytype, .measure: true
+        case .amount, .confirm, .quick, .weighin, .daytype, .measure: true
         }
     }
 
