@@ -21,15 +21,15 @@ enum DaySummaryData {
 
     /// The summary as the card shows it (with Apple Health's weigh-ins: they stay on the device).
     static func load(app: AppModel, day: DayKey) async -> DaySummary.Summary {
-        let read = await read(app: app, day: day)
-        return DaySummary.summary(input(app: app, day: day, read: read, health: app.healthWeightReadings),
+        let diary = await read(app: app, day: day)
+        return DaySummary.summary(input(app: app, day: day, diary: diary, health: app.healthWeightReadings),
                                   calendar: app.store.calendar)
     }
 
     /// For Ask Nina's get_day_summary: Apple Health's weigh-ins only when `includeHealth`.
     static func summary(app: AppModel, day: DayKey, includeHealth: Bool) async -> DaySummary.Summary {
-        let read = await read(app: app, day: day)
-        return DaySummary.summary(input(app: app, day: day, read: read, health: includeHealth ? app.healthWeightReadings : []),
+        let diary = await read(app: app, day: day)
+        return DaySummary.summary(input(app: app, day: day, diary: diary, health: includeHealth ? app.healthWeightReadings : []),
                                   calendar: app.store.calendar)
     }
 
@@ -37,14 +37,14 @@ enum DaySummaryData {
     /// summary is written from (NinaCore `AIDayNote`) – with Apple Health's values only when
     /// `includeHealth` ("Share Apple Health values") is on.
     static func loadWithFacts(app: AppModel, day: DayKey, includeHealth: Bool) async -> (summary: DaySummary.Summary, facts: AIDayNote.Facts) {
-        let read = await read(app: app, day: day)
+        let diary = await read(app: app, day: day)
         let calendar = app.store.calendar
-        let shown = input(app: app, day: day, read: read, health: app.healthWeightReadings)
+        let shown = input(app: app, day: day, diary: diary, health: app.healthWeightReadings)
         let summary = DaySummary.summary(shown, calendar: calendar)
         if includeHealth || app.healthWeightReadings.isEmpty {
             return (summary, facts(app: app, input: shown, summary: summary))
         }
-        let sent = input(app: app, day: day, read: read, health: [])
+        let sent = input(app: app, day: day, diary: diary, health: [])
         return (summary, facts(app: app, input: sent, summary: DaySummary.summary(sent, calendar: calendar)))
     }
 
@@ -60,7 +60,7 @@ enum DaySummaryData {
         return (raw, app.store.nutritionDays(raw, from: start, through: day, settings: app.settings))
     }
 
-    private static func input(app: AppModel, day: DayKey, read: (raw: NutritionRead.Raw, days: [NutritionDay]),
+    private static func input(app: AppModel, day: DayKey, diary: (raw: NutritionRead.Raw, days: [NutritionDay]),
                               health: [WeightSignal.Reading]) -> DaySummary.Input {
         let store = app.store
         let settings = app.settings
@@ -69,10 +69,10 @@ enum DaySummaryData {
         var maintenance: Double?
         if !(plan.isSetUp && plan.activePhase(on: day) != nil) {
             // Without a plan phase, the measured maintenance turns the week's average into kg.
-            maintenance = store.measuredMaintenance(read.raw, through: min(day, app.today.adding(days: -1)), today: app.today,
+            maintenance = store.measuredMaintenance(diary.raw, through: min(day, app.today.adding(days: -1)), today: app.today,
                                                     health: health, settings: settings)
         }
-        return store.daySummaryInput(for: day, days: read.days, person: person, maintenance: maintenance, settings: settings)
+        return store.daySummaryInput(for: day, days: diary.days, person: person, maintenance: maintenance, settings: settings)
     }
 
     /// What the evening summary is written from: the summary, the meals with their foods, the
