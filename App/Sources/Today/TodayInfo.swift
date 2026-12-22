@@ -62,6 +62,12 @@ enum TodayInfo {
         return Note(title: "Your day", text: parts.joined(separator: "\n\n"))
     }
 
+    /// The band's ⓘ: the week average it leaves out ("Week avg 2,380 of 2,400").
+    static func weekAverage(_ text: String) -> String {
+        "This week – \(text) kcal: what you ate per day on average over this week's finished days with a log, "
+            + "against those days' targets. Also in Nutrients of the Day."
+    }
+
     /// The small line at the bottom of the hero: "Week avg …" and/or the protein meals' dots.
     static func footnotes(weekAverage: Bool, proteinMeals: Bool) -> Note {
         let week = "Week avg is what you ate per day on average over this week's finished days with a log, against "

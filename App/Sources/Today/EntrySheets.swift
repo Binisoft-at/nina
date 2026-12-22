@@ -518,6 +518,8 @@ struct DayNutritionView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     @Query private var entries: [LogEntry]
+    /// The day's coach parts (the week average, the "Not Everything Is Logged" switch).
+    @State private var coach = TodayCoachState.empty
 
     init(day: DayKey) {
         self.day = day
@@ -550,6 +552,7 @@ struct DayNutritionView: View {
                 let shares = totals.macroShares
                 Text("Energy from protein / carbs / fat: \(shares.percentText) %")
             }
+            weekSection
             nutrientSection("Energy & macros", [.energy, .protein, .carbs, .sugar, .fiber, .fat], totals: totals, targets: targets)
             nutrientSection("Fats", Nutrient.fats, totals: totals, targets: targets)
             nutrientSection("Minerals", Nutrient.minerals, totals: totals, targets: targets)
@@ -563,6 +566,9 @@ struct DayNutritionView: View {
         }
         .navigationTitle("Nutrients · \(Fmt.dayTitle(day, today: app.today))")
         .inlineNavigationTitle()
+        .task(id: "\(app.dataVersion)-\(app.clockTick)") {
+            coach = app.coachState(for: day)
+        }
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Done") { dismiss() }
@@ -571,6 +577,46 @@ struct DayNutritionView: View {
                     #endif
             }
         }
+    }
+
+    /// The week average (Today's band leaves it out) and, with a plan, "Not Everything Is Logged".
+    @ViewBuilder
+    private var weekSection: some View {
+        let offersSwitch = coach.offersIncompleteLog && (!entries.isEmpty || coach.isIncompleteLog)
+        if coach.weekAverageText != nil || offersSwitch {
+            Section {
+                if let average = coach.weekAverageText {
+                    HStack {
+                        Text("Week average")
+                        Spacer()
+                        Text(average.replacingOccurrences(of: "Week avg ", with: "") + " kcal")
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                if offersSwitch {
+                    Toggle(isOn: incompleteLog) {
+                        Label("Not Everything Is Logged", systemImage: "exclamationmark.circle")
+                    }
+                    .tint(NinaColor.actionFill)
+                }
+            } footer: {
+                Text(offersSwitch ? "Week average: this week's finished days with a log, against their targets. "
+                        + "A day not fully logged stays out of it and out of your check-in."
+                     : "This week's finished days with a log, against their targets.")
+            }
+        }
+    }
+
+    private var incompleteLog: Binding<Bool> {
+        Binding<Bool>(
+            get: { coach.isIncompleteLog },
+            set: { (isOn: Bool) in
+                coach.isIncompleteLog = isOn
+                app.setIncompleteLog(isOn, on: day)
+            }
+        )
     }
 
     @ViewBuilder

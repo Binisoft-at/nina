@@ -118,8 +118,13 @@ struct TodayCoachChip: View {
 /// 74.6" for 2 seconds, then the row moves on. Once every check is ticked off the row collapses
 /// into "All done today ✓" (it bounces once, right after the last tick). An ⓘ follows the last pill.
 struct TodayCoachChecks: View {
+    /// `.flow`: the pills wrap onto lines (the full card); `.scroll`: one row that scrolls
+    /// sideways (Today's band, round 7) – wrapping again at the accessibility sizes.
+    enum Layout: Sendable { case flow, scroll }
+
     let day: DayKey
     let input: TodayCoachStripInput
+    var layout: Layout = .flow
 
     @State private var shown: [CoachBoard.StripItem]
     /// The weigh-in pill's text while it shows the saved weight.
@@ -130,20 +135,28 @@ struct TodayCoachChecks: View {
     @State private var justFinished = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(day: DayKey, input: TodayCoachStripInput) {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    init(day: DayKey, input: TodayCoachStripInput, layout: Layout = .flow) {
         self.day = day
         self.input = input
+        self.layout = layout
         _shown = State(initialValue: input.items)
     }
+
+    private var scrolls: Bool { layout == .scroll && !typeSize.isAccessibilitySize }
 
     /// Nothing to show: no height at all (the hero adds no gap for it).
     var body: some View {
         VStack(alignment: .leading, spacing: NinaSpace.m) {
             if !shown.isEmpty || input.allDone {
                 Divider()
-                    .padding(.top, NinaSpace.l)
+                    .padding(.top, layout == .scroll ? NinaSpace.m : NinaSpace.l)
             }
-            if !shown.isEmpty {
+            if !shown.isEmpty, scrolls {
+                pillRow
+                    .transition(.opacity)
+            } else if !shown.isEmpty {
                 pills
                     .transition(AnyTransition.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
             } else if input.allDone {
@@ -169,6 +182,27 @@ struct TodayCoachChecks: View {
             InfoButton(TodayInfo.checks.title, TodayInfo.checks.text)
                 .frame(height: NinaSpace.hitTarget)
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(summary)
+    }
+
+    /// One row that scrolls sideways, the ⓘ at its end; the row bleeds to the card's edges.
+    private var pillRow: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: NinaSpace.s) {
+                ForEach(shown) { (item: CoachBoard.StripItem) in
+                    TodayCoachPill(item: item, day: day, flash: item.kind == .weighIn ? flash : nil)
+                        .transition(AnyTransition.scale(scale: 0.85).combined(with: .opacity))
+                }
+                InfoButton(TodayInfo.checks.title, TodayInfo.checks.text)
+                    .frame(height: NinaSpace.hitTarget)
+            }
+            .scrollTargetLayout()
+        }
+        .scrollIndicators(.hidden)
+        .contentMargins(.horizontal, NinaSpace.l, for: .scrollContent)
+        .padding(.horizontal, -NinaSpace.l)
+        .padding(.bottom, -NinaSpace.xs)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(summary)
     }

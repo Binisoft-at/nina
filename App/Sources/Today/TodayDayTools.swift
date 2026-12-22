@@ -2,12 +2,16 @@ import SwiftUI
 import BinisoftKit
 import NinaCore
 
-/// The day tools at the end of Today (§5.3): one card with up to three equal buttons – Nutrients
-/// (all nutrients of the day), Copy & Plan (copy to today, plan tomorrow like this, another day,
-/// save the day as a meal) and Checks (a past day's daily checks, a tap ticks one with Undo) – and,
-/// with a plan, the "Not Everything Is Logged" switch (the day stays out of the check-in). The
-/// buttons stack at the accessibility sizes.
+/// The day tools at the end of Today (§5.3): up to three buttons – Nutrients (all nutrients of
+/// the day), Copy & Plan (copy to today, plan tomorrow like this, another day, save the day as a
+/// meal) and Checks (a past day's daily checks, a tap ticks one with Undo). `.tiles` (the iPad and
+/// Mac day column): a card of equal tiles and, with a plan, the "Not Everything Is Logged" switch
+/// (the day stays out of the check-in). `.row` (the day's footer on iPhone, round 7): three small
+/// 44 pt buttons in a row, no card; the switch is in ⋯ and in Nutrients of the Day. The buttons
+/// stack at the accessibility sizes.
 struct TodayDayTools: View {
+    enum Style: Sendable { case tiles, row }
+
     let day: DayKey
     let entries: [LogEntry]
     /// A past day's checks (empty on today and later days).
@@ -15,11 +19,68 @@ struct TodayDayTools: View {
     /// The switch shows (a set-up plan, today or earlier, something logged or already marked).
     let showsIncompleteLog: Bool
     @Binding var isIncompleteLog: Bool
+    var style: Style = .tiles
 
     @Environment(AppModel.self) private var app
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    @ViewBuilder
     var body: some View {
+        if style == .row {
+            row
+        } else {
+            tilesCard
+        }
+    }
+
+    /// Three small buttons, side by side (stacked at the accessibility sizes).
+    @ViewBuilder
+    private var row: some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: NinaSpace.s) {
+                rowButtons
+            }
+        } else {
+            HStack(spacing: NinaSpace.s) {
+                rowButtons
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var rowButtons: some View {
+        Button {
+            app.sheet = .dayNutrition(day)
+        } label: {
+            TodayDayToolChip(title: "Nutrients", symbol: "list.bullet.rectangle")
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("All nutrients of the day")
+        if !entries.isEmpty {
+            Menu {
+                dayActions
+            } label: {
+                TodayDayToolChip(title: "Copy & Plan", symbol: "doc.on.doc")
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .accessibilityLabel("Copy or plan this day")
+        }
+        if !dayChecks.isEmpty {
+            Menu {
+                pastChecks
+            } label: {
+                TodayDayToolChip(title: "Checks", symbol: "checklist")
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .accessibilityLabel("Checks of this day")
+        }
+    }
+
+    private var tilesCard: some View {
         VStack(alignment: .leading, spacing: NinaSpace.m) {
             tools
             if showsIncompleteLog {
@@ -114,6 +175,30 @@ struct TodayDayTools: View {
                 Label(check.title, systemImage: check.symbol)
             }
         }
+    }
+}
+
+/// A small day tool in the footer's row: the symbol and its name in an inner capsule, 44 pt high.
+private struct TodayDayToolChip: View {
+    let title: String
+    let symbol: String
+
+    var body: some View {
+        HStack(spacing: NinaSpace.xs + 2) {
+            Image(systemName: symbol)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(NinaColor.accent)
+                .accessibilityHidden(true)
+            Text(title)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+        }
+        .padding(.horizontal, NinaSpace.m)
+        .frame(maxWidth: .infinity, minHeight: NinaSpace.hitTarget)
+        .background(NinaColor.inner, in: .capsule)
+        .contentShape(.capsule)
     }
 }
 
