@@ -5,18 +5,19 @@ import NinaCore
 /// Today's numbers on the Home Screen, Lock Screen and watch face. Widgets only read the small
 /// snapshots the app writes to the shared App Group (WidgetBridge) – never the diary itself.
 /// The same source builds the iPhone widget extension and the watch complications; the coach
-/// widget and the controls (Control Center, Lock Screen, Action button) are iPhone only. The
-/// faces themselves are plain views in Shared/UI/WidgetFaces.swift (the app shows them on
-/// `-Demo -DemoScreen widgets`).
+/// and water widgets and the controls (Control Center, Lock Screen, Action button) are iPhone
+/// only. The faces themselves are plain views in Shared/UI/WidgetFaces*.swift (the app shows
+/// them on `-Demo -DemoScreen widgets`). Buttons on the iPhone's faces run intents the app
+/// applies (Shared/Store/WidgetActions.swift); a tap that waits for the app is drawn as done
+/// (`TodaySnapshot.applying`).
 @main
 struct NinaWidgets: WidgetBundle {
     var body: some Widget {
         #if os(iOS)
         TodayWidget()
+        WaterWidget()
         CoachWidget()
-        NinaLogFoodControl()
-        NinaWeighInControl()
-        NinaAddWaterControl()
+        NinaControlsBundle().body
         #else
         TodayWidget()
         #endif
@@ -26,8 +27,70 @@ struct NinaWidgets: WidgetBundle {
 struct TodayEntry: TimelineEntry {
     let date: Date
     let snapshot: TodaySnapshot
-    /// The coach's next open check at that moment (iPhone, Home Screen medium); nil without one.
+    /// The coach's next open check at that moment (iPhone); nil without one.
     var nextCheck: CoachSnapshot.Check? = nil
+    /// The coach's morning weigh-in is open then (iPhone); nil when the coach doesn't say.
+    var weighIn: Bool? = nil
+    /// Undo for a food just logged from a widget, while it lasts.
+    var undo: WidgetUndoOffer? = nil
+    /// Nothing written by the app yet (installed, not opened since).
+    var isEmpty = false
+    /// How much the widget matters then (Smart Stack).
+    var relevance: TimelineEntryRelevance? = nil
+}
+
+/// Today's snapshot as the widgets draw it: the app's file with the taps that wait for the app,
+/// the coach's checks with theirs, the last change made from a widget (for Undo). Read once per
+/// timeline.
+struct TodayWidgetData {
+    let snapshot: TodaySnapshot
+    let coach: CoachSnapshot?
+    let pending: [WidgetAction]
+    let last: LastExternalAction?
+    let isEmpty: Bool
+
+    static func read(now: Date = Date()) -> TodayWidgetData {
+        let pending = WidgetBridge.pendingActions(now: now)
+        let last = WidgetBridge.lastAction()
+        let stored = WidgetBridge.read()
+        let snapshot = (stored ?? TodaySnapshot.placeholder).applying(pending, last: last)
+        #if os(iOS)
+        let coach = WidgetBridge.readCoach()?.applying(pending)
+        #else
+        let coach: CoachSnapshot? = nil
+        #endif
+        return TodayWidgetData(snapshot: snapshot, coach: coach, pending: pending, last: last, isEmpty: stored == nil)
+    }
+
+    /// The entry for `date`, showing `shown` (the snapshot as it is then).
+    func entry(at date: Date, showing shown: TodaySnapshot) -> TodayEntry {
+        let coachShown = coach.map { $0.shown(at: date) }
+        let active = coachShown.map { $0.isSetUp && !$0.isOutdated && !$0.isPaused } ?? false
+        let score = WidgetRelevance.today(at: date, snapshot: shown)
+        return TodayEntry(date: date, snapshot: shown, nextCheck: active ? coachShown?.openChecks.first : nil,
+                          weighIn: active ? coachShown?.needsWeighIn : nil,
+                          undo: WidgetUndoOffer.current(at: date, day: shown.day, pending: pending, last: last),
+                          isEmpty: isEmpty,
+                          relevance: isEmpty ? nil : TimelineEntryRelevance(score: score.score, duration: score.duration(from: date)))
+    }
+
+    /// The moments the widget should redraw by itself besides the snapshot's own (planned times,
+    /// the day start): relevance changes, the end of the Undo, the top of every hour (the meal of
+    /// the hour moves on), the coach's weigh-in cutoff.
+    func extraMoments(after now: Date) -> [Date] {
+        var dates = WidgetRelevance.todayBoundaries(around: now, snapshot: snapshot)
+        if let undo = WidgetUndoOffer.current(at: now, day: snapshot.day, pending: pending, last: last) {
+            dates.append(undo.until)
+        }
+        dates += coach?.days.compactMap(\.weighInUntil) ?? []
+        let calendar = Calendar.current
+        if let hour = calendar.dateInterval(of: .hour, for: now)?.end {
+            for step in 0..<24 {
+                if let date = calendar.date(byAdding: .hour, value: step, to: hour) { dates.append(date) }
+            }
+        }
+        return dates
+    }
 }
 
 struct TodayProvider: TimelineProvider {
@@ -41,42 +104,24 @@ struct TodayProvider: TimelineProvider {
             completion(TodayEntry(date: now, snapshot: .placeholder, nextCheck: Self.placeholderCheck))
             return
         }
-        completion(TodayEntry(date: now, snapshot: stored.current(now: now), nextCheck: nextCheck(at: now, in: storedCoach)))
+        let data = TodayWidgetData.read(now: now)
+        completion(data.entry(at: now, showing: data.snapshot.current(now: now)))
     }
 
     /// The app reloads timelines when the numbers change (and when the coach's next open check
-    /// changes). In between, the "next planned" line moves on at each planned time, and the day
+    /// changes). In between, the "next planned" line moves on at each planned time, the day
     /// changes when the diary's day starts (Settings → Day starts at), not at midnight
-    /// (`TodaySnapshot.timeline`).
+    /// (`TodaySnapshot.timeline`), and the next thing, the Undo and the Smart Stack relevance
+    /// follow the clock.
     func getTimeline(in context: Context, completion: @escaping (Timeline<TodayEntry>) -> Void) {
         let now = Date()
-        let snapshot = stored
-        let coach = storedCoach
-        let entries = snapshot.timeline(now: now).map { (point: TodaySnapshot.TimelinePoint) -> TodayEntry in
-            TodayEntry(date: point.date, snapshot: point.snapshot, nextCheck: nextCheck(at: point.date, in: coach))
+        let data = TodayWidgetData.read(now: now)
+        let points = data.snapshot.timeline(now: now, adding: data.extraMoments(after: now))
+        let entries = points.map { (point: TodaySnapshot.TimelinePoint) -> TodayEntry in
+            data.entry(at: point.date, showing: point.snapshot)
         }
-        let reload = snapshot.nextDayStart(after: now).addingTimeInterval(60)
+        let reload = data.snapshot.nextDayStart(after: now).addingTimeInterval(60)
         completion(Timeline(entries: entries, policy: .after(reload)))
-    }
-
-    /// What the app wrote last; before its first write an empty day with sample goals.
-    private var stored: TodaySnapshot {
-        WidgetBridge.read() ?? TodaySnapshot.placeholder
-    }
-
-    /// The coach widget's snapshot (iPhone only; the watch writes none).
-    private var storedCoach: CoachSnapshot? {
-        #if os(iOS)
-        WidgetBridge.readCoach()
-        #else
-        nil
-        #endif
-    }
-
-    /// The first check still open at `date` (none while paused or when the snapshot is outdated).
-    private func nextCheck(at date: Date, in coach: CoachSnapshot?) -> CoachSnapshot.Check? {
-        guard let shown = coach?.shown(at: date), shown.isSetUp, !shown.isOutdated, !shown.isPaused else { return nil }
-        return shown.openChecks.first
     }
 
     private static var placeholderCheck: CoachSnapshot.Check? {
@@ -93,7 +138,7 @@ struct TodayWidget: Widget {
                 }
         }
         .configurationDisplayName("Today")
-        .description("Calories left with today's day type, your priorities (protein, carbs, fat unless you chose others), water and the next open check.")
+        .description("Calories left with today's day type, your priorities, water and the next thing – log your usual, confirm planned food or add a glass with one tap.")
         .supportedFamilies(families)
     }
 
@@ -101,7 +146,7 @@ struct TodayWidget: Widget {
         #if os(watchOS)
         [.accessoryCircular, .accessoryRectangular, .accessoryInline, .accessoryCorner]
         #else
-        [.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline]
+        [.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline]
         #endif
     }
 }
@@ -115,7 +160,13 @@ extension WidgetFaceFamily {
         case .accessoryInline: self = .inline
         default:
             #if os(iOS)
-            self = family == .systemMedium ? .medium : .small
+            if family == .systemMedium {
+                self = .medium
+            } else if family == .systemLarge {
+                self = .large
+            } else {
+                self = .small
+            }
             #else
             self = .small
             #endif
@@ -139,6 +190,8 @@ extension WidgetFaceMode {
 struct TodayWidgetView: View {
     @Environment(\.widgetFamily) private var family
     @Environment(\.widgetRenderingMode) private var renderingMode
+    /// False in StandBy and on iOS 26's clear glass: the forest background isn't there.
+    @Environment(\.showsWidgetContainerBackground) private var showsBackground
     let entry: TodayEntry
 
     private var snapshot: TodaySnapshot { entry.snapshot }
@@ -148,6 +201,7 @@ struct TodayWidgetView: View {
         #if os(watchOS)
         if family == .accessoryCorner {
             corner
+                .widgetURL(addURL)
         } else {
             face
         }
@@ -156,14 +210,25 @@ struct TodayWidgetView: View {
         #endif
     }
 
-    @ViewBuilder
     private var face: some View {
-        let view = TodayFace(snapshot: snapshot, family: faceFamily, mode: WidgetFaceMode(renderingMode), nextCheck: entry.nextCheck)
+        TodayFace(snapshot: snapshot, family: faceFamily, mode: WidgetFaceMode(renderingMode), nextCheck: entry.nextCheck,
+                  weighIn: entry.weighIn, undo: entry.undo, date: entry.date,
+                  surface: showsBackground ? NinaColor.forest : nil, isEmpty: entry.isEmpty)
+            .widgetURL(url)
+    }
+
+    /// Where a tap outside the buttons goes: Log Food on the meal of the hour (small, circular),
+    /// Today (the others).
+    private var url: URL {
+        guard !entry.isEmpty else { return WidgetFace.url("today") }
         switch faceFamily {
-        case .small: view.widgetURL(WidgetFace.url("add"))
-        case .medium: view.widgetURL(WidgetFace.url("today"))
-        default: view
+        case .small, .circular: return addURL
+        case .medium, .large, .rectangular, .inline: return WidgetFace.url("today")
         }
+    }
+
+    private var addURL: URL {
+        WidgetFace.ninaURL(snapshot.addLink(at: entry.date))
     }
 
     #if os(watchOS)

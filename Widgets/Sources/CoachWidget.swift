@@ -29,6 +29,8 @@ struct CoachEntry: TimelineEntry {
     let shown: CoachSnapshot.Shown
     /// The app hasn't written a coach snapshot yet (installed, not opened since).
     let isEmpty: Bool
+    /// How much the widget matters then (Smart Stack: the weigh-in, a measurement day, evening checks).
+    var relevance: TimelineEntryRelevance? = nil
 }
 
 struct CoachProvider: TimelineProvider {
@@ -42,7 +44,7 @@ struct CoachProvider: TimelineProvider {
             completion(CoachEntry(date: now, shown: CoachSnapshot.placeholderShown, isEmpty: !context.isPreview))
             return
         }
-        completion(CoachEntry(date: now, shown: snapshot.shown(at: now), isEmpty: false))
+        completion(CoachEntry(date: now, shown: snapshot.applying(WidgetBridge.pendingActions(now: now)).shown(at: now), isEmpty: false))
     }
 
     /// The app reloads the timeline whenever the coach data changes. In between, the weigh-in
@@ -55,8 +57,15 @@ struct CoachProvider: TimelineProvider {
             completion(Timeline(entries: [entry], policy: .after(now.addingTimeInterval(3600))))
             return
         }
-        let entries = snapshot.timeline(now: now).map { CoachEntry(date: $0.date, shown: $0.shown, isEmpty: false) }
-        completion(Timeline(entries: entries, policy: .after(snapshot.nextReload(after: now))))
+        // Ticks made on a widget that the app hasn't applied yet show as done (WidgetActions.swift).
+        let shown = snapshot.applying(WidgetBridge.pendingActions(now: now))
+        let extra = WidgetRelevance.coachBoundaries(around: now, snapshot: shown)
+        let entries = shown.timeline(now: now, adding: extra).map { (point: CoachSnapshot.TimelinePoint) -> CoachEntry in
+            let score = WidgetRelevance.coach(at: point.date, snapshot: shown)
+            return CoachEntry(date: point.date, shown: point.shown, isEmpty: false,
+                              relevance: TimelineEntryRelevance(score: score.score, duration: score.duration(from: point.date)))
+        }
+        completion(Timeline(entries: entries, policy: .after(shown.nextReload(after: now))))
     }
 }
 
