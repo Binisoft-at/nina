@@ -28,6 +28,7 @@ struct NinaLinkTests {
         .importCSV, .plan, .progress,
         .review(phase: nil), .review(phase: "cut-1"),
         .foods, .settings,
+        .ask(text: nil), .ask(text: "How did my week go?"), .ask(text: "Plan Thu & Fri: 2400 kcal, 160 g protein?"),
     ]
 
     @Test(arguments: all)
@@ -109,6 +110,15 @@ struct NinaLinkTests {
         // A log link without its item opens the log sheet.
         #expect(NinaLink.parse("nina://log?meal=lunch") == .add(meal: "lunch", day: nil, text: nil))
         #expect(NinaLink.add(meal: nil, day: nil, text: "2 eggs & toast").string == "nina://add?text=2%20eggs%20%26%20toast")
+    }
+
+    @Test func askNina() {
+        #expect(NinaLink.ask(text: nil).string == "nina://ask")
+        #expect(NinaLink.ask(text: "Am I eating enough protein?").string == "nina://ask?text=Am%20I%20eating%20enough%20protein%3F")
+        #expect(NinaLink.parse("nina://ask") == .ask(text: nil))
+        #expect(NinaLink.parse("nina://ask?text=Wie%20war%20meine%20Woche%3F") == .ask(text: "Wie war meine Woche?"))
+        // The question is only typed in, never sent by the link: an empty one is none.
+        #expect(NinaLink.parse("nina://ask?text=") == .ask(text: ""))
     }
 
     @Test func numbersAreWrittenPlainly() {

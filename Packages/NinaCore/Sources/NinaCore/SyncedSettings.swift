@@ -17,6 +17,11 @@ public struct SyncedSettings: Equatable, Sendable {
     public enum Key: String, CaseIterable, Sendable {
         /// "An Thalia liefern" (Bool, default on).
         case thaliaDeliver
+        /// Settings → AI → "Use AI in Nina" (Bool, default on; nothing is sent without a key and
+        /// the consent on this device anyway).
+        case aiEnabled
+        /// Settings → AI → "Evening summary with AI" (Bool, default off).
+        case aiEveningSummary
     }
 
     /// Every key of the object but "v", as read (unknown ones included) and as set.
@@ -98,6 +103,18 @@ public struct SyncedSettings: Equatable, Sendable {
     public var thaliaDeliver: Bool {
         get { bool(.thaliaDeliver) ?? true }
         set { set(.thaliaDeliver, newValue) }
+    }
+
+    /// "Use AI in Nina" on all devices (default on): off hides Ask Nina and every AI feature.
+    public var aiEnabled: Bool {
+        get { bool(.aiEnabled) ?? true }
+        set { set(.aiEnabled, newValue) }
+    }
+
+    /// "Evening summary with AI" (default off): the day's summary may ask the assistant.
+    public var aiEveningSummary: Bool {
+        get { bool(.aiEveningSummary) ?? false }
+        set { set(.aiEveningSummary, newValue) }
     }
 }
 

@@ -51,6 +51,9 @@ public enum NinaLink: Hashable, Sendable {
     case foods
     /// Settings. `nina://settings`
     case settings
+    /// Ask Nina, the AI chat, with `text` ready in the question field (sent only when the person
+    /// taps Send). `nina://ask[?text=…]`
+    case ask(text: String?)
 
     /// The app's URL scheme (`AppInfo.urlScheme`).
     public static let scheme = "nina"
@@ -103,6 +106,7 @@ public enum NinaLink: Hashable, Sendable {
         case .review(let phase): return ("review", phase, [])
         case .foods: return ("foods", nil, [])
         case .settings: return ("settings", nil, [])
+        case .ask(let text): return ("ask", nil, [("text", text)])
         }
     }
 
@@ -146,6 +150,7 @@ public enum NinaLink: Hashable, Sendable {
         case "review": return .review(phase: path)
         case "foods": return .foods
         case "settings": return .settings
+        case "ask": return .ask(text: query("text"))
         default: return nil
         }
     }

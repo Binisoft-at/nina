@@ -22,6 +22,26 @@ struct SyncedSettingsTests {
         #expect(SyncedSettings() == SyncedSettings(encoded: ""))
     }
 
+    @Test func askNinaSwitches() throws {
+        var settings = SyncedSettings()
+        // "Use AI in Nina" is on and the evening summary off until someone changes them.
+        #expect(settings.aiEnabled)
+        #expect(!settings.aiEveningSummary)
+        settings.aiEnabled = false
+        settings.aiEveningSummary = true
+        let read = SyncedSettings(encoded: settings.encoded)
+        #expect(!read.aiEnabled)
+        #expect(read.aiEveningSummary)
+        #expect(read.thaliaDeliver)
+        let object = try Self.object(settings.encoded)
+        #expect(object["aiEnabled"] == .bool(false))
+        #expect(object["aiEveningSummary"] == .bool(true))
+        // An older Nina that knows only Thalia's switch keeps them when it writes.
+        var older = SyncedSettings(encoded: settings.encoded)
+        older.thaliaDeliver = false
+        #expect(!SyncedSettings(encoded: older.encoded).aiEnabled)
+    }
+
     @Test func brokenTextReadsAsNoSettings() {
         for text in ["no json", "{", "[1,2]", "true", "\"thaliaDeliver\"", "{\"thaliaDeliver\":}"] {
             let settings = SyncedSettings(encoded: text)
