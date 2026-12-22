@@ -136,8 +136,15 @@ enum WidgetActionRunner {
         for action in stored where !keep.contains(action.id) {
             WidgetBridge.removeAction(id: action.id)
         }
+        // A tap and its Undo both waiting: neither is applied (nothing lands in the trash).
+        let undone = WidgetActionQueue.undone(in: pending)
         var coach = false
         for action in pending {
+            if undone.contains(action.id), !isApplied(action.id) {
+                remember(action.id)
+                WidgetBridge.removeAction(id: action.id)
+                continue
+            }
             let changed = apply(action, app: app)
             coach = coach || changed.coach
         }

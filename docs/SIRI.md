@@ -51,10 +51,56 @@ Open Control Center → tap **+** (top left) → **Add a Control** → search "N
 |---|---|
 | Log Food | Opens Nina at Log Food for the meal that fits the time |
 | Weigh In | Opens Nina at the weigh-in |
-| Add Water | Opens Nina and adds a glass of water (Undo in the message) |
+| Add Water | Adds a glass of water (your glass size, Settings → Water) **without opening Nina**, and shows today's water |
+| Scan Barcode | Opens Nina straight at the barcode scanner |
+| Quick Calories | Opens Nina at Quick Calories, to log a number of calories |
 
 On the Lock Screen: touch and hold it → **Customize** → Lock Screen → tap one of the two buttons
-at the bottom → choose a Nina control.
+at the bottom → choose a Nina control. On the Action button: Settings → Action Button → Controls
+→ Nina → *Scan Barcode* goes straight into the camera.
+
+**On the Apple Watch** (watchOS 26): the iPhone's controls show up in the watch's Control Center
+and Smart Stack by themselves. Add Water works there too – the glass lands in Nina on the iPhone.
+
+When Nina comes to the front within ten minutes of a glass added from Control Center, the
+message at the bottom says so ("From Control Center: +250 ml water") with **Undo**.
+
+## The Today and Water widgets (iPhone, iPad)
+
+Touch and hold the Home Screen → **Edit** → **Add Widget** → Nina → **Today** (small, medium or
+large) or **Water** (small); on the Lock Screen → Customize → the widget row → Nina.
+
+Buttons on the widgets work **without opening Nina**:
+
+| Widget | Button | What it does |
+|---|---|---|
+| Today, medium | ⊕ next to "Lunch – your usual" | Logs your usual for that meal (a saved meal, or a food at its usual amount) |
+| Today, medium | ✓ next to "Eaten as planned?" | Marks the planned food as eaten |
+| Today, medium | ○ next to a check | Ticks the check off (tap again to open it again) |
+| Today, medium | 💧 + | Adds a glass of water |
+| Today, large | ✓ / ⊕ on a meal | The same for every meal of the day; + opens Log Food on that meal |
+| Today, large | − / + next to the water | Takes the last glass back / adds a glass |
+| Water | − / +250 ml | Takes the last glass back / adds a glass (your glass size) |
+| Water, Lock Screen | the round gauge | Adds a glass |
+
+After ⊕ or ✓ the widget shows "Added Usual breakfast · 456 kcal" with **Undo** for two minutes;
+the Undo moves what was logged to Recently Deleted (Settings → Recently Deleted). When Nina comes
+to the front within ten minutes, the message at the bottom says what the widget did
+("From the widget: …"), again with Undo.
+
+A tap anywhere else on a widget opens Nina: the small Today widget and the round Lock Screen one
+open Log Food on the meal that fits the time, the others open Today. Before Nina was opened once,
+the Today widget says "Open Nina to start today" instead of showing made-up numbers.
+
+**Smart Stack**: in a stack the Today widget comes up around your main meals while nothing is
+logged there, and in the evening while water is under half the goal; the Coach widget during the
+morning weigh-in, on measurement days and in the evening while checks are open.
+
+**StandBy and clear glass**: the faces work without their green background (StandBy at night,
+iOS 26's clear widgets) – the rings stay readable on black and on glass.
+
+If iOS doesn't start Nina for a tap (rare, e.g. right after a restart), the tap is kept and shown
+on the widget at once, and Nina adds it the next time it opens – never twice.
 
 ## The coach widget (iPhone)
 
@@ -67,7 +113,7 @@ It shows:
   green, orange or red like in the app),
 - **Weigh in** until the morning cutoff of your plan, as long as there's no morning weigh-in,
 - the **next measurement** ("Waist · today", "Full measurement · Thu"),
-- the **checks** still open today (the medium widget lists them; a tap ticks one off in Nina).
+- the **checks** still open today (the medium widget lists them; a tap ticks one off).
 
 A tap opens the right place: the weigh-in, the measurement, the check, or the Body page. Without a
 plan the widget offers "Set up your plan in Nina". It changes to the next day by itself at the
