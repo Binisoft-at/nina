@@ -177,6 +177,7 @@ struct NinaIconButton: View {
         }
         .buttonStyle(.borderless)
         .accessibilityLabel(label)
+        .accessibilityInputLabels([Text(label), Text(VoiceControlName.short(label))])
     }
 }
 
@@ -209,6 +210,8 @@ struct RowAddButton: View {
         }
         .ninaPressable()
         .accessibilityLabel(label)
+        // Voice Control: "Tap Add Banana", or just "Tap Add" where the row says which.
+        .accessibilityInputLabels([Text(label), Text("Add")])
         .task(id: taps) {
             guard taps > 0 else { return }
             try? await Task.sleep(for: RowAddSymbol.confirmation)
@@ -273,5 +276,16 @@ struct NinaStepButton: View {
         .buttonRepeatBehavior(.enabled)
         .sensoryFeedback(direction == .increase ? NinaHaptic.increase : NinaHaptic.decrease, trigger: taps)
         .accessibilityLabel(label)
+        // Voice Control: the label, or "Plus" / "Minus" as the symbol shows.
+        .accessibilityInputLabels([Text(label), Text(direction == .increase ? "Plus" : "Minus")])
+    }
+}
+
+/// Short names Voice Control also accepts for icon-only buttons (round 7): "Tap Favorite" for
+/// "Favorite Banana", "Tap Add" for "Add Water" – the first word of the label.
+enum VoiceControlName {
+    /// The label's first word ("Add Water" → "Add"); the label itself when it is one word.
+    static func short(_ label: String) -> String {
+        label.split(separator: " ").first.map(String.init) ?? label
     }
 }

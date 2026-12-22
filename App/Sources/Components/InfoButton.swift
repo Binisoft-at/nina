@@ -45,6 +45,8 @@ struct InfoButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("More about \(title)")
+        // Voice Control: "Tap Info", or "Tap More about Calories" where there are several.
+        .accessibilityInputLabels([Text("More about \(title)"), Text("Info")])
         #if os(macOS)
         .help(text)
         #endif
