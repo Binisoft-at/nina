@@ -8,7 +8,8 @@ import NinaCore
 ///
 /// More tools: add them to `lookups(app:ask:)` – an `AIFunctionTool` whose name, description and
 /// schema come from NinaCore – and name them in `AIAssistant.system`, so the prompt stays one
-/// byte-stable text.
+/// byte-stable text. Nina's analyses (markers, patterns, day summaries) are in
+/// `NinaToolbox+Insights.swift`.
 ///
 /// Apple Health values (weigh-ins from Health, active energy) are only in the answers while
 /// Settings → AI → "Share Apple Health values" is on (`AskNina.sharesHealth`, read per call).
@@ -16,7 +17,8 @@ struct NinaToolbox: AIToolbox {
     let tools: [any AITool]
 
     init(app: AppModel, ask: AskNina, chatID: UUID) {
-        tools = Self.lookups(app: app, ask: ask) + [Self.proposeTool(app: app, ask: ask, chatID: chatID)]
+        tools = Self.lookups(app: app, ask: ask) + Self.insights(app: app, ask: ask)
+            + [Self.proposeTool(app: app, ask: ask, chatID: chatID)]
     }
 
     /// The tools that only read.

@@ -41,6 +41,9 @@ struct PatternsCard: View {
                 if !result.negative.isEmpty {
                     group(PatternsText.worthALook, symbol: "eye", result.negative)
                 }
+                if app.asksNina {
+                    PatternsExplainButton(question: AIAssistant.patternsQuestion)
+                }
             }
         }
     }
@@ -144,9 +147,28 @@ extension NutritionPatterns.Kind {
     }
 }
 
+/// "Explain with Nina": opens Ask Nina in a new chat with the question ready (the person sends
+/// it; nothing goes out on its own). The assistant reads the patterns itself (get_patterns).
+struct PatternsExplainButton: View {
+    let question: String
+
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        Button {
+            app.askNina(question, newChat: true)
+        } label: {
+            Label(PatternsText.explain, systemImage: "sparkles")
+        }
+        .ninaLink()
+        .accessibilityHint("Opens Ask Nina with a question about your patterns, ready to send")
+    }
+}
+
 enum PatternsText {
     static let good = "Good"
     static let worthALook = "Worth a look"
+    static let explain = "Explain with Nina"
 
     static let info = "What repeats in your last 8 weeks: weekends, late evenings, breakfast, protein over the day, "
         + "logging, fiber and vegetables, water on training days, the day after drinking, planned meals and day types. "

@@ -39,10 +39,19 @@ struct NutritionInsights: Sendable {
         await NutritionInsightsCache.shared.value(app: app)
     }
 
-    /// Reads the 8 weeks through today and works everything out. The person's weight is the latest
-    /// typed weigh-in, or a newer one from Apple Health (read live, never stored).
+    /// For Ask Nina: the same, but with Apple Health's weigh-ins (protein per kg) only when
+    /// `includeHealth` – "Share Apple Health values" – is on; otherwise read again without them.
     @MainActor
-    fileprivate static func read(app: AppModel) async -> NutritionInsights {
+    static func load(app: AppModel, includeHealth: Bool) async -> NutritionInsights {
+        let health = app.healthWeightReadings
+        if includeHealth || health.isEmpty { return await load(app: app) }
+        return await read(app: app, health: [])
+    }
+
+    /// Reads the 8 weeks through today and works everything out. The person's weight is the latest
+    /// typed weigh-in, or a newer one from Apple Health (`health`: read live, never stored).
+    @MainActor
+    fileprivate static func read(app: AppModel, health: [WeightSignal.Reading]) async -> NutritionInsights {
         let today = app.today
         let end = today.adding(days: -1)
         let start = end.adding(days: -(NutritionPatterns.windowDays - 1))
@@ -56,7 +65,7 @@ struct NutritionInsights: Sendable {
         let store = app.store
         let settings = app.settings
         let days = store.nutritionDays(raw, from: start, through: today, settings: settings)
-        let person = store.markerPerson(health: app.healthWeightReadings,
+        let person = store.markerPerson(health: health,
                                         proteinTarget: store.markerProteinTarget(through: end, settings: settings))
         let calendar = store.calendar
         return NutritionInsights(markers: NutrientMarkers.markers(days, through: end, current: today, person: person, calendar: calendar),
@@ -78,7 +87,7 @@ final class NutritionInsightsCache {
         if let task, key == self.key {
             return await task.value
         }
-        let read = Task { await NutritionInsights.read(app: app) }
+        let read = Task { await NutritionInsights.read(app: app, health: app.healthWeightReadings) }
         self.key = key
         task = read
         return await read.value

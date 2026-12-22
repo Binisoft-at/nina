@@ -19,6 +19,7 @@ struct AISettingsView: View {
         // The real settings, also from the tour's practice page; only the screenshot demo shows
         // its own (no key there, and nothing it does reaches the owner's choices).
         let ask = app.launch.isDemo ? AskNina.demo : AskNina.live
+        let notes = app.launch.isDemo ? AIDayNotes.demo : AIDayNotes.live
         let isOn = flippedOn ?? AskNina.isOn(app)
         Form {
             Section {
@@ -41,7 +42,7 @@ struct AISettingsView: View {
                 }
                 Section {
                     Button("Delete Chat History", role: .destructive) { confirmDelete = true }
-                        .disabled(ask.chats.isEmpty && ask.chat.isEmpty)
+                        .disabled(ask.chats.isEmpty && ask.chat.isEmpty && notes.notes.isEmpty)
                 } header: {
                     Text("Chats")
                 } footer: {
@@ -59,11 +60,12 @@ struct AISettingsView: View {
         .confirmationDialog("Delete all chats?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete Chat History", role: .destructive) {
                 ask.deleteAll()
+                notes.deleteAll()
                 app.toasts.show("Chat history deleted", symbol: "trash")
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Every Ask Nina chat on this \(AIPackageText.device) goes for good. What you confirmed in a chat stays in your diary.")
+            Text("Every Ask Nina chat and evening summary on this \(AIPackageText.device) goes for good. What you confirmed in a chat stays in your diary.")
         }
         .onAppear {
             ask.service.reload()
@@ -75,6 +77,6 @@ struct AISettingsView: View {
 
     static let onFooter = "Ask Nina answers questions about your diary, your plan and your progress, and plans meals – with your own Anthropic API key. Nothing changes in Nina until you confirm it."
     static let offFooter = "Ask Nina is hidden on all your devices and nothing is sent to Anthropic. Your chats stay on this device until you delete them."
-    static let chatsFooter = "Chats are kept on this device only – not in iCloud and not in device backups."
-    static let healthNote = "“Share Apple Health values” adds weigh-ins and active energy read from Apple Health to what Ask Nina sees. Off, Ask Nina only sees what you typed into Nina. Photos are never sent. “Evening summary with AI” lets the evening summary be written by Ask Nina."
+    static let chatsFooter = "Chats and evening summaries are kept on this device only – not in iCloud and not in device backups."
+    static let healthNote = "“Share Apple Health values” adds weigh-ins and active energy read from Apple Health to what Ask Nina sees. Off, Ask Nina only sees what you typed into Nina. Photos are never sent. “Evening summary with AI” has Ask Nina write the “Your day” card once each evening after 7 pm – one short request with that day's numbers, your markers and your plan. When you log more, tap Update for a new one."
 }

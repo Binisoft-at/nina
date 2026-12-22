@@ -19,8 +19,37 @@ enum DaySummaryData {
         "\(app.dataVersion)-\(day.rawValue)-\(app.today.rawValue)-\(app.health.weightsVersion)"
     }
 
+    /// The summary as the card shows it (with Apple Health's weigh-ins: they stay on the device).
     static func load(app: AppModel, day: DayKey) async -> DaySummary.Summary {
-        // 4 weeks before the day: the markers' 7 days (or 28) and the measured maintenance.
+        let read = await read(app: app, day: day)
+        return DaySummary.summary(input(app: app, day: day, read: read, health: app.healthWeightReadings),
+                                  calendar: app.store.calendar)
+    }
+
+    /// For Ask Nina's get_day_summary: Apple Health's weigh-ins only when `includeHealth`.
+    static func summary(app: AppModel, day: DayKey, includeHealth: Bool) async -> DaySummary.Summary {
+        let read = await read(app: app, day: day)
+        return DaySummary.summary(input(app: app, day: day, read: read, health: includeHealth ? app.healthWeightReadings : []),
+                                  calendar: app.store.calendar)
+    }
+
+    /// The day read once: the summary as the card shows it, and the facts Ask Nina's evening
+    /// summary is written from (NinaCore `AIDayNote`) – with Apple Health's values only when
+    /// `includeHealth` ("Share Apple Health values") is on.
+    static func loadWithFacts(app: AppModel, day: DayKey, includeHealth: Bool) async -> (summary: DaySummary.Summary, facts: AIDayNote.Facts) {
+        let read = await read(app: app, day: day)
+        let calendar = app.store.calendar
+        let shown = input(app: app, day: day, read: read, health: app.healthWeightReadings)
+        let summary = DaySummary.summary(shown, calendar: calendar)
+        if includeHealth || app.healthWeightReadings.isEmpty {
+            return (summary, facts(app: app, input: shown, summary: summary))
+        }
+        let sent = input(app: app, day: day, read: read, health: [])
+        return (summary, facts(app: app, input: sent, summary: DaySummary.summary(sent, calendar: calendar)))
+    }
+
+    /// The day and the 4 weeks before it: the markers' 7 days (or 28) and the measured maintenance.
+    private static func read(app: AppModel, day: DayKey) async -> (raw: NutritionRead.Raw, days: [NutritionDay]) {
         let start = day.adding(days: -NutrientMarkers.Window.month.days)
         let raw: NutritionRead.Raw
         if app.isSandbox || app.launch.isDemo {
@@ -28,20 +57,44 @@ enum DaySummaryData {
         } else {
             raw = await NutritionRead.raw(container: app.container, from: start, through: day)
         }
+        return (raw, app.store.nutritionDays(raw, from: start, through: day, settings: app.settings))
+    }
+
+    private static func input(app: AppModel, day: DayKey, read: (raw: NutritionRead.Raw, days: [NutritionDay]),
+                              health: [WeightSignal.Reading]) -> DaySummary.Input {
         let store = app.store
         let settings = app.settings
-        let days = store.nutritionDays(raw, from: start, through: day, settings: settings)
-        let person = store.markerPerson(health: app.healthWeightReadings,
-                                        proteinTarget: store.markerProteinTarget(through: day, settings: settings))
+        let person = store.markerPerson(health: health, proteinTarget: store.markerProteinTarget(through: day, settings: settings))
         let plan = settings.plan
         var maintenance: Double?
         if !(plan.isSetUp && plan.activePhase(on: day) != nil) {
             // Without a plan phase, the measured maintenance turns the week's average into kg.
-            maintenance = store.measuredMaintenance(raw, through: min(day, app.today.adding(days: -1)), today: app.today,
-                                                    health: app.healthWeightReadings, settings: settings)
+            maintenance = store.measuredMaintenance(read.raw, through: min(day, app.today.adding(days: -1)), today: app.today,
+                                                    health: health, settings: settings)
         }
-        let input = store.daySummaryInput(for: day, days: days, person: person, maintenance: maintenance, settings: settings)
-        return DaySummary.summary(input, calendar: store.calendar)
+        return store.daySummaryInput(for: day, days: read.days, person: person, maintenance: maintenance, settings: settings)
+    }
+
+    /// What the evening summary is written from: the summary, the meals with their foods, the
+    /// markers, the plan's phase and tomorrow.
+    private static func facts(app: AppModel, input: DaySummary.Input, summary: DaySummary.Summary) -> AIDayNote.Facts {
+        let settings = app.settings
+        let plan = settings.plan
+        let day = input.day.day
+        let entries = app.store.entries(on: day).filter { $0.entryStatus != .skipped }
+        let meals = settings.meals.compactMap { slot -> AIDayNote.Meal? in
+            let inMeal = entries.filter { $0.meal == slot.id }
+            guard !inMeal.isEmpty else { return nil }
+            let eaten = inMeal.filter(\.isEaten)
+            return AIDayNote.Meal(name: slot.name, eaten: NutrientValues.sum(eaten.map(\.values)),
+                                  foods: eaten.map { "\($0.displayName), \($0.amount.text)" },
+                                  plannedEnergy: inMeal.filter(\.isPlanned).reduce(0) { $0 + $1.energy })
+        }
+        let phase = plan.isSetUp && !plan.isPaused(on: day) ? plan.activePhase(on: day) : nil
+        return AIDayNote.Facts(summary: summary, eaten: input.day.eaten, goals: input.day.targets, water: input.day.water,
+                               meals: meals, markers: input.markers, phase: phase,
+                               proteinPerMealMin: plan.isSetUp && plan.protein.mealMin > 0 ? plan.protein.mealMin : nil,
+                               tomorrow: input.tomorrow, tomorrowDayType: input.tomorrowDayType, language: settings.language)
     }
 }
 
@@ -69,12 +122,12 @@ struct YourDaySection: View {
         if isShown {
             if inList {
                 Section {
-                    YourDayCard(day: day)
+                    YourDayCard(day: day, tick: tick)
                         .ninaListCard()
                 }
                 .listSectionSeparator(.hidden)
             } else {
-                YourDayCard(day: day)
+                YourDayCard(day: day, tick: tick)
             }
         }
     }
@@ -90,41 +143,117 @@ struct YourDaySection: View {
     }
 }
 
-/// "Your day": the verdict pill, the lines, "More".
+/// "Your day": the verdict pill, the lines – or, with Settings → AI → "Evening summary with AI",
+/// the note Ask Nina wrote (`AIDayNotes`) – then "More" and "Ask Nina about this day".
 struct YourDayCard: View {
     let day: DayKey
+    /// Today's 5-minute clock: a new value redraws the card, so it loads once more at 19:00 (when
+    /// today's evening summary is due) without waiting for a change of the diary.
+    var tick: Int = 0
 
     @Environment(AppModel.self) private var app
-    @State private var summary: DaySummary.Summary?
+    @State private var loaded: YourDayLoaded?
 
     var body: some View {
-        NinaCard(YourDayText.title, symbol: "moon.stars.fill", status: summary?.pill) {
-            if let summary {
-                VStack(alignment: .leading, spacing: NinaSpace.xs) {
-                    ForEach(Array(summary.cardLines.enumerated()), id: \.offset) { index, line in
-                        Text(line)
-                            .font(index == 0 ? NinaFont.row : NinaFont.rowDetail)
-                            .foregroundStyle(index == 0 ? Color.primary : Color.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .accessibilityElement(children: .combine)
-                Button {
-                    app.sheet = .daySummary(day)
-                } label: {
-                    Text("More")
-                }
-                .ninaLink()
-                .accessibilityLabel("More about \(YourDayText.spokenDay(day, today: app.today))")
+        NinaCard(YourDayText.title, symbol: "moon.stars.fill", status: loaded?.summary.pill) {
+            if let loaded {
+                YourDayCardContent(day: day, loaded: loaded)
             } else {
                 ProgressView()
                     .frame(maxWidth: .infinity, minHeight: 60)
             }
         }
-        .task(id: DaySummaryData.key(app, day: day)) {
-            let loaded = await DaySummaryData.load(app: app, day: day)
+        .task(id: taskKey) {
+            let next = await DaySummaryData.loadForView(app: app, day: day)
             guard !Task.isCancelled else { return }
-            summary = loaded
+            loaded = next
+            if let facts = next.facts, let fingerprint = next.fingerprint {
+                AIDayNotes.current(app).dayLoaded(app: app, facts: facts, fingerprint: fingerprint)
+            }
+        }
+    }
+
+    /// The day's data, the evening summary's switch, and whether it is evening yet.
+    private var taskKey: String {
+        let start = app.settings.dayStartHour
+        let evening = ClockTime.diaryMinutes(ClockTime.minutes(of: Date()), dayStartHour: start) >= DaySummary.eveningMinutes
+        return DaySummaryData.viewKey(app, day: day) + "-\(evening)"
+    }
+}
+
+/// The card's lines (Nina's own summary), the AI note when there is one, its status and links.
+struct YourDayCardContent: View {
+    let day: DayKey
+    let loaded: YourDayLoaded
+
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        let display = AIDayNotes.current(app).display(app: app, day: day, fingerprint: loaded.fingerprint)
+        VStack(alignment: .leading, spacing: NinaSpace.m) {
+            VStack(alignment: .leading, spacing: NinaSpace.s) {
+                if let note = display.note {
+                    YourDayNoteText(note: note)
+                } else {
+                    YourDayLines(summary: loaded.summary)
+                }
+                YourDayNoteStatus(day: day, loaded: loaded, display: display)
+            }
+            YourDayActions(day: day)
+        }
+    }
+}
+
+/// Nina's own lines: the headline, then calories and protein, the week or a health note, the tip.
+struct YourDayLines: View {
+    let summary: DaySummary.Summary
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: NinaSpace.xs) {
+            ForEach(Array(summary.cardLines.enumerated()), id: \.offset) { index, line in
+                Text(line)
+                    .font(index == 0 ? NinaFont.row : NinaFont.rowDetail)
+                    .foregroundStyle(index == 0 ? Color.primary : Color.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// "More" and "Ask Nina about this day" (side by side, or stacked when they don't fit).
+struct YourDayActions: View {
+    let day: DayKey
+
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: NinaSpace.xl) {
+                more
+                ask
+            }
+            VStack(alignment: .leading, spacing: NinaSpace.s) {
+                more
+                ask
+            }
+        }
+    }
+
+    private var more: some View {
+        Button {
+            app.sheet = .daySummary(day)
+        } label: {
+            Text("More")
+        }
+        .ninaLink()
+        .accessibilityLabel("More about \(YourDayText.spokenDay(day, today: app.today))")
+    }
+
+    @ViewBuilder
+    private var ask: some View {
+        if app.asksNina {
+            YourDayAskButton(day: day)
         }
     }
 }
@@ -148,6 +277,8 @@ enum YourDayText {
     static let title = "Your day"
     /// The detail's title; the day is named under it (`Fmt.dayTitle`).
     static let pageTitle = "Your Day"
+    static let askNina = "Ask Nina about this day"
+    static let writtenByNina = "Written by Ask Nina"
 
     /// "today", "Tuesday, 10 March".
     static func spokenDay(_ day: DayKey, today: DayKey) -> String {
