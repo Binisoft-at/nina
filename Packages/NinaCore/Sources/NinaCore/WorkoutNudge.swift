@@ -12,7 +12,7 @@ public enum WorkoutNudge {
     public static let idPrefix = "nina.workout."
     /// Its category per day type ("nina.workout.<type id>"): Make It <Type> and Not Now.
     public static let categoryPrefix = "nina.workout."
-    /// Not Now's action id (Make It … is the coach's "daytype:<id>").
+    /// Not Now's action id (Make It … is the coach's "daytype:<id>", `makeItAction`).
     public static let notNowAction = "workout.notnow"
     /// No banner from 22:00 to 7:00: it comes at 7:00.
     public static let quietStart = 22 * 60
@@ -25,6 +25,9 @@ public enum WorkoutNudge {
 
     /// The category of a day type.
     public static func category(typeID: String) -> String { categoryPrefix + typeID }
+
+    /// "Make It Tennis"'s action id: the coach's day-type button (`CoachReminders.command` reads it).
+    public static func makeItAction(typeID: String) -> String { CoachReminders.dayTypePrefix + typeID }
 
     /// The suggestion key of a notification id; nil for another id.
     public static func key(id: String) -> String? {

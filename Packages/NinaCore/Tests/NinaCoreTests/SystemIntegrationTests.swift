@@ -23,6 +23,9 @@ struct WorkoutNudgeTests {
         #expect(WorkoutNudge.day(key: key) == day)
         #expect(WorkoutNudge.day(key: "other") == nil)
         #expect(WorkoutNudge.category(typeID: "tennis") == "nina.workout.tennis")
+        // Make It Tennis is the coach's day-type button.
+        #expect(CoachReminders.command(action: WorkoutNudge.makeItAction(typeID: "tennis")) == .dayType("tennis"))
+        #expect(CoachReminders.command(action: WorkoutNudge.notNowAction) == nil)
     }
 
     @Test func onceOnThisDevice() {
@@ -177,5 +180,28 @@ struct SpotlightFoodsTests {
         // The order doesn't matter.
         let two = items + [SpotlightFoods.Item(id: "food:x", title: "Topfen", subtitle: "")]
         #expect(SpotlightFoods.fingerprint(two) == SpotlightFoods.fingerprint(two.reversed()))
+    }
+}
+
+@Suite("Siri tips")
+struct SiriTipRuleTests {
+    @Test func showsAfterThreeTimesUntilClosed() {
+        #expect(!SiriTipRule.shows(count: 0, done: false))
+        #expect(!SiriTipRule.shows(count: 2, done: false))
+        #expect(SiriTipRule.shows(count: 3, done: false))
+        #expect(!SiriTipRule.shows(count: 3, done: true))
+    }
+
+    @Test func countStopsAtTheThreshold() {
+        #expect(SiriTipRule.counted(0) == 1)
+        #expect(SiriTipRule.counted(2) == 3)
+        #expect(SiriTipRule.counted(3) == 3)
+        #expect(SiriTipRule.counted(-4) == 1)
+    }
+
+    @Test func keysPerKind() {
+        let keys = SiriTipRule.Kind.allCases.map(SiriTipRule.countKey) + SiriTipRule.Kind.allCases.map(SiriTipRule.doneKey)
+        #expect(Set(keys).count == keys.count)
+        #expect(SiriTipRule.countKey(.water) == "nina.siriTip.water.count")
     }
 }
