@@ -176,6 +176,14 @@ enum AppSheet: Identifiable {
     /// Screenshot-only pages (`-DemoScreen gallery…`, `widgets`): the design system's gallery and
     /// the widget faces (`DemoPageSheet`, ComponentGallery.swift).
     case demo(DemoPage)
+    /// Every nutrient marker (`MarkersPage`), opened on one marker when given.
+    case markers(NutrientMarkers.MarkerID?)
+    /// Where the markers' reference values come from (`MarkerSourcesSheet`).
+    case markerSources
+    /// The nutrition patterns (`PatternsPage`), opened on one pattern (its id) when given.
+    case patterns(String?)
+    /// The "Your day" detail of a day (`DaySummaryDetailView`).
+    case daySummary(DayKey)
 
     var id: String {
         switch self {
@@ -214,6 +222,10 @@ enum AppSheet: Identifiable {
         case .reminders: "reminders"
         case .trash: "trash"
         case .demo(let page): "demo-" + page.id
+        case .markers(let id): "markers-" + (id?.rawValue ?? "all")
+        case .markerSources: "marker-sources"
+        case .patterns(let id): "patterns-" + (id ?? "all")
+        case .daySummary(let day): "day-summary-" + day.rawValue
         }
     }
 }

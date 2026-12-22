@@ -1528,6 +1528,14 @@ final class AppModel {
         // Round 8: an AI Package answer in the import preview – only adds, day by day.
         case "aipackageanswer":
             sheet = .quickImport(ImportLoadedFile(name: AIPackage.answerFileName, text: AIPackageDemo.answer(today: today)))
+        // Round 8: nutrient markers, patterns and the "Your day" detail (of yesterday, a full day).
+        case "markers":
+            sheet = .markers(nil)
+        case "patterns":
+            sheet = .patterns(nil)
+        case "daysummary":
+            selectedDay = today.adding(days: -1)
+            sheet = .daySummary(today.adding(days: -1))
         default:
             // "gallery", "gallery:<section>", "widgets" (ComponentGallery.swift).
             if let screen = launch.screen, let page = DemoPage.demo(screen) { sheet = .demo(page) }

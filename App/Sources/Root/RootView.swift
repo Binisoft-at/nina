@@ -475,6 +475,18 @@ private struct SheetContent: View {
                 .sheetFrame(minWidth: 520, minHeight: 520)
         case .demo(let page):
             DemoPageSheet(page: page)
+        case .markers(let id):
+            MarkersPage(focus: id)
+                .sheetFrame(minWidth: 560, minHeight: 620)
+        case .markerSources:
+            MarkerSourcesSheet()
+                .sheetFrame(minWidth: 540, minHeight: 600)
+        case .patterns(let id):
+            PatternsPage(focus: id)
+                .sheetFrame(minWidth: 540, minHeight: 600)
+        case .daySummary(let day):
+            DaySummaryDetailView(day: day)
+                .sheetFrame(minWidth: 520, minHeight: 600)
         }
     }
 }

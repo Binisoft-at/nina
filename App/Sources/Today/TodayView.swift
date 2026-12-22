@@ -225,6 +225,7 @@ struct DayView: View {
                     .listSectionSeparator(.hidden)
                 }
                 TodayCoachSyncSection(change: coach.missingChange) // "didn't stick" card (TodayCoachSync.swift)
+                YourDaySection(day: day, tick: app.clockTick) // the evening "Your day" card (DaySummaryCard.swift)
             }
 
             if entries.isEmpty, day == app.today {
@@ -352,6 +353,7 @@ struct DayView: View {
                     coachCard
                 }
                 TodayCoachSyncSection(change: coach.missingChange, inList: false)
+                YourDaySection(day: day, tick: app.clockTick, inList: false)
                 waterMeter(.full)
                 dayTools(.tiles)
             }

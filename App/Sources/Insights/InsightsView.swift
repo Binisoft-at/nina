@@ -356,10 +356,12 @@ struct InsightsView: View {
                 InsightsMacrosCard(data: data)
                 nutrientsCard(data)
             }
+            MarkersCard() // the last 7 days against reference values (MarkersCard.swift)
             topFoodsCard(data)
             if data.stats.loggedDays > 0 {
                 rhythmCard(data)
             }
+            PatternsCard() // what repeats in the last 8 weeks (PatternsCard.swift)
         }
         if let goal = data.goal {
             ProgressGoalCard(goal: goal)
