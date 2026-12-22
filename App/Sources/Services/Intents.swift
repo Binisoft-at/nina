@@ -45,6 +45,7 @@ struct LogFoodIntent: AppIntent {
                            view: NinaIntentSnippet(snapshot: store.todaySnapshot()))
         }
         let matches = result.logged.map { all[$0] }
+        NinaSiriTips.close(.food) // Siri was used for it: no tip any more (SiriShortcutsView.swift)
         let day = settings.today()
         // The meal named, else the meal now, knowing what today has: a late breakfast goes to
         // breakfast (NinaStore+Diary).
@@ -94,6 +95,7 @@ struct LogWaterIntent: AppIntent {
                            dialog: "\(said) isn't an amount of water Nina can add – anything from \(WaterAmount.rangeText) works. Nothing was added.",
                            view: NinaIntentSnippet(snapshot: store.todaySnapshot()))
         }
+        NinaSiriTips.close(.water) // Siri was used for it: no tip any more (SiriShortcutsView.swift)
         if let app = NinaIntentContext.app {
             // The running app adds it: its toast with Undo.
             app.addWater(amount, day: today)
@@ -170,6 +172,7 @@ struct LogWeightIntent: AppIntent {
             try await requestConfirmation(actionName: .add,
                                           dialog: "\(Fmt.kilograms(value)) is more than 3 kg from your 7-day average of \(Fmt.kilograms(reference)). Save it anyway?")
         }
+        NinaSiriTips.close(.weighIn) // Siri was used for it: no tip any more (SiriShortcutsView.swift)
         if let app = NinaIntentContext.app {
             app.logWeight(value, day: today, time: now)
         } else {

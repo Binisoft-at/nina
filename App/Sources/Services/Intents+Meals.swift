@@ -102,6 +102,7 @@ struct LogSavedMealIntent: AppIntent {
         let today = settings.today()
         let slot = NinaIntentContext.knownMeal(meal?.id, settings: settings) ?? store.suggestedMeal().id
         let name = settings.meal(slot).name.lowercased()
+        NinaSiriTips.close(.savedMeal) // Siri was used for it: no tip any more
         guard let done = NinaSavedMealLog.log(recipe, servings: count, day: today, meal: slot) else {
             return .result(dialog: "\u{201C}\(savedMeal.name)\u{201D} couldn't be logged.")
         }
@@ -318,6 +319,7 @@ struct GetDayIntent: AppIntent {
 enum NinaDonations {
     static func water(_ milliliters: Double, app: AppModel) {
         guard allowed(app), WaterAmount.isValid(milliliters) else { return }
+        NinaSiriTips.record(.water, app: app) // the Siri tip after a few times (SiriShortcutsView.swift)
         var intent = LogWaterIntent()
         intent.milliliters = Int(milliliters.rounded())
         donate(intent)
@@ -343,6 +345,7 @@ enum NinaDonations {
 
     static func savedMeal(_ recipe: Recipe, app: AppModel) {
         guard allowed(app), recipe.recipeKind == .meal else { return }
+        NinaSiriTips.record(.savedMeal, app: app)
         var intent = LogSavedMealIntent()
         intent.savedMeal = NinaSavedMealEntity(id: recipe.uuid.uuidString, name: recipe.displayName,
                                                detail: NinaIntentContext.kcal(recipe.record.nutrients.energy))
