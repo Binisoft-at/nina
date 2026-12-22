@@ -503,10 +503,15 @@ struct NinaPageBar<Page: Hashable & Identifiable>: ViewModifier {
     }
 
     func body(content: Content) -> some View {
+        // Only the tabs' fill slides; the page itself swaps at once, as before.
         #if os(iOS)
-        content.safeAreaBar(edge: .top, spacing: 0) { switcher }
+        content
+            .animation(nil, value: selection)
+            .safeAreaBar(edge: .top, spacing: 0) { switcher }
         #else
-        content.safeAreaInset(edge: .top, spacing: 0) { switcher }
+        content
+            .animation(nil, value: selection)
+            .safeAreaInset(edge: .top, spacing: 0) { switcher }
         #endif
     }
 
