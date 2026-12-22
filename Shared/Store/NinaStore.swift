@@ -937,7 +937,7 @@ struct NinaStore {
             (usual[meal] ?? []).map { TodaySnapshot.QuickItem($0, meal: meal) }
         }.prefix(4))
         let input = nextUpInput(day: today, now: now, settings: settings, entries: entries, water: water,
-                                usual: usual.compactMapValues(\.first))
+                                usual: usual.compactMapValues { $0.first })
         snapshot.next = TodaySnapshot.Next(NextUp.first(input, energy: { Fmt.energy($0) }))
         return snapshot
     }

@@ -53,7 +53,7 @@ extension NinaStore {
             input.usual = givenUsual
         } else {
             let wanted = nextUpUsualMeals(input)
-            input.usual = usualMeals(wanted, before: min(day, today), limit: 1).compactMapValues(\.first)
+            input.usual = usualMeals(wanted, before: min(day, today), limit: 1).compactMapValues { $0.first }
         }
         return input
     }
@@ -134,7 +134,8 @@ extension NinaStore {
             let result: Bool
             switch ref.kind {
             case .recipe:
-                if let id = ref.uuid, let saved = self.recipe(id), saved.deletedAt == nil, !(saved.items ?? []).isEmpty {
+                if let id = ref.uuid, let saved = self.recipe(id), saved.deletedAt == nil, saved.recipeKind == .meal,
+                   !(saved.items ?? []).isEmpty {
                     recipes[id] = saved
                     result = true
                 } else {
