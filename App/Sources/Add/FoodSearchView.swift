@@ -62,6 +62,9 @@ struct FoodSearchView: View {
     /// The meal menu's "Close After Adding" (this device only): the sheet closes once something
     /// was added, for logging one thing at a time.
     @AppStorage(LogSheetStorage.closesAfterAdd) private var closesAfterAdd = false
+    /// An add with "Close After Adding" closes the sheet a moment later: a second tap in that
+    /// moment adds nothing more.
+    @State private var isClosing = false
     @FocusState private var searchFocused: Bool
     /// The meal cards grow with the text size.
     @ScaledMetric(relativeTo: .subheadline) private var mealCardWidth: CGFloat = 156
@@ -571,8 +574,11 @@ struct FoodSearchView: View {
             .buttonStyle(.borderedProminent)
             .tint(NinaColor.actionFill)
             if mode.isLogging {
+                // Each its own tap target in the list row (a row's plain buttons would all fire).
                 Button(scanTitle, systemImage: scanSymbol, action: scan)
+                    .buttonStyle(.borderless)
                 Button("Quick Calories", systemImage: "bolt.fill", action: quickCalories)
+                    .buttonStyle(.borderless)
             }
         }
         .listRowBackground(Color.clear)
@@ -902,6 +908,7 @@ struct FoodSearchView: View {
         let amount = record.initialAmount(language: app.language)
         switch mode {
         case .log:
+            guard !isClosing else { return }
             app.log(record, amount: amount, day: day, meal: meal)
             added += 1
             if closesAfterAdd, !keepsOpen { closeAfterAdding() }
@@ -945,6 +952,7 @@ struct FoodSearchView: View {
 
     /// Closes the sheet a moment after an add, so the row's ✓ and the haptic still show.
     private func closeAfterAdding() {
+        isClosing = true
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(350))
             dismiss()

@@ -335,7 +335,8 @@ struct MealTargetMenu<Extra: View>: View {
                     .foregroundStyle(.secondary)
             }
             Image(systemName: "chevron.down")
-                .font(.caption.weight(.bold))
+                .font(.footnote.weight(.bold))
+                .imageScale(.small)
                 .foregroundStyle(NinaColor.accent)
                 .accessibilityHidden(true)
         }

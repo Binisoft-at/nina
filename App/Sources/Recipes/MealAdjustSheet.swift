@@ -271,17 +271,22 @@ private struct MealAdjustRow: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    /// The food's badge grows with the text.
-    @ScaledMetric(relativeTo: .body) private var badge: CGFloat = 32
+    /// The badge's column grows with the text (at most 1.6 ×, as far as a food badge grows).
+    @ScaledMetric(relativeTo: .body) private var badgeColumn: CGFloat = 32
+
+    private var badgeSide: CGFloat { min(badgeColumn, 32 * 1.6) }
 
     /// The tick's and the badge's columns: the second line starts under the name.
-    private var indent: CGFloat { NinaSpace.hitTarget + NinaSpace.s + badge + NinaSpace.s }
+    private var indent: CGFloat { NinaSpace.hitTarget + NinaSpace.s + badgeSide + NinaSpace.s }
 
     var body: some View {
         VStack(alignment: .leading, spacing: NinaSpace.xxs) {
             HStack(alignment: .center, spacing: NinaSpace.s) {
                 tick
-                CategoryBadge(category: part.category, emoji: FoodEmoji.emoji(for: [part.name], category: part.category), size: badge)
+                // The badge draws itself at 32 pt (or grows on its own); its column is fixed, so
+                // the second line keeps starting under the name.
+                CategoryBadge(category: part.category, emoji: FoodEmoji.emoji(for: [part.name], category: part.category), size: 32)
+                    .frame(width: badgeSide, height: badgeSide)
                     .opacity(part.isIncluded ? 1 : 0.45)
                     .accessibilityHidden(true)
                 Text(part.name)

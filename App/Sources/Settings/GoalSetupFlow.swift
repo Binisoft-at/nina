@@ -20,7 +20,11 @@ struct GoalSetupFlow: View {
 
     @Environment(AppModel.self) private var app
     /// Read once when the sheet opens; the form owns it from then on.
-    @State private var model: GoalSetupFlowModel?
+    @State private var model: GoalSetupFlowModel? = nil
+
+    init(start: GoalSetupFlowModel.Page?) {
+        self.start = start
+    }
 
     var body: some View {
         if let model {
@@ -360,7 +364,7 @@ private struct GoalSetupFlowForm: View {
     private var primaryAction: SheetAction {
         if model.page == .targets {
             return SheetAction("Use These Targets", symbol: "checkmark", isDisabled: model.plan == nil, isDefault: true) {
-                save(useTargets: true)
+                _ = save(useTargets: true)
             }
         }
         let next = model.next(after: model.page)?.title ?? ""
@@ -372,7 +376,7 @@ private struct GoalSetupFlowForm: View {
     private var secondaryAction: SheetAction? {
         if model.page == .targets {
             if model.hasOwnTargets {
-                return SheetAction("Keep My Targets") { save(useTargets: false) }
+                return SheetAction("Keep My Targets") { _ = save(useTargets: false) }
             }
             return SheetAction("Fine-tune in Goals") { fineTune() }
         }
@@ -398,8 +402,9 @@ private struct GoalSetupFlowForm: View {
     private func save(useTargets: Bool, closes: Bool = true) -> Bool {
         guard !finished else { return false }
         let fields = model.changes(useTargets: useTargets)
-        let after = model.finalForm(useTargets: useTargets).stored
-        let message = useTargets ? "Goal set: \(Fmt.energy(after.targets.energy))" : "Goals saved"
+        let saved = model.finalForm(useTargets: useTargets)
+        let after = saved.stored
+        let message = useTargets ? "Goal set: \(Fmt.energy(saved.targets.energy))" : "Goals saved"
         finished = true
         let app = self.app
         if fields.isEmpty {
@@ -481,7 +486,11 @@ enum GoalSetupInfo {
 
     /// "Balanced · 25/45/30".
     static func splitTitle(_ preset: MacroSplit) -> String {
-        "\(preset.name) · \(Int(preset.protein * 100))/\(Int(preset.carbs * 100))/\(Int(preset.fat * 100))"
+        "\(preset.name) · \(percent(preset.protein))/\(percent(preset.carbs))/\(percent(preset.fat))"
+    }
+
+    private static func percent(_ share: Double) -> Int {
+        Int((share * 100).rounded())
     }
 }
 
