@@ -10,7 +10,10 @@ import BinisoftKitCore
 /// everything and moving entries to another day, the weekly backup, Siri and controls, the Coach
 /// widget, and the Mac's names and menu bar. Version 5 (Thalia alone) is on TestFlight. Version 9
 /// (round 6): the suggested usual meal, Undo in the bar, the checks in the summary card and the
-/// menu bar's ring; the chapters are in NinaTourChapterTests.swift.
+/// menu bar's ring; the chapters are in NinaTourChapterTests.swift. Version 11 (rounds 7 and 8):
+/// Today's band and meal cards, planning tomorrow's food, Search, Plan's week, Nutrition, the
+/// watch, widgets, Siri and the AI Package filling days – with the usual-meal, watch and Siri
+/// steps shown again with new texts.
 @Suite("Coach tour")
 struct CoachTourTests {
     static let coachSteps = ["daytype", "plan-ahead", "checks", "protein", "weigh-in", "measure", "progress", "checkin"]
@@ -19,12 +22,20 @@ struct CoachTourTests {
     static let versionFiveSteps: [String] = []
     static let versionSevenSteps = ["dragdrop", "backgroundWeighIns", "backupList"]
     static let versionEightSteps = ["aiPackage", "quickAddSmarter", "adjustMeal"]
-    static let versionNineSteps = ["usualMeal", "undoBar", "allChecked", "menubarChecks", "checkinFast", "chartScrub", "watchPages"]
+    /// Its usual meal and watch pages came back in version 11 with new texts.
+    static let versionNineSteps = ["undoBar", "allChecked", "menubarChecks", "checkinFast", "chartScrub"]
     static let versionTenSteps = ["clipboardImport", "thaliaChecks"]
+    /// Rounds 7 and 8, in tour order ("What's new" for 1.6.0).
+    static let versionElevenSteps = ["heroBand", "usualMeal", "planFood", "logTools", "searchLog", "undoLater", "goalSetup",
+                                     "planWeek", "nutritionFocus", "nutrientMarkers", "nutritionPatterns", "yourDay",
+                                     "watchPages", "watchLog", "widgetButtons", "siri", "reminderAnswers", "aiPackageFillDays"]
     /// The steps after version 6, in tour order.
-    static var laterSteps: [String] { versionSevenSteps + versionEightSteps + versionNineSteps + versionTenSteps }
+    static var laterSteps: [String] {
+        versionSevenSteps + versionEightSteps + versionNineSteps + versionTenSteps + versionElevenSteps
+    }
+    /// Siri came back in version 11 with its new phrases and controls.
     static let versionSixSteps = ["recentsPerMeal", "planDayTypes", "watchHealth", "thalia", "backup", "autobackup",
-                                  "siri", "coachWidget", "menubar"]
+                                  "coachWidget", "menubar"]
 
     @Test func versionThreeAddsTheCoachSteps() {
         let ids = NinaTour.catalog.steps.filter { $0.since == 3 }.map(\.id)
@@ -145,7 +156,7 @@ struct CoachTourTests {
         let ids = NinaTour.catalog.steps(newerThan: 2).map(\.id)
         let newer: [String] = ["recentsPerMeal", "daytype", "plan-ahead", "planDayTypes", "checks", "protein", "weigh-in",
                                "measure", "progress", "checkin", "photos", "watchCoach", "watchHealth", "healthBody", "history",
-                               "thalia", "backup", "autobackup", "siri", "coachWidget", "menubar"] + Self.laterSteps
+                               "thalia", "backup", "autobackup", "coachWidget", "menubar"] + Self.laterSteps
         #expect(ids == ["whats-new"] + newer + ["finish"])
         let all: [String] = Self.coachSteps + Self.versionFourSteps + Self.versionFiveSteps + Self.versionSixSteps
             + Self.laterSteps
@@ -155,7 +166,7 @@ struct CoachTourTests {
     @Test func peopleWhoTookVersionThreeSeeTheVersionFourFiveAndSixSteps() {
         let ids = NinaTour.catalog.steps(newerThan: 3).map(\.id)
         let newer: [String] = ["recentsPerMeal", "planDayTypes", "photos", "watchCoach", "watchHealth", "healthBody", "history",
-                               "thalia", "backup", "autobackup", "siri", "coachWidget", "menubar"] + Self.laterSteps
+                               "thalia", "backup", "autobackup", "coachWidget", "menubar"] + Self.laterSteps
         #expect(ids == ["whats-new"] + newer + ["finish"])
         let all: [String] = Self.versionFourSteps + Self.versionFiveSteps + Self.versionSixSteps + Self.laterSteps
         #expect(Set(newer) == Set(all))
@@ -186,7 +197,8 @@ struct CoachTourTests {
     @Test func peopleWhoTookVersionSevenSeeTheVersionEightSteps() throws {
         #expect(NinaTour.version >= 8)
         let ids = NinaTour.catalog.steps(newerThan: 7).map(\.id)
-        let expected: [String] = ["whats-new"] + Self.versionEightSteps + Self.versionNineSteps + Self.versionTenSteps + ["finish"]
+        let expected: [String] = ["whats-new"] + Self.versionEightSteps + Self.versionNineSteps + Self.versionTenSteps
+            + Self.versionElevenSteps + ["finish"]
         #expect(ids == expected)
         let byID = Dictionary(uniqueKeysWithValues: NinaTour.catalog.allSteps.map { ($0.id, $0) })
         for id in Self.versionEightSteps {
@@ -203,10 +215,9 @@ struct CoachTourTests {
     /// Version 10 (1.6.0): people who finished version 9 (1.5.0) see the clipboard import and the
     /// daily checks for Thalia – read-only, with their own Mac texts.
     @Test func peopleWhoTookVersionNineSeeTheClipboardAndThalia() throws {
-        #expect(NinaTour.version == 10)
-        let expected: [String] = ["whats-new"] + Self.versionTenSteps + ["finish"]
+        #expect(NinaTour.version >= 10)
+        let expected: [String] = ["whats-new"] + Self.versionTenSteps + Self.versionElevenSteps + ["finish"]
         #expect(NinaTour.catalog.steps(newerThan: 9).map(\.id) == expected)
-        #expect(NinaTour.catalog.steps(newerThan: 10).isEmpty)
         #expect(NinaTour.catalog.steps.filter { $0.since == 10 }.map(\.id) == Self.versionTenSteps)
         let byID = Dictionary(uniqueKeysWithValues: NinaTour.catalog.allSteps.map { ($0.id, $0) })
         for id in Self.versionTenSteps {
@@ -221,11 +232,51 @@ struct CoachTourTests {
         #expect(NinaTour.everywhere.stepIDs.contains("thaliaChecks"))
     }
 
+    /// Version 11 (rounds 7 and 8): people who finished version 10 see its steps, in tour order.
+    /// Planning tomorrow's food ticks itself off on the practice page; the rest are read-only. Every
+    /// step has its own Mac text and names the place that exists now.
+    @Test func peopleWhoTookVersionTenSeeRoundsSevenAndEight() throws {
+        #expect(NinaTour.version == 11)
+        let expected: [String] = ["whats-new"] + Self.versionElevenSteps + ["finish"]
+        #expect(NinaTour.catalog.steps(newerThan: 10).map(\.id) == expected)
+        #expect(NinaTour.catalog.steps(newerThan: 11).isEmpty)
+        #expect(NinaTour.catalog.steps.filter { $0.since == 11 }.map(\.id) == Self.versionElevenSteps)
+        let byID = Dictionary(uniqueKeysWithValues: NinaTour.catalog.allSteps.map { ($0.id, $0) })
+        for id in Self.versionElevenSteps {
+            let step = try #require(byID[id])
+            #expect(step.macBody != step.body, "\(id) needs its own Mac text")
+            #expect(step.goal.isManual == (id != "planFood"), "\(id): only planning tomorrow's food is hands-on")
+        }
+        // Planning ahead is logging on a day ahead: Log Food's meal menu picks the day.
+        var page = NinaTourSnapshot()
+        page.plannedCount = 1
+        var plan = TourProgress(steps: NinaTour.catalog.allSteps, start: page, startAt: "planFood")
+        page.plannedCount = 2
+        let planned = plan.observe(page)
+        #expect(planned)
+        #expect(byID["planFood"]?.body.contains("pick Tomorrow") == true)
+        #expect(byID["usualMeal"]?.body.contains("Eaten") == true)
+        #expect(byID["usualMeal"]?.macBody.contains("right-click") == true)
+        #expect(byID["water"]?.body.contains("water line") == true)
+        // The watch's pages are Today, Log and Coach now; the day type sits in the rings.
+        #expect(byID["watchPages"]?.body.contains("Log and Coach") == true)
+        #expect(byID["watchCoach"]?.body.contains("under the ring") == false)
+        #expect(byID["siri"]?.body.contains("Settings → Siri & Shortcuts") == true)
+        #expect(byID["reminderAnswers"]?.body.contains("Type It…") == true)
+        #expect(byID["goalSetup"]?.body.contains("Guided Setup…") == true)
+        #expect(byID["goalSetup"]?.macBody.contains("Go → Guided Goal Setup…") == true)
+        #expect(byID["nutrientMarkers"]?.body.contains("not a diagnosis") == true)
+        #expect(byID["everywhere"]?.macBody.contains("Reminders, Siri, Data") == true)
+        #expect(NinaTour.chapter(containing: "planFood")?.id == "coach")
+        #expect(NinaTour.chapter(containing: "heroBand")?.id == "everywhere")
+    }
+
     /// Version 9 (round 6, 1.5.0): people who finished version 8 (1.4.0) see just the redesign's four
     /// steps – each read-only, with its own Mac text, naming where the thing now is.
     @Test func peopleWhoTookVersionEightSeeTheRedesign() throws {
         let ids = NinaTour.catalog.steps(newerThan: 8).map(\.id)
-        let expected: [String] = ["whats-new"] + Self.versionNineSteps + Self.versionTenSteps + ["finish"]
+        let expected: [String] = ["whats-new"] + Self.versionNineSteps + Self.versionTenSteps + Self.versionElevenSteps
+            + ["finish"]
         #expect(ids == expected)
         #expect(NinaTour.catalog.steps.filter { $0.since == 9 }.map(\.id) == Self.versionNineSteps)
         let byID = Dictionary(uniqueKeysWithValues: NinaTour.catalog.allSteps.map { ($0.id, $0) })
@@ -234,8 +285,6 @@ struct CoachTourTests {
             #expect(step.goal.isManual, "\(id) is read-only: the practice page has no suggestions, bottom bar or menu bar")
             #expect(step.macBody != step.body, "\(id) needs its own Mac text")
         }
-        #expect(byID["usualMeal"]?.body.contains("Usual breakfast") == true)
-        #expect(byID["usualMeal"]?.macBody.contains("right-click") == true)
         #expect(byID["undoBar"]?.body.contains("in the bar at the bottom") == true)
         #expect(byID["undoBar"]?.macBody.contains("⌘Z") == true)
         #expect(byID["allChecked"]?.body.contains("All done today") == true)
@@ -282,8 +331,10 @@ struct CoachTourTests {
         #expect(at("quick") < at("recentsPerMeal") && at("recentsPerMeal") < at("undo"))
         #expect(at("plan-ahead") < at("planDayTypes") && at("planDayTypes") < at("checks"))
         #expect(at("watchCoach") < at("watchHealth") && at("watchHealth") < at("healthBody"))
-        #expect(backup < at("autobackup") && at("autobackup") < at("siri") && at("siri") < at("coachWidget"))
+        #expect(backup < at("autobackup") && at("autobackup") < at("coachWidget"))
         #expect(at("coachWidget") < at("menubar") && at("menubar") < everywhere)
+        // Version 11 runs as one block before "everywhere", Siri with it.
+        #expect(at("thaliaChecks") < at("heroBand") && at("siri") < everywhere)
     }
 
     @Test func coachStepsTickOff() {

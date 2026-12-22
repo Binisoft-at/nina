@@ -12,6 +12,8 @@
 | Today's numbers for widgets and complications | `group.at.binisoft.shared/Nina/today.json` on each device, kept out of device backups (its budget can hold today's active energy from Health) | Nina's widgets on that device |
 | The coach widget's summary (day type, daily checks, 7-day average and rate – which can count Health weigh-ins –, next measurement) | `group.at.binisoft.shared/Nina/coach.json` on that iPhone, never synced and kept out of device backups; the weight is hidden on the locked Lock Screen | Nina's coach widget on that iPhone |
 | Today's numbers handed from the iPhone to its Apple Watch, so the watch face follows what is logged on the iPhone or Mac (activity bonus included), plus what only the iPhone knows from Apple Health: this morning's weigh-in from Health, the 7-day average, rate and status words worked out with Health weigh-ins, and today's active energy | Sent device to device (WatchConnectivity, never iCloud). The numbers go into the watch's `today.json`; the rest goes into a device-only file on the watch (Application Support → Nina → Device only), kept out of backups, never its synced store | Nina on that watch |
+| Widget and control taps waiting for Nina (`actions/`) and the last change made outside the app, for its Undo (`last-action.json`: what was added, e.g. "+250 ml water") – no Health values | `group.at.binisoft.shared/Nina/` on that iPhone or iPad, never synced | Nina and its widgets on that device |
+| The body weight for the first screen after a launch (worked out at the last refresh, so it may come from Health weigh-ins) | A device-only file on that device (Application Support → Nina → Device only), kept out of device backups | Nina on that device |
 | Today's active energy for the widget budget (when "Add to my budget" is on) | A device-only file on that iPhone (Application Support → Nina → Device only), with its day, kept out of device backups | Nina on that device |
 | The day values for Thalia (calories, protein, carbs, fat, water and the morning weight of the last 62 days – from Nina's own diary and weigh-ins, never from Health) | `group.at.binisoft.shared/Nina/exchange/` on each iPhone, iPad and Mac (not the watch), while Settings → Thalia → An Thalia liefern is on (one synced switch for all devices) | Thalia and Nina on that device |
 | Apple Health values (weight, active energy) | Read live from HealthKit on each device, kept in memory only | Never stored or synced by Nina |
@@ -23,7 +25,7 @@
 | Nina's foods in Spotlight (names, kcal per 100 g, category – the catalog and your own foods, never the diary or Health) | The device's Spotlight index, with a fingerprint file in Application Support → Nina → Device only | Spotlight on that device |
 | The Body switches (Settings → Apple Health → Body), the "Body fat from" labels, "Not now" on a workout hint | UserDefaults on that device | Nina on that device |
 | Coach settings of one device (coach reminders on or off, "Later" on a card, chart range, tips seen, the tape formula when sex isn't set, "Include Apple Health weights", "Lock Photos with Face ID", "Then add progress photos") | UserDefaults on that device | Nina on that device |
-| Other settings of one device: Import & Export → Back Up Automatically Every Week, its chosen folder and the list of automatic backups; the Mac's menu bar switches; Not Now / Don't Show Again on "Set your goal" | UserDefaults on that device | Nina on that device |
+| Other settings of one device: Import & Export → Back Up Automatically Every Week, its chosen folder and the list of automatic backups; the Mac's menu bar switches; Not Now / Don't Show Again on "Set your goal" and whether the guided setup was offered; Today's summary as band or full card; Log Food's Close After Adding; Search's recent searches | UserDefaults on that device | Nina on that device |
 | Automatic weekly backups (the same folders as Back Up Everything: Nina's own data, nothing from Apple Health) | Files → On My iPhone → Nina (on the Mac, Nina's own folder), or the folder you chose, such as iCloud Drive | You, like any file |
 | App log | Application Support on each device | The user (Settings → Diagnostics → Copy log) |
 
@@ -162,6 +164,9 @@ Settings → Apple Health → turn on what to share:
   imported from another app's export are written only when "Also write these to Apple Health" was
   on in the import – that app has usually written them to Health already.
 - **Water** – each water log; Undo and deleting remove it again.
+- **Days ahead** – nothing logged on a day still ahead goes to Health before that day comes. Food
+  there is planned, not eaten, and is written once you mark it eaten on its day; water is written
+  on its day. Anything Nina wrote earlier for a day ahead is taken out of Health until then.
 - **Weight** – weigh-ins typed in Nina are written; weigh-ins from the scale are read live for the
   trend and the coach. Weigh-ins you save on the watch, iPad or Mac are written by your iPhone on its
   next sync, once (editing or deleting one there updates or removes it in Health too, and so does

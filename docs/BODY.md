@@ -56,6 +56,10 @@ device).
 - **Unusual readings**: a weigh-in far from your trend asks "Unusual reading – anything special?".
   A reason (salty, late meal, alcohol, travel, ill, period, refeed, poor sleep) keeps the dot on the
   chart but leaves it out of the pace. A number that looks like a typo asks "Did you mean …?".
+- **The weight chart** (Progress → Body → Weight): over more than six months – All, or a long
+  phase – it shows one value per week: the lines (7-day average, trend, corridor) are the week's
+  average, the dots the week's lightest and heaviest morning weigh-in. Touch and slide along it to
+  read a week.
 
 ## Measuring with the tape
 
@@ -297,23 +301,26 @@ The foot of Today's summary card shows what is due, so you never have to remembe
 
 ## On Apple Watch
 
-Once your plan is set up, Nina on your watch shows three things under the calorie ring:
+Once your plan is set up, the coach is on two of the watch's three pages (turn the Digital Crown:
+Today, Log, Coach):
 
-1. **Today's day type** with its target, for example "🎾 Tennis · 2,400 kcal" (the ring shows what
-   is left). Tap it to pick another type for today; each type shows its calories, and flexible ones show "1 of 2 this week".
-   **Back to Schedule** undoes a day you picked by hand.
-2. **Today's checks**: **Weigh in** (until your morning cutoff if you haven't weighed in yet), your
-   weekly tape site such as **Waist** on its day, and daily checks such as **Creatine**.
+1. **Today**: the rings with today's day type in the middle. Tap the rings to pick another type for
+   today; each type shows its calories, and flexible ones show "1 of 2 this week". **Back to
+   Schedule** undoes a day you picked by hand. When your iPhone found a workout in Apple Health, Up
+   next under the rings asks "Tennis day?" – one tap sets it, with Undo.
+2. **Coach**: **Weigh in** as a wide button on top while this morning's weigh-in is open ("Last
+   74.2 kg"), then your checks as round tiles with "2 of 4 done" above them – your weekly tape site
+   such as **Waist** on its day and daily checks such as **Creatine**. Tick the last one and "All
+   done today" shows.
    - Weigh in and Waist show a big number you set with the Digital Crown, 0.1 kg or 0.1 cm per
-     click, starting from your last value; then tap **Save**. If several weekly sites are due they
-     come one after the other, and **Skip** moves on.
+     click, starting from your last value; then tap **Save** (or double tap finger and thumb). If
+     several weekly sites are due they come one after the other, and **Skip** moves on.
    - A check is ticked with one tap, and tapping again opens it again.
    - After every change a small **Undo** shows for a few seconds.
-3. **A status line** with the same words and numbers as on your iPhone: your 7-day average and
-   weekly rate, including weigh-ins from your scale in Apple Health (your iPhone passes them on). If
-   your scale already weighed you this morning, "♥ This morning 74.6 kg" shows under it and the
-   Weigh in pill goes away. The day-type chip under the ring shows the day's target
-   ("Rest · 2,150 kcal"); the ring shows what is left.
+   - Under the tiles, your pace with the same words and numbers as on your iPhone: your 7-day
+     average and weekly rate, including weigh-ins from your scale in Apple Health (your iPhone
+     passes them on). If your scale already weighed you this morning, "♥ This morning 74.6 kg"
+     shows and the weigh-in button goes away.
 
 - Full measurements and body-fat checks stay on the iPhone.
 - The watch shows your iPhone's numbers, Apple Health weigh-ins included, once Nina on your iPhone

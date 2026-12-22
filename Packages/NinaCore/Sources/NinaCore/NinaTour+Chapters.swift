@@ -59,22 +59,27 @@ extension NinaTour {
         stepIDs: ["log", "quick", "undo", "move", "plan", "water", "daytype"]
     )
 
-    /// The coach: checks, weigh-in, tape, protein, Progress, the check-in, photos, day types ahead.
+    /// The coach: checks, weigh-in, tape, protein, Progress and Nutrition (the average, markers,
+    /// patterns), the check-in and the evening's Your day, photos, the guided goal, planning ahead
+    /// (day types, tomorrow's food, the week in Plan).
     public static let coach = NinaTourChapter(
-        id: "coach", title: "The Coach", summary: "Checks, weigh-ins, measuring and the weekly check-in", symbol: "figure",
-        stepIDs: ["checks", "allChecked", "weigh-in", "measure", "protein", "progress", "chartScrub", "checkin", "checkinFast", "photos",
-                  "plan-ahead", "planDayTypes"]
+        id: "coach", title: "The Coach", summary: "Checks, weigh-ins, your nutrition, the check-in and planning ahead",
+        symbol: "figure",
+        stepIDs: ["checks", "allChecked", "weigh-in", "measure", "protein", "progress", "chartScrub", "nutritionFocus",
+                  "nutrientMarkers", "nutritionPatterns", "checkin", "checkinFast", "yourDay", "photos", "goalSetup",
+                  "plan-ahead", "planFood", "planDayTypes", "planWeek"]
     )
 
-    /// Everything around the diary: creating and importing, faster logging, the watch, widgets,
-    /// Siri, the Mac, Apple Health, backups and Thalia.
+    /// Everything around the diary: creating and importing, Today's band and meal cards, faster
+    /// logging, the watch, widgets, Siri and reminders, the Mac, Apple Health, backups and Thalia.
     public static let everywhere = NinaTourChapter(
         id: "everywhere", title: "Everywhere", summary: "Import, the AI Package, watch, widgets, Siri and backups",
         symbol: "sparkles",
-        stepIDs: ["create", "setup-ai", "aiPackage", "clipboardImport", "usualMeal", "adjustMeal", "quickAddSmarter", "recentsPerMeal",
-                  "undoBar", "dragdrop", "watchCoach", "watchPages", "watchHealth", "coachWidget", "siri", "menubar", "menubarChecks",
-                  "healthBody", "history", "backup", "autobackup", "backupList", "thalia", "thaliaChecks", "backgroundWeighIns",
-                  "everywhere"]
+        stepIDs: ["create", "setup-ai", "aiPackage", "aiPackageFillDays", "clipboardImport", "heroBand", "usualMeal", "logTools",
+                  "adjustMeal", "quickAddSmarter", "recentsPerMeal", "searchLog", "undoBar", "undoLater", "dragdrop", "watchCoach",
+                  "watchPages", "watchLog", "watchHealth", "coachWidget", "widgetButtons", "siri", "reminderAnswers", "menubar",
+                  "menubarChecks", "healthBody", "history", "backup", "autobackup", "backupList", "thalia", "thaliaChecks",
+                  "backgroundWeighIns", "everywhere"]
     )
 
     /// In order: each one's end offers the next.

@@ -85,6 +85,45 @@ click below and the occasional account step you ask for.
   preview layer, no view controller in the form's rows) with NinaCore `BarcodeScan` (product codes,
   UPC-A/EAN-13 forms, close-focus zoom). It replaced VisionKit's `DataScannerViewController` (hosted in a
   form row), with which scanning crashed in 1.5.0 – no crash log, so the exact cause is unknown.
+- Round 7 (tour version 11, with round 8):
+  - Foundations: NinaCore `NinaLink` (every nina:// route; `AppModel.open(_:)`, watch `WatchLinkAction`;
+    table in docs/SIRI.md), `NextUp` (the day's next thing: Today's bar, watch, widgets, reminders)
+    with `Shared/Store/NinaStore+NextUp.swift` (app and watch), `PaceSymbol` (`NinaTheme+Pace.swift`),
+    `RingSet` with `ConcentricRings` (`Shared/UI/Rings.swift`); food on a day ahead is planned
+    (`DiaryEntryEdits.logStatus`, `AppModel.defaultStatus(on:)`), Health gets it on its day (`mayReachHealth`).
+  - Performance: `PerfWave` with `Shared/Store/PerfTrace.swift` (App Log "perf", `PerformanceBudgetTests`);
+    store reads kept per store generation (`GenerationCache`, `RecentMemo`, `Shared/Store/StoreReads.swift`,
+    off with `nina.storeReads.off`); `CoachPlan.decoded` / `SyncedSettings.decoded`, never `init(encoded:)`;
+    `WeightSignalMemo`, `ChartThinning` (weekly weight past 180 days), `FoodListModel`; key on
+    `HealthService.weightsVersion`; `Root/LaunchBodyWeight.swift`; `PhoneWatchLink.refreshed` (one send).
+  - Design: `FoodTint` with `NinaColor.foodTile` (`NinaTheme+Food.swift`), `NinaBadge` (up to 1.6×),
+    `NinaColor.favorite`, `FoodRowText`, `NinaPageTabs` / `.ninaPageBar`, `.ninaEntrySheet()`,
+    `NinaEmptyState` (`gallery:empty`), `CaloriesFocus` (Nutrition's average first), `DesignLintTests`.
+  - Today (`App/Sources/Today/`): `TodayHero` band or full card, `MealCardHeader` (meal menu, chips;
+    `MealSuggestionRow.swift` keeps only `TodayMealSuggestion`), `TodayWorkoutCard`, `TodayAccessory`
+    (the bar's next thing), `TodayClock` (`CoachClock`), `TodayCaches`, `TodayShare` (`DaySummaryText`);
+    NinaCore `RecentUndo` (⋯ → Undo, `AppModel.undoable`), `LastExternalAction`.
+  - Flows: `WeekSummary` (`Plan/PlanWeekGlance.swift`), `GoalSetupFlowModel` (`Settings/GoalSetupFlow.swift`),
+    `SearchHistory` and `LogDayChoice` (`Insights/GlobalSearchParts.swift`, `Add/LogSheetParts.swift`:
+    `MealTargetMenu`, `LogToolButton`), `Components/NinaAppMenu.swift`, `FocusedValues.diarySelection`.
+  - Watch (Today, Log, Coach): NinaCore `WatchReturn`, `GoalCrossing`, `WatchCoach+Tiles`, `CrownSteps`,
+    `MealChoice`, `DayEffect`, `FoodRecord.initialAmount`, `WatchDemoScreen`; `WatchRing`, `WatchUpNext`,
+    `WatchModel+NextUp/+Log/+Links`, `WatchLogView`, `WatchAmountView`, `WatchDictationReview`, `WatchSync`;
+    Siri in `WatchIntents.swift` (phrases in `Watch/Resources/<lang>.lproj`, in step with `App/Resources`).
+  - System: NinaCore `QuickTypedOutcome`, `WaterReminders`, `WorkoutNudge`, `QuickActionPlan`, `DayAnswer`,
+    `SpotlightFoods`, `SiriTipRule`; `Services/Intents+Meals`, `IntentSnippets`, `FoodEntities`,
+    `BackgroundRefresh`, `Notifications+Actions/+Water/+Workout`; `Root/QuickActions.swift`,
+    `Root/Handoff.swift`, `Settings/SiriShortcutsView.swift`.
+  - Widgets and controls: NinaCore `WidgetAction` (+`WidgetActionQueue`, `WidgetUndoOffer`), `WidgetRelevance`,
+    `WidgetDay.swift` (`WidgetKinds`); `Shared/Store/WidgetActions.swift` (also in both widget targets),
+    `Services/WidgetActionRunner.swift`, `WidgetFaces+Actions/+Water/+Large.swift`, `WaterWidget.swift`. Taps
+    run in the app; not started, they wait in `<group>/Nina/actions`, drawn at once, applied once.
+- Round 8: NinaCore `NutritionDay`, `NutrientMarkers` (+References: EFSA/WHO with sources; no vitamin A),
+  `NutritionPatterns`, `DaySummary`; off-main reads in `Shared/Store/NinaStore+Markers.swift`
+  (`NutritionRead`); `Insights/Markers*.swift`, `Patterns*.swift`, `Today/DaySummaryCard.swift` (`YourDayCard`),
+  `DaySummaryDetail.swift`. AI Package request: `AIPackageRequest`, `AIPackage+Days` (`days/*.csv`),
+  `DiaryImportMerge` (add-only: `ImportView.style == .answer` or `AIPackage.isAnswerFile`),
+  `Import/AIPackageRequestBlock.swift`, `AIPackageDays.planning` (goals from the plan, never Health).
 - `project.yml` (XcodeGen) generates the Xcode project; never committed. All identifiers live in
   `Config/Base.xcconfig`; entitlements use its variables.
 - `cloudkit/schema.ckdb` is generated from the models: `python3 tools/cloudkit-schema.py`
@@ -161,6 +200,10 @@ the schema there.
 - Deleting is soft (`deletedAt`, 30-day trash) and every destructive action shows a toast with Undo.
 - New gestures or features go into the tour (`Packages/NinaCore/.../NinaTour.swift`): a step with
   `since: version + 1`, then bump `version`, so existing users get "What's new".
+- A new nina:// route goes into `NinaLink` and its tests first. New snapshot fields are optional,
+  with a fixture test (`SnapshotCompatTests`). `kept("key")` store reads never hold values that
+  depend on the time of day. A raw colour or caption font needs `// design-lint: allow <reason>`.
+  Widget reloads go through `WidgetKinds.todayData`, never every kind.
 - UI text is English; food names follow the food-language setting (English or German), with
   Austrian names as aliases (Paradeiser, Semmel, Topfen …).
 - No model names in commits, code or docs. Commits end with
