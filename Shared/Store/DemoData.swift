@@ -275,7 +275,10 @@ enum DemoData {
         let grams: Double
     }
 
-    /// A saved meal with its weekday routine, a cooked recipe and a favourite own food.
+    /// A saved meal with its weekday routine, three more favourite saved meals (round 9: the log
+    /// sheet's "Your meals" tiles – a long German name, one without an emoji of its own), a cooked
+    /// recipe with a portion in grams, a favourite own food and a food Nina made from typed words
+    /// (`FoodSource.ai`, "✦ Estimate"). All values made up or from the bundled catalog.
     static func insertLibrary(_ context: ModelContext) {
         let breakfast = Recipe(name: "Usual breakfast", kind: .meal)
         breakfast.emoji = "🥣"
@@ -308,6 +311,7 @@ enum DemoData {
         let rule = PlanRule(recipeID: breakfast.uuid, title: breakfast.name, meal: "breakfast", minutes: 450, weekdays: .workdays)
         context.insert(rule)
         insertChili(context)
+        insertSavedMeals(context)
 
         let skyr = Food(name: "Skyr, plain")
         skyr.catalogID = "nina:skyr"
@@ -317,14 +321,75 @@ enum DemoData {
         skyr.isFavorite = true
         skyr.tags = "high-protein|snack"
         context.insert(skyr)
+
+        // Made by Nina from "2 Eier und ein Kürbiskernweckerl" (made-up values, an estimate).
+        let weckerl = Food(name: "Kürbiskernweckerl")
+        weckerl.nameDE = "Kürbiskernweckerl"
+        weckerl.category = FoodCategory.bread.rawValue
+        weckerl.source = FoodSource.ai.rawValue
+        weckerl.nutrients = NutrientValues([.energy: 290, .protein: 11, .carbs: 44, .fat: 7, .fiber: 5, .sugar: 2]).encoded
+        weckerl.servings = Serving.encode([Serving(en: "piece", de: "Stück", amount: 80)])
+        context.insert(weckerl)
     }
 
-    /// A cooked recipe: chili for 4 portions, the values from the bundled catalog (an ingredient
-    /// it doesn't have is left out).
+    /// The favourite saved meals of the log sheet's "Your meals" strip (made up): foods from the
+    /// bundled catalog, with their values for the amounts given. "Haferflocken mit Topfen und
+    /// Beeren" has no emoji of its own, so its tile shows its foods' badges.
+    private static func insertSavedMeals(_ context: ModelContext) {
+        let meals: [(name: String, emoji: String, meal: String, items: [DemoIngredient])] = [
+            ("Haferflocken mit Topfen und Beeren", "", "breakfast", [
+                DemoIngredient(ref: "usda:20038", name: "Oats", grams: 50),
+                DemoIngredient(ref: "nina:topfen-mager", name: "Quark, low-fat", grams: 125),
+                DemoIngredient(ref: "usda:09050", name: "Blueberries", grams: 100),
+            ]),
+            ("Avocado toast with egg", "🥑", "breakfast", [
+                DemoIngredient(ref: "usda:18070", name: "Toast", grams: 44),
+                DemoIngredient(ref: "usda:09037", name: "Avocado", grams: 75),
+                DemoIngredient(ref: "usda:01123", name: "Egg", grams: 50),
+            ]),
+            ("Linsensalat mit Feta", "🥗", "lunch", [
+                DemoIngredient(ref: "usda:16070", name: "Lentils, cooked", grams: 200),
+                DemoIngredient(ref: "usda:01019", name: "Feta", grams: 50),
+                DemoIngredient(ref: "usda:11529", name: "Tomato", grams: 100),
+                DemoIngredient(ref: "usda:04053", name: "Olive oil", grams: 10),
+            ]),
+        ]
+        let catalog = FoodCatalog.bundled
+        for (index, meal) in meals.enumerated() {
+            let recipe = Recipe(name: meal.name, kind: .meal)
+            recipe.emoji = meal.emoji
+            recipe.isFavorite = true
+            recipe.defaultMeal = meal.meal
+            recipe.sortOrder = Double(index + 1)
+            context.insert(recipe)
+            var order = 0.0
+            for ingredient in meal.items {
+                guard let record = catalog[FoodRef(ingredient.ref)] else { continue }
+                let item = RecipeItem(name: ingredient.name)
+                item.foodRef = ingredient.ref
+                item.category = record.category.rawValue
+                item.baseUnit = record.unit == .milliliter ? BaseUnit.milliliter.rawValue : BaseUnit.gram.rawValue
+                item.quantity = ingredient.grams
+                item.unitLabel = record.unit == .milliliter ? BaseUnit.milliliter.symbol : BaseUnit.gram.symbol
+                item.unitAmount = 1
+                item.nutrients = record.nutrients.scaled(by: ingredient.grams / 100).encoded
+                item.sortOrder = order
+                order += 1
+                item.recipe = recipe
+                context.insert(item)
+            }
+        }
+    }
+
+    /// A cooked recipe: chili for 4 portions of 350 g, the values from the bundled catalog (an
+    /// ingredient it doesn't have is left out); a favourite.
     private static func insertChili(_ context: ModelContext) {
         let chili = Recipe(name: "Chili sin carne", kind: .recipe)
         chili.emoji = "🌶️"
         chili.servings = 4
+        // Cooked weight: a portion is "1 serving (350 g)" (round 9: the log sheet's recipe tile).
+        chili.totalWeight = 1400
+        chili.isFavorite = true
         chili.defaultMeal = "dinner"
         chili.tags = "batch-cooking"
         context.insert(chili)

@@ -13,6 +13,8 @@ import BinisoftKit
 /// A page of the gallery.
 enum GallerySection: String, CaseIterable, Identifiable, Sendable {
     case colors, states, nutrients, type, layout, pills, buttons, cards, rows, entry, coach, gauges, charts, empty, buddy, buddyCards
+    /// Round 9: the log sheet's "Your meals" tiles (`gallery:tiles`).
+    case tiles
 
     var id: String { rawValue }
 
@@ -34,6 +36,7 @@ enum GallerySection: String, CaseIterable, Identifiable, Sendable {
         case .empty: "Empty States"
         case .buddy: "Buddy"
         case .buddyCards: "Buddy Cards"
+        case .tiles: "Meal Tiles"
         }
     }
 
@@ -192,6 +195,7 @@ struct GallerySectionView: View {
             case .empty: GalleryEmpty()
             case .buddy: GalleryBuddy()
             case .buddyCards: GalleryBuddyCards()
+            case .tiles: GalleryTiles()
             }
         }
     }
