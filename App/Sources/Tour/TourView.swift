@@ -38,6 +38,8 @@ struct TourView: View {
             run = picked
             AppLog.info("Tour opened: \(picked.chapterID ?? "what's new"), \(picked.steps.count) steps", category: "tour")
             let model = AppModel(container: Persistence.practiceStore(), mode: .demo, isSandbox: true)
+            // The screenshots' fixed time of day (nil outside the demo: the clock).
+            model.demoMinutes = host.demoMinutes
             sandbox = model
             host.tourModel = model
         }

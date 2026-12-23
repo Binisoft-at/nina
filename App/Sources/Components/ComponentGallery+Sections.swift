@@ -444,8 +444,10 @@ struct GalleryButtons: View {
             Button {} label: { NinaButtonLabel("Log · 456 kcal", symbol: "checkmark").frame(maxWidth: .infinity) }
                 .ninaPrimaryAction()
                 .disabled(true)
+            // As SheetActionBar draws it: a working button is disabled, so its spinner shows on the grey fill.
             Button {} label: { NinaButtonLabel("Saving", symbol: "checkmark", isWorking: true).frame(maxWidth: .infinity) }
                 .ninaPrimaryAction()
+                .disabled(true)
         }
         GalleryCard("Secondary · card action · link · destructive") {
             NinaFlow(spacing: NinaSpace.m) {

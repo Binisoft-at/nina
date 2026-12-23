@@ -26,9 +26,11 @@ struct WidgetGalleryCoach: View {
 struct WidgetGalleryMore: View {
     let today: TodaySnapshot
     let quick: QuickLogList
+    /// The gallery's moment (`AppModel.now`: the demo's fixed time of day).
+    let now: Date
 
     private var meal: MealSlot? {
-        today.mealOfTheHour(at: Date()) ?? MealSlot.defaults.first
+        today.mealOfTheHour(at: now) ?? MealSlot.defaults.first
     }
 
     var body: some View {
@@ -56,6 +58,8 @@ struct WidgetGalleryMore: View {
 struct WidgetGalleryWatch: View {
     let today: TodaySnapshot
     let coach: CoachSnapshot.Shown
+    /// The gallery's moment (`AppModel.now`: the demo's fixed time of day).
+    let now: Date
 
     var body: some View {
         VStack(alignment: .leading, spacing: NinaSpace.m) {
@@ -63,7 +67,7 @@ struct WidgetGalleryWatch: View {
             VStack(alignment: .leading, spacing: NinaSpace.m) {
                 HStack(alignment: .top, spacing: NinaSpace.m) {
                     WidgetFaceFrame("Today", width: 60, height: 60, style: .watch) {
-                        TodayFace(snapshot: today, family: .circular)
+                        TodayFace(snapshot: today, family: .circular, date: now)
                     }
                     WidgetFaceFrame("Coach", width: 60, height: 60, style: .watch) {
                         CoachFace(shown: coach, family: .circular)
@@ -88,7 +92,7 @@ struct WidgetGalleryWatch: View {
                     }
                 }
                 WidgetFaceFrame("Today · rectangular", width: 184, height: 74, style: .watch) {
-                    TodayFace(snapshot: today, family: .rectangular)
+                    TodayFace(snapshot: today, family: .rectangular, date: now)
                 }
                 WidgetFaceFrame("Coach · rectangular", width: 184, height: 74, style: .watch) {
                     CoachFace(shown: coach, family: .rectangular)

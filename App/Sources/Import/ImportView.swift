@@ -376,7 +376,8 @@ struct ImportView: View {
         } header: {
             Text("Formats & Prompts").info(ImportInfo.exportTitle, ImportInfo.export)
         } footer: {
-            Text("Each format has its own prompt and a CSV export in the same columns: edit it in Numbers (in Excel: Data → From Text/CSV, with the barcode column as Text) and import it again – rows keep their id, so only what you changed changes.")
+            // Only the foods file has a barcode column (Excel would turn the codes into numbers).
+            Text("Each format has its own prompt and a CSV export in the same columns: edit it in Numbers (in Excel: Data → From Text/CSV\(kind == .foods ? ", with the barcode column as Text" : "")) and import it again – rows keep their id, so only what you changed changes.")
         }
         .ninaRowSurface()
     }

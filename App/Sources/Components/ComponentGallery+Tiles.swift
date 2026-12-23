@@ -137,10 +137,12 @@ struct GalleryTiles: View {
 
     /// Rows on a card, on the sheet's background (as the log sheet's "Your meals" section).
     private func rows<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        VStack(spacing: 0) {
+        // A List's row insets: air above and below each row and around the dividers.
+        VStack(spacing: NinaSpace.s) {
             content()
         }
         .padding(.horizontal, NinaSpace.m)
+        .padding(.vertical, NinaSpace.s)
         .background(SavedMealTile.tileFill, in: .rect(cornerRadius: NinaRadius.inner, style: .continuous))
         .padding(NinaSpace.s)
         .background(surface, in: .rect(cornerRadius: NinaRadius.inner, style: .continuous))

@@ -43,6 +43,10 @@ struct WidgetFacesPage: View {
         self.section = section
     }
 
+    /// The demo's fixed time of day (`AppModel.now`), so the meal of the hour and the action line
+    /// don't change with the time the CI Mac runs.
+    private var now: Date { app.now }
+
     private var sections: [WidgetGallerySection] {
         section.map { [$0] } ?? WidgetGallerySection.allCases
     }
@@ -78,7 +82,7 @@ struct WidgetFacesPage: View {
     /// made-up day in CI).
     private func load() {
         let store = app.store
-        let now = Date()
+        let now = self.now
         today = store.todaySnapshot(activityBonus: 0, now: now)
         coach = CoachSnapshot(CoachWidgetFeed.input(store: store, health: [], now: now)).shown(at: now)
         let list = store.quickLogList(now: now)
@@ -92,12 +96,12 @@ struct WidgetFacesPage: View {
         case .actions: actions
         case .large: large
         case .coach: WidgetGalleryCoach(coach: coach)
-        case .more: WidgetGalleryMore(today: today, quick: quick)
+        case .more: WidgetGalleryMore(today: today, quick: quick, now: now)
         case .water: water
         case .lock: lockScreen
         case .tinted: tinted
         case .clear: withoutBackground
-        case .watch: WidgetGalleryWatch(today: today, coach: coach)
+        case .watch: WidgetGalleryWatch(today: today, coach: coach, now: now)
         }
     }
 
@@ -110,7 +114,7 @@ struct WidgetFacesPage: View {
     /// The meal of the hour with its usual as the next thing (⊕).
     private var usualDay: TodaySnapshot {
         var day = today
-        let meal = today.mealOfTheHour(at: Date())?.id ?? "breakfast"
+        let meal = today.mealOfTheHour(at: now)?.id ?? "breakfast"
         let name = today.mealSlot(meal)?.name ?? "Breakfast"
         let item = today.quick?.first { $0.meal == meal }
             ?? TodaySnapshot.QuickItem(id: "recipe:00000000-0000-0000-0000-000000000001", name: "Usual \(name.lowercased())", emoji: "🥣",
@@ -135,7 +139,7 @@ struct WidgetFacesPage: View {
 
     /// Undo right after a food was logged from the widget.
     private var undoOffer: WidgetUndoOffer {
-        WidgetUndoOffer(actionID: UUID(), text: "Added Usual breakfast · \(Fmt.energy(456))", until: Date().addingTimeInterval(120))
+        WidgetUndoOffer(actionID: UUID(), text: "Added Usual breakfast · \(Fmt.energy(456))", until: now.addingTimeInterval(120))
     }
 
     // MARK: Sections
@@ -145,14 +149,14 @@ struct WidgetFacesPage: View {
             GalleryCaption("Home Screen")
             HStack(alignment: .top, spacing: NinaSpace.m) {
                 WidgetFaceFrame("Today · small", width: 170, height: 170) {
-                    TodayFace(snapshot: today, family: .small)
+                    TodayFace(snapshot: today, family: .small, date: now)
                 }
                 WidgetFaceFrame("Coach · small", width: 170, height: 170) {
                     CoachFace(shown: coach, family: .small)
                 }
             }
             WidgetFaceFrame("Today · medium", width: 364, height: 170) {
-                TodayFace(snapshot: today, family: .medium, nextCheck: nextCheck)
+                TodayFace(snapshot: today, family: .medium, nextCheck: nextCheck, date: now)
             }
             WidgetFaceFrame("Coach · medium", width: 364, height: 170) {
                 CoachFace(shown: coach, family: .medium)
@@ -165,16 +169,16 @@ struct WidgetFacesPage: View {
         VStack(alignment: .leading, spacing: NinaSpace.m) {
             GalleryCaption("One tap from the widget")
             WidgetFaceFrame("Today · medium · usual", width: 364, height: 170) {
-                TodayFace(snapshot: usualDay, family: .medium)
+                TodayFace(snapshot: usualDay, family: .medium, date: now)
             }
             WidgetFaceFrame("Today · medium · planned", width: 364, height: 170) {
-                TodayFace(snapshot: plannedDay, family: .medium)
+                TodayFace(snapshot: plannedDay, family: .medium, date: now)
             }
             WidgetFaceFrame("Today · medium · undo", width: 364, height: 170) {
-                TodayFace(snapshot: today, family: .medium, undo: undoOffer)
+                TodayFace(snapshot: today, family: .medium, undo: undoOffer, date: now)
             }
             WidgetFaceFrame("Today · small · before the first launch", width: 170, height: 170) {
-                TodayFace(snapshot: .placeholder, family: .small, isEmpty: true)
+                TodayFace(snapshot: .placeholder, family: .small, date: now, isEmpty: true)
             }
         }
     }
@@ -184,7 +188,7 @@ struct WidgetFacesPage: View {
         VStack(alignment: .leading, spacing: NinaSpace.m) {
             GalleryCaption("Your day")
             WidgetFaceFrame("Today · large", width: 364, height: 382) {
-                TodayFace(snapshot: today, family: .large, nextCheck: nextCheck)
+                TodayFace(snapshot: today, family: .large, nextCheck: nextCheck, date: now)
             }
         }
     }
@@ -214,14 +218,14 @@ struct WidgetFacesPage: View {
         VStack(alignment: .leading, spacing: NinaSpace.m) {
             GalleryCaption("StandBy and clear glass")
             WidgetFaceFrame("StandBy", width: 324, height: 324, style: .standBy) {
-                TodayFace(snapshot: today, family: .small, surface: nil)
+                TodayFace(snapshot: today, family: .small, date: now, surface: nil)
                     .frame(width: 138, height: 138)
                     .scaleEffect(1.9)
                     .frame(width: 292, height: 292)
             }
             HStack(alignment: .top, spacing: NinaSpace.m) {
                 WidgetFaceFrame("Today · small · clear", width: 170, height: 170, style: .clearGlass) {
-                    TodayFace(snapshot: today, family: .small, surface: nil)
+                    TodayFace(snapshot: today, family: .small, date: now, surface: nil)
                 }
                 WidgetFaceFrame("Water · small · clear", width: 170, height: 170, style: .clearGlass) {
                     WaterFace(snapshot: today, family: .small, surface: nil)
@@ -237,10 +241,10 @@ struct WidgetFacesPage: View {
             VStack(alignment: .leading, spacing: NinaSpace.m) {
                 HStack(alignment: .top, spacing: NinaSpace.m) {
                     WidgetFaceFrame("Circular", width: 76, height: 76, style: .accessory) {
-                        TodayFace(snapshot: today, family: .circular, mode: .vibrant)
+                        TodayFace(snapshot: today, family: .circular, mode: .vibrant, date: now)
                     }
                     WidgetFaceFrame("Today · rectangular", width: 172, height: 76, style: .accessory) {
-                        TodayFace(snapshot: today, family: .rectangular, mode: .vibrant)
+                        TodayFace(snapshot: today, family: .rectangular, mode: .vibrant, date: now)
                     }
                 }
                 HStack(alignment: .top, spacing: NinaSpace.m) {
@@ -260,7 +264,7 @@ struct WidgetFacesPage: View {
                     }
                 }
                 WidgetFaceFrame("Inline", width: 300, height: 24, style: .accessory, alignment: .leading) {
-                    TodayFace(snapshot: today, family: .inline, mode: .vibrant)
+                    TodayFace(snapshot: today, family: .inline, mode: .vibrant, date: now)
                 }
                 WidgetFaceFrame("Coach · inline", width: 300, height: 24, style: .accessory, alignment: .leading) {
                     CoachFace(shown: coach, family: .inline, mode: .vibrant)
@@ -280,7 +284,7 @@ struct WidgetFacesPage: View {
             GalleryCaption("Tinted Home Screen")
             HStack(alignment: .top, spacing: NinaSpace.m) {
                 WidgetFaceFrame("Today · small · tinted", width: 170, height: 170, style: .tinted) {
-                    TodayFace(snapshot: today, family: .small, mode: .accented)
+                    TodayFace(snapshot: today, family: .small, mode: .accented, date: now)
                 }
                 WidgetFaceFrame("Coach · small · tinted", width: 170, height: 170, style: .tinted) {
                     CoachFace(shown: coach, family: .small, mode: .accented)

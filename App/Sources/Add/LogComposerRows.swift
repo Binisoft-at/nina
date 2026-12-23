@@ -175,6 +175,10 @@ struct LogNinaRow: View {
     /// The food words ("Zwetschkenfleck vom Bäcker").
     let text: String
     let send: () -> Void
+    /// The ✦ tile is as big as the food badges in the rows below ("Other foods"), so the titles line up.
+    @ScaledMetric(relativeTo: .body) private var scaledBadge: CGFloat = NinaBadge.row
+
+    private var badgeSide: CGFloat { NinaBadge.side(NinaBadge.row, scaled: scaledBadge) }
 
     var body: some View {
         Button(action: send) {
@@ -182,8 +186,8 @@ struct LogNinaRow: View {
                 Image(systemName: "sparkles")
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(NinaColor.accentInk)
-                    .frame(width: 36, height: 36)
-                    .ninaTinted(NinaColor.accent, in: .rect(cornerRadius: NinaRadius.badge(36), style: .continuous))
+                    .frame(width: badgeSide, height: badgeSide)
+                    .ninaTinted(NinaColor.accent, in: .rect(cornerRadius: NinaRadius.badge(badgeSide), style: .continuous))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: NinaSpace.xxs) {
                     Text("Nina logs \u{201C}\(text)\u{201D}")

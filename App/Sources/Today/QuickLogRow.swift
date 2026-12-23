@@ -113,15 +113,16 @@ private struct QuickLogRow: View {
                     .lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true)
                 if !names.isEmpty {
-                    Label {
-                        Text(names.joined(separator: " · "))
-                    } icon: {
-                        Image(systemName: "sparkles")
-                    }
-                    .font(NinaFont.note)
-                    .foregroundStyle(NinaColor.accentInk)
-                    .lineLimit(2)
-                    .transition(.opacity)
+                    // The ✦ sits inline, so the names start at the headline's edge and wrap back
+                    // to it; the dot stays with the name before it (a no-break space).
+                    Text("\(Image(systemName: "sparkles")) \(names.joined(separator: "\u{00A0}· "))")
+                        .font(NinaFont.note)
+                        .foregroundStyle(NinaColor.accentInk)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        // VoiceOver hears the names, not "Sparkles".
+                        .accessibilityLabel(names.joined(separator: ", "))
+                        .transition(.opacity)
                 }
                 if waiting {
                     Text("Waits for the one before")
@@ -133,8 +134,9 @@ private struct QuickLogRow: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            // The text takes all the room up to Stop (a Spacer would share it and wrap early).
+            .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
-            Spacer(minLength: NinaSpace.s)
             Button("Stop") { quickLog.stop(job.id) }
                 .font(NinaFont.label)
                 .foregroundStyle(NinaColor.accentInk)
@@ -161,7 +163,7 @@ private struct QuickLogRow: View {
                     .fixedSize(horizontal: false, vertical: true)
                     // VoiceOver hears every name (the toast and the announcement say the same).
                     .accessibilityLabel(report.headline)
-                Spacer(minLength: NinaSpace.s)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 dismissButton
             }
             // Everything under the headline starts where its text does, in one column.
@@ -278,8 +280,8 @@ private struct QuickLogRow: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(3)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
-                Spacer(minLength: NinaSpace.s)
                 dismissButton
             }
             actions {

@@ -41,11 +41,19 @@ struct NinaTourCoach: ViewModifier {
     @State private var latest: NinaTourSnapshot?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// The practice page's height: the large-text card keeps its instructions to part of it.
+    @State private var pageHeight: CGFloat = 0
 
     func body(content: Content) -> some View {
         content
             .safeAreaInset(edge: .top, spacing: 0) {
                 coachCard
+            }
+            // The whole page (with the card), so the limit doesn't change with the card's height.
+            .onGeometryChange(for: CGFloat.self) { proxy in
+                proxy.size.height
+            } action: { height in
+                pageHeight = height
             }
             .onAppear {
                 if progress == nil {
@@ -82,6 +90,7 @@ struct NinaTourCoach: ViewModifier {
                     isMet: progress.isMet,
                     primaryTitle: progress.primaryTitle,
                     primaryIsProminent: progress.primaryIsProminent,
+                    maxInstructionsHeight: pageHeight > 0 ? pageHeight * 0.35 : nil,
                     onBack: progress.isFirst ? nil : { goBack() },
                     onNext: { advance() },
                     onClose: onClose
@@ -271,7 +280,7 @@ struct TourChapterCard: View {
     private var startChoices: some View {
         VStack(alignment: .leading, spacing: NinaSpace.s) {
             Button(action: onContinue) {
-                NinaButtonLabel("Start with \(NinaTour.basics.title) · \(steps(NinaTour.basics.id))", symbol: "play.fill")
+                NinaButtonLabel(withSteps("Start with \(NinaTour.basics.title)", NinaTour.basics.id), symbol: "play.fill")
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.glassProminent)
@@ -294,7 +303,7 @@ struct TourChapterCard: View {
         Button {
             onChapter(id)
         } label: {
-            NinaButtonLabel("\(title) · \(steps(id))", symbol: symbol)
+            NinaButtonLabel(withSteps(title, id), symbol: symbol)
                 .frame(maxWidth: .infinity)
         }
         .buttonStyle(.bordered)
@@ -327,10 +336,35 @@ struct TourChapterCard: View {
         }
     }
 
+    /// "The Coach · 21 steps"; at the accessibility sizes (two centred lines) the count goes on its
+    /// own line, so no line ends with a lone "·".
+    private func withSteps(_ title: String, _ chapterID: String) -> String {
+        typeSize.isAccessibilitySize ? "\(title)\n\(steps(chapterID))" : "\(title) · \(steps(chapterID))"
+    }
+
     /// "9 steps".
     private func steps(_ chapterID: String) -> String {
         let count = NinaTour.stepCount(chapter: chapterID)
         return count == 1 ? "1 step" : "\(count) steps"
+    }
+}
+
+/// Offers the instructions at most `limit` of height and takes only what they take
+/// (`.frame(maxHeight:)` would grow to the limit whenever the card is offered more).
+private struct TourInstructionsLimit: Layout {
+    let limit: CGFloat?
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        subviews.first?.sizeThatFits(limited(proposal)) ?? .zero
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+    }
+
+    private func limited(_ proposal: ProposedViewSize) -> ProposedViewSize {
+        guard let limit else { return proposal }
+        return ProposedViewSize(width: proposal.width, height: min(proposal.height ?? limit, limit))
     }
 }
 
@@ -347,6 +381,9 @@ struct TourStepCard: View {
     let isMet: Bool
     let primaryTitle: String
     let primaryIsProminent: Bool
+    /// The most the instructions may take (part of the page): longer ones scroll inside the card,
+    /// so the card never fills the screen and keeps its gap under the navigation bar.
+    var maxInstructionsHeight: CGFloat? = nil
     let onBack: (() -> Void)?
     let onNext: () -> Void
     let onClose: () -> Void
@@ -358,10 +395,21 @@ struct TourStepCard: View {
         VStack(alignment: .leading, spacing: NinaSpace.s) {
             header
             if !isFolded {
-                Text(instructions)
-                    .font(.subheadline)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .transition(.opacity)
+                TourInstructionsLimit(limit: maxInstructionsHeight) {
+                    ViewThatFits(in: .vertical) {
+                        instructionsText
+                        ScrollView {
+                            instructionsText
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .scrollBounceBehavior(.basedOnSize)
+                        .scrollIndicators(.visible)
+                        // Shows that the text goes on; each step starts at the top.
+                        .scrollIndicatorsFlash(onAppear: true)
+                        .id(index)
+                    }
+                }
+                .transition(.opacity)
                 ProgressView(value: Double(index + 1), total: Double(max(count, 1)))
                     .accessibilityLabel("Step \(index + 1) of \(count)")
                 ViewThatFits(in: .horizontal) {
@@ -385,6 +433,12 @@ struct TourStepCard: View {
         .padding(.bottom, NinaSpace.xs)
         .sensoryFeedback(NinaHaptic.success, trigger: isMet) { _, new in new }
         .animation(NinaMotion.pick(NinaMotion.snappy, reduceMotion: reduceMotion), value: index)
+    }
+
+    private var instructionsText: some View {
+        Text(instructions)
+            .font(.subheadline)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     /// The symbol, fold and ✕ on top, the title under them across the card's whole width (as
