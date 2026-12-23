@@ -42,7 +42,7 @@ struct TodayDayTools: View {
     private var row: some View {
         if typeSize.isAccessibilitySize {
             VStack(alignment: .leading, spacing: NinaSpace.s) {
-                rowButtons(padding: NinaSpace.m)
+                rowButtons(padding: NinaSpace.m, wraps: true)
             }
         } else {
             ViewThatFits(in: .horizontal) {
@@ -53,19 +53,20 @@ struct TodayDayTools: View {
                     rowButtons(padding: NinaSpace.s)
                 }
                 VStack(alignment: .leading, spacing: NinaSpace.s) {
-                    rowButtons(padding: NinaSpace.m)
+                    rowButtons(padding: NinaSpace.m, wraps: true)
                 }
             }
         }
     }
 
-    /// The row's chips with `padding` on either side of each chip's content.
+    /// The row's chips with `padding` on either side of each chip's content; `wraps` where they
+    /// are stacked (a name may take two lines there instead of running past the card).
     @ViewBuilder
-    private func rowButtons(padding: CGFloat) -> some View {
+    private func rowButtons(padding: CGFloat, wraps: Bool = false) -> some View {
         Button {
             app.sheet = .dayNutrition(day)
         } label: {
-            TodayDayToolChip(title: "Nutrients", symbol: "list.bullet.rectangle", padding: padding)
+            TodayDayToolChip(title: "Nutrients", symbol: "list.bullet.rectangle", padding: padding, wraps: wraps)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("All nutrients of the day")
@@ -73,7 +74,7 @@ struct TodayDayTools: View {
             Menu {
                 dayActions
             } label: {
-                TodayDayToolChip(title: "Copy & Plan", symbol: "doc.on.doc", padding: padding)
+                TodayDayToolChip(title: "Copy & Plan", symbol: "doc.on.doc", padding: padding, wraps: wraps)
             }
             .menuStyle(.button)
             .buttonStyle(.plain)
@@ -84,7 +85,7 @@ struct TodayDayTools: View {
             Menu {
                 pastChecks
             } label: {
-                TodayDayToolChip(title: "Checks", symbol: "checklist", padding: padding)
+                TodayDayToolChip(title: "Checks", symbol: "checklist", padding: padding, wraps: wraps)
             }
             .menuStyle(.button)
             .buttonStyle(.plain)
@@ -192,12 +193,15 @@ struct TodayDayTools: View {
 }
 
 /// A small day tool in the footer's row: the symbol and its name in an inner capsule, 44 pt high.
-/// The name is never cut or shrunk (the chip is at least as wide as it); spare width is shared.
+/// In a row the name is never cut or shrunk (the chip is at least as wide as it); spare width is
+/// shared. Stacked (`wraps`), the name may take two lines, so the chip stays inside the card.
 private struct TodayDayToolChip: View {
     let title: String
     let symbol: String
     /// On either side of the symbol and name: `m`, or `s` where the row is tight.
     var padding: CGFloat = NinaSpace.m
+    /// Stacked: the name wraps to the width it gets instead of keeping its whole width.
+    var wraps = false
 
     var body: some View {
         HStack(spacing: NinaSpace.xs + 2) {
@@ -208,8 +212,9 @@ private struct TodayDayToolChip: View {
             Text(title)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.primary)
-                .lineLimit(1)
-                .fixedSize()
+                .lineLimit(wraps ? 2 : 1)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: !wraps, vertical: wraps)
         }
         .padding(.horizontal, padding)
         .frame(maxWidth: .infinity, minHeight: NinaSpace.hitTarget)

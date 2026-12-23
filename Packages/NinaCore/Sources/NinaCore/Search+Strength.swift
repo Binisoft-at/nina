@@ -54,9 +54,15 @@ extension FoodSearchIndex {
         return Self.strength(prepared, entry: entry, buffers: &buffers)
     }
 
+    /// Name words that never name a food on their own ("Hirsebrei ohne Milch", "Hühnerfleisch mit
+    /// Haut", "Müsli selbst gemacht"): never a compound's tail ("Ackerbohne" isn't "ohne").
+    static let tailStopWords: Set<Token> = Set(
+        ["ohne", "without", "haut", "skin", "natur", "plain", "gemacht", "made"].map(SearchText.scalars)
+    )
+
     /// The last part of a German compound that is a food name on its own: "kürbiskernweckerl" →
     /// "weckerl" when an entry has that token. Longest suffix of ≥ 4 letters starting at index ≥ 3
-    /// (normalised: lower case, umlauts folded). nil if none.
+    /// (normalised: lower case, umlauts folded), never one of `tailStopWords`. nil if none.
     public func compoundTail(_ word: String) -> String? {
         guard let token = SearchText.tokens(word).last else { return nil }
         let scalars = SearchText.scalars(token)
@@ -70,7 +76,7 @@ extension FoodSearchIndex {
         }
         for start in firstStart...(scalars.count - shortest) {
             let tail = Array(scalars[start...])
-            if names.contains(tail) {
+            if names.contains(tail), !Self.tailStopWords.contains(tail) {
                 var text = String.UnicodeScalarView()
                 for value in tail { if let scalar = Unicode.Scalar(value) { text.append(scalar) } }
                 return String(text)
@@ -144,12 +150,13 @@ public enum SuggestionCut {
     }
 
     /// A cut with nothing at all for a German compound ("Kürbiskernstangerl"): the hits for its
-    /// last part (`FoodSearchIndex.compoundTail`, "stangerl") as "Other foods" – each one loose,
-    /// whatever its own strength for the tail, so Return goes to Nina or Create and never logs
-    /// the tail's food for the whole word. At most `otherWithoutStrong`. Any other cut stays.
+    /// last part (`FoodSearchIndex.compoundTail`, "stangerl") as "Other foods" – only those exact or
+    /// close for the tail (never "Semmelbrösel" for "semmel"), each one loose for the whole word,
+    /// so Return goes to Nina or Create and never logs the tail's food for the whole word. At most
+    /// `otherWithoutStrong`. Any other cut stays.
     public static func withCompoundTail(_ cut: Cut, tail: [FoodSearchIndex.Ranked]) -> Cut {
         guard cut.strong.isEmpty, cut.other.isEmpty else { return cut }
-        let loose = tail.prefix(otherWithoutStrong).map { hit in
+        let loose = tail.filter { $0.strength >= .close }.prefix(otherWithoutStrong).map { hit in
             FoodSearchIndex.Ranked(record: hit.record, score: hit.score, strength: .loose)
         }
         return Cut(strong: [], other: Array(loose))

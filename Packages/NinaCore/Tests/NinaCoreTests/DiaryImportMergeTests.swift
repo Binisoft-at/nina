@@ -262,6 +262,12 @@ struct DiaryImportMergeTests {
         let again = Self.merged(export, mode: .update)
         #expect(again.summary == "Nothing new · 6 already there")
         #expect(!again.hasChanges)
+        // Nothing for the diary but a new food: the title doesn't say "Nothing new" over it.
+        #expect(DiaryImportMerge.headlineParts(diary: again, newFoods: 1)
+                == ["No new entries", "6 already there", "1 new food"])
+        #expect(DiaryImportMerge.headline(diary: again, newFoods: 0, updatedRecipes: 1)
+                == "No new entries · 6 already there · 1 meal or recipe updated")
+        #expect(DiaryImportMerge.headlineParts(diary: again, newFoods: 0) == ["Nothing new", "6 already there"])
     }
 
     @Test func portionWords() {

@@ -92,6 +92,15 @@ struct SearchStrengthTests {
         #expect(Self.index.compoundTail("banane") == nil)
         #expect(Self.index.compoundTail("Zwetschkenfleck") == nil)
         #expect(Self.index.compoundTail("") == nil)
+        // Filler words in aliases and details never name a compound's last part.
+        let soy = Self.food("t:soy", "Soy drink, unsweetened", de: "Sojadrink, ungesüßt",
+                            aliases: ["Soja ohne Zucker"])
+        let chicken = Self.food("t:chicken", "Whole chicken, raw", de: "Hähnchen, roh",
+                                aliases: ["Hühnerfleisch mit Haut"])
+        let fillers = FoodSearchIndex(Self.records + [soy, chicken], language: .german)
+        #expect(fillers.compoundTail("Ackerbohne") == nil)
+        #expect(fillers.compoundTail("Burenhaut") == nil)
+        #expect(fillers.compoundTail("Kürbiskernweckerl") == "weckerl")
     }
 
     @Test func theCutKeepsStrongFirstAndCapsTheRest() {
@@ -154,6 +163,12 @@ struct SearchStrengthTests {
         let looseOnly = SuggestionCut.Cut(other: [hit(20, .loose)])
         #expect(SuggestionCut.withCompoundTail(looseOnly, tail: tailHits) == looseOnly)
         #expect(SuggestionCut.withCompoundTail(SuggestionCut.Cut(), tail: []) == SuggestionCut.Cut())
+        // A hit that is only loose for the tail itself ("Semmelbrösel" for "semmel") stays out.
+        let mixed = SuggestionCut.withCompoundTail(SuggestionCut.Cut(),
+                                                   tail: [hit(1, .exact), hit(2, .loose), hit(3, .close)])
+        #expect(mixed.other.map(\.record.ref.rawValue) == ["t:1", "t:3"])
+        let looseTail = SuggestionCut.withCompoundTail(SuggestionCut.Cut(), tail: [hit(4, .loose)])
+        #expect(looseTail == SuggestionCut.Cut())
     }
 
     /// The bundled catalog in German: the usual words are exact, the round's two examples aren't
@@ -179,5 +194,20 @@ struct SearchStrengthTests {
         #expect(withTail.strong.isEmpty)
         #expect(!withTail.other.isEmpty)
         #expect(withTail.other.allSatisfy { $0.strength == .loose })
+        #expect(withTail.other.first?.record.name == "French roll")
+        // As FoodSearchView does it: no Other foods from a filler word ("ohne", "haut") …
+        func otherFoods(_ query: String) -> [String] {
+            let cut = SuggestionCut.cut(index.ranked(query, limit: 80))
+            guard let tail = index.compoundTail(query) else { return cut.other.map(\.record.name) }
+            return SuggestionCut.withCompoundTail(cut, tail: index.ranked(tail, limit: 20)).other.map(\.record.name)
+        }
+        for query in ["Ackerbohne", "Limabohne", "Burenhaut", "Selbstgemacht"] {
+            #expect(otherFoods(query).isEmpty, "\(query): \(otherFoods(query))")
+        }
+        // … and none that are only loose for the tail (breadcrumbs for "semmel", currants for "curry").
+        #expect(!otherFoods("Wurstsemmel").contains("Breadcrumbs"), "\(otherFoods("Wurstsemmel"))")
+        #expect(!otherFoods("Kichererbsencurry").contains("Currants, dried"), "\(otherFoods("Kichererbsencurry"))")
+        #expect(!otherFoods("Matchalatte").contains("Puff pastry"), "\(otherFoods("Matchalatte"))")
+        #expect(otherFoods("Matchalatte").first == "Latte macchiato")
     }
 }

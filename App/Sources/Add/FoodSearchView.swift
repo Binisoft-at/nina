@@ -52,6 +52,9 @@ struct FoodSearchView: View {
     /// Mac: bumped by ↑/↓ only, so the list follows the keys but not a new search (which would
     /// scroll "Understood" out of sight).
     @State private var highlightMoves = 0
+    /// The search (`shownKey`) ↑/↓ last moved the highlight in: only there does a pick count for
+    /// Return – a new text forgets an earlier arrow press.
+    @State private var movedKey: String?
     /// The search text the shown results belong to: a new one highlights the first result.
     @State private var shownText = ""
     /// The Recent list as last shown (its order and how many lead) and the scope, meal and language
@@ -856,11 +859,12 @@ struct FoodSearchView: View {
         }
     }
 
-    /// The highlighted result (↑/↓, Return) is tinted: on the Mac always, on iPhone and iPad once
-    /// an arrow key was used (a keyboard is attached).
+    /// The highlighted result (↑/↓, Return) is tinted: on the Mac always – while logging with
+    /// nothing strong only once ↑/↓ picked it in this search (Return goes to Nina or Create then) –,
+    /// on iPhone and iPad once an arrow key was used (a keyboard is attached).
     private func rowBackground(_ record: FoodRecord) -> Color? {
         #if os(macOS)
-        let usesKeys = true
+        let usesKeys = !mode.isLogging || !cut.strong.isEmpty || movedKey == shownKey
         #else
         let usesKeys = highlightMoves > 0
         #endif
@@ -1287,6 +1291,7 @@ struct FoodSearchView: View {
         let next = min(max(index + step, 0), results.count - 1)
         highlighted = results[next].ref
         highlightMoves += 1
+        movedKey = shownKey
     }
 
     private func addHighlighted() {
@@ -1447,7 +1452,7 @@ struct FoodSearchView: View {
         readText()
         updateResults()
         if !isQuick, let record = highlightedRecord,
-           highlightMoves > 0 || cut.strong.contains(where: { $0.record.ref == record.ref }) {
+           movedKey == shownKey || cut.strong.contains(where: { $0.record.ref == record.ref }) {
             path.append(.portion(record, created: false))
             return
         }
@@ -1593,9 +1598,9 @@ struct FoodSearchView: View {
         return ready ? .nina : .notFound
     }
 
-    /// What Return logs: the strong result picked with ↑/↓, else the first strong one.
+    /// What Return logs: the strong result picked with ↑/↓ in this search, else the first strong one.
     private var topRecord: FoodRecord? {
-        if highlightMoves > 0, let highlighted, let picked = cut.strong.first(where: { $0.record.ref == highlighted }) {
+        if movedKey == shownKey, let highlighted, let picked = cut.strong.first(where: { $0.record.ref == highlighted }) {
             return picked.record
         }
         return cut.returnDefault?.record

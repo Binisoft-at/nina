@@ -261,8 +261,9 @@ public enum DiaryImportMerge {
     }
 
     /// The headline's parts, first the diary's ("Adds 9 entries on 3 days"), then "2 already there",
-    /// "1 new food" …; ["Nothing new"] when nothing comes in. The app draws each part whole, so a
-    /// line never starts with "·".
+    /// "1 new food" …; ["Nothing new"] when nothing comes in. No diary entries to add but updates,
+    /// foods or meals coming in: "No new entries" first (the app draws the first part as the title).
+    /// The app draws each part whole, so a line never starts with "·".
     public static func headlineParts(diary: Result?, newFoods: Int, updatedFoods: Int = 0, newRecipes: Int = 0,
                                      updatedRecipes: Int = 0) -> [String] {
         var parts: [String] = []
@@ -278,6 +279,10 @@ public enum DiaryImportMerge {
         if newRecipes > 0 { parts.append(newRecipes == 1 ? "1 new meal or recipe" : "\(newRecipes) new meals and recipes") }
         if updatedRecipes > 0 {
             parts.append(updatedRecipes == 1 ? "1 meal or recipe updated" : "\(updatedRecipes) meals and recipes updated")
+        }
+        if let diary, diary.addCount == 0,
+           diary.updates > 0 || newFoods > 0 || updatedFoods > 0 || newRecipes > 0 || updatedRecipes > 0 {
+            parts[0] = "No new entries"
         }
         return parts.isEmpty ? ["Nothing new"] : parts
     }
