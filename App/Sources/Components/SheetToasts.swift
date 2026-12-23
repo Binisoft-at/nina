@@ -1,4 +1,5 @@
 import SwiftUI
+import Observation
 import BinisoftKit
 
 // One toast host per visible layer: the window shows the toasts while no app sheet is up, an app
@@ -56,9 +57,31 @@ extension View {
         modifier(OwnToasts(center: center))
     }
 
-    /// An app sheet's toast host (`SheetContent`): screens inside leave the toasts to it.
+    /// An app sheet's toast host (`SheetContent`): screens inside leave the toasts to it. A
+    /// screen with its own bar at the bottom (the log sheet's field) says how tall it is in
+    /// `SheetBottomBar`, and the toasts sit right above that bar.
     func sheetToasts(_ center: ToastCenter) -> some View {
-        toasts(center, bottomPadding: NinaToastInset.sheet)
+        modifier(SheetToastHost(center: center))
+    }
+}
+
+/// Round 9: a sheet's own bar at its bottom edge – the log sheet's field and its suggestions
+/// (`LogComposer`) – and how tall it is, so the sheet's toasts sit above it instead of over it.
+/// `sheetToasts` puts one into the environment; 0 = no such bar (the toasts sit where they always did).
+@MainActor
+@Observable
+final class SheetBottomBar {
+    var height: CGFloat = 0
+}
+
+private struct SheetToastHost: ViewModifier {
+    let center: ToastCenter
+    @State private var bar = SheetBottomBar()
+
+    func body(content: Content) -> some View {
+        content
+            .environment(bar)
+            .toasts(center, bottomPadding: bar.height > 0 ? bar.height + NinaSpace.s : NinaToastInset.sheet)
             .environment(\.toastsShownAbove, true)
     }
 }

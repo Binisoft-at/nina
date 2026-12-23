@@ -330,28 +330,6 @@ private struct SavedMealCard: View {
     }
 }
 
-/// Up to four of a saved meal's foods' badges, overlapping by a third, each on a card-coloured
-/// ring; the overlap grows with the badges (text size).
-private struct SavedMealBadges: View {
-    let items: [RecipeItem]
-    @ScaledMetric(relativeTo: .body) private var scaled: CGFloat = SavedMealBadges.size
-
-    private static let size: CGFloat = 36
-    private var side: CGFloat { NinaBadge.side(SavedMealBadges.size, scaled: scaled) }
-
-    var body: some View {
-        HStack(spacing: -side / 3) {
-            ForEach(items) { (item: RecipeItem) in
-                CategoryBadge(category: item.foodCategory, emoji: FoodEmoji.emoji(for: [item.name], category: item.foodCategory),
-                              size: SavedMealBadges.size)
-                    .padding(2)
-                    .background(NinaColor.card, in: .rect(cornerRadius: NinaRadius.badge(side + 4), style: .continuous))
-            }
-        }
-        .accessibilityHidden(true)
-    }
-}
-
 /// Create or edit a meal or recipe: its foods with amounts, totals, portions, notes.
 struct RecipeEditor: View {
     let recipe: Recipe?

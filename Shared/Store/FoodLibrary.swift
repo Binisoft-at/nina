@@ -70,6 +70,9 @@ final class FoodLibrary {
     private(set) var highlights: [FoodRef: Set<FoodHighlight>] = [:]
     /// Grows with every rebuild that changed something, so views can refresh.
     private(set) var version = 0
+    /// True once the first build is in (round 9): until then search finds nothing, so the log
+    /// sheet waits a moment before it decides what Return does (`OmniRoute.wait`).
+    private(set) var isReady = false
     private let givenCatalog: FoodCatalog?
     @ObservationIgnored private var index = FoodSearchIndex([], language: .english)
     /// What the last rebuild read (nil before the first one).
@@ -218,6 +221,7 @@ final class FoodLibrary {
 
     /// Assigns only what changed: every assignment re-renders the views that read the library.
     private func publish(_ result: LibraryBuild.Result, started: Date) {
+        if !isReady { isReady = true }
         let changed = result.index != nil || result.usage != usage || result.language != language
         guard changed else { return }
         if result.language != language { language = result.language }
@@ -284,6 +288,25 @@ final class FoodLibrary {
 
     func search(_ text: String, limit: Int = 60) -> [FoodRecord] {
         index.search(text, usage: usage, limit: limit)
+    }
+
+    /// Round 9: `search`'s hits in `search`'s order (the same usage ranks them), each with how
+    /// well it matches the words alone – never by usage, favourites or own foods
+    /// (`MatchStrength`): the log sheet's strong suggestions and what Return logs.
+    func ranked(_ text: String, limit: Int = 60) -> [FoodSearchIndex.Ranked] {
+        index.ranked(text, usage: usage, limit: limit)
+    }
+
+    /// How well one food matches a query (a quick-add line and the food it found); nil when it
+    /// doesn't match at all.
+    func strength(of ref: FoodRef, for query: String) -> MatchStrength? {
+        index.strength(of: ref, for: query)
+    }
+
+    /// The last part of a German compound that is a food on its own ("kürbiskernweckerl" →
+    /// "weckerl"), nil if none.
+    func compoundTail(_ word: String) -> String? {
+        index.compoundTail(word)
     }
 
     /// The food a name means (import rows, recipe ingredients): never a meal that only contains it.
