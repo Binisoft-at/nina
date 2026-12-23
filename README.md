@@ -14,6 +14,32 @@ once a week, body fat every few weeks, and a two-minute check-in every week that
 calorie change only when your numbers call for it. Nothing changes without your tap. Training
 itself stays in your training app.
 
+## What's new in 1.8.0
+
+- **Tell Nina what you ate** – the bar at the bottom says where your food goes: "Yesterday's
+  Breakfast – what did you eat?" while Today shows yesterday, the meal of the hour on today and on
+  the other tabs. One tap opens Log Food with the field at the bottom, right above the keyboard.
+  Type a food, a whole meal ("2 eggs and a toast") or the day and meal with it ("gestern Abend
+  Pizza") and tap Send: what Nina knows is logged at once, with Undo. The bar no longer folds into
+  the tab bar while you scroll.
+- **Nina adds what it doesn't know** – with Ask Nina set up (your own Anthropic key, Settings → AI),
+  food Nina can't find goes to Nina in one request: it uses the foods it finds in your library,
+  adds new ones with estimated values (marked "✦ Estimate" until you edit them) and says what it
+  added – one Undo takes it all back, also from Today's ⋯. Settings → AI → "Let Nina add foods it
+  can't find" turns it off. Without AI, Log Food works as before: Create, Scan or Quick Calories.
+  **Ask Nina asks for your OK once more on each device**, because it now also gets what you type
+  in Log Food when a food isn't found ([docs/AI.md](docs/AI.md)).
+- **Calmer meals** – "P 12/35 g" shows on meals that have food: the protein eaten there against the
+  minimum your plan asks for at each meal, with a ✓ once it is reached – tap it for what the numbers
+  mean. An empty meal is one line; only the meal you're about to have shows your usual foods as
+  chips; an empty past day offers one Copy row ("Copy Monday · 1,840 kcal").
+- **Your meals tiles** – each card keeps its name on two lines and its kcal on one, at every text
+  size; one saved meal, or large text, shows as a plain row.
+- **Back to today** – after 10 minutes away (or on a new day) Today shows today again; a reminder or
+  a link still opens its own day.
+
+The tour's "What's new" shows it in one step, "Tell Nina what you ate" ([docs/TOUR.md](docs/TOUR.md)).
+
 ## What's new in 1.7.0
 
 - **Plan tomorrow by logging on it** – tap tomorrow in the week strip, or pick Tomorrow in Log
@@ -123,13 +149,15 @@ The tour's "What's new" shows all of it in 22 steps ([docs/TOUR.md](docs/TOUR.md
 - **Explained where it matters** – a small ⓘ next to numbers, cards and settings says in one or two
   sentences what it means and what to do (Today, Body, the check-in, My Plan, import and backup).
 - **Today** – a compact band with what's left (swipe it for other days; tap the ring for the full
-  card), your priority nutrients, each meal as a card with its menu, water in one tap at the bottom.
+  card), your priority nutrients, each meal as a card with its menu, and the bar at the bottom that
+  names the day and meal you log to, with water in one tap.
   Planned food starts with a dashed circle; tap it when you've eaten it, or ✓ Eaten for the meal.
 - **Log in seconds** – search ~1,000 foods (USDA data, names in English and German, "Paradeiser",
   "Topfen", "Erdäpfel" welcome) or type `2 eggs, 1 toast and 200 ml milk`, `10 dag Extrawurst`,
   `ein Achtel Rotwein`, `1/4 Wein`, `ein Krügerl` – Nina understands amounts and units and logs
-  everything at once; a line it doesn't know stays in the search field to look up or create, never
-  dropped. The meal is picked for you (a late breakfast still goes to breakfast). Recents sorted for
+  everything at once; a line it doesn't know stays in the field to look up or create, never
+  dropped – or, with Ask Nina set up, Nina adds it with estimated values and tells you what it
+  added. The meal is picked for you (a late breakfast still goes to breakfast). Recents sorted for
   the meal you're logging ("Mostly at breakfast" first) that stay put while you add several,
   favourites, saved meals, quick calories, barcode scan (Open Food Facts).
 - **Gestures everywhere** – swipe right to log again or confirm, left to delete (with Undo), drag
@@ -142,8 +170,8 @@ The tour's "What's new" shows all of it in 22 steps ([docs/TOUR.md](docs/TOUR.md
   Built-in Values takes it back).
 - **Plan** – routines ("usual breakfast, Mon–Fri 07:30") plan themselves; "plan tomorrow like today";
   the notification asks "Lunch planned – eaten?" with ✓ right in the banner.
-- **Your usual meal, one tap** – an empty meal on Today offers what you usually have there as
-  chips; a tap logs one, holding it gives Adjust & Log (or another amount) and Not Today.
+- **Your usual meal, one tap** – the meal you're about to have on Today offers what you usually
+  have there as chips; a tap logs one, holding it gives Adjust & Log (or another amount) and Not Today.
 - **Meals & recipes** – each saved meal is a card with a Log button; meals log their foods in one tap; recipes compute per serving and per 100 g
   from the cooked weight. **Adjust & Log…** (hold a meal under "Your meals", its row in Meals &
   Recipes, or a meal's + menu on Today) shows the meal's foods with their usual amounts: − and + in
@@ -293,3 +321,13 @@ calorie ring runs from a leaf green to the emerald (in dark from the buddy's pea
 moved a little towards cyan so it doesn't look like the green. The watch keeps its black screen.
 Every coloured text (green, the states, the nutrients) reaches 4.5 : 1 on cards and screens and on
 its own tinted pill, in both appearances (the gallery prints each value).
+
+**Round 9 (1.8.0, "Tell Nina what you ate")** – the bar above the tab bar is one calm capsule that
+names the day and meal ("Yesterday's Breakfast – what did you eat?") with 💧; it never folds into
+the tab bar and changes only for a toast, while Nina works, or for Nina's "Show" line. Log Food's
+field sits at the bottom on iPhone and iPad (the Mac and the pick-a-food sheets keep it at the top)
+with the day and meal right above it and a strip of the strong matches – a loose hit never counts as
+a suggestion. On a meal, the protein pill reads "P 12/35 g" (eaten against the plan's minimum; a
+dashed outline when planned food would reach it) and shows only on meals with food; empty meals are
+one row, and the 4 pt meter under the meal names is gone. The Your meals tiles grow with their
+content, so the text always stays inside the card.

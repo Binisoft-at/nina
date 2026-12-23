@@ -7,54 +7,34 @@ import UIKit
 #endif
 
 #if os(iOS)
-/// The Liquid Glass bar above the tab bar (round 6, §6 Today, Q1 A; round 7). It says one thing
-/// at a time:
-/// - a toast with Undo, right after something changed (it *is* the toast on iPhone – one floating
-///   layer instead of a toast over the bar, `AppChrome.accessoryShowsToasts`);
-/// - on Today while the hero is on screen: the day's next thing (NinaCore `NextUp`, the same answer
-///   as the widget's and the watch's) – planned food to confirm, the usual meal of the hour, a
-///   weigh-in, a workout's day type, the checks, a glass of water – with ⊕ doing it in one tap;
-///   nothing to do → the numbers;
-/// - everywhere else: one line, "890 kcal left · P 96/125 g" (the ring and the number when the bar
-///   is inline).
-/// 💧 adds a glass in every state but the toast.
+/// The Liquid Glass bar above the tab bar (round 9, "Tell Nina what you ate"). It is the way in to
+/// Log Food and names where the food goes: "✎ Yesterday's Breakfast – what did you eat?" plus 💧.
+/// It never folds into the tab bar (`tabBarMinimizeBehavior(.never)`, RootView) and nothing
+/// changes while Today scrolls. It shows something else only
+/// - for a toast with Undo, right after something changed (it *is* the toast on iPhone – one
+///   floating layer instead of a toast over the bar, `AppChrome.accessoryShowsToasts`);
+/// - while Nina logs what was typed (`QuickLog`): "✦ Nina is logging for yesterday's Dinner…" with
+///   Stop;
+/// - once Nina is done and its day isn't on Today's screen: "✦ Nina added 2 foods to yesterday's
+///   Dinner · Show" until it is tapped or 2 minutes pass.
+///
+/// The system draws the accessory twice (expanded and inline), so everything that matters lives in
+/// the model (`AppModel.logBarTarget`, `QuickLog`); the view's own state only plays haptics.
 struct TodayAccessory: View {
-    @Environment(AppModel.self) private var app
-
-    var body: some View {
-        TodayAccessoryContent(day: app.today)
-            .id(app.today)
-    }
-}
-
-private struct TodayAccessoryContent: View {
-    let day: DayKey
     @Environment(AppModel.self) private var app
     @Environment(\.tabViewBottomAccessoryPlacement) private var placement
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Query private var entries: [LogEntry]
-    /// "Not Today" on a meal's suggestions (the same device-only setting as Today's).
-    @AppStorage(TodayMealSuggestion.hiddenKey) private var hiddenSuggestions = ""
-    /// The day's next thing and the meal suggestion behind a "usual" one, loaded per data change
-    /// and whenever the clock passes a moment that changes the answer (`AppModel.clockTick`).
-    @State private var next: NextUp.Item?
-    @State private var usual: TodayMealSuggestion?
     /// Bumps the drop's bounce.
     @State private var waterTaps = 0
     /// Plays the soft Undo haptic.
     @State private var undoTaps = 0
 
-    init(day: DayKey) {
-        self.day = day
-        let key = day.rawValue
-        _entries = Query(filter: #Predicate<LogEntry> { $0.day == key && $0.deletedAt == nil })
-    }
-
-    /// What the bar shows now.
+    /// What the bar shows now (first match wins).
     private enum Mode: Equatable {
         case toast(UUID)
-        case next(String)
-        case numbers
+        case working(UUID)
+        case finished(UUID)
+        case entry
     }
 
     /// The toast, while the bar is the toast host (iPhone, no sheet, not the search tab).
@@ -62,18 +42,21 @@ private struct TodayAccessoryContent: View {
         AppChrome.accessoryShowsToasts(app) ? app.toasts.current : nil
     }
 
-    private var mode: Mode {
-        if let toast { return .toast(toast.id) }
-        if let next, next.kind != .none, app.tab == .today, app.todayHeroVisible, app.selectedDay == day {
-            return .next(next.id)
-        }
-        return .numbers
+    private var quickLog: QuickLog { QuickLog.current(app) }
+
+    /// A finished Nina job the bar offers to show: not seen yet, and its day isn't the one Today
+    /// shows right now (there the meal's own row has the report).
+    private var finishedJob: QuickLogJob? {
+        guard let job = quickLog.unseen else { return nil }
+        if app.tab == .today, app.selectedDay == job.request.target.day { return nil }
+        return job
     }
 
-    /// The next thing shows only on Today, so it is worked out there (not on every change made in
-    /// another tab).
-    private var loadKey: String {
-        "\(app.tab == .today)-\(app.dataVersion)-\(app.library.version)-\(hiddenSuggestions)-\(app.clockTick)-\(app.coachDismissals.count)-\(app.health.bodyData.version)"
+    private var mode: Mode {
+        if let toast { return .toast(toast.id) }
+        if let job = quickLog.running { return .working(job.id) }
+        if let job = finishedJob { return .finished(job.id) }
+        return .entry
     }
 
     var body: some View {
@@ -81,15 +64,15 @@ private struct TodayAccessoryContent: View {
             .padding(.leading, NinaSpace.l)
             .padding(.trailing, NinaSpace.xs + 2)
             .animation(NinaMotion.pick(NinaMotion.snappy, reduceMotion: reduceMotion), value: mode)
-            // The bar has a fixed height: larger text would be cut off (the hero has it all).
+            // The bar has a fixed height: larger text would be cut off.
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .sensoryFeedback(NinaHaptic.success, trigger: toast?.id) { _, new in new != nil }
             .sensoryFeedback(NinaHaptic.undo, trigger: undoTaps)
             .onChange(of: toast?.id) { _, new in
                 if new != nil { announce() }
             }
-            .task(id: loadKey) {
-                load()
+            .task(id: quickLog.unseen?.id) {
+                await expireFinished()
             }
     }
 
@@ -101,15 +84,91 @@ private struct TodayAccessoryContent: View {
                 toastView(toast)
                     .transition(.blurReplace)
             }
-        case .next:
-            if let next {
-                nextView(next)
+        case .working:
+            if let job = quickLog.running {
+                workingView(job)
                     .transition(.blurReplace)
             }
-        case .numbers:
-            numbersView
+        case .finished:
+            if let job = finishedJob {
+                finishedView(job)
+                    .transition(.blurReplace)
+            }
+        case .entry:
+            entryView
                 .transition(.blurReplace)
         }
+    }
+
+    // MARK: Entry
+
+    /// "✎ Yesterday's Breakfast – what did you eat?" (shorter when it doesn't fit: "Yesterday ·
+    /// Breakfast") and 💧. One tap opens Log Food with the field ready (`AppModel.openComposer`).
+    private var entryView: some View {
+        let target = app.logBarTarget
+        let meals = app.settings.meals
+        let ahead = target.day > app.today
+        return HStack(spacing: NinaSpace.xs) {
+            Button {
+                app.openComposer(app.logBarEntry)
+            } label: {
+                HStack(spacing: NinaSpace.s) {
+                    Image(systemName: "square.and.pencil")
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(NinaColor.accent)
+                        .accessibilityHidden(true)
+                    if placement == .inline {
+                        Text("Log")
+                            .font(.subheadline.weight(.semibold))
+                            .lineLimit(1)
+                    } else {
+                        ViewThatFits(in: .horizontal) {
+                            promptText(target.barPrompt(today: app.today, meals: meals))
+                            promptText(target.barShort(today: app.today, meals: meals))
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
+                .frame(maxWidth: .infinity, minHeight: NinaSpace.hitTarget, alignment: .leading)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Log food")
+            .accessibilityHint(hint(for: target))
+            // A glass of water to the bar's day; none on a day ahead (water isn't planned).
+            if !ahead, placement != .inline {
+                waterButton(day: target.day)
+            }
+        }
+    }
+
+    private func promptText(_ text: String) -> some View {
+        Text(text)
+            .font(NinaFont.rowDetail.weight(.medium))
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+    }
+
+    /// "To yesterday's Breakfast", "For tomorrow's Dinner".
+    private func hint(for target: LogTarget) -> String {
+        let word = app.defaultStatus(on: target.day) == .planned ? "For" : "To"
+        return "\(word) \(app.mealPhrase(target.day, target.meal))"
+    }
+
+    private func waterButton(day: DayKey) -> some View {
+        Button {
+            waterTaps += 1
+            app.addWater(app.settings.waterGlass, day: day)
+        } label: {
+            Image(systemName: "drop.fill")
+                .foregroundStyle(NinaColor.water)
+                .symbolEffect(.bounce, value: waterTaps)
+                .symbolEffectsRemoved(reduceMotion)
+                .frame(minWidth: NinaSpace.hitTarget, minHeight: NinaSpace.hitTarget)
+                .contentShape(.rect)
+        }
+        .ninaPressable(plainOnMac: true)
+        .accessibilityLabel("Add a glass of water")
     }
 
     // MARK: Toast
@@ -155,275 +214,108 @@ private struct TodayAccessoryContent: View {
         UIAccessibility.post(notification: .announcement, argument: toast.message + "." + undo)
     }
 
-    // MARK: Next up
+    // MARK: Nina
 
-    /// "🍝 Dinner – your usual" over "Pasta · 650 kcal", 💧 and ⊕ (which does it).
-    private func nextView(_ item: NextUp.Item) -> some View {
-        HStack(spacing: NinaSpace.m) {
+    /// "✦ Nina is logging for yesterday's Dinner…" and Stop; "Still working on …" after 12 s.
+    private func workingView(_ job: QuickLogJob) -> some View {
+        let phrase = app.mealPhrase(job.request.target.day, job.request.target.meal)
+        let text = isSlow(job) ? "Still working on \(phrase)…" : "Nina is logging for \(phrase)…"
+        return HStack(spacing: NinaSpace.s) {
+            Image(systemName: "sparkles")
+                .foregroundStyle(NinaColor.accent)
+                .symbolEffect(.pulse, isActive: !reduceMotion)
+                .accessibilityHidden(true)
+            Text(text)
+                .font(.subheadline.weight(.medium))
+                .lineLimit(1)
+                .minimumScaleFactor(0.82)
+                .truncationMode(.middle)
+                .accessibilityLabel(text)
+            Spacer(minLength: 0)
             Button {
-                open(item)
+                quickLog.stop(job.id)
             } label: {
-                HStack(spacing: NinaSpace.s + 2) {
-                    nextBadge(item)
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(item.title)
-                            .font(.subheadline.weight(.semibold))
-                            .lineLimit(1)
-                        if placement != .inline, let subtitle = item.subtitle {
-                            Text(subtitle)
-                                .font(NinaFont.note)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                        }
-                    }
+                Text("Stop")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(NinaColor.accent)
+                    .frame(minWidth: NinaSpace.hitTarget, minHeight: NinaSpace.hitTarget, alignment: .trailing)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Stop Nina")
+            .accessibilitySortPriority(1)
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    private func isSlow(_ job: QuickLogJob) -> Bool {
+        if case .working(_, let slow) = job.state { return slow }
+        return false
+    }
+
+    /// "✦ Nina added 2 foods to yesterday's Dinner · Show" (Today on that day, at that meal) and ×.
+    private func finishedView(_ job: QuickLogJob) -> some View {
+        let line = finishedLine(job)
+        return HStack(spacing: 0) {
+            Button {
+                app.showQuickLogResult(day: job.request.target.day, meal: job.request.target.meal, job: job.id)
+            } label: {
+                HStack(spacing: NinaSpace.s) {
+                    Image(systemName: line.symbol)
+                        .foregroundStyle(line.failed ? NinaColor.outside : NinaColor.accent)
+                        .accessibilityHidden(true)
+                    Text(line.text)
+                        .font(.subheadline.weight(.medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
+                        .truncationMode(.middle)
+                    Spacer(minLength: NinaSpace.xs)
+                    Text("Show")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(NinaColor.accent)
                 }
+                .frame(maxWidth: .infinity, minHeight: NinaSpace.hitTarget, alignment: .leading)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(item.spoken)
-            .accessibilityHint(openHint(item))
-            Spacer(minLength: NinaSpace.xs)
-            HStack(spacing: 0) {
-                if item.kind != .water {
-                    waterButton
-                }
-                plusButton(label: doLabel(item), symbol: doSymbol(item)) {
-                    perform(item)
-                }
-            }
-        }
-    }
-
-    /// The meal's or food's emoji, else the action's symbol.
-    @ViewBuilder
-    private func nextBadge(_ item: NextUp.Item) -> some View {
-        if let emoji = item.emoji, !emoji.isEmpty {
-            Text(emoji)
-                .font(.title3)
-                .frame(width: 26)
-                .accessibilityHidden(true)
-        } else {
-            Image(systemName: item.symbol)
-                .font(.body.weight(.semibold))
-                .foregroundStyle(item.kind == .water ? NinaColor.water : NinaColor.accent)
-                .frame(width: 26)
-                .accessibilityHidden(true)
-        }
-    }
-
-    /// ⊕ does the next thing in one tap.
-    private func perform(_ item: NextUp.Item) {
-        switch item.kind {
-        case .confirmPlanned(let id, _):
-            let planned = app.store.plannedEntries(nextUpID: id, on: day)
-            if planned.isEmpty { app.show(day: day) } else { app.confirm(planned) }
-        case .logUsual(let meal, _):
-            if let usual {
-                app.logSuggestion(usual, day: day, meal: meal)
-            } else {
-                app.sheet = .addFood(day: day, meal: meal)
-            }
-        case .logMeal(let meal):
-            app.sheet = .addFood(day: day, meal: meal)
-        case .answerDayType:
-            if let workout = TodayWorkoutCard.suggestion(app: app, day: day) {
-                _ = app.setDayType(workout.typeID, on: workout.day)
-            } else {
-                app.show(day: day)
-            }
-        case .weighIn:
-            app.sheet = .weight(nil)
-        case .tickChecks:
-            app.show(day: day)
-        case .water:
-            waterTaps += 1
-            app.addWater(app.settings.waterGlass, day: day)
-        case .none:
-            app.sheet = .addFood(day: day, meal: nil)
-        }
-    }
-
-    /// A tap on the text: the sheet behind the next thing (a meal's log sheet, the weigh-in), else
-    /// the same as ⊕.
-    private func open(_ item: NextUp.Item) {
-        switch item.kind {
-        case .confirmPlanned(_, let meal), .logUsual(let meal, _), .logMeal(let meal):
-            app.sheet = .addFood(day: day, meal: meal)
-        case .answerDayType, .tickChecks:
-            app.show(day: day)
-        default:
-            perform(item)
-        }
-    }
-
-    private func doLabel(_ item: NextUp.Item) -> String {
-        switch item.kind {
-        case .confirmPlanned: "Mark as eaten"
-        case .logUsual: "Log \(usual?.title ?? item.subtitle ?? "the usual")"
-        case .logMeal(let meal): "Log \(app.settings.meal(meal).name)"
-        case .answerDayType: "Change the day type"
-        case .weighIn: "Weigh in"
-        case .tickChecks: "Show the checks"
-        case .water: "Add \(Fmt.milliliters(app.settings.waterGlass)) water"
-        case .none: "Log Food"
-        }
-    }
-
-    private func doSymbol(_ item: NextUp.Item) -> String {
-        switch item.kind {
-        case .confirmPlanned, .answerDayType: "checkmark.circle.fill"
-        case .weighIn: "scalemass.fill"
-        case .tickChecks: "list.bullet.circle.fill" // a filled circle like ⊕: the palette is white on green
-        default: "plus.circle.fill"
-        }
-    }
-
-    private func openHint(_ item: NextUp.Item) -> String {
-        switch item.kind {
-        case .confirmPlanned(_, let meal), .logUsual(let meal, _), .logMeal(let meal):
-            "Opens Log Food for \(app.settings.meal(meal).name)"
-        case .answerDayType, .tickChecks:
-            "Shows today"
-        default:
-            ""
-        }
-    }
-
-    // MARK: Numbers
-
-    private var numbersView: some View {
-        let eaten = NutrientValues.sum(entries.filter(\.isEaten).map(\.values))
-        let targets = app.settings.targets(for: day)
-        let budget = targets.energy + app.health.activeEnergyToday * app.settings.activityBonusShare
-        let remaining = budget - eaten.energy
-        let fraction = budget > 0 ? eaten.energy / budget : 0
-        return HStack(spacing: NinaSpace.m) {
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(line.text)
+            .accessibilityHint("Shows it on Today")
+            .accessibilityAddTraits(.isButton)
             Button {
-                app.show(day: day)
+                quickLog.markSeen(job.id)
             } label: {
-                HStack(spacing: NinaSpace.s + 2) {
-                    ProgressRing(progress: fraction, lineWidth: 4, gapColor: .clear)
-                        .frame(width: 26, height: 26)
-                    // One line: "890 kcal left · P 96/125 g"; the nutrient goes first when it
-                    // doesn't fit, and inline (the bar folded into the tab bar) only the number shows.
-                    let left = TodayLeftText.text(remaining, emoji: app.settings.todayCoachEmoji(for: day))
-                    if placement != .inline, let first = app.settings.focus.first {
-                        ViewThatFits(in: .horizontal) {
-                            HStack(spacing: 0) {
-                                leftText(left, remaining: remaining)
-                                Text(" · " + focusText(first, eaten: eaten, targets: targets))
-                                    .font(NinaFont.note.monospacedDigit())
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                            }
-                            leftText(left, remaining: remaining)
-                        }
-                    } else {
-                        leftText(left, remaining: remaining)
-                    }
-                }
-                .contentShape(.rect)
+                Image(systemName: "xmark")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(minWidth: NinaSpace.hitTarget, minHeight: NinaSpace.hitTarget)
+                    .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .accessibilityHint("Shows today")
-            Spacer(minLength: NinaSpace.xs)
-            // 44 pt to tap each, with the glyphs as small as before: a slightly missed tap on the
-            // + no longer adds water.
-            HStack(spacing: 0) {
-                waterButton
-                plusButton(label: "Log Food") {
-                    app.sheet = .addFood(day: day, meal: nil)
-                }
-            }
+            .accessibilityLabel("Dismiss")
         }
     }
 
-    private func leftText(_ text: String, remaining: Double) -> some View {
-        Text(text)
-            .font(.subheadline.weight(.semibold).monospacedDigit())
-            .foregroundStyle(remaining >= 0 ? Color.primary : NinaColor.outsideInk)
-            .contentTransition(.numericText(value: remaining))
-            .lineLimit(1)
-    }
-
-    /// "P 96/125 g"
-    private func focusText(_ nutrient: Nutrient, eaten: NutrientValues, targets: DailyTargets) -> String {
-        let value = Fmt.number(eaten.value(nutrient))
-        guard let target = targets.target(for: nutrient), target > 0 else { return "\(nutrient.shortTitle) \(value)" }
-        return "\(nutrient.shortTitle) \(value)/\(Fmt.nutrient(target, nutrient))"
-    }
-
-    // MARK: Buttons
-
-    private var waterButton: some View {
-        Button {
-            waterTaps += 1
-            app.addWater(app.settings.waterGlass, day: day)
-        } label: {
-            Image(systemName: "drop.fill")
-                .foregroundStyle(NinaColor.water)
-                .symbolEffect(.bounce, value: waterTaps)
-                .symbolEffectsRemoved(reduceMotion)
-                .frame(minWidth: NinaSpace.hitTarget, minHeight: NinaSpace.hitTarget)
-                .contentShape(.rect)
+    /// The report's short line, or what went wrong with the meal it was for.
+    private func finishedLine(_ job: QuickLogJob) -> (symbol: String, text: String, failed: Bool) {
+        switch job.state {
+        case .done(let report):
+            return ("sparkles", report.short, false)
+        case .failed(let problem):
+            let phrase = app.mealPhrase(job.request.target.day, job.request.target.meal)
+            return ("exclamationmark.triangle.fill", "\(problem.text) · \(phrase)", true)
+        default:
+            return ("sparkles", "Nina is done · \(app.mealPhrase(job.request.target.day, job.request.target.meal))", false)
         }
-        .ninaPressable(plainOnMac: true)
-        .accessibilityLabel("Add \(Fmt.milliliters(app.settings.waterGlass)) water")
     }
 
-    /// ⊕: white on the action fill (no glass in the glass bar).
-    private func plusButton(label: String, symbol: String = "plus.circle.fill", action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.title3)
-                .symbolRenderingMode(.palette)
-                .foregroundStyle(Color.white, NinaColor.actionFill)
-                .frame(minWidth: NinaSpace.hitTarget, minHeight: NinaSpace.hitTarget)
-                .contentShape(.rect)
-        }
-        .ninaPressable(plainOnMac: true)
-        .accessibilityLabel(label)
-    }
-
-    // MARK: Loading
-
-    /// The day's next thing (`NextUp`) with the coach's part from Today's cached coach state and
-    /// the usual meal from the shared suggestions (`AppModel.mealSuggestions`), so nothing is
-    /// worked out twice.
-    private func load() {
-        guard app.tab == .today else {
-            next = nil
-            usual = nil
-            return
-        }
-        let store = app.store
-        let water = store.water(on: day).map(\.amount).reduce(0, +)
-        let hour = app.suggestedMeal().id
-        let hidden = MealSuggestions.Hidden(stored: hiddenSuggestions)
-        var usualByMeal: [String: NextUp.Usual] = [:]
-        var found: TodayMealSuggestion?
-        if !entries.contains(where: { $0.meal == hour }), !hidden.isHidden(hour, on: day),
-           let suggestion = app.mealSuggestions(for: [hour], on: day)[hour]?.first {
-            found = suggestion
-            usualByMeal[hour] = NextUp.Usual(item: suggestion.id, name: suggestion.title, emoji: suggestion.emoji,
-                                             energy: suggestion.energy, isSavedMeal: suggestion.isSavedMeal)
-        }
-        let input = store.nextUpInput(day: day, settings: app.settings, entries: entries, water: water,
-                                      usual: usualByMeal, coach: coachPart())
-        let item = NextUp.first(input, energy: { Fmt.energy($0) })
-        usual = found
-        next = item
-    }
-
-    /// The coach's part of the answer: the weigh-in and the open checks from Today's coach state
-    /// (cached), the workout waiting for an answer.
-    private func coachPart() -> NextUpCoach {
-        var coach = NextUpCoach()
-        let strip = (app.cachedCoachState(for: day) ?? app.coachState(for: day)).board.strip
-        coach.weighInDue = strip.contains { $0.kind == .weighIn && $0.state == .open }
-        coach.openChecks = strip.filter { $0.kind == .check && $0.state == .open }.count
-        coach.dayTypeSuggestion = TodayWorkoutCard.suggestion(app: app, day: day)?.typeName
-        return coach
+    /// Nina's "Show" line goes after 2 minutes (as the ⋯ Undo does). Both copies of the bar may
+    /// wait; marking it seen twice changes nothing.
+    private func expireFinished() async {
+        guard let id = quickLog.unseen?.id else { return }
+        try? await Task.sleep(for: .seconds(RecentUndo.lifetime))
+        guard !Task.isCancelled, quickLog.unseen?.id == id else { return }
+        quickLog.markSeen(id)
     }
 }
 #endif

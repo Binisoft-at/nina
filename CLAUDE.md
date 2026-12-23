@@ -152,6 +152,21 @@ click below and the occasional account step you ask for.
   background together); the Mac keeps system colours, the watch black. `ninaConfirmTint()` on toolbar
   confirm buttons (the accent on iOS), `ninaFillTint()` for white labels on filled swipe actions. Ask Nina's persona and limits are in `AIAssistant`'s system prompt;
   `VoiceLintTests` keeps shaming words out of UI text (`// voice-lint: allow <reason>`).
+- Round 9 (1.8.0, tour version 12, "Tell Nina what you ate"): NinaCore `LogTarget` with `LogEntryPoint`
+  (how the log sheet was reached → day and meal; words override it, a hand pick overrides words),
+  `OmniText` (day, meal and time words; lead-ins; questions), `OmniRoute` (what Send does),
+  `ReturnDay` (Today back on today after 10 min away), `MatchStrength` / `SuggestionCut`
+  (`Search+Strength.swift`: from the unboosted score – loose hits never count as suggestions),
+  `AIQuickLog` (+Report: one request, no tools, the proposal schema in a byte-stable system prompt),
+  `MealCardContent`, `SavedMealCardText`, `FoodSource.ai` ("✦ Estimate" until edited),
+  `SyncedSettings.aiQuickLog`, `AIAssistant.TurnContext.viewedDay`, `preview(repeats:)`. App:
+  `Root/AppModel+Log.swift` (`openComposer`, `logBarTarget`, `showQuickLogResult`; `pendingLogEntry`,
+  `todayScrollTarget`, `backgroundedAt` in AppModel.swift), `Today/TodayAccessory.swift` (the bar:
+  toast / Nina working / Nina's "Show" / the prompt; never minimized), `Add/LogComposer*.swift` (the
+  field at the bottom on iOS `.log` only),
+  `AI/QuickLog.swift` (jobs, queue, `nina.quicklog.jobs` device-only, demo), `Today/QuickLogRow.swift`,
+  `Components/SavedMealBadges.swift`. Screens: `today-yesterday`, `today-protein`, `today-scrolled`,
+  `add-omni`, `add-words`, `add-ask`, `add-meals`, `quicklog`, `quicklog-error`, `gallery:tiles`.
 - `project.yml` (XcodeGen) generates the Xcode project; never committed. All identifiers live in
   `Config/Base.xcconfig`; entitlements use its variables.
 - `cloudkit/schema.ckdb` is generated from the models: `python3 tools/cloudkit-schema.py`

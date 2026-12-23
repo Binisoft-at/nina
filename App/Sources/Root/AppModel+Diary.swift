@@ -156,10 +156,9 @@ extension AppModel {
     }
 
     /// Search's "Log “2 eggs and a toast”…": the log sheet on today with the text typed in, so
-    /// quick add shows what it understood.
+    /// quick add shows what it understood (words in it – "gestern Abend" – can still move the day).
     func logTyped(_ text: String) {
-        pendingSearchText = text
-        present(.addFood(day: today, meal: nil))
+        openComposer(.elsewhere, text: text)
     }
 
     /// The meal to log to now: the meal of the hour, or a main meal whose time has passed with
