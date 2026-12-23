@@ -103,6 +103,16 @@ final class AppModel {
     var todayScrollTarget: String?
     /// The bar's last target (`logBarTarget`), worked out once per change.
     @ObservationIgnored var logBarMemo: LogBarMemo?
+    /// The screenshots' time of day, in minutes after midnight (demo only, `applyLaunchOptions`),
+    /// so the meal of the hour doesn't change with the time the CI Mac runs. nil: the clock.
+    @ObservationIgnored var demoMinutes: Int?
+
+    /// Now, for the meal of the hour (the bar's target, the next meal's chips, `suggestedMeal`):
+    /// the clock, or in the demo today at `demoMinutes`.
+    var now: Date {
+        guard let demoMinutes else { return Date() }
+        return today.date(minutes: demoMinutes, dayStartHour: settings.dayStartHour, calendar: store.calendar)
+    }
 
     // MARK: Round 7 (Today)
 
@@ -1468,6 +1478,9 @@ final class AppModel {
         if launch.resetTour { TourSchedule().reset() }
         if launch.isDemo { BodyPhotosDemo.seed(container.mainContext, today: today) }
         if launch.isDemo { TodayHeroStyle.prepareDemo(screen: launch.screen) } // the band, unless `today-full`
+        // One time of day for every screenshot: 7:30 for the morning, else 12:30 (the bar says
+        // "Today's Lunch", Log Food opens on Lunch) – the same whenever the CI Mac runs.
+        if launch.isDemo { demoMinutes = launch.screen == "today-morning" ? 7 * 60 + 30 : 12 * 60 + 30 }
         switch launch.screen {
         case "foods":
             tab = .foods
@@ -1611,8 +1624,10 @@ final class AppModel {
         case "add-meals":
             // The Your meals tiles (DemoData's saved meals).
             sheet = .addFood(day: today, meal: "breakfast")
-        case "quicklog", "quicklog-error":
+        case "quicklog", "quicklog-error", "quicklog-working":
             // Nina's rows in the meal cards: one logging, one done – or one that couldn't reach Nina.
+            // `quicklog` shows the done report, `quicklog-working` the same rows at Lunch (the
+            // names streaming in, Stop; TodayView scrolls).
             prepareTodayDemo(launch.screen ?? "")
             QuickLog.demo.seedDemo(app: self, failed: launch.screen == "quicklog-error")
         default:

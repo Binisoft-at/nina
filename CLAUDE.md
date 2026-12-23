@@ -166,7 +166,9 @@ click below and the occasional account step you ask for.
   field at the bottom on iOS `.log` only),
   `AI/QuickLog.swift` (jobs, queue, `nina.quicklog.jobs` device-only, demo), `Today/QuickLogRow.swift`,
   `Components/SavedMealBadges.swift`. Screens: `today-yesterday`, `today-protein`, `today-scrolled`,
-  `add-omni`, `add-words`, `add-ask`, `add-meals`, `quicklog`, `quicklog-error`, `gallery:tiles`.
+  `add-omni`, `add-words`, `add-ask`, `add-nina`, `add-meals`, `quicklog`, `quicklog-error`,
+  `quicklog-working`, `gallery:tiles`, `gallery:tileRows`; demo screens run at a fixed time of day
+  (`AppModel.now`, `demoMinutes`), so the shots don't change with the CI Mac's clock.
 - `project.yml` (XcodeGen) generates the Xcode project; never committed. All identifiers live in
   `Config/Base.xcconfig`; entitlements use its variables.
 - `cloudkit/schema.ckdb` is generated from the models: `python3 tools/cloudkit-schema.py`

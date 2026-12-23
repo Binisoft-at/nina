@@ -143,9 +143,10 @@ struct WatchSavedMealRow: View {
     }
 }
 
-/// "3 × tsp · 119 kcal" under a row's name. Where it doesn't fit, the amount is cut
-/// ("3 × t… · 119 kcal"), never the kcal, and the order stays the same on every row. At the
-/// accessibility sizes one text on up to two lines. The rows' accessibility labels say it all.
+/// "3 × tsp · 119 kcal" under a row's name. Where that doesn't fit on one line, the amount sits
+/// over the kcal ("3 × tsp" / "119 kcal", as `WatchQuickMatchRow` does): the kcal are never cut,
+/// and only an amount too long for the line itself shortens. At the accessibility sizes one text on
+/// up to two lines. The rows' accessibility labels say it all.
 struct WatchDetailLine: View {
     let lead: String
     let energy: Double
@@ -158,13 +159,20 @@ struct WatchDetailLine: View {
                 Text("\(lead) · \(Fmt.energy(energy))")
                     .lineLimit(2)
             } else {
-                HStack(alignment: .firstTextBaseline, spacing: 0) {
-                    Text(lead)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                    Text(" · \(Fmt.energy(energy))")
-                        .lineLimit(1)
-                        .fixedSize()
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: 0) {
+                        Text(lead)
+                        Text(" · \(Fmt.energy(energy))")
+                    }
+                    .lineLimit(1)
+                    .fixedSize()
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(lead)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        Text(Fmt.energy(energy))
+                            .lineLimit(1)
+                    }
                 }
             }
         }

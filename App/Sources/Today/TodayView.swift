@@ -216,7 +216,8 @@ struct DayView: View {
                         // `today-scrolled`: Dinner at the top, the bar at the bottom while scrolled;
                         // `today-protein`: Lunch (empty, no pill), Snacks with its pill and Dinner;
                         // `daysummary:ai`: the whole Your day card, with its new pattern;
-                        // `quicklog`: Nina's report; `quicklog-error`: the meal with the failed row.
+                        // `quicklog`: Nina's report; `quicklog-error`: the meal with the failed row;
+                        // `quicklog-working`: the meal with Nina's working row (names, Stop).
                         switch app.launch.screen {
                         case "today-end":
                             try? await Task.sleep(for: .milliseconds(600))
@@ -240,8 +241,10 @@ struct DayView: View {
                             proxy.scrollTo(DayView.footerID, anchor: .bottom)
                             try? await Task.sleep(for: .milliseconds(600))
                             proxy.scrollTo(YourDaySection.cardID, anchor: .top)
-                        case "quicklog", "quicklog-error":
-                            await scrollToQuickLogDemo(proxy, reportAnchor: .center)
+                        case "quicklog", "quicklog-error", "quicklog-working":
+                            // At the accessibility sizes the report is taller than the screen: its
+                            // headline at the top.
+                            await scrollToQuickLogDemo(proxy, reportAnchor: typeSize.isAccessibilitySize ? .top : .center)
                         default:
                             break
                         }
@@ -411,9 +414,10 @@ struct DayView: View {
                 ScrollViewReader { proxy in
                     diaryList(includesDay: false, protein: protein)
                         .task {
-                            // `-DemoScreen quicklog` / `quicklog-error` (the Mac, a wide iPad):
-                            // Nina's report at the top, or the meal with the failed row.
-                            guard app.launch.screen == "quicklog" || app.launch.screen == "quicklog-error" else { return }
+                            // `-DemoScreen quicklog` / `quicklog-error` / `quicklog-working` (the
+                            // Mac, a wide iPad): Nina's report at the top, or the meal with the
+                            // failed or the working row.
+                            guard ["quicklog", "quicklog-error", "quicklog-working"].contains(app.launch.screen ?? "") else { return }
                             await scrollToQuickLogDemo(proxy, reportAnchor: .top)
                         }
                         .modifier(TodayMealScroll(proxy: proxy))
@@ -423,26 +427,38 @@ struct DayView: View {
         .background(NinaColor.screen)
     }
 
-    /// The quick-log screenshots: `quicklog` scrolls to Nina's done report (saved once the food
-    /// library is in, so it waits for it), `quicklog-error` to the header of the meal with the
-    /// failed row.
+    /// The quick-log screenshots: `quicklog` scrolls to Nina's done report, `quicklog-error` and
+    /// `quicklog-working` to the header of the meal with the failed or the working row (the job
+    /// seeded first). The report is saved once the food library is in (up to about 10 s), and
+    /// Breakfast grows by it, so `quicklog-working` waits for it too before it scrolls to Lunch.
     private func scrollToQuickLogDemo(_ proxy: ScrollViewProxy, reportAnchor: UnitPoint) async {
         let quickLog = QuickLog.demo
-        if app.launch.screen == "quicklog" {
-            for _ in 0..<20 where !quickLog.jobs.contains(where: { $0.report != nil }) {
+        let screen = app.launch.screen
+        if screen == "quicklog-error" {
+            try? await Task.sleep(for: .milliseconds(600))
+        } else {
+            for _ in 0..<66 where !quickLog.jobs.contains(where: { $0.report != nil }) {
                 try? await Task.sleep(for: .milliseconds(150))
             }
             // The report's rows join the list a moment after the report itself.
             try? await Task.sleep(for: .milliseconds(400))
-            if let id = quickLog.jobs.first(where: { $0.report != nil })?.id {
-                proxy.scrollTo(QuickLogRows.rowID(id), anchor: reportAnchor)
-            }
-        } else {
-            try? await Task.sleep(for: .milliseconds(600))
-            if let meal = quickLog.jobs.first?.request.target.meal {
-                proxy.scrollTo(DayView.mealID(meal), anchor: .top)
-            }
         }
+        let target: String
+        let anchor: UnitPoint
+        if screen == "quicklog" {
+            guard let id = quickLog.jobs.first(where: { $0.report != nil })?.id else { return }
+            target = QuickLogRows.rowID(id)
+            anchor = reportAnchor
+        } else {
+            guard let meal = quickLog.jobs.first?.request.target.meal else { return }
+            target = DayView.mealID(meal)
+            anchor = .top
+        }
+        proxy.scrollTo(target, anchor: anchor)
+        // Once more after the rows above it have been laid out at their real height (a row the
+        // list hasn't drawn yet is only estimated, so the first scroll can fall short).
+        try? await Task.sleep(for: .milliseconds(300))
+        proxy.scrollTo(target, anchor: anchor)
     }
 
     private func dayColumn(protein: ProteinMeals.Day?) -> some View {
@@ -672,7 +688,7 @@ struct DayView: View {
         }
         let calendar = app.store.calendar
         let logged = entries.filter { !$0.isPlanned }.map(\.meal)
-        let next = MealSlot.suggested(atMinutes: ClockTime.minutes(of: Date(), calendar: calendar), in: settings.meals,
+        let next = MealSlot.suggested(atMinutes: ClockTime.minutes(of: app.now, calendar: calendar), in: settings.meals,
                                       logged: logged).id
         if nextMealID != next { nextMealID = next }
         let hidden = MealSuggestions.Hidden(stored: hiddenSuggestions)

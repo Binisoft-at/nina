@@ -293,14 +293,14 @@ struct TodayHero: View {
             MacroMeters(meters, style: .compact)
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel("Nutrients")
-            if let dots = proteinDay, !isEmptyPastDay {
+            if let dots = proteinDay {
                 bandProteinMeals(dots)
             }
         }
     }
 
-    /// A past day with nothing eaten or planned: no "Protein meals ○ ○ ○" on the band (the day's
-    /// meals say it is empty, and the room goes to them).
+    /// A past day with nothing eaten or planned: no "Protein meals ○ ○ ○" on the band or the full
+    /// card (the day's meals say it is empty, and the room goes to them).
     private var isEmptyPastDay: Bool {
         day < app.today && progress.totals.eatenCount == 0 && progress.totals.plannedCount == 0
     }
@@ -689,9 +689,9 @@ struct TodayHero: View {
         }
     }
 
-    /// Only with meals that count and a target.
+    /// Only with meals that count and a target; none on an empty past day (band and full card alike).
     private var proteinDay: ProteinMeals.Day? {
-        guard let protein, protein.target > 0 else { return nil }
+        guard let protein, protein.target > 0, !isEmptyPastDay else { return nil }
         return protein
     }
 

@@ -352,6 +352,15 @@ struct FoodSearchView: View {
                        dayText: showsDay ? Fmt.dayTitle(day, today: app.today) : nil,
                        spoken: destinationSpoken, hint: "Choose the meal and day to log to") {
             LogDayMenuSection(day: day, today: app.today, choose: { day = $0 }, other: { showDayPicker = true })
+            #if os(iOS)
+            // The composer at the accessibility sizes has no icons beside the menu: they are here.
+            if usesComposer, typeSize.isAccessibilitySize {
+                Section {
+                    Button(scanTitle, systemImage: scanSymbol, action: scan)
+                    Button("Quick Calories", systemImage: "bolt.fill", action: quickCalories)
+                }
+            }
+            #endif
             Section {
                 Toggle("Close After Adding", systemImage: "rectangle.portrait.and.arrow.right", isOn: $closesAfterAdd)
             }
@@ -529,7 +538,13 @@ struct FoodSearchView: View {
         isQuick = quick
         if mode.isLogging, !query.isEmpty {
             // Strong hits first, then at most a few other foods (`SuggestionCut`).
-            let next = SuggestionCut.cut(library.ranked(query, limit: 80).filter { inScope($0.record) })
+            var next = SuggestionCut.cut(library.ranked(query, limit: 80).filter { inScope($0.record) })
+            // Nothing at all for a compound ("Kürbiskernstangerl"): the foods its last part names
+            // under "Other foods", always loose – Return still goes to Nina or Create.
+            if !quick, next.strong.isEmpty, next.other.isEmpty, let tail = library.compoundTail(query) {
+                let tailHits = library.ranked(tail, limit: 20).filter { inScope($0.record) }
+                next = SuggestionCut.withCompoundTail(next, tail: tailHits)
+            }
             cut = next
             results = next.strong.map(\.record) + next.other.map(\.record)
             mealFirst = 0
@@ -704,10 +719,16 @@ struct FoodSearchView: View {
         }
     }
 
-    /// "Can't find it?" under the words' results. Under a quick add in the composer only while a
-    /// line isn't found: Scan and Quick Calories are beside "To … ⌄" there already.
+    /// "Can't find it?" under the words' results. Under a quick add in the composer and on the Mac
+    /// only while a line isn't found: Scan and Quick Calories are beside "To … ⌄" in the composer,
+    /// and in the Mac's search field.
     private var showsActionsAfterWords: Bool {
-        if isQuick, usesComposer {
+        #if os(macOS)
+        let toolsBesideField = true
+        #else
+        let toolsBesideField = usesComposer
+        #endif
+        if isQuick, toolsBesideField {
             return matches.contains { (match: QuickMatch) -> Bool in
                 let state = lineState(match)
                 return state == .notFound || state == .nina
@@ -1015,14 +1036,24 @@ struct FoodSearchView: View {
             .ninaRowSurface()
             #if os(macOS)
             macQuickActions
+            // The Mac's list draws a section footer on one line and cuts it (even with
+            // fixedSize): there it is the section's last row, under the buttons.
+            Text(quickFooter)
+                .font(NinaFont.note)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .selectionDisabled()
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
             #endif
         } header: {
             Text("Understood")
                 .info(LogInfo.quickAdd.title, LogInfo.quickAdd.text)
         } footer: {
-            // Whole: the Mac's section footer cut it to one line.
+            #if !os(macOS)
             Text(quickFooter)
                 .fixedSize(horizontal: false, vertical: true)
+            #endif
         }
     }
 
@@ -1042,6 +1073,9 @@ struct FoodSearchView: View {
             }
             .ninaPrimaryAction()
             .listRowBackground(Color.clear)
+            // No lines between or under the buttons: a list row's line starts at its first text,
+            // here the centred label – a stray half-line.
+            .listRowSeparator(.hidden)
             let found = matches.filter(\.isResolved)
             if !found.isEmpty {
                 Button {
@@ -1052,6 +1086,7 @@ struct FoodSearchView: View {
                 }
                 .ninaCardAction()
                 .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             }
         } else {
             Button {
@@ -1063,6 +1098,7 @@ struct FoodSearchView: View {
             .ninaPrimaryAction()
             .disabled(!matches.contains(where: \.isResolved))
             .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
         }
     }
     #endif
@@ -1434,7 +1470,8 @@ struct FoodSearchView: View {
         return status == app.defaultStatus(on: day) ? nil : status
     }
 
-    private var nowMinutes: Int { ClockTime.minutes(of: Date(), calendar: app.store.calendar) }
+    /// The app's clock (`AppModel.now`: the screenshots' fixed time of day in the demo).
+    private var nowMinutes: Int { ClockTime.minutes(of: app.now, calendar: app.store.calendar) }
 
     /// A clock time typed in the text ("Banane um 7", "Pizza um 19:30"): the entry's time on its
     /// day (before the day start: the night after). Nil without one – the meal's usual time, or now.
@@ -1746,14 +1783,20 @@ struct FoodSearchView: View {
     }
 
     /// "To 🥐 Breakfast · Yesterday ⌄" (always with the day) and Scan and Quick Calories; without
-    /// room for the icons, they go under the menu.
+    /// room for the icons, they go under the menu. At the accessibility sizes only the menu (Scan
+    /// and Quick Calories are in it): the icons' own line left the list too little room.
+    @ViewBuilder
     private var composerDestination: some View {
-        ViewThatFits(in: .horizontal) {
-            destinationRow(showsDay: true)
-            VStack(alignment: .leading, spacing: 0) {
-                destinationMenu(showsDay: true)
-                logTools
-                    .padding(.leading, -NinaSpace.m)
+        if typeSize.isAccessibilitySize {
+            destinationMenu(showsDay: true)
+        } else {
+            ViewThatFits(in: .horizontal) {
+                destinationRow(showsDay: true)
+                VStack(alignment: .leading, spacing: 0) {
+                    destinationMenu(showsDay: true)
+                    logTools
+                        .padding(.leading, -NinaSpace.m)
+                }
             }
         }
     }
@@ -1782,13 +1825,10 @@ struct FoodSearchView: View {
             return [LogStripChip(id: "chat", look: .nina, title: route.title, isDefault: true, spoken: route.title,
                                  action: { send() })]
         case .create:
-            return [
-                LogStripChip(id: "create", look: .action("square.and.pencil"), title: route.title, isDefault: true,
-                             spoken: route.title, action: { send() }),
-                LogStripChip(id: "scan", look: .action(scanSymbol), title: "Scan", spoken: scanTitle, action: scan),
-                LogStripChip(id: "calories", look: .action("bolt.fill"), title: "Quick Calories", spoken: "Quick Calories",
-                             action: quickCalories),
-            ]
+            // Only the Return default: "No food called …" right above has Create, Scan and Quick
+            // Calories, and Scan and ⚡ are beside "To … ⌄" too.
+            return [LogStripChip(id: "create", look: .action("square.and.pencil"), title: route.title, isDefault: true,
+                                 spoken: route.title, action: { send() })]
         case .none, .wait:
             return []
         }

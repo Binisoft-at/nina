@@ -83,7 +83,7 @@ extension NinaStore {
     private func quickItem(_ recipe: Recipe, source: QuickLogList.Source) -> QuickLogList.Item {
         let ref = FoodRef.recipe(recipe.uuid).rawValue
         if recipe.recipeKind == .meal {
-            return QuickLogList.Item(id: ref, name: recipe.displayName, emoji: recipe.symbol, energy: recipe.totals.energy,
+            return QuickLogList.Item(id: ref, name: recipe.displayName, emoji: mealEmoji(recipe), energy: recipe.totals.energy,
                                      isSavedMeal: true, source: source, canLog: true)
         }
         let record = recipe.record
@@ -93,5 +93,13 @@ extension NinaStore {
         let energy = record.nutrients(forAmount: amount.total).energy
         return QuickLogList.Item(id: ref, name: recipe.displayName, emoji: recipe.symbol, energy: energy, amount: amount.text,
                                  source: source, canLog: true)
+    }
+
+    /// A saved meal's emoji on its tile: its own, else its first food's (the badge the log sheet
+    /// shows first, `SavedMealBadges.Badge(item:)`), and 🍱 only for a meal without foods.
+    private func mealEmoji(_ recipe: Recipe) -> String {
+        guard recipe.emoji.isEmpty, let first = recipe.sortedItems.first else { return recipe.symbol }
+        let emoji = FoodEmoji.emoji(for: [first.name], category: first.foodCategory)
+        return emoji.isEmpty ? recipe.symbol : emoji
     }
 }

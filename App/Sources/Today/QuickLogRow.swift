@@ -4,9 +4,10 @@ import NinaCore
 
 /// Nina's quick logs in a meal card (round 9, `QuickLog`), after the meal's entries:
 /// - working: "Nina is logging “…”…", the names as they stream in, "Still working…" after 12 s, Stop;
-/// - done: the report – the headline, a row per thing logged with its tag ("✦ New · Estimate",
-///   "Yours", "Built-in", "Saved meal"), Remove on a repeat ("Already at Lunch – kept both"),
-///   Check › (the first new food), Open in Ask Nina, ×;
+/// - done: the report – the short headline with the total ("Nina added 3 foods to Breakfast ·
+///   777 kcal"; VoiceOver hears the one with every name), a row per thing logged with its tag
+///   ("✦ New · Estimate", "Yours", "Built-in", "Saved meal"), Remove on a repeat ("Already at
+///   Lunch – kept both"), Check › (the first new food), Open in Ask Nina, ×;
 /// - failed: why, with Try Again, Settings → AI, Open in Ask Nina or Edit – the text is never lost.
 ///
 /// Each row sits on the card (`.ninaRowSurface()`); buttons are borderless, so a tap on one never
@@ -25,13 +26,13 @@ struct QuickLogRows: View {
 
     var body: some View {
         let quickLog = QuickLog.current(app)
-        ForEach(quickLog.jobs(day: day, meal: meal)) { job in
+        // The row's identity is its scroll target (the `quicklog` screenshots scroll to the
+        // report): the Mac's list finds a row it hasn't drawn yet only by its ForEach id.
+        ForEach(quickLog.jobs(day: day, meal: meal), id: \.scrollID) { job in
             QuickLogRow(job: job, quickLog: quickLog)
                 .selectionDisabled()
                 .listRowSeparator(.hidden)
                 .ninaRowSurface()
-                // A scroll target (the `quicklog` screenshots scroll to the report).
-                .id(QuickLogRows.rowID(job.id))
         }
     }
 
@@ -39,6 +40,11 @@ struct QuickLogRows: View {
     static func rowID(_ id: UUID) -> String {
         "quicklog-" + id.uuidString
     }
+}
+
+extension QuickLogJob {
+    /// The job's row in Today's list, as a scroll target (`QuickLogRows.rowID`).
+    var scrollID: String { QuickLogRows.rowID(id) }
 }
 
 /// One quick log in the meal card.
@@ -150,42 +156,56 @@ private struct QuickLogRow: View {
                     .foregroundStyle(NinaColor.accentInk)
                     .frame(width: NinaSpace.xxl)
                     .accessibilityHidden(true)
-                Text(report.headline)
+                Text(Self.shownHeadline(report))
                     .font(NinaFont.rowDetail.weight(.semibold))
                     .fixedSize(horizontal: false, vertical: true)
+                    // VoiceOver hears every name (the toast and the announcement say the same).
+                    .accessibilityLabel(report.headline)
                 Spacer(minLength: NinaSpace.s)
                 dismissButton
             }
-            ForEach(rows) { row in
-                reportRow(row)
-            }
-            ForEach(Array(report.leftOut.enumerated()), id: \.offset) { _, line in
-                Label {
-                    Text(line)
-                } icon: {
-                    Image(systemName: "minus.circle")
+            // Everything under the headline starts where its text does, in one column.
+            VStack(alignment: .leading, spacing: NinaSpace.s) {
+                ForEach(rows) { row in
+                    reportRow(row)
                 }
-                .font(NinaFont.note)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            }
-            if !report.note.isEmpty {
-                Text(report.note)
+                ForEach(Array(report.leftOut.enumerated()), id: \.offset) { _, line in
+                    Label {
+                        Text(line)
+                    } icon: {
+                        Image(systemName: "minus.circle")
+                    }
                     .font(NinaFont.note)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-            }
-            actions {
-                if let newFood {
-                    action("Check \u{203A}", hint: "Opens \(newFood.displayName(app.settings.language)) to check its values") {
-                        app.present(.food(newFood))
+                }
+                if !report.note.isEmpty {
+                    Text(report.note)
+                        .font(NinaFont.note)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                actions(indented: false) {
+                    if let newFood {
+                        action("Check \u{203A}", hint: "Opens \(newFood.displayName(app.settings.language)) to check its values") {
+                            app.present(.food(newFood))
+                        }
+                    }
+                    action("Open in Ask Nina", hint: "Asks Nina about it in the chat") {
+                        app.askNina(job.request.text, newChat: true, note: report.chatNote.isEmpty ? nil : report.chatNote)
                     }
                 }
-                action("Open in Ask Nina", hint: "Asks Nina about it in the chat") {
-                    app.askNina(job.request.text, newChat: true, note: report.chatNote.isEmpty ? nil : report.chatNote)
-                }
             }
+            .padding(.leading, Self.indent)
         }
+    }
+
+    /// The done row's headline: the short one – the rows under it name the foods – with the total,
+    /// "Nina added 3 foods to Breakfast · 777 kcal". No-break spaces keep "· 777 kcal" together
+    /// with the line before it and "kcal" with its number.
+    private static func shownHeadline(_ report: AIQuickLog.Report) -> String {
+        guard !report.rows.isEmpty else { return report.short }
+        return report.short + "\u{00A0}· " + Fmt.energy(report.energy, showUnit: false) + "\u{00A0}kcal"
     }
 
     private func reportRow(_ row: AIQuickLog.Report.Row) -> some View {
@@ -222,7 +242,6 @@ private struct QuickLogRow: View {
                     .accessibilityHint("Takes this second one out again, with Undo")
             }
         }
-        .padding(.leading, NinaSpace.xxl + NinaSpace.s)
     }
 
     private func tag(_ text: String, isNew: Bool) -> some View {
@@ -300,14 +319,18 @@ private struct QuickLogRow: View {
         .accessibilityLabel("Dismiss")
     }
 
-    /// The buttons side by side, or one under the other when they don't fit.
-    private func actions<Buttons: View>(@ViewBuilder _ buttons: () -> Buttons) -> some View {
+    /// Where the text after a row's leading icon starts: the icon's `NinaSpace.xxl`, then `NinaSpace.s`.
+    private static let indent = NinaSpace.xxl + NinaSpace.s
+
+    /// The buttons side by side, or one under the other when they don't fit; `indented`: they
+    /// start at `indent` (false where their column already does).
+    private func actions<Buttons: View>(indented: Bool = true, @ViewBuilder _ buttons: () -> Buttons) -> some View {
         let made = buttons()
         return ViewThatFits(in: .horizontal) {
             HStack(spacing: NinaSpace.l) { made }
             VStack(alignment: .leading, spacing: 0) { made }
         }
-        .padding(.leading, NinaSpace.xxl + NinaSpace.s)
+        .padding(.leading, indented ? Self.indent : 0)
     }
 
     private func action(_ title: String, hint: String, _ perform: @escaping () -> Void) -> some View {

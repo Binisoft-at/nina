@@ -113,6 +113,8 @@ struct GalleryColors: View {
             GallerySwatch("screen", hex: NinaPalette.screen, color: NinaColor.screen, check: .none)
             GallerySwatch("card", hex: NinaPalette.card, color: NinaColor.card, check: .none)
             GallerySwatch("inner", hex: NinaPalette.inner, color: NinaColor.inner, check: .none)
+            // Round 9: the log field's placeholder (the Mac uses the system's).
+            GallerySwatch("placeholder · empty field", hex: NinaPalette.placeholder, color: NinaColor.placeholder)
             HStack(spacing: NinaSpace.l) {
                 ForEach(NinaTileHue.allCases) { (hue: NinaTileHue) in
                     VStack(spacing: NinaSpace.xs) {
@@ -400,10 +402,19 @@ struct GalleryPills: View {
                 AllDonePill(celebrates: false)
             }
         }
-        GalleryCard("ProteinPill · FilterChip · Chip (kept)") {
+        GalleryCard("ProteinPill · plain, with P, ✓ reached, planned reach (dashed) · FilterChip · Chip (kept)") {
             NinaFlow {
                 ProteinPill(grams: 18, goal: 25)
                 ProteinPill(grams: 40, goal: 25)
+                // Round 9: a meal's pill in its header (`TodayCoachProteinPill`, TodayCoachViews.swift).
+                ProteinPill(grams: 12, goal: 35, prefix: "P")
+                ProteinPill(grams: 31, goal: 25, prefix: "P", reached: true)
+                // Planned food would reach the minimum: the dashed outline.
+                ProteinPill(grams: 18, goal: 25, prefix: "P")
+                    .overlay {
+                        Capsule()
+                            .strokeBorder(NinaColor.protein.opacity(0.7), style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
+                    }
             }
             NinaFlow {
                 ForEach(["All", "Favorites", "Recent", "Mine", "Meals"], id: \.self) { (name: String) in
@@ -462,6 +473,13 @@ struct GalleryButtons: View {
             HStack(spacing: NinaSpace.s) {
                 RowAddSymbol(confirmed: true)
                 Text("Logged – the ⊕ shows ✓ for a second")
+                    .font(NinaFont.note)
+                    .foregroundStyle(.secondary)
+            }
+            // Round 9: the ⊕ that grows with the text size (up to 1.6 ×).
+            HStack(spacing: NinaSpace.s) {
+                RowAddSymbol(confirmed: false, scales: true)
+                Text("Scales – grows with the text size, up to 1.6 ×")
                     .font(NinaFont.note)
                     .foregroundStyle(.secondary)
             }

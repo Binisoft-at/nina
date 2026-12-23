@@ -33,26 +33,39 @@ struct TodayDayTools: View {
         }
     }
 
-    /// Three small buttons, side by side (stacked at the accessibility sizes).
+    /// Three small buttons, side by side, each name whole and at full size: the chips share the
+    /// row's width but never go below their content, with less padding where the usual doesn't fit
+    /// ("Nutrients | Copy & Plan | Checks" on a narrow iPhone), stacked where even that doesn't fit
+    /// and at the accessibility sizes. (`ViewThatFits` takes the first row whose content fits; the
+    /// chips' shared widths come after that.)
     @ViewBuilder
     private var row: some View {
         if typeSize.isAccessibilitySize {
             VStack(alignment: .leading, spacing: NinaSpace.s) {
-                rowButtons
+                rowButtons(padding: NinaSpace.m)
             }
         } else {
-            HStack(spacing: NinaSpace.s) {
-                rowButtons
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: NinaSpace.s) {
+                    rowButtons(padding: NinaSpace.m)
+                }
+                HStack(spacing: NinaSpace.s) {
+                    rowButtons(padding: NinaSpace.s)
+                }
+                VStack(alignment: .leading, spacing: NinaSpace.s) {
+                    rowButtons(padding: NinaSpace.m)
+                }
             }
         }
     }
 
+    /// The row's chips with `padding` on either side of each chip's content.
     @ViewBuilder
-    private var rowButtons: some View {
+    private func rowButtons(padding: CGFloat) -> some View {
         Button {
             app.sheet = .dayNutrition(day)
         } label: {
-            TodayDayToolChip(title: "Nutrients", symbol: "list.bullet.rectangle")
+            TodayDayToolChip(title: "Nutrients", symbol: "list.bullet.rectangle", padding: padding)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("All nutrients of the day")
@@ -60,7 +73,7 @@ struct TodayDayTools: View {
             Menu {
                 dayActions
             } label: {
-                TodayDayToolChip(title: "Copy & Plan", symbol: "doc.on.doc")
+                TodayDayToolChip(title: "Copy & Plan", symbol: "doc.on.doc", padding: padding)
             }
             .menuStyle(.button)
             .buttonStyle(.plain)
@@ -71,7 +84,7 @@ struct TodayDayTools: View {
             Menu {
                 pastChecks
             } label: {
-                TodayDayToolChip(title: "Checks", symbol: "checklist")
+                TodayDayToolChip(title: "Checks", symbol: "checklist", padding: padding)
             }
             .menuStyle(.button)
             .buttonStyle(.plain)
@@ -179,9 +192,12 @@ struct TodayDayTools: View {
 }
 
 /// A small day tool in the footer's row: the symbol and its name in an inner capsule, 44 pt high.
+/// The name is never cut or shrunk (the chip is at least as wide as it); spare width is shared.
 private struct TodayDayToolChip: View {
     let title: String
     let symbol: String
+    /// On either side of the symbol and name: `m`, or `s` where the row is tight.
+    var padding: CGFloat = NinaSpace.m
 
     var body: some View {
         HStack(spacing: NinaSpace.xs + 2) {
@@ -193,9 +209,9 @@ private struct TodayDayToolChip: View {
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.primary)
                 .lineLimit(1)
-                .minimumScaleFactor(0.85)
+                .fixedSize()
         }
-        .padding(.horizontal, NinaSpace.m)
+        .padding(.horizontal, padding)
         .frame(maxWidth: .infinity, minHeight: NinaSpace.hitTarget)
         .background(NinaColor.inner, in: .capsule)
         .contentShape(.capsule)

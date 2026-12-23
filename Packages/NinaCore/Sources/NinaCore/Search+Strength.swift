@@ -142,4 +142,16 @@ public enum SuggestionCut {
         let cap = strong.isEmpty ? otherWithoutStrong : otherWithStrong
         return Cut(strong: strong, other: Array(loose.prefix(cap)))
     }
+
+    /// A cut with nothing at all for a German compound ("Kürbiskernstangerl"): the hits for its
+    /// last part (`FoodSearchIndex.compoundTail`, "stangerl") as "Other foods" – each one loose,
+    /// whatever its own strength for the tail, so Return goes to Nina or Create and never logs
+    /// the tail's food for the whole word. At most `otherWithoutStrong`. Any other cut stays.
+    public static func withCompoundTail(_ cut: Cut, tail: [FoodSearchIndex.Ranked]) -> Cut {
+        guard cut.strong.isEmpty, cut.other.isEmpty else { return cut }
+        let loose = tail.prefix(otherWithoutStrong).map { hit in
+            FoodSearchIndex.Ranked(record: hit.record, score: hit.score, strength: .loose)
+        }
+        return Cut(strong: [], other: Array(loose))
+    }
 }

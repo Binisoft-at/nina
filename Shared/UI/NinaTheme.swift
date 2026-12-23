@@ -182,6 +182,10 @@ enum NinaPalette {
     static let systemScreen = NinaHex(light: 0xF2F2F7, dark: 0x000000)
     static let systemCard = NinaHex(light: 0xFFFFFF, dark: 0x1C1C1E)
     static let systemInner = NinaHex(light: 0xF2F2F7, dark: 0x2C2C2E)
+    /// A field's placeholder you can read (round 9, the log field): 5.07 : 1 on a white card, 4.73
+    /// on the paper-white screen, 5.55 on the navy card. The system's placeholder grey stays near
+    /// 1.3–2.4 : 1 on these surfaces, and a style on a prompt only dims it further.
+    static let placeholder = NinaHex(light: 0x6E6E73, dark: 0x9A9AA3)
 
     // Icon tiles (Create, Settings): white symbol on a solid tile (food: the action fill)
     static let tileFood = NinaHex(light: 0x126B4D, dark: 0x16835F)
@@ -336,6 +340,16 @@ enum NinaColor {
         Color.dynamic(NinaPalette.inner)
         #else
         Color.dynamic(NinaPalette.systemInner)
+        #endif
+    }()
+
+    /// Placeholder text drawn over an empty field (the log field's "Food, a meal, or tell Nina"):
+    /// #6E6E73 / #9A9AA3 on iPhone and iPad, the system's placeholder colour on the Mac.
+    static let placeholder: Color = {
+        #if os(macOS)
+        Color(nsColor: .placeholderTextColor)
+        #else
+        Color.dynamic(NinaPalette.placeholder)
         #endif
     }()
 

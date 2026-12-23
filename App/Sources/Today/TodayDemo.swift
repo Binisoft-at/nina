@@ -13,7 +13,11 @@ import NinaCore
 // - `today-protein`: no meals ticked under Meals That Count, so every meal with food has its
 //   "P x/25 g" pill, Snacks too;
 // - `today-scrolled`: Today scrolled to Dinner (TodayView scrolls), the bar stays as it is;
-// - `quicklog`, `quicklog-error`: Today on today with Nina's rows (`QuickLog.demo.seedDemo`).
+// - `quicklog`, `quicklog-error`, `quicklog-working`: Today on today with Nina's rows
+//   (`QuickLog.demo.seedDemo`): the done report, the failed row, the row with the names streaming
+//   in and Stop (TodayView scrolls to it).
+// Every demo screen runs at one time of day (`AppModel.demoMinutes`): 7:30 for `today-morning`,
+// 12:30 for the others, so the next meal and the bar's meal don't change with the CI Mac's clock.
 extension AppModel {
     func prepareTodayDemo(_ screen: String) {
         tab = .today

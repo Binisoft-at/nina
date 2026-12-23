@@ -256,6 +256,15 @@ public enum DiaryImportMerge {
     /// 1 new meal or recipe". Without diary rows only the foods and meals.
     public static func headline(diary: Result?, newFoods: Int, updatedFoods: Int = 0, newRecipes: Int = 0,
                                 updatedRecipes: Int = 0) -> String {
+        headlineParts(diary: diary, newFoods: newFoods, updatedFoods: updatedFoods, newRecipes: newRecipes,
+                      updatedRecipes: updatedRecipes).joined(separator: " · ")
+    }
+
+    /// The headline's parts, first the diary's ("Adds 9 entries on 3 days"), then "2 already there",
+    /// "1 new food" …; ["Nothing new"] when nothing comes in. The app draws each part whole, so a
+    /// line never starts with "·".
+    public static func headlineParts(diary: Result?, newFoods: Int, updatedFoods: Int = 0, newRecipes: Int = 0,
+                                     updatedRecipes: Int = 0) -> [String] {
         var parts: [String] = []
         if let diary {
             parts.append(addsText(diary.addCount, days: diary.addedDays.count))
@@ -270,7 +279,7 @@ public enum DiaryImportMerge {
         if updatedRecipes > 0 {
             parts.append(updatedRecipes == 1 ? "1 meal or recipe updated" : "\(updatedRecipes) meals and recipes updated")
         }
-        return parts.isEmpty ? "Nothing new" : parts.joined(separator: " · ")
+        return parts.isEmpty ? ["Nothing new"] : parts
     }
 
     /// After the import: "Added 9 entries on 3 days", "Added 1 entry · 2 updated · 1 not found".

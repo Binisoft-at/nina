@@ -154,9 +154,18 @@ struct ImportLoadedFile: Equatable {
         self.rows = rows
     }
 
+    /// "nina-import.csv · 19 rows".
     var title: String {
-        let count = rows
-        let label = name.isEmpty ? "Dropped text" : name
-        return "\(label) · \(count == 1 ? "1 row" : "\(count.formatted()) rows")"
+        "\(label) · \(rowsText)"
+    }
+
+    /// The file's name, or "Dropped text".
+    var label: String {
+        name.isEmpty ? "Dropped text" : name
+    }
+
+    /// "19 rows", "1 row".
+    var rowsText: String {
+        rows == 1 ? "1 row" : "\(rows.formatted()) rows"
     }
 }

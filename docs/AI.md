@@ -289,6 +289,7 @@ The demo (and the tour's practice page) shows a made-up chat: a question about t
 answer, and a plan for the next two days as a preview card. Nothing is sent or saved there. In
 Log Food, the demo shows Nina's made-up answer as a list on the meal card and saves nothing ("The
 demo doesn't save this"). `-DemoScreen quicklog` shows a meal with Nina working and one with a
-finished list; `quicklog-error` shows the "no connection" row. The
+finished list (Today scrolled to the list), `quicklog-working` the same scrolled to the meal where
+Nina is still working (the names coming in, Stop); `quicklog-error` shows the "no connection" row. The
 demo's `-DemoScreen daysummary:ai` (the card) and `daysummary:aidetail` (its detail) show a
 made-up evening summary.

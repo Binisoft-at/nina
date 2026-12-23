@@ -7,14 +7,16 @@ import BinisoftKit
 // Made-up values only. On the Mac two sections sit side by side (gallery, gallery:nutrients,
 // gallery:layout, gallery:buttons, gallery:rows, gallery:coach, gallery:charts, gallery:buddy cover
 // all 16). Sections live in ComponentGallery+Sections.swift, ComponentGallery+Coach.swift,
-// ComponentGallery+Empty.swift (round 7: `gallery:empty`) and ComponentGallery+Buddy.swift (Nina,
-// the buddy: `gallery:buddy` – avatars and states – and `gallery:buddyCards`).
+// ComponentGallery+Empty.swift (round 7: `gallery:empty`), ComponentGallery+Buddy.swift (Nina,
+// the buddy: `gallery:buddy` – avatars and states – and `gallery:buddyCards`) and
+// ComponentGallery+Tiles.swift (round 9: `gallery:tiles`, `gallery:tileRows`).
 
 /// A page of the gallery.
 enum GallerySection: String, CaseIterable, Identifiable, Sendable {
     case colors, states, nutrients, type, layout, pills, buttons, cards, rows, entry, coach, gauges, charts, empty, buddy, buddyCards
-    /// Round 9: the log sheet's "Your meals" tiles (`gallery:tiles`).
-    case tiles
+    /// Round 9: the log sheet's "Your meals" tiles (`gallery:tiles`), then its one-meal row and
+    /// the strip (`gallery:tileRows`).
+    case tiles, tileRows
 
     var id: String { rawValue }
 
@@ -37,6 +39,7 @@ enum GallerySection: String, CaseIterable, Identifiable, Sendable {
         case .buddy: "Buddy"
         case .buddyCards: "Buddy Cards"
         case .tiles: "Meal Tiles"
+        case .tileRows: "Meal Rows"
         }
     }
 
@@ -51,6 +54,7 @@ enum GallerySection: String, CaseIterable, Identifiable, Sendable {
         case .coach: return GallerySection.gauges
         case .charts: return GallerySection.empty
         case .buddy: return GallerySection.buddyCards
+        case .tiles: return GallerySection.tileRows
         default: return nil
         }
     }
@@ -196,6 +200,7 @@ struct GallerySectionView: View {
             case .buddy: GalleryBuddy()
             case .buddyCards: GalleryBuddyCards()
             case .tiles: GalleryTiles()
+            case .tileRows: GalleryTiles(page: .rows)
             }
         }
     }

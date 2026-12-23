@@ -245,6 +245,12 @@ struct DiaryImportMergeTests {
         #expect(DiaryImportMerge.headline(diary: nil, newFoods: 2, updatedFoods: 1, newRecipes: 1)
                 == "2 new foods · 1 food updated · 1 new meal or recipe")
         #expect(DiaryImportMerge.headline(diary: nil, newFoods: 0) == "Nothing new")
+        // The parts the app draws whole (no line starts with "·"): the diary's first.
+        #expect(DiaryImportMerge.headlineParts(diary: result, newFoods: 1)
+                == ["Adds 8 entries on 3 days", "5 already there", "1 new food"])
+        #expect(DiaryImportMerge.headlineParts(diary: nil, newFoods: 0, newRecipes: 2)
+                == ["2 new meals and recipes"])
+        #expect(DiaryImportMerge.headlineParts(diary: nil, newFoods: 0) == ["Nothing new"])
         #expect(DiaryImportMerge.addsText(0, days: 0) == "Nothing new")
         #expect(DiaryImportMerge.addsText(1, days: 1) == "Adds 1 entry")
         #expect(DiaryImportMerge.importedText(added: 9, days: 3) == "Added 9 entries on 3 days")

@@ -25,6 +25,8 @@ struct WatchLogPage: View {
     /// The Recent order on screen when the first ⊕ was tapped: kept while more foods are added,
     /// so the next tap never hits a row that just moved (`RecentFoods.keptOrder`).
     @State private var keptRecents: WatchKeptRecents?
+    /// `log:ax`: the demo has scrolled to the first food row once.
+    @State private var demoScrolled = false
 
     /// The meal it logs to: a pick of the last 45 minutes, else the meal of the hour (at the
     /// demo's fixed time in CI shots, `WatchModel.clock`).
@@ -39,67 +41,82 @@ struct WatchLogPage: View {
         let lists = model.library.map { (library: FoodLibrary) -> WatchLogLists in
             WatchLogLists(library: library, meal: meal, savedMeals: Set(meals.map(\.uuid)), kept: keptRecents)
         }
+        // The first food row: the `log:ax` demo scrolls to it (the Planned card fills the screen
+        // at that text size).
+        let firstFood = lists.flatMap { (found: WatchLogLists) -> FoodRef? in
+            (found.forMeal.first ?? found.favorites.first ?? found.recent.first)?.id
+        }
         // No meal row over the list: the meal button in the top corner says where foods go, and
         // a row here pushed the planned meal under the floating buttons.
-        List {
-            plannedSection
-            if let lists {
-                foodSection(lists.forMeal, meal: meal, header: RecentFoods.hint(forMeal: meal, in: model.settings.meals))
-            }
-            savedMealsSection(meal: meal)
-            if let lists {
-                foodSection(Array(lists.favorites.prefix(15)), meal: meal, header: "Favorites")
-                foodSection(lists.recent, meal: meal, header: "Recent")
-                if lists.isEmpty, meals.isEmpty {
-                    WatchLogEmptyHint()
+        ScrollViewReader { proxy in
+            List {
+                plannedSection
+                if let lists {
+                    foodSection(lists.forMeal, meal: meal, header: RecentFoods.hint(forMeal: meal, in: model.settings.meals))
                 }
-            } else {
-                // The foods are read the first time this page opens (or a moment after launch).
-                ProgressView()
-                    .frame(maxWidth: .infinity)
-                    .listRowBackground(Color.clear)
-                    .accessibilityLabel("Reading your foods")
+                savedMealsSection(meal: meal)
+                if let lists {
+                    foodSection(Array(lists.favorites.prefix(15)), meal: meal, header: "Favorites")
+                    foodSection(lists.recent, meal: meal, header: "Recent")
+                    if lists.isEmpty, meals.isEmpty {
+                        WatchLogEmptyHint()
+                    }
+                } else {
+                    // The foods are read the first time this page opens (or a moment after launch).
+                    ProgressView()
+                        .frame(maxWidth: .infinity)
+                        .listRowBackground(Color.clear)
+                        .accessibilityLabel("Reading your foods")
+                }
+                todaySection
             }
-            todaySection
-        }
-        .navigationTitle("Log")
-        .containerBackground(WatchStyle.page(isDimmed), for: .tabView)
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                if !isDimmed {
-                    mealButton(meal)
+            .navigationTitle("Log")
+            .containerBackground(WatchStyle.page(isDimmed), for: .tabView)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    if !isDimmed {
+                        mealButton(meal)
+                    }
+                }
+                ToolbarItemGroup(placement: .bottomBar) {
+                    if !isDimmed {
+                        quickCaloriesButton(meal)
+                        dictationButton(meal)
+                        waterButton
+                    }
                 }
             }
-            ToolbarItemGroup(placement: .bottomBar) {
-                if !isDimmed {
-                    quickCaloriesButton(meal)
-                    dictationButton(meal)
-                    waterButton
+            .sheet(isPresented: $isChoosingMeal) {
+                WatchMealPicker(current: meal) { (id: String) in
+                    model.pickLogMeal(id)
                 }
             }
-        }
-        .sheet(isPresented: $isChoosingMeal) {
-            WatchMealPicker(current: meal) { (id: String) in
-                model.pickLogMeal(id)
+            .task {
+                model.logIsVisible = true
+                await model.prepareLibrary()
             }
-        }
-        .task {
-            model.logIsVisible = true
-            await model.prepareLibrary()
-        }
-        .onDisappear { model.logIsVisible = false }
-        .onChange(of: model.page, initial: true) { _, page in
-            if page == .log {
-                readSuggestedMeal()
-            } else {
-                keptRecents = nil
+            .onDisappear { model.logIsVisible = false }
+            .onChange(of: model.page, initial: true) { _, page in
+                if page == .log {
+                    readSuggestedMeal()
+                } else {
+                    keptRecents = nil
+                }
             }
-        }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active {
-                readSuggestedMeal()
-            } else {
-                keptRecents = nil
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active {
+                    readSuggestedMeal()
+                } else {
+                    keptRecents = nil
+                }
+            }
+            .task(id: firstFood) {
+                // Only the demo store's `log:ax` screenshot, once the foods are in the list.
+                guard model.demoScrollsLogToFoods, !demoScrolled, let firstFood else { return }
+                try? await Task.sleep(for: .milliseconds(600))
+                guard !Task.isCancelled else { return }
+                demoScrolled = true
+                proxy.scrollTo(firstFood, anchor: .top)
             }
         }
     }

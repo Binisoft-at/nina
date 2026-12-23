@@ -162,8 +162,10 @@ extension AppModel {
     }
 
     /// The meal to log to now: the meal of the hour, or a main meal whose time has passed with
-    /// nothing logged yet today – a late breakfast goes to breakfast, not to Snacks.
-    func suggestedMeal(now: Date = Date()) -> MealSlot {
+    /// nothing logged yet today – a late breakfast goes to breakfast, not to Snacks. `now` nil:
+    /// the app's clock (`AppModel.now`, the screenshots' fixed time in the demo).
+    func suggestedMeal(now: Date? = nil) -> MealSlot {
+        let now = now ?? self.now
         // The app's settings (not read again from the store each time).
         let day = settings.today(now: now, calendar: store.calendar)
         let logged = store.entries(on: day).filter { !$0.isPlanned }.map(\.meal)

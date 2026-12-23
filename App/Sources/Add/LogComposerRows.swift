@@ -5,8 +5,8 @@ import NinaCore
 // meal, the row that hands the text to Nina, "No food called …" as a row, and the quiet hint to set
 // up Ask Nina. iPhone, iPad and Mac (the Mac keeps its field at the top, the rows are the same).
 
-/// "Up next" while the field is empty: the food planned for the meal (✓ Eaten marks it eaten) and
-/// the meal's usual food (a tap logs it).
+/// "Up next" while the field is empty: the food planned for the meal (its dashed circle, or "✓ Eaten"
+/// at the accessibility sizes, marks it eaten) and the meal's usual food (a tap logs it).
 struct LogUpNextSection: View {
     let planned: [LogEntry]
     let suggestions: [TodayMealSuggestion]
@@ -30,14 +30,19 @@ struct LogUpNextSection: View {
 }
 
 /// A planned food, laid out like the food rows below it (`NinaFoodRow`): its badge, "name … 317
-/// kcal" with "Planned · 1 fillet (154 g)" under it, and "✓ Eaten". At the accessibility sizes the
-/// badge sits at the top and the kcal and ✓ Eaten move under the name (as `QuickMatchRow` does), so
-/// the name keeps the row's width instead of breaking beside the button.
+/// kcal" with "Planned · 1 fillet (154 g)" under it, and the dashed circle of Today's planned
+/// entries in the 44 pt column where the other rows have ⊕ – a tap turns it into ✓, then marks the
+/// food eaten. Every kcal of the sheet ends at one edge, and the name keeps the width of a food
+/// row's (a "✓ Eaten" capsule there broke "Potatoes, boiled" onto two lines). At the accessibility
+/// sizes the badge sits at the top and the kcal and "✓ Eaten" move under the name (as
+/// `QuickMatchRow` does), so the name keeps the row's width instead of breaking beside the button.
 private struct LogPlannedRow: View {
     let entry: LogEntry
     let eaten: () -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// The circle shows ✓ for a moment before the food is marked eaten.
+    @State private var ticked = false
 
     var body: some View {
         if typeSize.isAccessibilitySize {
@@ -58,10 +63,11 @@ private struct LogPlannedRow: View {
                 Spacer(minLength: 0)
             }
         } else {
-            HStack(spacing: NinaSpace.m) {
+            HStack(spacing: NinaSpace.s) {
                 NinaFoodRow(entry.displayName, detail: detail, value: energy) { badge }
-                eatenButton
+                markButton
             }
+            .onChange(of: entry.isPlanned) { ticked = false }
         }
     }
 
@@ -78,6 +84,29 @@ private struct LogPlannedRow: View {
         Fmt.energy(entry.energy, showUnit: false)
     }
 
+    /// The dashed circle (as on Today's planned entries): 26 pt in a 44 pt target, ✓ where the
+    /// finger is, then the food is marked eaten a moment later.
+    private var markButton: some View {
+        Button {
+            guard !ticked else { return }
+            ticked = true
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(350))
+                eaten()
+            }
+        } label: {
+            Image(systemName: ticked ? "checkmark.circle.fill" : "circle.dashed")
+                .font(.system(size: 26, weight: .regular))
+                .foregroundStyle(NinaColor.accent)
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: NinaSpace.hitTarget, height: NinaSpace.hitTarget)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel("Mark \(entry.displayName) as eaten")
+    }
+
+    /// "✓ Eaten" under the name at the accessibility sizes.
     private var eatenButton: some View {
         Button(action: eaten) {
             HStack(spacing: NinaSpace.xs) {

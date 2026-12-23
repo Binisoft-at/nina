@@ -167,14 +167,24 @@ private struct QuickLogTile: View {
         return Fmt.energy(energy)
     }
 
+    /// Names longer than this ("Haferflocken mit Topfen und Beeren") drop the tile's emoji: two
+    /// whole lines in a half-width tile need its width.
+    static let longName = 22
+
+    /// The emoji where it fits beside the name (full colour only).
+    private var showsEmoji: Bool {
+        mode.isFullColor && !item.emoji.isEmpty && item.name.count <= QuickLogTile.longName
+    }
+
     private func tile(symbol: String) -> some View {
         HStack(spacing: NinaSpace.xs) {
-            if mode.isFullColor, !item.emoji.isEmpty {
+            if showsEmoji {
                 Text(item.emoji)
                     .font(.title3)
             }
             VStack(alignment: .leading, spacing: 0) {
-                // Two lines where the tile has room, never shrunk: every name the same size.
+                // Two lines where the tile has room, never shrunk: every name the same size (a long
+                // one takes the emoji's place, `showsEmoji`).
                 Text(item.name)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(Color.primary)

@@ -356,7 +356,9 @@ struct EmptyDaySection: View {
 
     @Environment(AppModel.self) private var app
 
-    /// Less air than a meal card's own header row: each meal is about 52 pt.
+    /// Less air than a meal card's own header row on iPhone and iPad: each meal is about 52 pt.
+    /// The Mac keeps the List's own insets, as `MealSection` does (the icons don't move sideways
+    /// from one day to the next).
     private static let rowInsets = EdgeInsets(top: NinaSpace.xxs, leading: NinaSpace.l,
                                                bottom: NinaSpace.xxs, trailing: NinaSpace.l)
 
@@ -364,7 +366,11 @@ struct EmptyDaySection: View {
         Section {
             DayCopyRow(day: day, energy: copyEnergy)
                 .selectionDisabled()
+                #if os(iOS)
                 .listRowInsets(Self.rowInsets)
+                #endif
+                // No line under it (as on iPhone): on the Mac it started under "Copy", mid-row.
+                .listRowSeparator(.hidden, edges: .bottom)
                 .ninaRowSurface()
             ForEach(slots) { (slot: MealSlot) in
                 MealCardHeader(slot: slot, day: day, entries: [], savedMeals: savedMeals, showsEmptyText: false)
@@ -372,7 +378,9 @@ struct EmptyDaySection: View {
                     .dropDestination(for: NinaEntryDrag.self) { drags, _ in
                         app.todayDrop(drags, on: day, meal: slot.id)
                     }
+                    #if os(iOS)
                     .listRowInsets(Self.rowInsets)
+                    #endif
                     .ninaRowSurface()
                     // The meal's scroll target (`DayView.mealID`: Nina's "Show").
                     .id(DayView.mealID(slot.id))
@@ -487,25 +495,43 @@ struct EntryRow: View {
     }
 
     /// Two lines for a planned entry: "1 fillet (154 g) ·" / "planned 18:30" rather than cut. A
-    /// food Nina estimated leads with "✦ Estimate".
+    /// food Nina estimated leads with "✦ Estimate": beside the whole amount where both fit, else
+    /// over it (run 67: "✦ Estimate 1 piece (…" next to the numbers) – the amount is never cut.
     @ViewBuilder
     private var detailLine: some View {
         let estimate = isEstimate
-        if estimate || detailText != nil {
-            HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs) {
-                if estimate {
-                    // The same tag as in Ask Nina's preview; the row's spoken text says it.
-                    AIEstimateTag()
-                        .accessibilityHidden(true)
+        if estimate, let detail = detailText {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs) {
+                    estimateTag
+                    detailLabel(detail)
+                        .lineLimit(1)
+                        .fixedSize()
                 }
-                if let detail = detailText {
-                    Text(detail)
-                        .font(NinaFont.rowDetail)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(typeSize.isAccessibilitySize ? 3 : (entry.isPlanned ? 2 : 1))
+                VStack(alignment: .leading, spacing: NinaSpace.xxs) {
+                    estimateTag
+                    detailLabel(detail)
+                        .lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
                 }
             }
+        } else if estimate {
+            estimateTag
+        } else if let detail = detailText {
+            detailLabel(detail)
+                .lineLimit(typeSize.isAccessibilitySize ? 3 : (entry.isPlanned ? 2 : 1))
         }
+    }
+
+    /// The same tag as in Ask Nina's preview; the row's spoken text says it.
+    private var estimateTag: some View {
+        AIEstimateTag()
+            .accessibilityHidden(true)
+    }
+
+    private func detailLabel(_ detail: String) -> some View {
+        Text(detail)
+            .font(NinaFont.rowDetail)
+            .foregroundStyle(.secondary)
     }
 
     /// The food was made by Nina from the person's words and not edited since (`FoodSource.ai`).

@@ -21,7 +21,7 @@ extension AppModel {
     /// here keeps the bar current after a save and when the meal of the hour moves on.
     var logBarTarget: LogTarget {
         let entry = logBarEntry
-        let now = Date()
+        let now = self.now // the clock (the demo: the screenshots' time of day)
         let key = LogBarMemo.Key(generation: StoreReads.generation, data: dataVersion, tick: clockTick, today: today,
                                  minute: Int(now.timeIntervalSince1970 / 60), entry: entry)
         if let memo = logBarMemo, memo.key == key { return memo.target }
@@ -60,8 +60,10 @@ extension AppModel {
     }
 
     /// LogTarget.base with today's settings, the clock and the store's logged/planned meals per day
-    /// (`logged`: meals with eaten or skipped food, `planned`: meals with planned food).
-    func logTarget(for entry: LogEntryPoint, now: Date = Date()) -> LogTarget {
+    /// (`logged`: meals with eaten or skipped food, `planned`: meals with planned food). `now` nil:
+    /// the app's clock (`AppModel.now`).
+    func logTarget(for entry: LogEntryPoint, now: Date? = nil) -> LogTarget {
+        let now = now ?? self.now
         let store = self.store
         let calendar = store.calendar
         return LogTarget.base(entry, today: today, nowMinutes: ClockTime.minutes(of: now, calendar: calendar),

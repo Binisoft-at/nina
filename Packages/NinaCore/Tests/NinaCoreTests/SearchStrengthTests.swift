@@ -114,6 +114,48 @@ struct SearchStrengthTests {
         #expect(SuggestionCut.cut([]) == SuggestionCut.Cut())
     }
 
+    /// A compound nothing matches ("Kürbiskernstangerl"): its last part's foods under "Other
+    /// foods", each loose even when exact for the tail – Return goes to Nina or Create, never logs
+    /// a French roll for the whole word. Any cut with hits of its own stays as it is.
+    @Test func aCompoundsTailIsOnlyOtherFoods() {
+        let stangerl = Self.food("t:stangerl", "French roll", de: "Baguettebrötchen", aliases: ["Stangerl"])
+        let index = FoodSearchIndex(Self.records + [stangerl], language: .german)
+        let query = "Kürbiskernstangerl"
+        #expect(SuggestionCut.cut(index.ranked(query)).strong.isEmpty)
+        let tail = index.compoundTail(query)
+        #expect(tail == "stangerl")
+        let tailHits = index.ranked(tail ?? "")
+        #expect(tailHits.first?.record.ref == stangerl.ref)
+        #expect(tailHits.first?.strength == .exact)
+        let cut = SuggestionCut.withCompoundTail(SuggestionCut.Cut(), tail: tailHits)
+        #expect(cut.strong.isEmpty)
+        #expect(cut.returnDefault == nil)
+        #expect(cut.other.first?.record.ref == stangerl.ref)
+        #expect(!cut.other.isEmpty)
+        #expect(cut.other.allSatisfy { $0.strength == .loose })
+        let top = cut.returnDefault?.strength ?? cut.other.first?.strength
+        let withNina = OmniRoute.route(OmniRoute.Input(food: query, isQuestion: false, isQuickAdd: false, top: top,
+                                                        ninaReady: true))
+        #expect(withNina == OmniRoute.nina(found: 0, missing: 1))
+        let withoutNina = OmniRoute.route(OmniRoute.Input(food: query, isQuestion: false, isQuickAdd: false, top: top,
+                                                           ninaReady: false))
+        #expect(withoutNina == OmniRoute.create(name: query))
+
+        func hit(_ number: Int, _ strength: MatchStrength) -> FoodSearchIndex.Ranked {
+            FoodSearchIndex.Ranked(record: Self.food("t:\(number)", "Food \(number)"), score: Double(100 - number),
+                                   strength: strength)
+        }
+        let many = SuggestionCut.withCompoundTail(SuggestionCut.Cut(), tail: (0..<10).map { hit($0, .exact) })
+        #expect(many.other.map(\.record.ref.rawValue) == ["t:0", "t:1", "t:2"])
+        #expect(many.other.count == SuggestionCut.otherWithoutStrong)
+        let found = SuggestionCut.cut(index.ranked("Banane"))
+        #expect(!found.strong.isEmpty)
+        #expect(SuggestionCut.withCompoundTail(found, tail: tailHits) == found)
+        let looseOnly = SuggestionCut.Cut(other: [hit(20, .loose)])
+        #expect(SuggestionCut.withCompoundTail(looseOnly, tail: tailHits) == looseOnly)
+        #expect(SuggestionCut.withCompoundTail(SuggestionCut.Cut(), tail: []) == SuggestionCut.Cut())
+    }
+
     /// The bundled catalog in German: the usual words are exact, the round's two examples aren't
     /// there at all.
     @Test func theBundledCatalogInGerman() {
@@ -127,5 +169,15 @@ struct SearchStrengthTests {
         }
         let ranked = index.ranked("Banane")
         #expect(ranked.map(\.record) == index.search("Banane"))
+        // `-DemoScreen add-nina`: nothing for the whole word, the "Stangerl" foods under "Other foods".
+        let plain = SuggestionCut.cut(index.ranked("Kürbiskernstangerl", limit: 80))
+        #expect(plain.strong.isEmpty)
+        #expect(plain.other.isEmpty, "\(plain.other.map(\.record.name))")
+        let tail = index.compoundTail("Kürbiskernstangerl")
+        #expect(tail == "stangerl")
+        let withTail = SuggestionCut.withCompoundTail(plain, tail: index.ranked(tail ?? "", limit: 20))
+        #expect(withTail.strong.isEmpty)
+        #expect(!withTail.other.isEmpty)
+        #expect(withTail.other.allSatisfy { $0.strength == .loose })
     }
 }

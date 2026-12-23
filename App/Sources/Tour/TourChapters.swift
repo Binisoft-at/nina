@@ -4,8 +4,9 @@ import NinaCore
 
 // The tour in chapters (round 6). The kit's coach card (`TourCoachCard`) shows every step as
 // before; Nina's own card takes its place where a chapter can be chosen: on Basics' welcome step
-// (Basics, the Coach or everything) and at a chapter's end (the next chapter, or Done). The
-// chapters and runs are NinaCore's (`NinaTour.run`, NinaTour+Chapters.swift); this modifier is the
+// (Basics, the Coach or everything) and at a chapter's end (the next chapter, or Done), and at the
+// accessibility text sizes `TourStepCard` (the kit card's look, with room for its title and
+// buttons). The chapters and runs are NinaCore's (`NinaTour.run`, NinaTour+Chapters.swift); this modifier is the
 // kit's `tourCoach` with a run that can change to another chapter on the way.
 
 /// What Nina's chapter card offers on a step.
@@ -39,6 +40,7 @@ struct NinaTourCoach: ViewModifier {
     @State private var progress: TourProgress<NinaTourSnapshot>?
     @State private var latest: NinaTourSnapshot?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     func body(content: Content) -> some View {
         content
@@ -67,6 +69,23 @@ struct NinaTourCoach: ViewModifier {
                                 onContinue: { advance() },
                                 onChapter: { (id: String) in open(id) },
                                 onClose: onClose)
+            } else if typeSize.isAccessibilitySize {
+                // The kit's card holds its title to one line and its buttons beside the progress
+                // bar ("Tell Nina wh…", "Co…"): Nina's own card wraps the title and gives the
+                // buttons their own line.
+                TourStepCard(
+                    symbol: step.symbol,
+                    title: step.title,
+                    instructions: step.instructions,
+                    index: progress.index,
+                    count: progress.steps.count,
+                    isMet: progress.isMet,
+                    primaryTitle: progress.primaryTitle,
+                    primaryIsProminent: progress.primaryIsProminent,
+                    onBack: progress.isFirst ? nil : { goBack() },
+                    onNext: { advance() },
+                    onClose: onClose
+                )
             } else {
                 TourCoachCard(
                     symbol: step.symbol,
@@ -220,6 +239,7 @@ struct TourChapterCard: View {
         VStack(alignment: .leading, spacing: 1) {
             Text(step.title)
                 .font(.headline)
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             Text("Step \(index + 1) of \(count)")
                 .font(.caption)
@@ -311,5 +331,130 @@ struct TourChapterCard: View {
     private func steps(_ chapterID: String) -> String {
         let count = NinaTour.stepCount(chapter: chapterID)
         return count == 1 ? "1 step" : "\(count) steps"
+    }
+}
+
+/// The kit's step card (`TourCoachCard`) at the accessibility text sizes: the same glass, symbol,
+/// "Step 8 of 41", fold and ✕, with the title under them on as many lines as it needs, and the
+/// progress bar over Back and the main button so "Continue" is never cut. The main button goes
+/// above Back where the two don't fit side by side.
+struct TourStepCard: View {
+    let symbol: String
+    let title: String
+    let instructions: String
+    let index: Int
+    let count: Int
+    let isMet: Bool
+    let primaryTitle: String
+    let primaryIsProminent: Bool
+    let onBack: (() -> Void)?
+    let onNext: () -> Void
+    let onClose: () -> Void
+
+    @State private var isFolded = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: NinaSpace.s) {
+            header
+            if !isFolded {
+                Text(instructions)
+                    .font(.subheadline)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .transition(.opacity)
+                ProgressView(value: Double(index + 1), total: Double(max(count, 1)))
+                    .accessibilityLabel("Step \(index + 1) of \(count)")
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: NinaSpace.m) {
+                        backButton
+                        Spacer(minLength: 0)
+                        primaryButton
+                    }
+                    VStack(alignment: .leading, spacing: NinaSpace.s) {
+                        primaryButton
+                        backButton
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, NinaSpace.m)
+        .floatingGlass(cornerRadius: 22)
+        .padding(.horizontal, NinaSpace.m)
+        .padding(.top, 6)
+        .padding(.bottom, NinaSpace.xs)
+        .sensoryFeedback(NinaHaptic.success, trigger: isMet) { _, new in new }
+        .animation(NinaMotion.pick(NinaMotion.snappy, reduceMotion: reduceMotion), value: index)
+    }
+
+    /// The symbol, fold and ✕ on top, the title under them across the card's whole width (as
+    /// `TourChapterCard`'s buddy header). VoiceOver reads the title first, then the buttons.
+    private var header: some View {
+        VStack(alignment: .leading, spacing: NinaSpace.xs) {
+            HStack(spacing: 10) {
+                Image(systemName: isMet ? "checkmark.circle.fill" : symbol)
+                    .font(.title2)
+                    .foregroundStyle(NinaColor.accent)
+                    .contentTransition(.symbolEffect(.replace))
+                    .accessibilityHidden(true)
+                Spacer(minLength: NinaSpace.xs)
+                Button {
+                    NinaMotion.animate(NinaMotion.snappy, reduceMotion: reduceMotion) { isFolded.toggle() }
+                } label: {
+                    Image(systemName: isFolded ? "chevron.down" : "chevron.up")
+                        .frame(width: 30, height: 30)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(isFolded ? "Show Instructions" : "Hide Instructions")
+                Button(action: onClose) {
+                    Image(systemName: "xmark")
+                        .frame(width: 30, height: 30)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Close Tour")
+            }
+            VStack(alignment: .leading, spacing: 1) {
+                Text(isMet ? "Nice, that's it!" : title)
+                    .font(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                Text("Step \(index + 1) of \(count)")
+                    .font(NinaFont.note)
+                    .foregroundStyle(.secondary)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilitySortPriority(1)
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    @ViewBuilder
+    private var backButton: some View {
+        if let onBack {
+            Button("Back", action: onBack)
+                .buttonStyle(.borderless)
+        }
+    }
+
+    /// Continue, Next or Done (prominent); Skip in the plain glass while the step is still to do.
+    @ViewBuilder
+    private var primaryButton: some View {
+        if primaryIsProminent {
+            Button(action: onNext) {
+                Text(primaryTitle)
+                    .fixedSize()
+                    .frame(minWidth: 64)
+            }
+            .buttonStyle(.glassProminent)
+            .tint(NinaColor.actionFill)
+        } else {
+            // Skipping is fine, but doing the step is the main path.
+            Button(action: onNext) {
+                Text(primaryTitle)
+                    .fixedSize()
+                    .frame(minWidth: 52)
+            }
+            .buttonStyle(.glass)
+        }
     }
 }

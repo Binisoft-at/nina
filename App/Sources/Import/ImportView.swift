@@ -297,9 +297,7 @@ struct ImportView: View {
     private var answerSections: some View {
         Section {
             if let loadedFile {
-                Label(loadedFile.title, systemImage: "doc.text")
-                    .lineLimit(2)
-                    .truncationMode(.middle)
+                ImportLoadedFileLabel(file: loadedFile)
             }
         } footer: {
             Text("Nothing changes until you import, and entries you logged are never changed. One Undo takes it all back.")
@@ -387,10 +385,7 @@ struct ImportView: View {
     private var pasteArea: some View {
         if let loadedFile {
             HStack {
-                // Two lines and cut in the middle, so "· 19 rows" stays at the large text sizes.
-                Label(loadedFile.title, systemImage: "doc.text")
-                    .lineLimit(2)
-                    .truncationMode(.middle)
+                ImportLoadedFileLabel(file: loadedFile)
                 Spacer()
                 Button("Clear", systemImage: "xmark.circle.fill") { clear() }
                     .labelStyle(.iconOnly)
@@ -505,21 +500,37 @@ struct ImportView: View {
         }
         let headline = answerHeadline
         if let headline {
-            ImportAnswerHeadline(headline: headline, addOnly: addOnly)
+            ImportAnswerHeadline(parts: headline, addOnly: addOnly)
         }
-        ForEach(Array(previews.enumerated()), id: \.offset) { _, preview in
+        ForEach(Array(previews.enumerated()), id: \.offset) { offset, preview in
+            // iPhone and iPad: the note about Import under the last preview's last section (an
+            // empty section of its own put a whole section gap above it).
+            let note = offset == previews.count - 1 ? importNote : nil
             if let settings = preview.settings {
                 ImportSettingsPreview(summary: preview.summary, result: settings.result, notes: preview.skipped,
-                                      unticked: $untickedBody)
+                                      unticked: $untickedBody, importNote: note)
             } else {
                 // Under the answer's headline the diary's own summary would say the same again.
                 ImportRowsPreview(preview: preview, offerHealth: offerHealth(preview), addOnly: addOnly,
-                                  showsSummary: headline == nil || preview.kind != .diary, writeToHealth: $writeToHealth)
+                                  showsSummary: headline == nil || preview.kind != .diary, writeToHealth: $writeToHealth,
+                                  importNote: note)
             }
         }
+        #if os(macOS)
         if !previews.isEmpty {
             importSection
         }
+        #endif
+    }
+
+    /// The note under the last preview on iPhone and iPad ("Nothing changes until you tap Import.
+    /// …", with the ⓘ about Undo); the Mac has it under its Import button (`importSection`).
+    private var importNote: String? {
+        #if os(macOS)
+        return nil
+        #else
+        return importButtonFooter
+        #endif
     }
 
     /// The AI Package's answer – a file named like it, or opened from the AI Package: its diary rows
@@ -528,35 +539,26 @@ struct ImportView: View {
         style == .answer || AIPackage.isAnswerFile(loadedFile?.name)
     }
 
-    /// Over the previews of an answer with diary rows: "Adds 9 entries on 3 days · 2 already there ·
-    /// 1 new food" – also for a diary file alone in add-only mode.
-    private var answerHeadline: String? {
+    /// Over the previews of an answer with diary rows: "Adds 9 entries on 3 days", then "2 already
+    /// there · 1 new food" – also for a diary file alone in add-only mode.
+    private var answerHeadline: [String]? {
         guard let diary = previews.first(where: { $0.kind == .diary })?.diaryResult else { return nil }
         guard previews.count > 1 || addOnly else { return nil }
         let foods = previews.first { $0.kind == .foods }
         let recipes = previews.first { $0.kind == .recipes }
-        return DiaryImportMerge.headline(diary: diary, newFoods: foods?.creates ?? 0, updatedFoods: foods?.updates ?? 0,
-                                         newRecipes: recipes?.creates ?? 0, updatedRecipes: recipes?.updates ?? 0)
+        return DiaryImportMerge.headlineParts(diary: diary, newFoods: foods?.creates ?? 0, updatedFoods: foods?.updates ?? 0,
+                                              newRecipes: recipes?.creates ?? 0, updatedRecipes: recipes?.updates ?? 0)
     }
 
-    /// Under the preview. The Mac: Import (All) with the ⓘ about Undo beside it; iPhone and iPad
-    /// have Import in the bottom bar, and the ⓘ on the note.
+    /// Under the preview on the Mac: Import (All) with the ⓘ about Undo beside it. iPhone and iPad
+    /// have Import in the bottom bar, and the note with its ⓘ under the last preview (`importNote`).
     @ViewBuilder
     private var importSection: some View {
-        #if os(macOS)
         Section {
             importButtonRow
         } footer: {
             Text(importButtonFooter)
         }
-        #else
-        Section {
-        } footer: {
-            Text(importButtonFooter)
-                .info(ImportInfo.undoTitle, ImportInfo.undo)
-        }
-        .ninaRowSurface()
-        #endif
     }
 
     /// Import (All), with the ⓘ about Undo right beside it (not inside the button).
@@ -1034,6 +1036,8 @@ private struct ImportRowsPreview: View {
     /// Off for the diary under the answer's headline, which already says what it adds.
     let showsSummary: Bool
     @Binding var writeToHealth: Bool
+    /// The last preview on iPhone and iPad: the note about Import under its last section.
+    var importNote: String? = nil
 
     /// Diary rows of up to two weeks are shown day by day (an AI's answer, a few days typed
     /// elsewhere); a longer file as a list.
@@ -1069,11 +1073,15 @@ private struct ImportRowsPreview: View {
             }
         } header: {
             Text("Preview · \(preview.kind.title)").info(ImportInfo.previewTitle, infoText)
+        } footer: {
+            if !byDay, let importNote {
+                ImportNoteFooter(text: importNote)
+            }
         }
         .ninaRowSurface()
         if byDay {
             ForEach(preview.diaryDays) { day in
-                ImportDiaryDaySection(day: day)
+                ImportDiaryDaySection(day: day, importNote: day.id == preview.diaryDays.last?.id ? importNote : nil)
             }
         }
     }
@@ -1087,6 +1095,8 @@ private struct ImportRowsPreview: View {
 /// One day of a diary preview: what it adds (by meal), then one line with what is already there.
 private struct ImportDiaryDaySection: View {
     let day: ImportPreview.DiaryDay
+    /// The last day of the last preview: the note about Import under it.
+    var importNote: String? = nil
 
     /// Twelve lines a day; the rest as a count.
     private let visible = 12
@@ -1120,21 +1130,84 @@ private struct ImportDiaryDaySection: View {
                     .lineLimit(1)
             }
             .accessibilityElement(children: .combine)
+        } footer: {
+            if let importNote {
+                ImportNoteFooter(text: importNote)
+            }
         }
         .ninaRowSurface()
     }
 }
 
+/// iPhone and iPad: "Nothing changes until you tap Import. …" with the ⓘ about Undo, as the footer
+/// of the last preview's last section.
+private struct ImportNoteFooter: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .info(ImportInfo.undoTitle, ImportInfo.undo)
+    }
+}
+
+/// The file read in: "nina-import.csv · 19 rows" on one line where it fits, else the name (cut in
+/// the middle) over "19 rows" – never a line that starts with "·".
+private struct ImportLoadedFileLabel: View {
+    let file: ImportLoadedFile
+
+    var body: some View {
+        Label {
+            ViewThatFits(in: .horizontal) {
+                Text(file.title)
+                    .lineLimit(1)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(file.label)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Text(file.rowsText)
+                        .font(NinaFont.note)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+        } icon: {
+            Image(systemName: "doc.text")
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// The answer's headline over its previews, with what add-only means.
+/// "Adds 14 entries on 3 days" in bold, the rest under it ("2 already there · 1 not found · 1 new
+/// food"), each part whole: a line ends with "·", never starts with it.
 private struct ImportAnswerHeadline: View {
-    let headline: String
+    /// `DiaryImportMerge.headlineParts`, the diary's first.
+    let parts: [String]
     let addOnly: Bool
+
+    private var rest: [String] { Array(parts.dropFirst()) }
 
     var body: some View {
         Section {
-            Text(headline)
-                .font(NinaFont.cardTitle)
-                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: NinaSpace.xs) {
+                Text(parts.first ?? "")
+                    .font(NinaFont.cardTitle)
+                    .fixedSize(horizontal: false, vertical: true)
+                if !rest.isEmpty {
+                    NinaFlow(spacing: NinaSpace.xs, lineSpacing: NinaSpace.xxs) {
+                        ForEach(Array(rest.enumerated()), id: \.offset) { index, part in
+                            // The dot stays with its part (a no-break space): wider than a line, a
+                            // part wraps inside, still never before its dot.
+                            Text(index < rest.count - 1 ? part + "\u{00A0}·" : part)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .font(NinaFont.note)
+                    .foregroundStyle(.secondary)
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(parts.joined(separator: ", "))
             if addOnly {
                 Label {
                     Text("Only adds to your diary – nothing you logged changes.")
@@ -1185,6 +1258,8 @@ private struct ImportSettingsPreview: View {
     let result: SettingsResult
     let notes: [String]
     @Binding var unticked: Set<String>
+    /// The last preview on iPhone and iPad: the note about Import under its last group.
+    var importNote: String? = nil
 
     var body: some View {
         Section {
@@ -1194,10 +1269,15 @@ private struct ImportSettingsPreview: View {
             }
         } header: {
             Text("Preview · \(ImportKind.settings.title)").info(ImportInfo.previewTitle, ImportInfo.settingsPreview)
+        } footer: {
+            if result.sections.isEmpty, let importNote {
+                ImportNoteFooter(text: importNote)
+            }
         }
         .ninaRowSurface()
         ForEach(result.sections) { section in
-            ImportSettingsGroup(section: section, unticked: $unticked)
+            ImportSettingsGroup(section: section, unticked: $unticked,
+                                importNote: section.id == result.sections.last?.id ? importNote : nil)
         }
     }
 }
@@ -1205,6 +1285,8 @@ private struct ImportSettingsPreview: View {
 private struct ImportSettingsGroup: View {
     let section: SettingsSection
     @Binding var unticked: Set<String>
+    /// The last group of the last preview: the note about Import, under the group's own note.
+    var importNote: String? = nil
 
     var body: some View {
         Section {
@@ -1220,13 +1302,25 @@ private struct ImportSettingsGroup: View {
         } header: {
             groupHeader
         } footer: {
-            if section.group == .notSupported {
-                Text("Nina can't store these yet – they're only listed here.")
-            } else if hasBodyValues {
-                Text("Today's body values become your starting point. Switch off any you don't want saved.")
+            if let groupNote, let importNote {
+                VStack(alignment: .leading, spacing: NinaSpace.s) {
+                    Text(groupNote)
+                    ImportNoteFooter(text: importNote)
+                }
+            } else if let groupNote {
+                Text(groupNote)
+            } else if let importNote {
+                ImportNoteFooter(text: importNote)
             }
         }
         .ninaRowSurface()
+    }
+
+    /// What the group's footer says about it, if anything.
+    private var groupNote: String? {
+        if section.group == .notSupported { return "Nina can't store these yet – they're only listed here." }
+        if hasBodyValues { return "Today's body values become your starting point. Switch off any you don't want saved." }
+        return nil
     }
 
     /// The group's title; Body with its switches gets an ⓘ.

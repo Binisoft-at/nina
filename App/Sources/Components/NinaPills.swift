@@ -271,11 +271,14 @@ struct CheckPill: View {
 
 /// A meal's protein against its per-meal rule: "40 / 25 g", with ✓ once reached. With a `prefix`
 /// (round 9, Today's meal cards) it names itself: "P 12/35 g". `reached` nil: ✓ from the numbers.
+/// `.environment(\.proteinPillCompact, true)` draws it a little tighter (a meal header's subtitle).
 struct ProteinPill: View {
     let grams: Double
     let goal: Double
     let prefix: String?
     let reachedOverride: Bool?
+
+    @Environment(\.proteinPillCompact) private var compact
 
     init(grams: Double, goal: Double, prefix: String? = nil, reached: Bool? = nil) {
         self.grams = grams
@@ -295,22 +298,35 @@ struct ProteinPill: View {
     }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs) {
+        HStack(alignment: .firstTextBaseline, spacing: compact ? NinaSpace.xxs : NinaSpace.xs) {
             Text(text)
                 .font(NinaFont.metricXS)
                 .contentTransition(.numericText(value: grams))
                 .lineLimit(1)
             if reached {
                 Image(systemName: "checkmark")
-                    .font(NinaFont.label.weight(.bold))
+                    .font(compact ? NinaFont.micro.weight(.bold) : NinaFont.label.weight(.bold))
             }
         }
         .foregroundStyle(NinaColor.proteinInk)
-        .padding(.horizontal, 10)
+        .padding(.horizontal, compact ? NinaSpace.s : 10)
         .padding(.vertical, 4)
         .ninaTinted(NinaColor.protein, in: Capsule())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Protein \(Fmt.number(grams)) of \(Fmt.grams(goal))\(reached ? ", reached" : "")")
+    }
+}
+
+private struct ProteinPillCompactKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// `ProteinPill` a little tighter: 8 pt sides and a smaller ✓, so a met "P 53/25 g ✓" stays
+    /// beside "3 items" in a meal card's header (`MealCardHeader`).
+    var proteinPillCompact: Bool {
+        get { self[ProteinPillCompactKey.self] }
+        set { self[ProteinPillCompactKey.self] = newValue }
     }
 }
 

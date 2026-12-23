@@ -426,7 +426,8 @@ struct SavedMealDetailLine: View {
 /// A saved meal as a list row (round 9): with only one saved meal, and at the accessibility sizes,
 /// where a strip of cards would be one lone card or cut its text. The same as a tile otherwise:
 /// a tap logs it (⊕ → ✓), touch and hold for "Adjust & Log…". The detail is the longest variant
-/// that fits whole on one line, as on a tile (never "319 kcal ·" over "3 foods").
+/// that fits whole on one line, as on a tile (never "319 kcal ·" over "3 foods"). At the
+/// accessibility sizes the badges and ⊕ share the first line and the name gets the row's width.
 struct SavedMealRow: View {
     let name: String
     let symbol: String
@@ -456,23 +457,30 @@ struct SavedMealRow: View {
             confirmed = true
             taps += 1
         } label: {
-            HStack(spacing: NinaSpace.m) {
-                if badges.isEmpty {
-                    SymbolBadge(symbol, size: NinaBadge.row)
+            Group {
+                if typeSize.isAccessibilitySize {
+                    // The badges and ⊕ on a line of their own, the name and detail under them at
+                    // the row's full width (beside the scaled badges the name broke a syllable a line).
+                    VStack(alignment: .leading, spacing: NinaSpace.xs) {
+                        HStack(alignment: .center, spacing: NinaSpace.m) {
+                            badgeView
+                            Spacer(minLength: NinaSpace.s)
+                            addSymbol
+                        }
+                        nameText
+                        SavedMealDetailLine(detail: detail, font: NinaFont.rowDetail, wraps: true)
+                    }
                 } else {
-                    SavedMealBadges(badges: Array(badges.prefix(3)), size: 30)
+                    HStack(spacing: NinaSpace.m) {
+                        badgeView
+                        VStack(alignment: .leading, spacing: NinaSpace.xxs) {
+                            nameText
+                            SavedMealDetailLine(detail: detail, font: NinaFont.rowDetail, wraps: false)
+                        }
+                        Spacer(minLength: NinaSpace.s)
+                        addSymbol
+                    }
                 }
-                VStack(alignment: .leading, spacing: NinaSpace.xxs) {
-                    Text(name)
-                        .font(NinaFont.row)
-                        .foregroundStyle(.primary)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                    SavedMealDetailLine(detail: detail, font: NinaFont.rowDetail, wraps: typeSize.isAccessibilitySize)
-                }
-                Spacer(minLength: NinaSpace.s)
-                RowAddSymbol(confirmed: confirmed, scales: true)
-                    .frame(minWidth: NinaSpace.hitTarget, minHeight: NinaSpace.hitTarget)
             }
             .frame(minHeight: 52)
             .contentShape(.rect)
@@ -490,6 +498,29 @@ struct SavedMealRow: View {
             guard !Task.isCancelled else { return }
             confirmed = false
         }
+    }
+
+    /// The meal's symbol, or up to three of its foods' badges.
+    @ViewBuilder
+    private var badgeView: some View {
+        if badges.isEmpty {
+            SymbolBadge(symbol, size: NinaBadge.row)
+        } else {
+            SavedMealBadges(badges: Array(badges.prefix(3)), size: 30)
+        }
+    }
+
+    private var nameText: some View {
+        Text(name)
+            .font(NinaFont.row)
+            .foregroundStyle(.primary)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var addSymbol: some View {
+        RowAddSymbol(confirmed: confirmed, scales: true)
+            .frame(minWidth: NinaSpace.hitTarget, minHeight: NinaSpace.hitTarget)
     }
 }
 

@@ -7,6 +7,13 @@ import NinaCore
 // the demo store, whose numbers are made up.
 
 extension WatchModel {
+    /// `log:ax`: the Log page opens scrolled to its first food row (WatchLogPage) – at that text
+    /// size the Planned card fills the screen, and the shot is for the rows' large-text lines.
+    var demoScrollsLogToFoods: Bool {
+        guard let demo else { return false }
+        return demo.name == .log && demo.largeText
+    }
+
     /// Pushes the demo's screen once, after the first load of the coach.
     func applyDemoRouteOnce() {
         guard let demo, !demoApplied else { return }

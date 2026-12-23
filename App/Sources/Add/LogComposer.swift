@@ -74,6 +74,7 @@ struct LogComposer<Destination: View>: View {
     let destination: Destination
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var flashing = false
 
     init(text: Binding<String>, focus: FocusState<Bool>.Binding, placeholder: String, route: OmniRoute,
@@ -182,11 +183,15 @@ struct LogComposer<Destination: View>: View {
     private var fieldRow: some View {
         HStack(alignment: .bottom, spacing: NinaSpace.s) {
             HStack(alignment: .bottom, spacing: 0) {
-                // The prompt in secondary grey: the system's placeholder grey is too faint on the card.
-                TextField("Log food", text: $text, prompt: Text(placeholder).foregroundStyle(.secondary), axis: .vertical)
-                    .lineLimit(1...4)
+                // The prompt only sizes the field; the placeholder is drawn over it in
+                // `NinaColor.placeholder` (as NumberEntry does): the system's placeholder grey is too
+                // faint on the card, and a style on the prompt only dims that grey further.
+                TextField("Log food", text: $text, prompt: Text(placeholder).foregroundStyle(Color.clear), axis: .vertical)
+                    // Three lines at most at the accessibility sizes: the list above keeps room.
+                    .lineLimit(fieldLines)
                     .textFieldStyle(.plain)
                     .font(NinaFont.row)
+                    .overlay(alignment: .topLeading) { placeholderOverlay }
                     .focused(focus)
                     .submitLabel(.send)
                     .onSubmit(send)
@@ -227,6 +232,25 @@ struct LogComposer<Destination: View>: View {
             .frame(minHeight: NinaSpace.hitTarget)
             .background(NinaColor.card, in: .rect(cornerRadius: NinaSpace.hitTarget / 2, style: .continuous))
             sendButton
+        }
+    }
+
+    /// The field grows to four lines, three at the accessibility sizes.
+    private var fieldLines: ClosedRange<Int> {
+        typeSize.isAccessibilitySize ? 1...3 : 1...4
+    }
+
+    /// "Food, a meal, or tell Nina" where the clear prompt sits while the field is empty (same font,
+    /// wrapping like the prompt); taps go through to the field, and VoiceOver reads the prompt.
+    @ViewBuilder
+    private var placeholderOverlay: some View {
+        if text.isEmpty {
+            Text(placeholder)
+                .font(NinaFont.row)
+                .foregroundStyle(NinaColor.placeholder)
+                .lineLimit(fieldLines.upperBound)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
         }
     }
 
@@ -282,7 +306,8 @@ private struct LogStripChipView: View {
                     .font(NinaFont.pill)
                     .foregroundStyle(isNina ? NinaColor.accentInk : Color.primary)
                 if !compact, let detail = chip.detail {
-                    Text(detail)
+                    // "Add 3 · 336 kcal": the dot keeps the count and the kcal apart.
+                    Text("\u{00B7} " + detail)
                         .font(NinaFont.note)
                         .foregroundStyle(.secondary)
                 }

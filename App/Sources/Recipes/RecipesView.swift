@@ -280,20 +280,21 @@ private struct SavedMealCard: View {
     }
 
     /// Up to three of a saved meal's foods, overlapping (as on the log sheet); a recipe (or an
-    /// empty meal) shows its symbol. One column as wide as three badges, so every card's name
-    /// starts at the same edge; at the accessibility sizes the column takes only what it needs,
-    /// so the name keeps the width.
+    /// empty meal) shows its symbol, centred in the column (no hole beside it). One column as wide
+    /// as three badges, so every card's name starts at the same edge; at the accessibility sizes
+    /// the column takes only what it needs, so the name keeps the width.
     @ViewBuilder
     private var badges: some View {
         let items = Array(recipe.sortedItems.prefix(3))
+        let showsFoods = isMeal && !items.isEmpty
         Group {
-            if isMeal, !items.isEmpty {
+            if showsFoods {
                 SavedMealBadges(items: items)
             } else {
                 SymbolBadge(recipe.symbol, size: 44)
             }
         }
-        .frame(width: typeSize.isAccessibilitySize ? nil : artWidth, alignment: .leading)
+        .frame(width: typeSize.isAccessibilitySize ? nil : artWidth, alignment: showsFoods ? .leading : .center)
     }
 
     /// Three ringed badges overlapping by a third (`SavedMealBadges`): 96 pt at the default size.

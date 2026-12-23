@@ -331,4 +331,5 @@ with the day and meal right above it and a strip of the strong matches – a loo
 a suggestion. On a meal, the protein pill reads "P 12/35 g" (eaten against the plan's minimum; a
 dashed outline when planned food would reach it) and shows only on meals with food; empty meals are
 one row, and the 4 pt meter under the meal names is gone. The Your meals tiles grow with their
-content, so the text always stays inside the card.
+content, so the text always stays inside the card. The field's placeholder ("Food, a meal, or tell
+Nina") has a grey of its own you can read: `#6E6E73` in light, `#9A9AA3` in dark (about 5 : 1).

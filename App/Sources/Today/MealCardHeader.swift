@@ -100,7 +100,9 @@ struct MealCardHeader: View {
     }
 
     /// "3 items · P 34 g", "2 planned", "Nothing logged"; with a protein minimum the pill instead of
-    /// "P 34 g" – under the text when both don't fit on one line (never "3 plan…").
+    /// "P 34 g" – a little tighter where that keeps it on the line (a met "P 53/25 g ✓" beside "3
+    /// items", so the cards keep one header height), under the text when even that doesn't fit
+    /// (never "3 plan…").
     @ViewBuilder
     private var subtitle: some View {
         let text = subtitleParts.joined(separator: " · ")
@@ -109,6 +111,10 @@ struct MealCardHeader: View {
                 HStack(spacing: NinaSpace.s) {
                     subtitleItems(text)
                 }
+                HStack(spacing: NinaSpace.xs) {
+                    subtitleItems(text)
+                }
+                .environment(\.proteinPillCompact, true)
                 VStack(alignment: .leading, spacing: NinaSpace.xs) {
                     subtitleItems(text)
                 }
@@ -340,9 +346,10 @@ struct MealEmptyRow: View {
 /// An empty past day (round 9): the first row of its one card (`EmptyDaySection`) instead of a
 /// copy button in each meal – "Copy Monday · 1,840 kcal", the day before's eaten food copied into
 /// the same meals (`AppModel.copy`, with Undo), with "Nothing logged on Tuesday" beside it where
-/// both fit on one line whole (never "Copy Monday ·" over "2,392 kcal"); at the largest text sizes
-/// the words over the button, wrapped. Without eaten food the day before
-/// (`MealCardContent.copyDayOffer` nil) the row only says the day is empty.
+/// both fit on one line whole (never "Copy Monday ·" over "2,392 kcal"); else "Copy Monday" beside
+/// it (VoiceOver still reads the kcal); at the largest text sizes the words over the button,
+/// wrapped. Without eaten food the day before (`MealCardContent.copyDayOffer` nil) the row only
+/// says the day is empty.
 struct DayCopyRow: View {
     let day: DayKey
     /// The day before's eaten kcal; nil: nothing to copy.
@@ -364,13 +371,17 @@ struct DayCopyRow: View {
                     HStack(spacing: NinaSpace.s) {
                         nothingLogged(oneLine: true)
                         Spacer(minLength: NinaSpace.s)
-                        copyButton(energy, oneLine: true)
+                        copyButton(energy, short: false, oneLine: true)
                     }
-                    // The meals under it say the rest: the button alone, on one line.
-                    copyButton(energy, oneLine: true)
+                    // The kcal left out on screen, never the words (the day stays "Nothing logged").
+                    HStack(spacing: NinaSpace.s) {
+                        nothingLogged(oneLine: true)
+                        Spacer(minLength: NinaSpace.s)
+                        copyButton(energy, short: true, oneLine: true)
+                    }
                     VStack(alignment: .leading, spacing: 0) {
                         nothingLogged(oneLine: false)
-                        copyButton(energy, oneLine: false)
+                        copyButton(energy, short: false, oneLine: false)
                     }
                 }
             } else {
@@ -389,17 +400,26 @@ struct DayCopyRow: View {
             .fixedSize(horizontal: oneLine, vertical: !oneLine)
     }
 
-    /// "Copy Monday · 1,840 kcal".
-    private func copyButton(_ energy: Double, oneLine: Bool) -> some View {
+    /// "Copy Monday · 1,840 kcal"; `short`: "Copy Monday". The same symbol as the meal menu's
+    /// "Copy from Monday".
+    private func copyButton(_ energy: Double, short: Bool, oneLine: Bool) -> some View {
         let name = MealMenuItems.weekdayName(dayBefore)
+        // The dot stays with the day (a no-break space): wrapped, no line starts with "·".
+        let title = short ? "Copy \(name)" : "Copy \(name)\u{00A0}· \(Fmt.energy(energy))"
         return Button {
             app.copy(app.store.entries(on: dayBefore).filter(\.isEaten), to: day)
         } label: {
-            Label("Copy \(name) · \(Fmt.energy(energy))", systemImage: "arrow.uturn.down")
-                .lineLimit(oneLine ? 1 : nil)
-                .fixedSize(horizontal: oneLine, vertical: !oneLine)
-                .frame(minHeight: NinaSpace.hitTarget)
-                .contentShape(.rect)
+            // Symbol and words of its own, not a `Label`: fixed at its ideal width, a Label in
+            // this row drew only its symbol (iOS 26), and the row read "Nothing logged on Tuesday ↶".
+            HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs) {
+                Image(systemName: "arrow.uturn.down")
+                Text(title)
+                    .multilineTextAlignment(.leading)
+            }
+            .lineLimit(oneLine ? 1 : nil)
+            .fixedSize(horizontal: oneLine, vertical: !oneLine)
+            .frame(minHeight: NinaSpace.hitTarget)
+            .contentShape(.rect)
         }
         .font(NinaFont.rowDetail.weight(.medium))
         .buttonStyle(.borderless)

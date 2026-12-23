@@ -1,15 +1,26 @@
 import SwiftUI
 import NinaCore
 
-// The gallery's "Your meals" tiles (round 9, `-DemoScreen gallery:tiles`): `SavedMealTile` at the
-// log sheet's width with a one-line, a two-line and an over-long German name, the three detail
-// variants (`SavedMealCardText.details`, the longest that fits), `SavedMealRow` (one saved meal,
-// the accessibility sizes) and the strip with a meal without an emoji of its own (its foods'
-// badges). Every tile must hold its text, all as tall as each other. The names and details are
-// side by side, not in a strip, so the screenshot shows every one of them; at the accessibility
-// sizes the tiles are rows, as in the log sheet. Taps do nothing here.
+// The gallery's "Your meals" tiles (round 9): `-DemoScreen gallery:tiles` – `SavedMealTile` at the
+// log sheet's width with a one-line, a two-line and an over-long German name and the three detail
+// variants (`SavedMealCardText.details`, the longest that fits); `gallery:tileRows` – `SavedMealRow`
+// (one saved meal) and the strip with a meal without an emoji of its own (its foods' badges), so
+// each fits one iPhone screen. Every tile must hold its text, all as tall as each other. The names
+// and details are side by side, not in a strip, so the screenshot shows every one of them; at the
+// accessibility sizes both pages show rows, as the log sheet does. Taps do nothing here.
 
 struct GalleryTiles: View {
+    /// Which half: the tiles (`gallery:tiles`) or the row and the strip (`gallery:tileRows`).
+    enum Page {
+        case tiles, rows
+    }
+
+    let page: Page
+
+    init(page: Page = .tiles) {
+        self.page = page
+    }
+
     @ScaledMetric(relativeTo: .subheadline) private var scaledWidth: CGFloat = 164
     @ScaledMetric(relativeTo: .subheadline) private var minHeight: CGFloat = 112
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -55,7 +66,7 @@ struct GalleryTiles: View {
                                  detail: mealDetail, log: {}, adjust: {})
                 }
             }
-        } else {
+        } else if page == .tiles {
             GalleryCard("SavedMealTile · over-long, 1-line and 2-line names", spacing: NinaSpace.s) {
                 panel {
                     LazyVGrid(columns: twoColumns, alignment: .leading, spacing: NinaSpace.s + 2) {
@@ -77,8 +88,10 @@ struct GalleryTiles: View {
                         }
                     }
                 }
-                GalleryCaption(recipeDetail.joined(separator: "  ·  "))
+                // One variant a line: they use "·" inside.
+                GalleryCaption(recipeDetail.joined(separator: "\n"))
             }
+        } else {
             GalleryCard("SavedMealRow · one saved meal, large text", spacing: NinaSpace.s) {
                 rows {
                     SavedMealRow(name: "Usual breakfast", symbol: "🥣", detail: mealDetail, log: {}, adjust: {})
