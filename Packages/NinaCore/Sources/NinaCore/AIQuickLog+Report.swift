@@ -139,9 +139,9 @@ extension AIQuickLog {
         if item.isRepeat { return "Already at \(item.mealName) – kept both" }
         if item.kind == .new, let per100 = item.per100Energy {
             var parts = [energy(per100)]
-            // No-break spaces keep "g"/"ml" with their number and each dot with the part before it,
-            // so a wrapped line never starts with "g" or "·" (as Ask Nina's proposal card).
-            if let protein = item.per100Protein { parts.append("P \(number(protein))\u{00A0}g") }
+            // No-break spaces keep "P", the number and "g"/"ml" together and each dot with the part
+            // before it, so a wrapped line never starts with "g" or "·" (as Ask Nina's proposal card).
+            if let protein = item.per100Protein { parts.append("P\u{00A0}\(number(protein))\u{00A0}g") }
             let values = parts.joined(separator: "\u{00A0}· ") + (item.isLiquid ? " per 100\u{00A0}ml" : " per 100\u{00A0}g")
             return item.amountText.isEmpty ? values : values + "\u{00A0}· " + item.amountText
         }

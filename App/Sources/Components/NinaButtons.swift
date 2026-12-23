@@ -159,8 +159,11 @@ struct NinaButtonLabel: View {
     var body: some View {
         HStack(spacing: NinaSpace.s) {
             if isWorking {
+                // A working button is disabled (SheetActionBar): the spinner takes the grey of its
+                // label, so it shows on the disabled fill in light and dark.
                 ProgressView()
                     .controlSize(.small)
+                    .tint(Color.secondary)
             } else if let symbol {
                 Image(systemName: symbol)
             }

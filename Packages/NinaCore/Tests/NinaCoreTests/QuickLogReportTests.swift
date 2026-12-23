@@ -55,7 +55,7 @@ struct QuickLogReportTests {
         #expect(!found.headline.contains("(new)"))
         #expect(!found.rows.contains { $0.tag.hasPrefix("✦") })
         let new = report([Self.weckerl])
-        #expect(new.rows.first?.detail == "290 kcal\u{00A0}· P 11\u{00A0}g per 100\u{00A0}g\u{00A0}· 1 piece (80 g)")
+        #expect(new.rows.first?.detail == "290 kcal\u{00A0}· P\u{00A0}11\u{00A0}g per 100\u{00A0}g\u{00A0}· 1 piece (80 g)")
         #expect(new.rows.first?.tag == "✦ New · Estimate")
         #expect(new.headline == "Nina added Kürbiskernweckerl (new) to yesterday's Dinner · 232 kcal")
         #expect(new.short == "Nina added Kürbiskernweckerl to yesterday's Dinner")
@@ -69,7 +69,7 @@ struct QuickLogReportTests {
     @Test func aNewDrinkIsPer100Millilitres() {
         let coffee = Logged(name: "Verlängerter", kind: .new, energy: 12, amountText: "1 cup (200 ml)", per100Energy: 6,
                             per100Protein: 0.3, entryID: "e7", foodID: "food:7", mealName: "Dinner", isLiquid: true)
-        #expect(report([coffee]).rows.first?.detail == "6 kcal\u{00A0}· P 0.3\u{00A0}g per 100\u{00A0}ml\u{00A0}· 1 cup (200 ml)")
+        #expect(report([coffee]).rows.first?.detail == "6 kcal\u{00A0}· P\u{00A0}0.3\u{00A0}g per 100\u{00A0}ml\u{00A0}· 1 cup (200 ml)")
         #expect(report([Self.weckerl]).rows.first?.detail.contains("per 100\u{00A0}g") == true)
         #expect(Self.weckerl.isLiquid == false)
     }

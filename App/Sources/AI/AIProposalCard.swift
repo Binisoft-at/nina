@@ -351,9 +351,10 @@ private struct AIProposalItemRow: View {
 
     private var detail: String {
         var parts = [Fmt.amount(item.amount.text)]
-        parts.append("P \(Fmt.number(item.nutrients[.protein] ?? 0))\u{00A0}· C \(Fmt.number(item.nutrients[.carbs] ?? 0))\u{00A0}· F \(Fmt.number(item.nutrients[.fat] ?? 0))\u{00A0}g")
+        parts.append("P\u{00A0}\(Fmt.number(item.nutrients[.protein] ?? 0))\u{00A0}· C\u{00A0}\(Fmt.number(item.nutrients[.carbs] ?? 0))\u{00A0}· F\u{00A0}\(Fmt.number(item.nutrients[.fat] ?? 0))\u{00A0}g")
         if item.status == .planned { parts.append("planned") }
-        // The dot stays with the part before it (a no-break space): wrapped, no line starts with "·".
+        // No-break spaces inside each part ("F 0 g") and before each dot: a wrapped line breaks only
+        // after a "·", so no line starts with "·" and no letter is left without its number.
         return parts.joined(separator: "\u{00A0}· ")
     }
 }
