@@ -52,9 +52,16 @@ enum TodayInfo {
                         + "means it follows your schedule.")
     }
 
+    /// The meal cards' protein pill (round 9), in the hero's ⓘ when the plan asks for protein meals.
+    static let mealProtein = "On a meal, P 12/35 g is the protein eaten there against the minimum your plan asks for "
+        + "at each meal."
+
     /// The hero's one ⓘ in its header: what "kcal left" counts and, with a plan, the day type and
     /// the phase status – short paragraphs, each led by its name. Only the calories: that note.
-    static func hero(calories: Note, dayType: Note?, phase: Note?) -> Note {
+    /// `mealProtein`: the plan asks for protein meals – the calories note ends with what the meal
+    /// cards' "P 12/35 g" means.
+    static func hero(calories base: Note, dayType: Note?, phase: Note?, mealProtein: Bool = false) -> Note {
+        let calories = mealProtein ? Note(title: base.title, text: base.text + " " + TodayInfo.mealProtein) : base
         guard dayType != nil || phase != nil else { return calories }
         var parts: [String] = ["\(calories.title) – \(calories.text)"]
         if let dayType { parts.append("\(dayType.title) – \(dayType.text)") }

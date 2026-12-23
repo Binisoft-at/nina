@@ -242,19 +242,35 @@ struct RowAddButton: View {
 }
 
 /// The ⊕ of `RowAddButton` and the log sheet's meal cards: `plus.circle.fill`, white on
-/// `actionFill`; `confirmed` swaps it for ✓ with a symbol transition.
+/// `actionFill`; `confirmed` swaps it for ✓ with a symbol transition. `scales` (round 9, the
+/// "Your meals" tiles): the symbol grows with the text size, up to `NinaBadge.maxScale` × `size`.
 struct RowAddSymbol: View {
     var confirmed = false
     var size: CGFloat = 28
+    var scales = false
+
+    /// 1 at the default text size; grows with `.title3`.
+    @ScaledMetric(relativeTo: .title3) private var scale: CGFloat = 1
 
     /// How long the ✓ stays after a tap.
     static let confirmation: Duration = .seconds(1)
+
+    init(confirmed: Bool = false, size: CGFloat = 28, scales: Bool = false) {
+        self.confirmed = confirmed
+        self.size = size
+        self.scales = scales
+    }
+
+    /// The point size drawn: `size`, or with `scales` as the text size goes, up to 1.6 × it.
+    private var drawnSize: CGFloat {
+        scales ? size * min(scale, NinaBadge.maxScale) : size
+    }
 
     var body: some View {
         Image(systemName: confirmed ? "checkmark.circle.fill" : "plus.circle.fill")
             .symbolRenderingMode(.palette)
             .foregroundStyle(Color.white, NinaColor.actionFill)
-            .font(.system(size: size))
+            .font(.system(size: drawnSize))
             .contentTransition(.symbolEffect(.replace))
             .accessibilityHidden(true)
     }

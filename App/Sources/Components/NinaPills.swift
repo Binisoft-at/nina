@@ -8,7 +8,8 @@ import SwiftUI
 //     Menu { … } label: { DayTypeChip(emoji: "🎾", title: "Tennis", quota: "2 of 2 this week", state: .manual) }
 //         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
 //     Button { tick() } label: { CheckPill(title: "Creatine", emoji: "💊", state: .done) }.buttonStyle(.plain)
-//     ProteinPill(grams: 40, goal: 25)
+//     ProteinPill(grams: 40, goal: 25)                 // "40 / 25 g ✓"
+//     ProteinPill(grams: 12, goal: 35, prefix: "P")    // "P 12/35 g" (Today's meal cards)
 //     FilterChip("Recent", isOn: scope == .recent) { scope = .recent }
 //     NinaFlow { ForEach(items) { … } }      // wraps chips onto the next line
 //     NinaPageTabs(selection: $app.foodsPage, pages: FoodsPage.allCases, title: { $0.title })  // iPhone page tabs
@@ -268,23 +269,37 @@ struct CheckPill: View {
     }
 }
 
-/// A meal's protein against its per-meal rule: "40 / 25 g", with ✓ once reached.
+/// A meal's protein against its per-meal rule: "40 / 25 g", with ✓ once reached. With a `prefix`
+/// (round 9, Today's meal cards) it names itself: "P 12/35 g". `reached` nil: ✓ from the numbers.
 struct ProteinPill: View {
     let grams: Double
     let goal: Double
+    let prefix: String?
+    let reachedOverride: Bool?
 
-    init(grams: Double, goal: Double) {
+    init(grams: Double, goal: Double, prefix: String? = nil, reached: Bool? = nil) {
         self.grams = grams
         self.goal = goal
+        self.prefix = prefix
+        self.reachedOverride = reached
     }
 
-    private var reached: Bool { goal > 0 && grams >= goal }
+    private var reached: Bool { reachedOverride ?? (goal > 0 && grams >= goal) }
+
+    /// "P 12/35 g" with a prefix, "40 / 25 g" without.
+    private var text: String {
+        if let prefix, !prefix.isEmpty {
+            return "\(prefix) \(Fmt.number(grams))/\(Fmt.grams(goal))"
+        }
+        return "\(Fmt.number(grams)) / \(Fmt.grams(goal))"
+    }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs) {
-            Text("\(Fmt.number(grams)) / \(Fmt.grams(goal))")
+            Text(text)
                 .font(NinaFont.metricXS)
                 .contentTransition(.numericText(value: grams))
+                .lineLimit(1)
             if reached {
                 Image(systemName: "checkmark")
                     .font(NinaFont.label.weight(.bold))
