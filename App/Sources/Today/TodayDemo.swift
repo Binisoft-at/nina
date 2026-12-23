@@ -2,20 +2,50 @@ import Foundation
 import SwiftData
 import NinaCore
 
-// The round 7 Today screenshots (`-Demo -DemoScreen <name>`, made-up demo data only):
+// The Today screenshots (`-Demo -DemoScreen <name>`, made-up demo data only):
 // - `today-full`: the full summary card (TodayHeroStyle.prepareDemo sets it before the first draw);
 // - `today-end`: the end of the day – water and the day's tools (DayView scrolls there);
-// - `today-morning`: a morning with nothing logged yet, so the empty meals offer the usual
-//   breakfast and lunch as one-tap chips.
+// - `today-morning`: a morning with nothing logged yet, so the next meal offers the usual
+//   breakfast as one-tap chips;
+// Round 9:
+// - `today-yesterday`: the owner's case – Today on yesterday with nothing logged: the bar says
+//   "Yesterday's Breakfast – what did you eat?", four one-row meals and one copy row;
+// - `today-protein`: no meals ticked under Meals That Count, so every meal with food has its
+//   "P x/25 g" pill, Snacks too;
+// - `today-scrolled`: Today scrolled to Dinner (TodayView scrolls), the bar stays as it is;
+// - `quicklog`, `quicklog-error`: Today on today with Nina's rows (`QuickLog.demo.seedDemo`).
 extension AppModel {
     func prepareTodayDemo(_ screen: String) {
         tab = .today
         sidebar = .today
         selectedDay = today
-        guard screen == "today-morning", launch.isDemo else { return }
-        // Only the demo store: today's food goes (the days before stay, so the usual meals show).
-        let entries = store.entries(on: today)
-        let water = store.water(on: today)
+        guard launch.isDemo else { return }
+        switch screen {
+        case "today-morning":
+            // Today's food goes (the days before stay, so the usual meals show).
+            clearDemoDay(today)
+        case "today-yesterday":
+            // Yesterday's food and water go; the day before keeps its log for the copy row.
+            let yesterday = today.adding(days: -1)
+            clearDemoDay(yesterday)
+            selectedDay = yesterday
+        case "today-protein":
+            // The demo plan lists breakfast, lunch and dinner; without them every meal counts.
+            var plan = store.settings.plan
+            guard !plan.protein.meals.isEmpty else { return }
+            plan.protein.meals = []
+            store.updatePlan(plan, on: today)
+            refresh(reason: "demo")
+        default:
+            break
+        }
+    }
+
+    /// Only the demo store: a day's entries and water go for good.
+    private func clearDemoDay(_ day: DayKey) {
+        let store = self.store
+        let entries = store.entries(on: day)
+        let water = store.water(on: day)
         if !entries.isEmpty { store.purge(entries) }
         if !water.isEmpty { store.purge(water) }
     }

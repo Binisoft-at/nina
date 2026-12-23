@@ -3,7 +3,7 @@ import SwiftData
 import BinisoftKit
 import NinaCore
 
-/// iPhone/iPad: tab bar (a sidebar on iPad) with today's numbers in the bottom accessory.
+/// iPhone/iPad: tab bar (a sidebar on iPad) with the log bar in the bottom accessory.
 /// Mac: split view with a sidebar.
 struct RootView: View {
     @Environment(AppModel.self) private var app
@@ -15,6 +15,11 @@ struct RootView: View {
             .modifier(RootCoachRemindersQuestion(app: app))
             .modifier(RootEvents(app: app))
             .task {
+                #if os(iOS)
+                // A quick action, control or Action button on a cold start: Log Food (and its field)
+                // opens now, not after the first refresh (`CoachWidgetFeed.publish`). Taken once.
+                if let url = NinaIntentRoute.takePending() { app.open(url) }
+                #endif
                 // A notification button tapped on a cold start can answer before this window listens.
                 if let url = NotificationScheduler.shared.takePendingURL() { app.open(url) }
                 // The tour opens by itself once after install (and as "What's new" after updates).
@@ -124,7 +129,9 @@ private struct PhoneRoot: View {
             }
         }
         .tabViewStyle(.sidebarAdaptable)
-        .minimizingTabBar()
+        // Round 9: the tab bar and the log bar above it stay as they are while a page scrolls
+        // (folded, the bar was squeezed next to the Today tab and cut its text).
+        .tabBarMinimizeBehavior(.never)
         .tabViewBottomAccessory {
             TodayAccessory()
         }
@@ -328,7 +335,7 @@ private struct MacSyncLine: View {
 /// The sheets any screen can open, toasts and undo. Shared by the window and the tour's practice page.
 /// While an app sheet is up, the sheet shows the toasts (SheetToasts.swift): once, and on top. On
 /// the Mac the window's toasts stay silent while the Settings window is key (it shows them then).
-/// On iPhone, while the tab bar shows, the bottom bar above it is the toast (`TodayAccessory`):
+/// On iPhone, while the tab bar shows, the log bar above it is the toast (`TodayAccessory`):
 /// one floating layer instead of a toast over the bar.
 struct AppChrome: ViewModifier {
     @Bindable var app: AppModel

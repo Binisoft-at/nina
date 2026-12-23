@@ -68,10 +68,6 @@ final class AppModel {
 
     // MARK: Round 6
 
-    /// Today's hero card is on screen (TodayView reports it, e.g. with `onScrollVisibilityChange`
-    /// on the hero row). While it shows, the iPhone's bottom bar offers the meal of the hour
-    /// instead of repeating the numbers; false = the bar shows the numbers (as before).
-    var todayHeroVisible = false
     /// Today is in selection mode: its bottom toolbar ("3 Selected") takes the place of the bar,
     /// so the window shows the toasts then.
     var todaySelecting = false
@@ -88,6 +84,25 @@ final class AppModel {
     /// A diary entry opened from Search: its day's list scrolls to it and tints it for a moment
     /// (`showEntry`, AppModel+Diary.swift; rows read it with `.diaryHighlight(_:)`).
     var highlightedEntry: UUID? = nil
+
+    // MARK: Round 9 (Log Food: the day and meal)
+
+    /// How the log sheet about to open was reached (`openComposer`, AppModel+Log.swift):
+    /// FoodSearchView takes it once when it starts (`takePendingLogEntry`).
+    var pendingLogEntry: LogEntryPoint?
+    /// The target `openComposer` presented the sheet for: an entry whose sheet never came up isn't
+    /// handed to another one.
+    @ObservationIgnored var pendingLogTarget: LogTarget?
+    /// When the app last went into the background (iPhone/iPad): coming back after a while puts
+    /// Today back on today (NinaCore `ReturnDay`, `becameActive`).
+    @ObservationIgnored var backgroundedAt: Date?
+    /// When a link or reminder last picked a day (`open(_:)`): one that arrived after leaving the
+    /// app keeps its day when the app comes back.
+    @ObservationIgnored var dayChosenAt: Date?
+    /// A meal id Today scrolls to (the bar's "Show"): TodayView scrolls there and sets it to nil.
+    var todayScrollTarget: String?
+    /// The bar's last target (`logBarTarget`), worked out once per change.
+    @ObservationIgnored var logBarMemo: LogBarMemo?
 
     // MARK: Round 7 (Today)
 
@@ -176,7 +191,12 @@ final class AppModel {
         clock.start(clockInput()) // TodayClock.swift
         thalia.start()
         applyLaunchOptions()
-        if !launch.isDemo { startLaunchWork() }
+        if !launch.isDemo {
+            startLaunchWork()
+            // Nina jobs a quit or crash cut short come back as "interrupted" rows (never sent again),
+            // before anything new can be sent.
+            QuickLog.current(self).restorePending(app: self)
+        }
         // The real body weight (typed and Health weigh-ins) right after the first frame.
         if quickLaunch { scheduleRefresh() }
         HealthBackgroundDelivery.start(app: self) // Health weigh-ins in the background (iPhone/iPad, HealthService+Background.swift)
@@ -299,7 +319,17 @@ final class AppModel {
         readingsCache = nil
         // Belt and braces: whatever another process wrote while Nina was away is read afresh.
         StoreReads.forgetAll()
+        // `today` before it moves on: a new diary day puts Today back on today (ReturnDay).
+        let previousToday = today
         let newDay = rollDay()
+        #if os(iOS)
+        // Back after a while (or on a new diary day): Today shows today again – unless a link or a
+        // reminder picked a day after Nina was left (`dayChosenAt`); one arriving later sets its own.
+        let returned = ReturnDay.day(selected: selectedDay, previousToday: previousToday, today: today,
+                                     backgroundedAt: backgroundedAt, chosenAt: dayChosenAt, now: Date())
+        if returned != selectedDay { selectedDay = returned }
+        backgroundedAt = nil
+        #endif
         if !newDay, launchPlansDone { store.materializePlans(today: today) }
         thalia.becameActive()
         clock.fire()
@@ -380,6 +410,7 @@ final class AppModel {
     /// Into the background: saves write the widget snapshot themselves again, and the one a
     /// waiting refresh would write goes out now.
     private func enteredBackground() {
+        backgroundedAt = Date()
         NinaStore.publishesWidgetOnSave = true
         NinaSystemHooks.enteredBackground(self) // quick actions, the nightly refresh (BackgroundRefresh.swift)
         guard refreshPending else { return }
@@ -1287,14 +1318,16 @@ final class AppModel {
     func open(_ link: NinaLink) {
         switch link {
         case .add(let meal, let linkDay, let text):
-            // A reminder's "Log Now" says which meal and day it was about.
+            // A reminder's "Log Now" says which meal and day it was about (LogTarget: a day up to
+            // today, at most 30 days back); typed text goes into the field.
             let day = linkDay.map { min($0, today) } ?? today
-            if let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { pendingSearchText = text }
+            if linkDay != nil { dayChosenAt = Date() }
             show(day: day)
-            present(.addFood(day: day, meal: knownMeal(meal)))
+            openComposer(meal != nil || linkDay != nil ? .link(day: linkDay, meal: knownMeal(meal)) : .elsewhere, text: text)
         case .log(let item, let meal):
             openLog(FoodRef(item), meal: knownMeal(meal))
         case .today(let linkDay):
+            if linkDay != nil { dayChosenAt = Date() }
             show(day: linkDay ?? today)
         case .water(let ml):
             show(day: today)
@@ -1563,6 +1596,23 @@ final class AppModel {
             AIDayNotes.demo.showsDemoNote = true
             selectedDay = today.adding(days: -1)
             sheet = .daySummary(today.adding(days: -1))
+        // Round 9: the bar that names the day, the calmer meals, the field at the bottom of Log Food
+        // and Nina's quick log (all made-up demo data; nothing is sent).
+        case "today-yesterday", "today-protein", "today-scrolled":
+            // Yesterday with nothing logged (one copy row), the protein pills with Snacks counting,
+            // Today scrolled to Dinner (TodayDemo.swift; TodayView does the scrolling).
+            prepareTodayDemo(launch.screen ?? "")
+        case "add-omni", "add-words", "add-ask":
+            // Log Food as the bar opens it: the field at the bottom, the day and meal above it
+            // (FoodSearchView types the demo text of add-words and add-ask).
+            openComposer(.shown(day: today))
+        case "add-meals":
+            // The Your meals tiles (DemoData's saved meals).
+            sheet = .addFood(day: today, meal: "breakfast")
+        case "quicklog", "quicklog-error":
+            // Nina's rows in the meal cards: one logging, one done – or one that couldn't reach Nina.
+            prepareTodayDemo(launch.screen ?? "")
+            QuickLog.demo.seedDemo(app: self, failed: launch.screen == "quicklog-error")
         default:
             // "gallery", "gallery:<section>", "widgets" (ComponentGallery.swift).
             if let screen = launch.screen, let page = DemoPage.demo(screen) { sheet = .demo(page) }
