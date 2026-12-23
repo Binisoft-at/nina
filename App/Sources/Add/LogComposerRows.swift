@@ -58,7 +58,7 @@ private struct LogPlannedRow: View {
                 .foregroundStyle(NinaColor.accentInk)
                 .padding(.horizontal, NinaSpace.m)
                 .padding(.vertical, NinaSpace.xs + 2)
-                .background(NinaColor.accent.opacity(0.14), in: .capsule)
+                .ninaTinted(NinaColor.accent, in: Capsule())
                 .frame(minHeight: NinaSpace.hitTarget)
                 .contentShape(.rect)
             }

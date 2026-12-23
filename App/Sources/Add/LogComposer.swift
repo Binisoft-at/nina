@@ -161,8 +161,8 @@ struct LogComposer<Destination: View>: View {
         .padding(.horizontal, NinaSpace.xs)
         .background {
             if flashing {
-                RoundedRectangle(cornerRadius: NinaRadius.inner, style: .continuous)
-                    .fill(NinaColor.accent.opacity(0.16))
+                Color.clear
+                    .ninaTinted(NinaColor.accent, in: RoundedRectangle(cornerRadius: NinaRadius.inner, style: .continuous))
             }
         }
     }
@@ -188,10 +188,11 @@ struct LogComposer<Destination: View>: View {
                     .focused(focus)
                     .submitLabel(.send)
                     .onSubmit(send)
-                    // An iPad's keyboard: Return sends (⌘Return adds the highlighted result, the
-                    // sheet's own shortcut); ↑ and ↓ move through the results.
+                    // An iPad's keyboard: Return and Shift-Return send – the field never takes a
+                    // new line (⌘Return adds the highlighted result, the sheet's own shortcut);
+                    // ↑ and ↓ move through the results.
                     .onKeyPress(.return, phases: .down) { press in
-                        if press.modifiers.contains(.shift) || press.modifiers.contains(.command) { return .ignored }
+                        if press.modifiers.contains(.command) { return .ignored }
                         send()
                         return .handled
                     }
@@ -227,11 +228,15 @@ struct LogComposer<Destination: View>: View {
         }
     }
 
-    /// ↑ to search and log, ✓ for a quick add, ✦ for Nina, ＋ to create – white on `actionFill`;
-    /// a spinner while the food library is still on its way.
+    /// ↑ to search and log, ✓ for a quick add, ✦ for Nina, ＋ to create – white on a plain
+    /// `actionFill` circle (the panel is the glass: never glass on glass); a spinner while the food
+    /// library is still on its way.
     private var sendButton: some View {
-        Button(action: send) {
+        let isOff = route == OmniRoute.none
+        return Button(action: send) {
             ZStack {
+                Circle()
+                    .fill(NinaColor.actionFill)
                 if isWaiting {
                     ProgressView()
                         .tint(Color.white)
@@ -243,11 +248,11 @@ struct LogComposer<Destination: View>: View {
                 }
             }
             .frame(width: NinaSpace.hitTarget, height: NinaSpace.hitTarget)
+            .opacity(isOff ? 0.4 : 1)
+            .contentShape(.circle)
         }
-        .buttonStyle(.glassProminent)
-        .tint(NinaColor.actionFill)
-        .buttonBorderShape(.circle)
-        .disabled(route == OmniRoute.none)
+        .ninaPressable()
+        .disabled(isOff)
         .accessibilityLabel(route.title)
     }
 
@@ -329,8 +334,8 @@ private struct LogStripChipView: View {
     @ViewBuilder
     private var fill: some View {
         if isNina {
-            Capsule()
-                .fill(NinaColor.accent.opacity(0.16))
+            Color.clear
+                .ninaTinted(NinaColor.accent, in: Capsule())
         } else {
             Capsule()
                 .fill(NinaColor.card)

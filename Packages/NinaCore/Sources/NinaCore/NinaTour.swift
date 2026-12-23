@@ -432,7 +432,7 @@ public enum NinaTour {
             TourStep(
                 id: "omniLog", since: 12, symbol: "text.cursor", title: "Tell Nina what you ate",
                 body: "Tap the bar at the bottom – it says which day and meal, like \u{201C}Yesterday's Breakfast – what did you eat?\u{201D} – then type \u{201C}2 eggs and a toast\u{201D} or \u{201C}gestern Abend Pizza\u{201D} and tap Send: what Nina knows is logged at once, with Undo. With Ask Nina set up, Nina adds the foods it doesn't know yet with estimated values and tells you what it added.",
-                macBody: "Press ⌘N and type what you ate – \u{201C}2 eggs and a toast\u{201D} or \u{201C}gestern Abend Pizza\u{201D} – then press Return. What Nina knows is logged at once, with Undo. With Ask Nina set up (Settings → AI), Nina adds the foods it doesn't know yet with estimated values and tells you what it added.",
+                macBody: "Press ⌘N and type what you ate – \u{201C}2 eggs and a toast\u{201D} or \u{201C}gestern Abend Pizza\u{201D} – then press Return. A whole meal is logged at once, with Undo; a single food opens its portion first. With Ask Nina set up (Settings → AI), Nina adds the foods it doesn't know yet with estimated values and tells you what it added.",
                 goal: .none
             ),
             TourStep(

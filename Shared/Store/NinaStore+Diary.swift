@@ -175,7 +175,7 @@ extension NinaStore {
     /// `status` nil: `logStatus(on:)` – planned on a day still ahead, eaten up to today.
     /// `saveNow` false: the caller saves once for a whole batch (Nina's quick log logs these lines
     /// together with Nina's own in one go).
-    func logQuickMatches(_ matches: [QuickMatch], day: DayKey, meal: String, status chosen: EntryStatus? = nil,
+    func logQuickMatches(_ matches: [QuickMatch], day: DayKey, meal: String, time: Date? = nil, status chosen: EntryStatus? = nil,
                          source: String, language: FoodLanguage, saveNow: Bool = true) -> QuickLogResult {
         let status = chosen ?? logStatus(on: day)
         var result = QuickLogResult()
@@ -184,8 +184,8 @@ extension NinaStore {
         for match in resolved {
             if match.item.isEnergyOnly {
                 let name = match.item.query.isEmpty ? "Quick entry" : match.item.query
-                let entry = logQuick(name: name, nutrients: match.nutrients, day: day, meal: meal, status: status, source: source,
-                                     saveNow: false)
+                let entry = logQuick(name: name, nutrients: match.nutrients, day: day, meal: meal, time: time, status: status,
+                                     source: source, saveNow: false)
                 result.add([entry], name: entry.displayName, match: match.id)
             } else if let food = match.food, let amount = match.amountText {
                 if status == .eaten, let eaten = eatPlannedMeal(food, servings: amount.total, day: day, meal: meal, source: source) {
@@ -196,13 +196,13 @@ extension NinaStore {
                                                             energy: eaten.energy, atePlan: true))
                     continue
                 }
-                if let foods = logSavedMeal(food, servings: amount.total, day: day, meal: meal, status: status, source: source,
-                                            saveNow: false) {
+                if let foods = logSavedMeal(food, servings: amount.total, day: day, meal: meal, time: time, status: status,
+                                            source: source, saveNow: false) {
                     result.add(foods, name: food.displayName(language), match: match.id)
                     continue
                 }
-                let entry = log(food, amount: amount, day: day, meal: meal, status: status, source: source, language: language,
-                                groupID: group, saveNow: false)
+                let entry = log(food, amount: amount, day: day, meal: meal, time: time, status: status, source: source,
+                                language: language, groupID: group, saveNow: false)
                 result.add([entry], name: entry.displayName, match: match.id)
             }
         }

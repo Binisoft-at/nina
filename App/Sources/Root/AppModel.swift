@@ -639,12 +639,14 @@ final class AppModel {
     /// Logs every resolved line of a quick-add preview (NinaStore+Diary: a saved meal still planned
     /// there is eaten as planned) with one toast and one Undo for all of it. `missing`: the lines
     /// that found nothing, named in the toast. Returns what was logged.
-    /// `status` nil: `defaultStatus(on:)` – planned on a day ahead, eaten up to today.
+    /// `status` nil: `defaultStatus(on:)` – planned on a day ahead, eaten up to today. `time`: a
+    /// clock time typed with it ("um 19:30"); nil gives each entry the meal's usual time (now on today).
     @discardableResult
-    func logMatches(_ matches: [QuickMatch], day: DayKey, meal: String, status: EntryStatus? = nil,
+    func logMatches(_ matches: [QuickMatch], day: DayKey, meal: String, time: Date? = nil, status: EntryStatus? = nil,
                     source: String = "quick", missing: [String] = []) -> QuickLogResult {
         let chosen = status ?? defaultStatus(on: day)
-        let logged = store.logQuickMatches(matches, day: day, meal: meal, status: chosen, source: source, language: language)
+        let logged = store.logQuickMatches(matches, day: day, meal: meal, time: time, status: chosen, source: source,
+                                           language: language)
         guard !logged.isEmpty else { return logged }
         let message = QuickAddOutcome.message(names: logged.names, plansEaten: logged.plans.count,
                                               verb: chosen == .planned ? "Planned" : "Added",

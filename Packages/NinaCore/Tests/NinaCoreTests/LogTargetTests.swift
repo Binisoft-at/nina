@@ -165,6 +165,30 @@ struct LogTargetTests {
         #expect(base(.shown(day: day(-1))).status(today: today, nowMinutes: 10 * 60, meals: meals) == .eaten)
     }
 
+    /// A partial quick add without Nina: the lines found are logged and the rest stays in the field,
+    /// without its day and meal words. The log sheet keeps the target the words made as its base,
+    /// so the text left still goes there, with the same status and time.
+    @Test func theTextLeftKeepsWhereItGoes() {
+        let start = base(.shown(day: today))
+        let words = apply("gestern abend 2 eier und zwetschkenfleck", to: start)
+        #expect(words.day == day(-1))
+        #expect(words.meal == "dinner")
+        #expect(apply("zwetschkenfleck", to: words) == words)
+        // From where it started, the text left would move back to today: why the sheet keeps it.
+        #expect(apply("zwetschkenfleck", to: start).day == today)
+        // Tonight's plan with a time stays a plan at that time.
+        let tonight = apply("heute abend um 19:30 2 eier und zwetschkenfleck", to: base(.shown(day: today), at: 10 * 60),
+                            at: 10 * 60)
+        let left = apply("zwetschkenfleck", to: tonight, at: 10 * 60)
+        #expect(left == tonight)
+        #expect(left.meal == "dinner")
+        #expect(left.minutes == 19 * 60 + 30)
+        #expect(left.status(today: today, nowMinutes: 10 * 60, meals: meals) == .planned)
+        // New words in the text left still move it; a pick by hand still holds.
+        #expect(apply("heute zwetschkenfleck", to: words).day == today)
+        #expect(apply("heute zwetschkenfleck", to: words, pickedDay: true).day == day(-1))
+    }
+
     // MARK: Words
 
     @Test func theBarNamesTheDay() {

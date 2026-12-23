@@ -14,12 +14,18 @@ extension AppModel {
     ///   - note: context that goes with the question, unseen in the chat (`AskNina.attach(note:)`):
     ///     "Explain with Nina" sends the patterns this way.
     ///   - send: the person already sent the text (Log Food's ✦ Ask Nina): it goes out at once
-    ///     when Ask Nina is set up, otherwise it waits in the field.
+    ///     when Ask Nina is set up, otherwise it waits in the field. While an answer is still on its
+    ///     way, the text waits in the field too (with a toast when it was sent).
     func askNina(_ text: String? = nil, newChat: Bool = false, note: String? = nil, send: Bool = false) {
         let ask = AskNina.current(self)
         ask.loadIfNeeded(today: today)
         let prepared = (text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        if !prepared.isEmpty, !ask.isRunning {
+        if !prepared.isEmpty, ask.isRunning {
+            // An answer is still on its way: the question waits in the field, never lost.
+            ask.draft = prepared
+            ask.focusRequest += 1
+            if send { toasts.show("Nina is still answering \u{2013} your question is in the field", symbol: "hourglass") }
+        } else if !prepared.isEmpty {
             // A fresh chat – also when an empty one still holds a note from an earlier tap.
             if newChat, !ask.chat.isEmpty || !ask.chat.pendingNotes.isEmpty { ask.newChat() }
             ask.draft = prepared

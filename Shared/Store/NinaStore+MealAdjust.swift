@@ -246,13 +246,14 @@ extension NinaStore {
     /// breakfast"): its foods, as one tap logs them, `servings` times (`MealAdjust.Part.scale`: a
     /// food without an amount, like a quick entry, takes `servings` times its values). Nil when
     /// `record` isn't a saved meal.
-    func logSavedMeal(_ record: FoodRecord, servings: Double, day: DayKey, meal: String, status: EntryStatus = .eaten,
-                      source: String, saveNow: Bool = true) -> [LogEntry]? {
+    func logSavedMeal(_ record: FoodRecord, servings: Double, day: DayKey, meal: String, time: Date? = nil,
+                      status: EntryStatus = .eaten, source: String, saveNow: Bool = true) -> [LogEntry]? {
         guard record.ref.kind == .recipe, let id = record.ref.uuid ?? record.recordID, let saved = recipe(id),
               saved.deletedAt == nil, saved.recipeKind == .meal else { return nil }
         var parts = saved.sortedItems.map { MealAdjust.Part(item: $0) }
         for index in parts.indices { parts[index].scale(by: servings) }
-        return logAdjusted(parts, recipeID: saved.uuid, day: day, meal: meal, status: status, source: source, saveNow: saveNow)
+        return logAdjusted(parts, recipeID: saved.uuid, day: day, meal: meal, time: time, status: status, source: source,
+                           saveNow: saveNow)
     }
 
     // MARK: A meal already planned

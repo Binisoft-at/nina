@@ -95,7 +95,7 @@ instead of tap and touch and hold); the iPhone texts have at most two sentences.
 | meetNina | 11 | Meet Nina: the pear with the bowl of berries greets in Ask Nina, sits beside its evening note and invites on an empty day; Settings → Nina on screen: Full, Compact or Quiet (no figure, no unasked hints) | – (Continue) |
 | askNina | 11 | Ask Nina: Nina at the top of Today (✦ with Settings → Nina on screen → Quiet; Mac: the sidebar, ⌘J) asks about the week, protein or the plan, or plans tomorrow; in the chat, what it suggests is a preview, nothing is saved before Confirm | – (Continue) |
 | aiSummaries | 11 | Settings → AI → Evening summary with AI: a few sentences from Ask Nina on the Your day card; Ask Nina about this day, Explain with Nina on Patterns | – (Continue) |
-| omniLog | 12 | the bar at the bottom names the day and meal ("Yesterday's Breakfast – what did you eat?"); type what you ate ("2 eggs and a toast", "gestern Abend Pizza") and Send: what Nina knows is logged at once with Undo; with Ask Nina set up, Nina adds the foods it doesn't know yet with estimated values and says what it added (Mac: ⌘N, Return) | – (Continue) |
+| omniLog | 12 | the bar at the bottom names the day and meal ("Yesterday's Breakfast – what did you eat?"); type what you ate ("2 eggs and a toast", "gestern Abend Pizza") and Send: what Nina knows is logged at once with Undo; with Ask Nina set up, Nina adds the foods it doesn't know yet with estimated values and says what it added (Mac: ⌘N, Return – a whole meal is logged at once, a single food opens its portion first) | – (Continue) |
 | everywhere | 1 | sync, watch, widgets, Health | – (Continue) |
 | finish | 1 | where to replay | – (Done) |
 

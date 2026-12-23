@@ -607,7 +607,10 @@ final class QuickLog {
     /// Saves the found lines and Nina's in one batch, with one report and one Undo.
     private func save(_ id: UUID, request: QuickLogRequest, proposal: AIProposal?, leftOut: [String], note: String, app: AppModel) {
         let target = request.target
-        let mode = AskNinaApply.Mode.quickLog(QuickLogApply(found: request.found, day: target.day, meal: target.meal, status: request.status))
+        // A typed time ("um 19:30") is the found lines' time too (Nina's lines carry their own).
+        let time = target.minutes.map { target.day.date(minutes: $0, dayStartHour: app.settings.dayStartHour, calendar: app.store.calendar) }
+        let mode = AskNinaApply.Mode.quickLog(QuickLogApply(found: request.found, day: target.day, meal: target.meal,
+                                                            status: request.status, time: time))
         let result = AskNinaApply.apply(proposal ?? AIProposal(id: id.uuidString), app: app, mode: mode)
         guard result.isSaved else {
             // Nothing stays half-added.
@@ -836,7 +839,8 @@ final class QuickLog {
                     logged.append(AIQuickLog.Logged(name: item.name, kind: kind, energy: item.nutrients.energy,
                                                     amountText: Fmt.amount(item.amount.text),
                                                     per100Energy: made.map { $0.per100.energy }, per100Protein: made.map { $0.per100.protein },
-                                                    isRepeat: false, entryID: "", foodID: known?.ref.rawValue, mealName: group.name))
+                                                    isRepeat: false, entryID: "", foodID: known?.ref.rawValue, mealName: group.name,
+                                                    isLiquid: made?.unit == .milliliter))
                 }
             }
         }

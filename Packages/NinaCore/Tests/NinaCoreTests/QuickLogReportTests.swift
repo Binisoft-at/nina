@@ -66,6 +66,14 @@ struct QuickLogReportTests {
         #expect(mixed.chatNote.contains("added to yesterday's Dinner"))
     }
 
+    @Test func aNewDrinkIsPer100Millilitres() {
+        let coffee = Logged(name: "Verlängerter", kind: .new, energy: 12, amountText: "1 cup (200 ml)", per100Energy: 6,
+                            per100Protein: 0.3, entryID: "e7", foodID: "food:7", mealName: "Dinner", isLiquid: true)
+        #expect(report([coffee]).rows.first?.detail == "6 kcal · P 0.3 g per 100 ml · 1 cup (200 ml)")
+        #expect(report([Self.weckerl]).rows.first?.detail.contains("per 100 g") == true)
+        #expect(Self.weckerl.isLiquid == false)
+    }
+
     @Test func aRepeatSaysSo() {
         var again = Self.skyr
         again.isRepeat = true

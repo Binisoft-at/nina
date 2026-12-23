@@ -256,8 +256,9 @@ swipe to delete one). What you confirmed in a chat stays in your diary.
 ## What it costs
 
 Anthropic charges per use (by the amount of text, "tokens"). A typical question about your week
-costs a few cents; a Log Food text Nina logs costs about a cent or less (one short request); a long chat or a deep "depth" setting costs more, because the whole chat is
-read again with every question. Settings → AI shows this month's use. To keep costs low:
+costs a few cents; a Log Food text Nina logs costs about as much as one short chat question
+(usually around a cent with a fast model, a few cents with the largest); a long chat or a deep
+"depth" setting costs more, because the whole chat is read again with every question. Settings → AI shows this month's use. To keep costs low:
 
 - start a **New Chat** (the ✎ button at the top) for a new topic;
 - choose a smaller model or a lower depth for everyday questions;

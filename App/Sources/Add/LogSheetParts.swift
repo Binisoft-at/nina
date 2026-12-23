@@ -490,6 +490,8 @@ struct MealTargetMenu<Extra: View>: View {
     let hint: String
     let extra: Extra
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     init(meal: Binding<String>, meals: [MealSlot], word: String, dayText: String?, spoken: String,
          hint: String = "Choose the meal to log to", @ViewBuilder extra: () -> Extra) {
         _meal = meal
@@ -528,24 +530,52 @@ struct MealTargetMenu<Extra: View>: View {
         .accessibilityHint(hint)
     }
 
+    /// One line; the day keeps its room and the meal's name gives way first. At the accessibility
+    /// sizes the day goes on a line of its own, so it is never cut.
     private var label: some View {
-        HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs) {
-            Text("\(word) \(slot.emoji) \(slot.name)")
-                .foregroundStyle(NinaColor.accent)
-            if let dayText {
-                Text("\u{00B7} \(dayText)")
-                    .foregroundStyle(.secondary)
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs) {
+                        mealText
+                            .lineLimit(2)
+                        chevron
+                    }
+                    if let dayText {
+                        Text(dayText)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                    }
+                }
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs) {
+                    mealText
+                    if let dayText {
+                        Text("\u{00B7} \(dayText)")
+                            .foregroundStyle(.secondary)
+                            .layoutPriority(1)
+                    }
+                    chevron
+                }
+                .lineLimit(1)
             }
-            Image(systemName: "chevron.down")
-                .font(.footnote.weight(.bold))
-                .imageScale(.small)
-                .foregroundStyle(NinaColor.accent)
-                .accessibilityHidden(true)
         }
         .font(.subheadline.weight(.semibold))
-        .lineLimit(1)
         .padding(.vertical, NinaSpace.xs)
         .contentShape(.rect)
+    }
+
+    private var mealText: some View {
+        Text("\(word) \(slot.emoji) \(slot.name)")
+            .foregroundStyle(NinaColor.accent)
+    }
+
+    private var chevron: some View {
+        Image(systemName: "chevron.down")
+            .font(.footnote.weight(.bold))
+            .imageScale(.small)
+            .foregroundStyle(NinaColor.accent)
+            .accessibilityHidden(true)
     }
 }
 

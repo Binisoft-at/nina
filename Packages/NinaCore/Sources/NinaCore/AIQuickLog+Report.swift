@@ -25,10 +25,12 @@ extension AIQuickLog {
         public var foodID: String?
         /// The meal's name ("Lunch"), for "Already at Lunch – kept both".
         public var mealName: String
+        /// A drink or a soup: a new food's values are per 100 ml, not per 100 g.
+        public var isLiquid: Bool
 
         public init(name: String, kind: Kind, energy: Double, amountText: String, per100Energy: Double? = nil,
                     per100Protein: Double? = nil, isRepeat: Bool = false, entryID: String, foodID: String? = nil,
-                    mealName: String) {
+                    mealName: String, isLiquid: Bool = false) {
             self.name = name
             self.kind = kind
             self.energy = energy
@@ -39,6 +41,7 @@ extension AIQuickLog {
             self.entryID = entryID
             self.foodID = foodID
             self.mealName = mealName
+            self.isLiquid = isLiquid
         }
     }
 
@@ -48,7 +51,7 @@ extension AIQuickLog {
             /// "✦ New · Estimate", "Yours", "Built-in", "Saved meal".
             public var tag: String
             public var title: String
-            /// "260 kcal · P 5 g per 100 g · 1 piece (120 g)", "2 pieces (100 g) · 143 kcal",
+            /// "260 kcal · P 5 g per 100 g · 1 piece (120 g)" ("per 100 ml" for a drink), "2 pieces (100 g) · 143 kcal",
             /// "Already at Lunch – kept both".
             public var detail: String
             public var entryID: String?
@@ -137,7 +140,7 @@ extension AIQuickLog {
         if item.kind == .new, let per100 = item.per100Energy {
             var parts = [energy(per100)]
             if let protein = item.per100Protein { parts.append("P \(number(protein)) g") }
-            let values = parts.joined(separator: " · ") + " per 100 g"
+            let values = parts.joined(separator: " · ") + (item.isLiquid ? " per 100 ml" : " per 100 g")
             return item.amountText.isEmpty ? values : values + " · " + item.amountText
         }
         return item.amountText.isEmpty ? energy(item.energy) : "\(item.amountText) · \(energy(item.energy))"

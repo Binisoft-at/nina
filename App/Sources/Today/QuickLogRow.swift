@@ -40,6 +40,9 @@ private struct QuickLogRow: View {
     let quickLog: QuickLog
 
     @Environment(AppModel.self) private var app
+    #if os(macOS)
+    @Environment(\.openSettings) private var openSettings
+    #endif
 
     /// The smallest tap target (28 on the Mac).
     private static var hit: CGFloat {
@@ -311,8 +314,14 @@ private struct QuickLogRow: View {
         app.openComposer(.meal(day: request.target.day, meal: request.target.meal), text: request.text)
     }
 
-    /// Settings → AI on its own (a sheet, as the chat's "Open Settings → AI" on iPhone and iPad).
+    /// Settings → AI: on iPhone and iPad its own sheet (as the chat's "Open Settings → AI"), on
+    /// the Mac the Settings window on its AI tab.
     private func openAISettings() {
+        #if os(macOS)
+        MacSettingsTab.select(.ai)
+        openSettings()
+        #else
         app.present(.aiSettings)
+        #endif
     }
 }

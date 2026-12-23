@@ -1256,7 +1256,7 @@ struct FoodSearchView: View {
         switch mode {
         case .log:
             guard !isClosing else { return }
-            app.log(record, amount: amount, day: day, meal: meal, status: statusToPass)
+            app.log(record, amount: amount, day: day, meal: meal, time: typedTime, status: statusToPass)
             added += 1
             if closesAfterAdd, !keepsOpen { closeAfterAdding() }
         case .pick(let onPick):
@@ -1277,11 +1277,12 @@ struct FoodSearchView: View {
     /// sheet closes only when everything was added.
     private func logMatches() {
         let resolved = matches.filter(\.isResolved)
-        guard !resolved.isEmpty else { return }
+        guard !resolved.isEmpty, !isClosing else { return }
         let missing = matches.filter { !$0.isResolved }.map(\.item)
         switch mode {
         case .log:
-            app.logMatches(resolved, day: day, meal: meal, status: statusToPass, missing: missing.map(QuickAddOutcome.missingName))
+            app.logMatches(resolved, day: day, meal: meal, time: typedTime, status: statusToPass,
+                           missing: missing.map(QuickAddOutcome.missingName))
             added += resolved.count
         case .pick(let onPick):
             for match in resolved {
@@ -1291,9 +1292,14 @@ struct FoodSearchView: View {
             }
         }
         guard missing.isEmpty else {
+            // The text left has no day or meal words: where it goes stays where the words put it
+            // ("gestern abend 2 eier und zwetschkenfleck" – the Zwetschkenfleck still goes to
+            // yesterday's Dinner), with the same status and time.
+            if mode.isLogging, let target { base = target }
             text = QuickAddOutcome.leftoverText(missing)
             return
         }
+        isClosing = true
         dismiss()
     }
 
@@ -1347,6 +1353,13 @@ struct FoodSearchView: View {
     }
 
     private var nowMinutes: Int { ClockTime.minutes(of: Date(), calendar: app.store.calendar) }
+
+    /// A clock time typed in the text ("Banane um 7", "Pizza um 19:30"): the entry's time on its
+    /// day (before the day start: the night after). Nil without one – the meal's usual time, or now.
+    private var typedTime: Date? {
+        guard mode.isLogging, let minutes = target?.minutes else { return nil }
+        return day.date(minutes: minutes, dayStartHour: app.settings.dayStartHour, calendar: app.store.calendar)
+    }
 
     /// The meals with eaten-or-skipped food and with planned food on a day.
     private func mealsUsed(on key: DayKey) -> (logged: Set<String>, planned: Set<String>) {
@@ -1469,6 +1482,16 @@ struct FoodSearchView: View {
         return cut.returnDefault?.record
     }
 
+    /// The name in the hint under the destination: the top food for "Return adds Banana"; for Nina
+    /// what Nina gets – the first line not found ("Nina adds “Kürbiskernstangerl”"), else the text.
+    private func hintName(_ route: OmniRoute) -> String? {
+        guard case .nina = route else { return topRecord?.displayName(app.language) }
+        guard isQuick, !matches.isEmpty else { return query }
+        let ready = ninaReady
+        return matches.first { !OmniRoute.lineIsFound(routeLine($0), ninaReady: ready) }.map { QuickAddOutcome.missingName($0.item) }
+            ?? query
+    }
+
     /// Return, the send button, the strip's default and the Nina row. `forceNina`: the strip's
     /// "✦ Nina" – everything goes to Nina, whatever was found.
     private func send(forceNina: Bool = false) {
@@ -1516,16 +1539,19 @@ struct FoodSearchView: View {
     /// the haptic had a moment).
     private func logAndClose(_ record: FoodRecord) {
         guard !isClosing else { return }
-        app.log(record, amount: record.initialAmount(language: app.language), day: day, meal: meal, status: statusToPass)
+        app.log(record, amount: record.initialAmount(language: app.language), day: day, meal: meal, time: typedTime,
+                status: statusToPass)
         added += 1
         closeAfterAdding()
     }
 
-    /// Every line found: all of it, one toast and one Undo, then the sheet closes.
+    /// Every line found: all of it, one toast and one Undo, then the sheet closes (a second Send
+    /// while it closes adds nothing more).
     private func logAllMatches() {
         let resolved = matches.filter(\.isResolved)
         guard !resolved.isEmpty, !isClosing else { return }
-        app.logMatches(resolved, day: day, meal: meal, status: statusToPass)
+        isClosing = true
+        app.logMatches(resolved, day: day, meal: meal, time: typedTime, status: statusToPass)
         added += resolved.count
         dismiss()
     }
@@ -1587,7 +1613,7 @@ struct FoodSearchView: View {
             let route = self.route
             LogComposer(text: $text, focus: $composerFocused, placeholder: composerPlaceholder, route: route,
                         chips: stripChips(route), ninaChip: ninaChip(route), showsStrip: showsStrip,
-                        hint: route.hint(topName: topRecord?.displayName(app.language)),
+                        hint: route.hint(topName: hintName(route)),
                         isWaiting: route == .wait || isSending, flash: flash, fieldHint: fieldHint,
                         send: { send() }, move: { moveHighlight(by: $0) }) {
                 composerDestination

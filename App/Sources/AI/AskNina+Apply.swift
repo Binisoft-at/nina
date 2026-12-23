@@ -10,6 +10,8 @@ struct QuickLogApply {
     var day: DayKey
     var meal: String
     var status: EntryStatus
+    /// A clock time typed with the text ("um 19:30") for the found lines; nil: the meal's usual time.
+    var time: Date? = nil
 }
 
 /// Saving what Ask Nina wrote, through `NinaStore` in one go – new foods first, then new saved
@@ -94,7 +96,7 @@ enum AskNinaApply {
         if let quick {
             let target = existing(on: quick.day)
             let mealName = app.settings.meal(quick.meal).name
-            let result = store.logQuickMatches(quick.found, day: quick.day, meal: quick.meal, status: quick.status,
+            let result = store.logQuickMatches(quick.found, day: quick.day, meal: quick.meal, time: quick.time, status: quick.status,
                                                source: quickSource, language: language, saveNow: false)
             applied.entries += result.created
             applied.plans += result.plans
@@ -181,7 +183,8 @@ enum AskNinaApply {
                     func row(_ name: String, energy: Double, amount: String, entryID: String, isRepeat: Bool) -> AIQuickLog.Logged {
                         AIQuickLog.Logged(name: name, kind: kind, energy: energy, amountText: amount,
                                           per100Energy: newFood.map { $0.per100.energy }, per100Protein: newFood.map { $0.per100.protein },
-                                          isRepeat: isRepeat, entryID: entryID, foodID: record.ref.rawValue, mealName: group.name)
+                                          isRepeat: isRepeat, entryID: entryID, foodID: record.ref.rawValue, mealName: group.name,
+                                          isLiquid: newFood?.unit == .milliliter)
                     }
                     // The same food planned at this meal: eaten as planned instead of a copy.
                     if status == .eaten, !isNew,

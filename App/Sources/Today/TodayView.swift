@@ -33,6 +33,7 @@ struct DayView: View {
     let day: DayKey
 
     @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
@@ -654,7 +655,7 @@ struct DayView: View {
             .onEnded { value in
                 let horizontal = value.translation.width
                 guard abs(horizontal) > 70, abs(horizontal) > abs(value.translation.height) * 1.5 else { return }
-                withAnimation(NinaMotion.snappy) {
+                NinaMotion.animate(NinaMotion.snappy, reduceMotion: reduceMotion) {
                     app.selectedDay = day.adding(days: horizontal < 0 ? 1 : -1)
                 }
             }
@@ -969,6 +970,7 @@ private struct TodayMealScroll: ViewModifier {
     let proxy: ScrollViewProxy
 
     @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         content
@@ -977,7 +979,7 @@ private struct TodayMealScroll: ViewModifier {
                 // Let the list lay out its rows first (a new day's view has just appeared).
                 try? await Task.sleep(for: .milliseconds(250))
                 guard !Task.isCancelled, app.todayScrollTarget == meal else { return }
-                withAnimation(NinaMotion.snappy) {
+                NinaMotion.animate(NinaMotion.snappy, reduceMotion: reduceMotion) {
                     proxy.scrollTo(DayView.mealID(meal), anchor: .top)
                 }
                 app.todayScrollTarget = nil
