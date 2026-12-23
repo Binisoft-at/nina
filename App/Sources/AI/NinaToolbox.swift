@@ -64,7 +64,8 @@ struct NinaToolbox: AIToolbox {
 
     // MARK: The context block
 
-    /// The facts of each question's context block: now, today's goals and what is logged.
+    /// The facts of each question's context block: now, today's goals and what is logged – and
+    /// the day Today shows when it isn't today ("On screen: …"), so "this day" means that one.
     @MainActor
     static func turnContext(app: AppModel, includeHealth: Bool) -> AIAssistant.TurnContext {
         let settings = app.settings
@@ -82,7 +83,8 @@ struct NinaToolbox: AIToolbox {
                                        dayType: settings.dayType(for: today).map(dayTypeName), goals: settings.targets(for: today),
                                        meals: meals, eaten: eaten, planned: planned,
                                        waterMilliliters: app.store.water(on: today).reduce(0) { $0 + $1.amount },
-                                       language: settings.language, activityBonus: bonus.flatMap { $0 > 0 ? $0 : nil })
+                                       language: settings.language, activityBonus: bonus.flatMap { $0 > 0 ? $0 : nil },
+                                       viewedDay: app.selectedDay != today ? app.selectedDay : nil)
     }
 
     static func dayTypeName(_ type: CoachPlan.DayType) -> String {
@@ -239,6 +241,45 @@ struct NinaToolbox: AIToolbox {
             }
             return .json(AIAssistant.foods(matches, query: search.query, language: app.settings.language))
         }
+    }
+
+    /// Log Food's quick log (`QuickLog`, NinaCore `AIQuickLog`): for each line Nina has to find or
+    /// make, the closest foods of the library – found for the whole line (5), for each word of 4
+    /// letters or more (3 each) and for the end of a German compound that is a food on its own
+    /// ("Kürbiskernweckerl" → "Weckerl", 3). Each food once per line, at most
+    /// `AIQuickLog.candidatesPerLine` per line and `candidateTotal` in all; a line may get none.
+    /// Call after `library.ready()`.
+    @MainActor
+    static func quickLogCandidates(for missing: [String], app: AppModel) -> [AIQuickLog.CandidateSet] {
+        let language = app.settings.language
+        let library = app.library
+        var total = 0
+        var sets: [AIQuickLog.CandidateSet] = []
+        for line in missing {
+            var picked: [FoodRecord] = []
+            var seen = Set<FoodRef>()
+            var searches: [(text: String, limit: Int)] = [(line, 5)]
+            let words = line.split(whereSeparator: { !$0.isLetter }).map(String.init).filter { $0.count >= 4 }
+            for word in words {
+                searches.append((word, 3))
+                if let tail = library.compoundTail(word.lowercased()) { searches.append((tail, 3)) }
+            }
+            for search in searches {
+                for record in library.search(search.text, limit: search.limit) {
+                    guard picked.count < AIQuickLog.candidatesPerLine, total < AIQuickLog.candidateTotal else { break }
+                    guard seen.insert(record.ref).inserted else { continue }
+                    picked.append(record)
+                    total += 1
+                }
+            }
+            let matches = picked.map { AIAssistant.FoodMatch(record: $0, kind: kind(of: $0, app: app)) }
+            var names: [String: String] = [:]
+            for record in picked where names[record.ref.rawValue] == nil {
+                names[record.ref.rawValue] = record.displayName(language)
+            }
+            sets.append(AIQuickLog.CandidateSet(line: line, json: AIAssistant.candidateJSON(matches, language: language), names: names))
+        }
+        return sets
     }
 
     @MainActor

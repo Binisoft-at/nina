@@ -311,10 +311,10 @@ struct NinaStore {
     }
 
     /// "350 kcal" without a food (`status`: planned on a day ahead – the caller decides,
-    /// `logStatus(on:)`).
+    /// `logStatus(on:)`). `saveNow` false: the caller saves once for a whole batch (Nina's quick log).
     @discardableResult
     func logQuick(name: String, nutrients: NutrientValues, day: DayKey, meal: String, time: Date? = nil,
-                  status: EntryStatus = .eaten, source: String = "quick") -> LogEntry {
+                  status: EntryStatus = .eaten, source: String = "quick", saveNow: Bool = true) -> LogEntry {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let entry = LogEntry(day: day, time: time ?? defaultTime(on: day, meal: meal), meal: meal, name: trimmed.isEmpty ? "Quick entry" : trimmed)
         entry.quantity = 1
@@ -326,7 +326,7 @@ struct NinaStore {
         entry.source = source
         entry.sortOrder = Date().timeIntervalSinceReferenceDate
         context.insert(entry)
-        save()
+        if saveNow { save() }
         return entry
     }
 
@@ -626,6 +626,9 @@ struct NinaStore {
             return created
         }()
         target.apply(draft)
+        // An estimate the person edits becomes their own food (`FoodSource.afterEdit`): its
+        // "✦ Estimate" tag goes.
+        if food != nil { target.source = (FoodSource(rawValue: target.source) ?? .custom).afterEdit.rawValue }
         if let density { target.density = density }
         target.touch()
         save()

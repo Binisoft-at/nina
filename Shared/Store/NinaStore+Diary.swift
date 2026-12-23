@@ -40,18 +40,33 @@ struct UsualAmountUndo {
 /// What logging the lines of a quick add did (`logQuickMatches`): the entries added, the saved
 /// meals whose plan there was eaten instead, a name per line and the energy – one toast, one Undo.
 struct QuickLogResult {
+    /// One logged line: what it added (none when a planned saved meal was eaten as planned).
+    struct Line {
+        /// The `QuickMatch` it came from.
+        var matchID: UUID
+        var name: String
+        var entries: [LogEntry]
+        var energy: Double
+        /// A saved meal planned there was eaten as planned (no new entries).
+        var atePlan = false
+    }
+
     var created: [LogEntry] = []
     var plans: [MealEditUndo] = []
     /// One per line logged: the food's or saved meal's name.
     var names: [String] = []
     var energy: Double = 0
+    /// One per line logged, in the order of the lines (Nina's quick-log report names each).
+    var lines: [Line] = []
 
     var isEmpty: Bool { names.isEmpty }
 
-    fileprivate mutating func add(_ entries: [LogEntry], name: String) {
+    fileprivate mutating func add(_ entries: [LogEntry], name: String, match: UUID) {
         created += entries
         names.append(name)
-        energy += entries.map(\.energy).reduce(0, +)
+        let added = entries.map(\.energy).reduce(0, +)
+        energy += added
+        lines.append(Line(matchID: match, name: name, entries: entries, energy: added))
     }
 }
 
@@ -158,8 +173,10 @@ extension NinaStore {
     /// meal logs its foods (`logSavedMeal`). Foods logged together share a group id. Saves once.
     ///
     /// `status` nil: `logStatus(on:)` – planned on a day still ahead, eaten up to today.
+    /// `saveNow` false: the caller saves once for a whole batch (Nina's quick log logs these lines
+    /// together with Nina's own in one go).
     func logQuickMatches(_ matches: [QuickMatch], day: DayKey, meal: String, status chosen: EntryStatus? = nil,
-                         source: String, language: FoodLanguage) -> QuickLogResult {
+                         source: String, language: FoodLanguage, saveNow: Bool = true) -> QuickLogResult {
         let status = chosen ?? logStatus(on: day)
         var result = QuickLogResult()
         let resolved = matches.filter(\.isResolved)
@@ -167,26 +184,29 @@ extension NinaStore {
         for match in resolved {
             if match.item.isEnergyOnly {
                 let name = match.item.query.isEmpty ? "Quick entry" : match.item.query
-                let entry = logQuick(name: name, nutrients: match.nutrients, day: day, meal: meal, status: status, source: source)
-                result.add([entry], name: entry.displayName)
+                let entry = logQuick(name: name, nutrients: match.nutrients, day: day, meal: meal, status: status, source: source,
+                                     saveNow: false)
+                result.add([entry], name: entry.displayName, match: match.id)
             } else if let food = match.food, let amount = match.amountText {
                 if status == .eaten, let eaten = eatPlannedMeal(food, servings: amount.total, day: day, meal: meal, source: source) {
                     result.plans.append(eaten.change)
                     result.names.append(food.displayName(language))
                     result.energy += eaten.energy
+                    result.lines.append(QuickLogResult.Line(matchID: match.id, name: food.displayName(language), entries: [],
+                                                            energy: eaten.energy, atePlan: true))
                     continue
                 }
                 if let foods = logSavedMeal(food, servings: amount.total, day: day, meal: meal, status: status, source: source,
                                             saveNow: false) {
-                    result.add(foods, name: food.displayName(language))
+                    result.add(foods, name: food.displayName(language), match: match.id)
                     continue
                 }
                 let entry = log(food, amount: amount, day: day, meal: meal, status: status, source: source, language: language,
                                 groupID: group, saveNow: false)
-                result.add([entry], name: entry.displayName)
+                result.add([entry], name: entry.displayName, match: match.id)
             }
         }
-        save()
+        if saveNow { save() }
         return result
     }
 

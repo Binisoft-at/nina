@@ -4,8 +4,9 @@ import NinaCore
 
 /// Settings → AI (iPhone and iPad: a row in Settings; the Mac: the AI tab): "Use AI in Nina", the
 /// kit's key, model, depth, consent and usage, and Nina's own switches – "Share Apple Health
-/// values" (this device, off), "Evening summary with AI" (all devices, off) – and Delete Chat
-/// History. The API key never shows in full: the kit shows "sk-ant-…xyz4".
+/// values" (this device, off), "Evening summary with AI" (all devices, off), "Let Nina add foods
+/// it can't find" (Log Food's quick log, all devices, on) – and Delete Chat History. The API key
+/// never shows in full: the kit shows "sk-ant-…xyz4".
 struct AISettingsView: View {
     @Environment(AppModel.self) private var app
     @State private var confirmDelete = false
@@ -14,6 +15,7 @@ struct AISettingsView: View {
     /// A switch just flipped: shown at once, until the settings read after the save catch up.
     @State private var flippedOn: Bool?
     @State private var flippedEvening: Bool?
+    @State private var flippedQuickLog: Bool?
 
     var body: some View {
         // The real settings, also from the tour's practice page; only the screenshot demo shows
@@ -40,6 +42,17 @@ struct AISettingsView: View {
                         flippedEvening = on
                         app.store.updateSyncedSettings { $0.aiEveningSummary = on }
                     }))
+                }
+                .ninaRowSurface()
+                Section {
+                    Toggle("Let Nina add foods it can't find", isOn: Binding(get: { flippedQuickLog ?? app.settings.synced.aiQuickLog }, set: { on in
+                        flippedQuickLog = on
+                        app.store.updateSyncedSettings { $0.aiQuickLog = on }
+                    }))
+                } header: {
+                    Text("Log Food")
+                } footer: {
+                    Text(Self.quickLogFooter)
                 }
                 .ninaRowSurface()
                 Section {
@@ -89,10 +102,12 @@ struct AISettingsView: View {
         }
         .onChange(of: app.settings.synced.aiEnabled) { _, _ in flippedOn = nil }
         .onChange(of: app.settings.synced.aiEveningSummary) { _, _ in flippedEvening = nil }
+        .onChange(of: app.settings.synced.aiQuickLog) { _, _ in flippedQuickLog = nil }
     }
 
-    static let onFooter = "Ask Nina answers questions about your diary, your plan and your progress, and plans meals – with your own Anthropic API key. Nothing changes in Nina until you confirm it."
+    static let onFooter = "Ask Nina answers questions about your diary, your plan and your progress, and plans meals – with your own Anthropic API key. In the chat, nothing changes in Nina until you confirm it."
     static let offFooter = "Ask Nina is hidden on all your devices and nothing is sent to Anthropic. Your chats stay on this device until you delete them."
+    static let quickLogFooter = "In Log Food, food Nina can't find goes to Nina, which logs it with estimated values and tells you what it added. One Undo takes it all back."
     static let chatsFooter = "Chats and evening summaries are kept on this device only – not in iCloud and not in device backups."
     static let healthNote = "“Share Apple Health values” adds weigh-ins and active energy read from Apple Health to what Ask Nina sees. Off, Ask Nina only sees what you typed into Nina. Photos are never sent. “Evening summary with AI” has Ask Nina write the “Your day” card once each evening after 7 pm – one short request with that day's numbers, your markers and your plan. When you log more, tap Update for a new one."
 }

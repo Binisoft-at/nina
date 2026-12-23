@@ -336,6 +336,7 @@ struct FoodDetailView: View {
         case .imported: return "Your food, imported from a CSV file."
         case .recipe: return "Your recipe; values are the sum of its ingredients."
         case .custom: return "Your own food."
+        case .ai: return "Made by Nina from your words – the values are an estimate. Check them against the label."
         }
     }
 }

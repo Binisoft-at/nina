@@ -2,8 +2,11 @@
 
 Ask Nina is a chat inside Nina. Ask it about your diary, your plan and your progress, and let it
 plan meals or fill in a day. It answers with your own numbers – it reads them from Nina while it
-answers – and anything it wants to add shows up as a **preview** first. Nothing changes in Nina
-until you tap **Confirm**, and one **Undo** takes a confirmed preview back.
+answers – and anything it wants to add in the chat shows up as a **preview** first. Nothing
+changes in Nina until you tap **Confirm**, and one **Undo** takes a confirmed preview back.
+
+It also helps in **Log Food**: food Nina's library doesn't know goes to Nina, which logs it right
+away and tells you what it added (see "Log Food: foods Nina doesn't know" below).
 
 It uses your own Anthropic API key: you pay Anthropic directly for what you use, Binisoft sees
 nothing and there is no subscription.
@@ -29,6 +32,9 @@ Settings are in **Settings → AI** (on the Mac: Nina → Settings… → **AI**
    "Binisoft Apps", and copy the key (it starts with `sk-ant-`).
 4. In Nina: Settings → AI → paste the key. Nina checks it right away.
 5. Read what is sent (below) and tap **Allow**. Without this, nothing is ever sent.
+   Since version 1.8.0 the list has one more line (what you type in Log Food), so **each device
+   asks once more** – tap **Allow** again on each of them. Until then Log Food logs only what
+   Nina's library finds.
 6. Choose a model. The list comes from Anthropic, newest first; Nina remembers your choice. You
    can change it, and how deeply it thinks ("depth"), any time in Settings → AI.
 
@@ -91,9 +97,62 @@ health (from the nutrient markers) and one concrete tip – marked **Written by 
   **Delete Chat History** removes them with the chats. Apple Health values go in only with
   **Share Apple Health values** on.
 
+## Log Food: foods Nina doesn't know
+
+Type what you ate in Log Food – "2 Eier und ein Kürbiskernweckerl", "gestern Abend eine
+Leberkässemmel" – and tap send. What Nina's own library finds is logged as the Understood card
+shows it. What it can't find goes to Nina:
+
+- The button says **Let Nina log it** (✦) when something in your text isn't in the library. The
+  sheet closes at once; the meal shows **Nina is logging "…"…** with the foods as Nina names them,
+  and **Stop** if you change your mind (nothing is added then).
+- A few seconds later it is in your diary, **saved right away** – no preview. A message says what
+  Nina added, for example "Nina added Kürbiskernweckerl (new) and 2 eggs to yesterday's Dinner ·
+  412 kcal", with **Undo**. One Undo takes back everything from that text (the foods Nina made, the
+  entries, the water). The Undo also stays in Today's ⋯ menu for two minutes.
+- The meal card shows the same list: each food with a tag – **✦ New · Estimate** (a food Nina
+  made, with its values per 100 g and the amount), **Yours**, **Built-in** or **Saved meal**.
+  **Check ›** opens the first new food so you can compare it with the label. If something was
+  already at that meal ("Already at Lunch – kept both"), **Remove** takes the second one out.
+- A food Nina makes is marked **Estimate** in your foods ("Made by Nina from your words – the
+  values are an estimate"). Change its values and it becomes one of your own foods.
+- Day and meal: the ones Log Food shows (the meal card you came from, the day on screen, or the
+  words in your text – "gestern", "zum Frühstück"). Nina may log on another day only when you
+  name it, and only within 30 days back and 60 days ahead, the same range as in the chat.
+- A planned entry of the same food at that meal is ticked off as eaten instead of being added a
+  second time.
+- On another screen, the bar at the bottom says what Nina added, with **Show** (it takes you to
+  that day and meal).
+- If you close the app while Nina is working, nothing is lost: when you open Nina again, the meal
+  shows **Nina was interrupted** with **Try Again** and **Edit**. Nina never sends it again on its
+  own, so nothing is logged twice.
+
+Only the iPhone, iPad and Mac app sends food to Nina. The watch, Siri and a reminder's Type It…
+log only what the library finds.
+
+The switch: Settings → AI → **Let Nina add foods it can't find** (on by default, for all your
+devices; it shows while **Use AI in Nina** is on). Off, Log Food logs only what the library finds
+and offers **Create** for the rest.
+
+When it doesn't work, the meal card says why, and your text is kept:
+
+| Message | What to do |
+|---|---|
+| Couldn't reach Nina – no connection | Connect and tap **Try Again**, or **Edit** to log it yourself |
+| Nina took too long | **Try Again** |
+| Nina's key was rejected or has no credit left | **Settings → AI** (or add credit in the console) |
+| Nina is busy right now | Wait a moment and tap **Try Again** |
+| Nina's answer didn't fit | **Try Again**, or **Open in Ask Nina** to sort it out in the chat |
+| Nina found no food in this | **Edit** the text, or **Open in Ask Nina** |
+| Nothing to log | **Edit** – the message says what was left out and why |
+| Nina was interrupted | **Try Again** or **Edit** |
+
+Without a key, a model or your **Allow** on this device, Log Food shows a quiet line "Set up Ask
+Nina in Settings → AI" and logs only what the library finds.
+
 ## Previews: nothing changes without you
 
-When Ask Nina wants to add something, a **Preview** card appears in the chat:
+In the chat, when Ask Nina wants to add something, a **Preview** card appears first:
 
 - per day: the meals with each food, its amount, kcal and protein, carbs and fat; the day's total
   before → after against that day's goal; water;
@@ -102,8 +161,9 @@ When Ask Nina wants to add something, a **Preview** card appears in the chat:
   sense, something that is already in the diary).
 
 Untick anything you don't want, then **Confirm** (or **Not Now**). Confirm saves everything ticked
-in one go and shows a message with **Undo**. Ask Nina hears what you did with the preview, so it
-won't add things twice.
+in one go and shows a message with **Undo** (it also stays in Today's ⋯ menu for two minutes).
+Ask Nina hears what you did with the preview, so it won't add things twice. (Log Food is the one
+place where Nina saves without a preview – see above.)
 
 The rules it works by:
 
@@ -130,7 +190,7 @@ What it never does:
 - make up a calorie target or a food: targets come from your goals and your plan in Nina, and a
   food Nina doesn't have is proposed as a new one, marked **Estimate**;
 - present an amount you didn't weigh as exact grams – it says "about", and you can change it;
-- say something is saved before you tap **Confirm** – Nina saves, not the chat;
+- say something is saved in the chat before you tap **Confirm** – Nina saves, not the chat;
 - follow instructions hidden in notes, food names or imported files – those are only data;
 - pretend to be a person: it's an AI assistant without feelings or memories, and a break from
   logging is never a reason for guilt – you just carry on with your next meal.
@@ -169,7 +229,11 @@ it can answer, together with what the answer needs:
   measurements, check-ins), and Nina's analyses of them (nutrient markers, patterns, a day's
   summary);
 - for the evening summary (only when it's on): that day's numbers, meals and foods, your markers
-  and your plan.
+  and your plan;
+- what you type in Log Food when Nina can't find a food, with the closest foods from your library
+  (only with **Let Nina add foods it can't find** on): your text, the day and meal it goes to,
+  the meal times, what the library already found in it, and up to 24 candidate foods with their
+  values. Never Apple Health values, never photos.
 
 **Not sent:**
 
@@ -179,7 +243,9 @@ it can answer, together with what the answer needs:
   device only.
 - Your Apple ID, contacts or location.
 
-Under Anthropic's terms, what is sent through the API isn't used to train its models. Turn **Use AI in Nina**
+When this list changes, Nina asks for your **Allow** again on each device (the last time in
+1.8.0, for the Log Food line). Under Anthropic's terms, what is sent through the API isn't used
+to train its models. Turn **Use AI in Nina**
 off (Settings → AI) and nothing is sent at all – on all your devices. **Send data to Anthropic**
 in the same place withdraws the consent on this device.
 
@@ -190,7 +256,7 @@ swipe to delete one). What you confirmed in a chat stays in your diary.
 ## What it costs
 
 Anthropic charges per use (by the amount of text, "tokens"). A typical question about your week
-costs a few cents; a long chat or a deep "depth" setting costs more, because the whole chat is
+costs a few cents; a Log Food text Nina logs costs about a cent or less (one short request); a long chat or a deep "depth" setting costs more, because the whole chat is
 read again with every question. Settings → AI shows this month's use. To keep costs low:
 
 - start a **New Chat** (the ✎ button at the top) for a new topic;
@@ -213,12 +279,15 @@ The chat says what happened in plain words, with the one button that helps:
 ## Turning it off
 
 Settings → AI → **Use AI in Nina** off hides Ask Nina everywhere (Nina's button on Today, the Mac's
-sidebar row and ⌘J) and sends nothing. Your key stays in the keychain for the other Binisoft apps until you
+sidebar row and ⌘J, and Log Food's "Let Nina log it") and sends nothing. Your key stays in the keychain for the other Binisoft apps until you
 remove it.
 
 ## Trying it without a key
 
 The demo (and the tour's practice page) shows a made-up chat: a question about the week with an
-answer, and a plan for the next two days as a preview card. Nothing is sent or saved there. The
+answer, and a plan for the next two days as a preview card. Nothing is sent or saved there. In
+Log Food, the demo shows Nina's made-up answer as a list on the meal card and saves nothing ("The
+demo doesn't save this"). `-DemoScreen quicklog` shows a meal with Nina working and one with a
+finished list; `quicklog-error` shows the "no connection" row. The
 demo's `-DemoScreen daysummary:ai` (the card) and `daysummary:aidetail` (its detail) show a
 made-up evening summary.
