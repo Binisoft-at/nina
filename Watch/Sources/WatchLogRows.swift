@@ -72,10 +72,7 @@ struct WatchFoodRow: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(name)
                     .lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
-                Text("\(amountText) · \(Fmt.energy(energy))")
-                    .font(.caption2)
-                    .foregroundStyle(ForestStyle.secondary)
-                    .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+                WatchDetailLine(lead: amountText, energy: energy)
             }
             Spacer(minLength: 0)
         }
@@ -115,10 +112,7 @@ struct WatchSavedMealRow: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(recipe.displayName)
                         .lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
-                    Text("\(foods) · \(Fmt.energy(energy))")
-                        .font(.caption2)
-                        .foregroundStyle(ForestStyle.secondary)
-                        .lineLimit(1)
+                    WatchDetailLine(lead: foods, energy: energy)
                 }
                 Spacer(minLength: 0)
                 WatchAddSymbol(confirmed: added)
@@ -146,6 +140,36 @@ struct WatchSavedMealRow: View {
         model.logRecipe(recipe, meal: meal)
         added = true
         WatchAnnouncement.post("Added \(recipe.displayName)")
+    }
+}
+
+/// "3 × tsp · 119 kcal" under a row's name. Where it doesn't fit, the amount is cut
+/// ("3 × t… · 119 kcal"), never the kcal, and the order stays the same on every row. At the
+/// accessibility sizes one text on up to two lines. The rows' accessibility labels say it all.
+struct WatchDetailLine: View {
+    let lead: String
+    let energy: Double
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        Group {
+            if typeSize.isAccessibilitySize {
+                Text("\(lead) · \(Fmt.energy(energy))")
+                    .lineLimit(2)
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 0) {
+                    Text(lead)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    Text(" · \(Fmt.energy(energy))")
+                        .lineLimit(1)
+                        .fixedSize()
+                }
+            }
+        }
+        .font(.caption2)
+        .foregroundStyle(ForestStyle.secondary)
     }
 }
 

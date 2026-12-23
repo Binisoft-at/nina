@@ -30,7 +30,14 @@ struct QuickLogRows: View {
                 .selectionDisabled()
                 .listRowSeparator(.hidden)
                 .ninaRowSurface()
+                // A scroll target (the `quicklog` screenshots scroll to the report).
+                .id(QuickLogRows.rowID(job.id))
         }
+    }
+
+    /// A job's row as a scroll target in Today's list.
+    static func rowID(_ id: UUID) -> String {
+        "quicklog-" + id.uuidString
     }
 }
 
@@ -79,8 +86,10 @@ private struct QuickLogRow: View {
 
     // MARK: Working
 
+    /// Every row's text starts at the same place: a leading icon `NinaSpace.xxl` wide, then
+    /// `NinaSpace.s` (the report's rows and the buttons are indented by as much).
     private func pending(names: [String], slow: Bool, waiting: Bool) -> some View {
-        HStack(alignment: .top, spacing: NinaSpace.m) {
+        HStack(alignment: .top, spacing: NinaSpace.s) {
             if waiting {
                 Image(systemName: "hourglass")
                     .foregroundStyle(NinaColor.accentInk)
@@ -139,6 +148,7 @@ private struct QuickLogRow: View {
             HStack(alignment: .top, spacing: NinaSpace.s) {
                 Image(systemName: "sparkles")
                     .foregroundStyle(NinaColor.accentInk)
+                    .frame(width: NinaSpace.xxl)
                     .accessibilityHidden(true)
                 Text(report.headline)
                     .font(NinaFont.rowDetail.weight(.semibold))
@@ -238,6 +248,7 @@ private struct QuickLogRow: View {
             HStack(alignment: .top, spacing: NinaSpace.s) {
                 Image(systemName: problem == .interrupted ? "pause.circle" : "exclamationmark.circle")
                     .foregroundStyle(NinaColor.outsideInk)
+                    .frame(width: NinaSpace.xxl)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: NinaSpace.xxs) {
                     Text(problem.text)
@@ -279,7 +290,9 @@ private struct QuickLogRow: View {
         } label: {
             Image(systemName: "xmark")
                 .font(NinaFont.label)
-                .foregroundStyle(.secondary)
+                // A plain grey: the hierarchical `.secondary` took the borderless button's tint
+                // (a pale mint, too faint for a control on the Mac).
+                .foregroundStyle(Color.secondary)
                 .frame(minWidth: Self.hit, minHeight: Self.hit)
                 .contentShape(Rectangle())
         }
@@ -301,7 +314,8 @@ private struct QuickLogRow: View {
         Button(title, action: perform)
             .font(NinaFont.label)
             .foregroundStyle(NinaColor.accentInk)
-            .frame(minHeight: Self.hit)
+            // 44 pt wide too ("Edit" alone is about 28), the word still where the rows' text starts.
+            .frame(minWidth: Self.hit, minHeight: Self.hit, alignment: .leading)
             .contentShape(Rectangle())
             .buttonStyle(.borderless)
             .accessibilityHint(hint)

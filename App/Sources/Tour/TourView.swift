@@ -63,6 +63,9 @@ private struct PracticePage: View {
         NavigationStack {
             // Inside the stack, so the coach sits below the navigation bar and the + stays reachable.
             DayView(day: app.today)
+                #if os(iOS)
+                .modifier(PracticeLogBar())
+                #endif
                 .modifier(NinaTourCoach(start: run, snapshot: snapshot, presence: presence, onClose: onFinish))
         }
     }
@@ -98,6 +101,26 @@ private struct PracticePage: View {
         snapshot.weighIns = weights.count
     }
 }
+
+#if os(iOS)
+/// The log bar at the bottom of the practice page, as Today has it above the tab bar: the tour's
+/// steps point at it ("Tell Nina what you ate", the compact band, Undo), but the practice page has
+/// no tab bar to carry it (RootView's `tabViewBottomAccessory`). The same `TodayAccessory` on a
+/// glass capsule of the system bar's height; the practice model is a sandbox, so it stays the way
+/// in (the kit's toast shows the Undo there) and a tap opens the practice Log Food.
+private struct PracticeLogBar: ViewModifier {
+    func body(content: Content) -> some View {
+        content.safeAreaBar(edge: .bottom) {
+            TodayAccessory()
+                .frame(height: NinaSpace.hitTarget + NinaSpace.xs)
+                .ninaGlass(in: Capsule(), interactive: true)
+                .frame(maxWidth: NinaSpace.formWidth)
+                .padding(.horizontal, NinaSpace.l)
+                .padding(.bottom, NinaSpace.xs)
+        }
+    }
+}
+#endif
 
 /// Contextual hints (TipKit). Each shows once until dismissed; Settings → Show Hints Again.
 enum NinaTips {

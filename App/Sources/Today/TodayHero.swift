@@ -28,7 +28,7 @@ struct TodayHero: View {
     var chip: CoachBoard.Chip? = nil
     /// Today's running phase; nil on other days and without one.
     var phase: TodayCoachPhaseLine? = nil
-    /// "Week avg 2,380 of 2,400 kcal"; nil without one.
+    /// "Week avg 2,380 of 2,400" (the full card adds "kcal"); nil without one.
     var weekAverage: String? = nil
     /// Protein meals of the day (the dots); nil without a protein rule or for a day still ahead.
     var protein: ProteinMeals.Day? = nil
@@ -293,10 +293,16 @@ struct TodayHero: View {
             MacroMeters(meters, style: .compact)
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel("Nutrients")
-            if let dots = proteinDay {
+            if let dots = proteinDay, !isEmptyPastDay {
                 bandProteinMeals(dots)
             }
         }
+    }
+
+    /// A past day with nothing eaten or planned: no "Protein meals ○ ○ ○" on the band (the day's
+    /// meals say it is empty, and the room goes to them).
+    private var isEmptyPastDay: Bool {
+        day < app.today && progress.totals.eatenCount == 0 && progress.totals.plannedCount == 0
     }
 
     /// "Protein meals ● ○ ○" under the band's meters.
@@ -570,17 +576,14 @@ struct TodayHero: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// "◌ Planned" over its number, for the row under the ring.
+    /// "Planned" over its number, for the row under the ring (round 9: no dashed circle – the
+    /// ring draws planned food as dots).
     private var plannedStat: some View {
         VStack(alignment: .leading, spacing: NinaSpace.xs) {
-            HStack(spacing: NinaSpace.xs) {
-                Image(systemName: "circle.dashed")
-                    .foregroundStyle(NinaColor.accent)
-                Text("Planned")
-                    .foregroundStyle(.secondary)
-            }
-            .font(NinaFont.label)
-            .lineLimit(1)
+            Text("Planned")
+                .foregroundStyle(.secondary)
+                .font(NinaFont.label)
+                .lineLimit(1)
             MetricText(value: Fmt.energy(progress.totals.planned.energy, showUnit: false), unit: "kcal",
                        font: NinaFont.metricM, numericValue: progress.totals.planned.energy, tint: Color.secondary)
                 .lineLimit(1)
@@ -588,22 +591,18 @@ struct TodayHero: View {
         }
     }
 
-    /// "◌ 577 kcal planned" on one line next to its symbol; where that doesn't fit, "577 planned",
-    /// then wrapped.
+    /// "577 kcal planned" on one line (round 9: no dashed circle, as on the band); where that
+    /// doesn't fit, "577 planned", then wrapped.
     @ViewBuilder
     private var plannedLine: some View {
         if progress.totals.plannedCount > 0 {
-            HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs + NinaSpace.xxs) {
-                Image(systemName: "circle.dashed")
-                    .foregroundStyle(NinaColor.accent)
-                ViewThatFits(in: .horizontal) {
-                    plannedText(Fmt.energy(progress.totals.planned.energy))
-                        .lineLimit(1)
-                    plannedText(Fmt.energy(progress.totals.planned.energy, showUnit: false))
-                        .lineLimit(1)
-                    plannedText(Fmt.energy(progress.totals.planned.energy))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+            ViewThatFits(in: .horizontal) {
+                plannedText(Fmt.energy(progress.totals.planned.energy))
+                    .lineLimit(1)
+                plannedText(Fmt.energy(progress.totals.planned.energy, showUnit: false))
+                    .lineLimit(1)
+                plannedText(Fmt.energy(progress.totals.planned.energy))
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .font(NinaFont.note)
         }
@@ -713,7 +712,8 @@ struct TodayHero: View {
                 .accessibilityHidden(true)
         }
         if let weekAverage {
-            Text(weekAverage)
+            // With its unit: after "Protein ● ○ ○" a bare "2,361 of 2,425" read as grams.
+            Text("\(weekAverage) kcal")
                 .font(NinaFont.note)
                 .monospacedDigit()
                 .foregroundStyle(.secondary)

@@ -11,7 +11,7 @@ Packages/NinaCore      logic without Apple UI frameworks (Swift Testing, runs on
                        ("Mostly at breakfast" first, then the rest by recency; `keptOrder` keeps
                        the order shown while foods are added from it)
   QuickAddOutcome      quick add's lines not found: "Add 2 of 3", the toast naming them, what
-                       stays in the search field
+                       stays in the field (Log Food's field at the bottom; the Mac's search field)
   FoodCustomization    an own version of a built-in food that changes it (only those are "My Foods")
   QuickParser          "200 g chicken, 2 eggs and 1 Semmel" → items with amounts (EN/DE, dag, Achtel …);
                        a guess never logs more than 2,500 kcal from one line (`guessLimit`)

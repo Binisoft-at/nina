@@ -205,6 +205,24 @@ public struct LogTarget: Equatable, Hashable, Sendable {
         }
     }
 
+    /// The bar's middle step when the question doesn't fit (`barPrompt` → this → `barShort`):
+    /// "Log today's Breakfast…", "Log yesterday's Breakfast…", "Log Monday's Dinner…" (2–6 days
+    /// back), "Log 21 Dec · Breakfast…", "Plan tomorrow's Dinner…", "Plan Thursday's Dinner…",
+    /// "Plan 3 Jan · Lunch…". Still names the day and still invites a tap.
+    public func barMedium(today: DayKey, meals: [MealSlot], calendar: Calendar = .current) -> String {
+        let name = Self.mealName(meal, in: meals)
+        let offset = today.days(to: day, calendar: calendar)
+        switch offset {
+        case 0: return "Log today's \(name)…"
+        case -1: return "Log yesterday's \(name)…"
+        case -6 ... -2: return "Log \(Self.weekdayName(day, calendar: calendar))'s \(name)…"
+        case 1: return "Plan tomorrow's \(name)…"
+        case 2...6: return "Plan \(Self.weekdayName(day, calendar: calendar))'s \(name)…"
+        default:
+            return offset < 0 ? "Log \(Self.dateText(day)) · \(name)…" : "Plan \(Self.dateText(day)) · \(name)…"
+        }
+    }
+
     /// "Yesterday · Breakfast", "Today · Lunch", "Thu · Dinner" (within 6 days), "21 Dec · Breakfast".
     public func barShort(today: DayKey, meals: [MealSlot], calendar: Calendar = .current) -> String {
         "\(Self.shortDayText(day, today: today, calendar: calendar)) · \(Self.mealName(meal, in: meals))"

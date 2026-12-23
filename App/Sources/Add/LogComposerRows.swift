@@ -29,43 +29,74 @@ struct LogUpNextSection: View {
     }
 }
 
-/// A planned food: its badge, name and "Planned · 1 serving · 245 kcal", and "✓ Eaten".
+/// A planned food, laid out like the food rows below it (`NinaFoodRow`): its badge, "name … 317
+/// kcal" with "Planned · 1 fillet (154 g)" under it, and "✓ Eaten". At the accessibility sizes the
+/// badge sits at the top and the kcal and ✓ Eaten move under the name (as `QuickMatchRow` does), so
+/// the name keeps the row's width instead of breaking beside the button.
 private struct LogPlannedRow: View {
     let entry: LogEntry
     let eaten: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        HStack(spacing: NinaSpace.m) {
-            CategoryBadge(category: entry.foodCategory, emoji: entry.foodEmoji, size: 36)
-            VStack(alignment: .leading, spacing: NinaSpace.xxs) {
-                Text(entry.displayName)
-                    .font(NinaFont.row)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text("Planned \u{00B7} \(Fmt.amount(entry.amount)) \u{00B7} \(Fmt.energy(entry.energy))")
-                    .font(NinaFont.rowDetail)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: NinaSpace.s)
-            Button(action: eaten) {
-                HStack(spacing: NinaSpace.xs) {
-                    Image(systemName: "checkmark")
-                    Text("Eaten")
+        if typeSize.isAccessibilitySize {
+            HStack(alignment: .top, spacing: NinaSpace.m) {
+                badge
+                VStack(alignment: .leading, spacing: NinaSpace.xs) {
+                    Text(entry.displayName)
+                        .font(NinaFont.row)
+                        .fixedSize(horizontal: false, vertical: true)
+                    MetricText(value: energy, unit: "kcal", font: NinaFont.metricS)
+                        .lineLimit(1)
+                    Text(detail)
+                        .font(NinaFont.rowDetail)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    eatenButton
                 }
-                .font(NinaFont.label)
-                .lineLimit(1)
-                .fixedSize()
-                .foregroundStyle(NinaColor.accentInk)
-                .padding(.horizontal, NinaSpace.m)
-                .padding(.vertical, NinaSpace.xs + 2)
-                .ninaTinted(NinaColor.accent, in: Capsule())
-                .frame(minHeight: NinaSpace.hitTarget)
-                .contentShape(.rect)
+                Spacer(minLength: 0)
             }
-            .buttonStyle(.plain)
-            .fixedSize()
-            .accessibilityLabel("Mark \(entry.displayName) as eaten")
+        } else {
+            HStack(spacing: NinaSpace.m) {
+                NinaFoodRow(entry.displayName, detail: detail, value: energy) { badge }
+                eatenButton
+            }
         }
+    }
+
+    private var badge: some View {
+        CategoryBadge(category: entry.foodCategory, emoji: entry.foodEmoji, size: 36)
+    }
+
+    /// "Planned · 1 fillet (154 g)" (the kcal stand on the name's line, as in the food rows).
+    private var detail: String {
+        "Planned \u{00B7} \(Fmt.amount(entry.amount))"
+    }
+
+    private var energy: String {
+        Fmt.energy(entry.energy, showUnit: false)
+    }
+
+    private var eatenButton: some View {
+        Button(action: eaten) {
+            HStack(spacing: NinaSpace.xs) {
+                Image(systemName: "checkmark")
+                Text("Eaten")
+            }
+            .font(NinaFont.label)
+            .lineLimit(1)
+            .fixedSize()
+            .foregroundStyle(NinaColor.accentInk)
+            .padding(.horizontal, NinaSpace.m)
+            .padding(.vertical, NinaSpace.xs + 2)
+            .ninaTinted(NinaColor.accent, in: Capsule())
+            .frame(minHeight: NinaSpace.hitTarget)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .accessibilityLabel("Mark \(entry.displayName) as eaten")
     }
 }
 
@@ -83,20 +114,15 @@ private struct LogSuggestionRow: View {
             confirmed = true
             taps += 1
         } label: {
-            HStack(spacing: NinaSpace.m) {
-                CategoryBadge(category: suggestion.category, emoji: suggestion.emoji, size: 36)
-                VStack(alignment: .leading, spacing: NinaSpace.xxs) {
-                    Text(suggestion.title)
-                        .font(NinaFont.row)
-                        .foregroundStyle(.primary)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(suggestion.detail)
-                        .font(NinaFont.rowDetail)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+            // Like a food row (FoodRow): "name … 119 kcal", the amount under it, then ⊕. At the
+            // accessibility sizes the kcal moves under the name (`NinaFoodRow`).
+            HStack(spacing: NinaSpace.s) {
+                NinaFoodRow(suggestion.title, detail: suggestion.amountDetail,
+                            value: Fmt.energy(suggestion.energy, showUnit: false)) {
+                    CategoryBadge(category: suggestion.category, emoji: suggestion.emoji, size: 36)
                 }
-                Spacer(minLength: NinaSpace.s)
+                .foregroundStyle(.primary)
+                .multilineTextAlignment(.leading)
                 RowAddSymbol(confirmed: confirmed, scales: true)
                     .frame(minWidth: NinaSpace.hitTarget, minHeight: NinaSpace.hitTarget)
             }
@@ -185,23 +211,41 @@ struct LogNotFoundRow: View {
                 .font(NinaFont.rowDetail)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            // The titles are an HStack of symbol and text, never a Label: in an iPhone list row
+            // NinaFlow measured the Labels without their titles (a blank pill, narrow tall capsules).
             NinaFlow(spacing: NinaSpace.s, lineSpacing: NinaSpace.s) {
+                // A long name shortens ("Create “Zwetschken…”") instead of running past the row.
                 Button(action: create) {
-                    Label("Create \u{201C}\(name)\u{201D}", systemImage: "square.and.pencil")
-                        .lineLimit(1)
+                    actionTitle("Create \u{201C}\(name)\u{201D}", symbol: "square.and.pencil")
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(NinaColor.actionFill)
                 if isLogging {
-                    Button(scanTitle, systemImage: scanSymbol, action: scan)
-                        .buttonStyle(.bordered)
-                    Button("Quick Calories", systemImage: "bolt.fill", action: quickCalories)
-                        .buttonStyle(.bordered)
+                    Button(action: scan) {
+                        actionTitle(scanTitle, symbol: scanSymbol)
+                            .fixedSize()
+                    }
+                    .buttonStyle(.bordered)
+                    Button(action: quickCalories) {
+                        actionTitle("Quick Calories", symbol: "bolt.fill")
+                            .fixedSize()
+                    }
+                    .buttonStyle(.bordered)
                 }
             }
             .padding(.top, NinaSpace.xxs)
         }
         .padding(.vertical, NinaSpace.xs)
+    }
+
+    /// A button's symbol and title on one line (VoiceOver reads the title).
+    private func actionTitle(_ title: String, symbol: String) -> some View {
+        HStack(spacing: NinaSpace.xs) {
+            Image(systemName: symbol)
+                .accessibilityHidden(true)
+            Text(title)
+        }
+        .lineLimit(1)
     }
 }
 

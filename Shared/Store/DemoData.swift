@@ -142,8 +142,13 @@ enum DemoData {
         }
         insertBody(coach, context: context)
         insertMarks(coach, totals: DemoCoach.totals(lines.compactMap { facts($0) }, drinks: drinks), context: context)
-        insertLibrary(context)
+        insertLibrary(context, savedMealEaten: savedMealDays.map { coach.day($0) })
     }
+
+    /// Days before today when "Haferflocken mit Topfen und Beeren" was eaten for breakfast, in
+    /// place of the usual oats and milk (about the same energy): its own use puts it first in the
+    /// log sheet's "Your meals" row. Not yesterday or the day before (today-yesterday's copy row).
+    static let savedMealDays = [4]
 
     /// The demo diary: the same kind of meals every day, sized to the day type (a little more on
     /// gym and tennis days), a few days without a log and none on the holiday; today half logged
@@ -158,8 +163,10 @@ enum DemoData {
             let day = coach.day(offset)
             let type = coach.typeID(on: day) ?? "rest"
             let variant = offset % 3
-            eat("Oats", amount: 60, day, "breakfast", 450)
-            eat("Milk 2%", amount: 250, day, "breakfast", 450)
+            if !savedMealDays.contains(offset) { // else the saved meal (insertSavedMeals)
+                eat("Oats", amount: 60, day, "breakfast", 450)
+                eat("Milk 2%", amount: 250, day, "breakfast", 450)
+            }
             eat(variant == 0 ? "Apple" : "Banana", count: 1, day, "breakfast", 452)
             eat("Egg", count: 2, day, "breakfast", 455)
             eat("Whole-grain bread", count: 1, day, "breakfast", 455)
@@ -279,7 +286,7 @@ enum DemoData {
     /// sheet's "Your meals" tiles – a long German name, one without an emoji of its own), a cooked
     /// recipe with a portion in grams, a favourite own food and a food Nina made from typed words
     /// (`FoodSource.ai`, "✦ Estimate"). All values made up or from the bundled catalog.
-    static func insertLibrary(_ context: ModelContext) {
+    static func insertLibrary(_ context: ModelContext, savedMealEaten: [DayKey] = []) {
         let breakfast = Recipe(name: "Usual breakfast", kind: .meal)
         breakfast.emoji = "🥣"
         breakfast.isFavorite = true
@@ -311,7 +318,7 @@ enum DemoData {
         let rule = PlanRule(recipeID: breakfast.uuid, title: breakfast.name, meal: "breakfast", minutes: 450, weekdays: .workdays)
         context.insert(rule)
         insertChili(context)
-        insertSavedMeals(context)
+        insertSavedMeals(context, eaten: savedMealEaten)
 
         let skyr = Food(name: "Skyr, plain")
         skyr.catalogID = "nina:skyr"
@@ -334,8 +341,9 @@ enum DemoData {
 
     /// The favourite saved meals of the log sheet's "Your meals" strip (made up): foods from the
     /// bundled catalog, with their values for the amounts given. "Haferflocken mit Topfen und
-    /// Beeren" has no emoji of its own, so its tile shows its foods' badges.
-    private static func insertSavedMeals(_ context: ModelContext) {
+    /// Beeren" has no emoji of its own, so its tile shows its foods' badges; it was eaten for
+    /// breakfast on the days in `eaten`.
+    private static func insertSavedMeals(_ context: ModelContext, eaten: [DayKey]) {
         let meals: [(name: String, emoji: String, meal: String, items: [DemoIngredient])] = [
             ("Haferflocken mit Topfen und Beeren", "", "breakfast", [
                 DemoIngredient(ref: "usda:20038", name: "Oats", grams: 50),
@@ -363,6 +371,7 @@ enum DemoData {
             recipe.sortOrder = Double(index + 1)
             context.insert(recipe)
             var order = 0.0
+            var items: [RecipeItem] = []
             for ingredient in meal.items {
                 guard let record = catalog[FoodRef(ingredient.ref)] else { continue }
                 let item = RecipeItem(name: ingredient.name)
@@ -377,6 +386,30 @@ enum DemoData {
                 order += 1
                 item.recipe = recipe
                 context.insert(item)
+                items.append(item)
+            }
+            // The first meal, eaten: logged in one go as `NinaStore.logRecipe` writes it – one entry
+            // per food, sharing a group id that names the meal (`SavedMealUse`, its own use).
+            if index == 0 {
+                for day in eaten {
+                    let group = SavedMealUse.groupID(meal: recipe.uuid)
+                    for item in items {
+                        let entry = LogEntry(day: day, time: day.date(minutes: 450), meal: meal.meal, name: item.name)
+                        entry.foodRef = item.foodRef
+                        entry.category = item.category
+                        entry.quantity = item.quantity
+                        entry.unitLabel = item.unitLabel
+                        entry.unitAmount = item.unitAmount
+                        entry.baseUnit = item.baseUnit
+                        entry.nutrients = item.nutrients
+                        entry.status = EntryStatus.eaten.rawValue
+                        entry.source = "demo"
+                        entry.groupID = group
+                        sequence += 1
+                        entry.sortOrder = sequence
+                        context.insert(entry)
+                    }
+                }
             }
         }
     }

@@ -102,8 +102,9 @@ struct TodayAccessory: View {
 
     // MARK: Entry
 
-    /// "✎ Yesterday's Breakfast – what did you eat?" (shorter when it doesn't fit: "Yesterday ·
-    /// Breakfast") and 💧. One tap opens Log Food with the field ready (`AppModel.openComposer`).
+    /// "✎ Yesterday's Breakfast – what did you eat?" and 💧. When the question doesn't fit (the
+    /// longer days and meals, a smaller iPhone, larger text) "Log yesterday's Breakfast…", and only
+    /// then "Yesterday · Breakfast". One tap opens Log Food with the field ready (`AppModel.openComposer`).
     private var entryView: some View {
         let target = app.logBarTarget
         let meals = app.settings.meals
@@ -124,6 +125,7 @@ struct TodayAccessory: View {
                     } else {
                         ViewThatFits(in: .horizontal) {
                             promptText(target.barPrompt(today: app.today, meals: meals))
+                            promptText(target.barMedium(today: app.today, meals: meals))
                             promptText(target.barShort(today: app.today, meals: meals))
                         }
                     }
@@ -191,9 +193,11 @@ struct TodayAccessory: View {
                     undoTaps += 1
                     app.toasts.performUndo()
                 } label: {
+                    // Air before the capsule's round end, as much as the ✓ has on the left.
                     Text("Undo")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(NinaColor.accent)
+                        .padding(.horizontal, NinaSpace.s)
                         .frame(minWidth: NinaSpace.hitTarget, minHeight: NinaSpace.hitTarget, alignment: .trailing)
                         .contentShape(.rect)
                 }
@@ -216,21 +220,27 @@ struct TodayAccessory: View {
 
     // MARK: Nina
 
-    /// "✦ Nina is logging for yesterday's Dinner…" and Stop; "Still working on …" after 12 s.
+    /// "✦ Nina is logging for yesterday's Dinner…" and Stop; "Still working on …" after 12 s. Where
+    /// that doesn't fit (larger text), a shorter wording whole – "Logging for yesterday's Dinner…",
+    /// then "Nina is logging…" – never a line cut in the middle.
     private func workingView(_ job: QuickLogJob) -> some View {
         let phrase = app.mealPhrase(job.request.target.day, job.request.target.meal)
-        let text = isSlow(job) ? "Still working on \(phrase)…" : "Nina is logging for \(phrase)…"
+        let slow = isSlow(job)
+        let text = slow ? "Still working on \(phrase)…" : "Nina is logging for \(phrase)…"
+        let shorter = slow ? "Still working…" : "Logging for \(phrase)…"
+        let shortest = slow ? "Still working…" : "Nina is logging…"
         return HStack(spacing: NinaSpace.s) {
             Image(systemName: "sparkles")
                 .foregroundStyle(NinaColor.accent)
                 .symbolEffect(.pulse, isActive: !reduceMotion)
                 .accessibilityHidden(true)
-            Text(text)
-                .font(.subheadline.weight(.medium))
-                .lineLimit(1)
-                .minimumScaleFactor(0.82)
-                .truncationMode(.middle)
-                .accessibilityLabel(text)
+            ViewThatFits(in: .horizontal) {
+                wholeLine(text)
+                wholeLine(shorter)
+                lastLine(shortest)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(text)
             Spacer(minLength: 0)
             Button {
                 quickLog.stop(job.id)
@@ -238,6 +248,7 @@ struct TodayAccessory: View {
                 Text("Stop")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(NinaColor.accent)
+                    .padding(.horizontal, NinaSpace.s) // as the toast's Undo
                     .frame(minWidth: NinaSpace.hitTarget, minHeight: NinaSpace.hitTarget, alignment: .trailing)
                     .contentShape(.rect)
             }
@@ -248,12 +259,30 @@ struct TodayAccessory: View {
         .accessibilityElement(children: .contain)
     }
 
+    /// One of the bar's Nina lines, whole or not at all: `ViewThatFits` tries the next wording.
+    private func wholeLine(_ text: String) -> some View {
+        Text(text)
+            .font(.subheadline.weight(.medium))
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
+    }
+
+    /// The shortest wording: shrinks a little, then gives way at the end if even that doesn't fit.
+    private func lastLine(_ text: String) -> some View {
+        Text(text)
+            .font(.subheadline.weight(.medium))
+            .lineLimit(1)
+            .minimumScaleFactor(0.82)
+            .truncationMode(.tail)
+    }
+
     private func isSlow(_ job: QuickLogJob) -> Bool {
         if case .working(_, let slow) = job.state { return slow }
         return false
     }
 
-    /// "✦ Nina added 2 foods to yesterday's Dinner · Show" (Today on that day, at that meal) and ×.
+    /// "✦ Nina added 2 foods to yesterday's Dinner · Show" (Today on that day, at that meal) and ×;
+    /// "✦ Nina added 2 foods · Show" where the whole line doesn't fit.
     private func finishedView(_ job: QuickLogJob) -> some View {
         let line = finishedLine(job)
         return HStack(spacing: 0) {
@@ -264,11 +293,11 @@ struct TodayAccessory: View {
                     Image(systemName: line.symbol)
                         .foregroundStyle(line.failed ? NinaColor.outside : NinaColor.accent)
                         .accessibilityHidden(true)
-                    Text(line.text)
-                        .font(.subheadline.weight(.medium))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.82)
-                        .truncationMode(.middle)
+                    ViewThatFits(in: .horizontal) {
+                        wholeLine(line.text)
+                        wholeLine(line.compact)
+                        lastLine(line.compact)
+                    }
                     Spacer(minLength: NinaSpace.xs)
                     Text("Show")
                         .font(.subheadline.weight(.semibold))
@@ -296,16 +325,21 @@ struct TodayAccessory: View {
         }
     }
 
-    /// The report's short line, or what went wrong with the meal it was for.
-    private func finishedLine(_ job: QuickLogJob) -> (symbol: String, text: String, failed: Bool) {
+    /// The report's short line, or what went wrong with the meal it was for; `compact` is the same
+    /// without the day and meal ("Nina added 2 foods"), for when the whole line doesn't fit.
+    private func finishedLine(_ job: QuickLogJob) -> (symbol: String, text: String, compact: String, failed: Bool) {
+        let target = job.request.target
         switch job.state {
         case .done(let report):
-            return ("sparkles", report.short, false)
+            // The short line ends with the report's destination ("… to yesterday's Dinner").
+            let place = " " + app.destination(target.day, target.meal, job.request.status)
+            let compact = report.short.hasSuffix(place) ? String(report.short.dropLast(place.count)) : report.short
+            return ("sparkles", report.short, compact, false)
         case .failed(let problem):
-            let phrase = app.mealPhrase(job.request.target.day, job.request.target.meal)
-            return ("exclamationmark.triangle.fill", "\(problem.text) · \(phrase)", true)
+            let phrase = app.mealPhrase(target.day, target.meal)
+            return ("exclamationmark.triangle.fill", "\(problem.text) · \(phrase)", problem.text, true)
         default:
-            return ("sparkles", "Nina is done · \(app.mealPhrase(job.request.target.day, job.request.target.meal))", false)
+            return ("sparkles", "Nina is done · \(app.mealPhrase(target.day, target.meal))", "Nina is done", false)
         }
     }
 

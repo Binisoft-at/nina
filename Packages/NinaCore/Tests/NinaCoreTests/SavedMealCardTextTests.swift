@@ -22,6 +22,15 @@ struct SavedMealCardTextTests {
                 == ["315 kcal · 350 g", "315 kcal"])
     }
 
+    /// The log sheet passes the amount as it reads ("1 serving (350 g)"): the weight once, never
+    /// "1 serving (350 g) (350 g)".
+    @Test func aPortionWithItsWeightGetsItOnce() {
+        #expect(SavedMealCardText.details(energy: "315 kcal", foodCount: nil, servingText: "1 serving (350 g)", grams: "350 g")
+                == ["315 kcal · 1 serving (350 g)", "315 kcal · 350 g", "315 kcal"])
+        #expect(SavedMealCardText.details(energy: "90 kcal", foodCount: nil, servingText: "200 g (194 ml)", grams: "194 ml")
+                == ["90 kcal · 200 g (194 ml)", "90 kcal · 194 ml", "90 kcal"])
+    }
+
     @Test func eachTextOnce() {
         let details = SavedMealCardText.details(energy: "315 kcal", foodCount: nil, servingText: "350 g", grams: "350 g")
         #expect(details.count == Set(details).count)

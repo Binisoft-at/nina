@@ -107,7 +107,8 @@ struct LogComposer<Destination: View>: View {
         .padding(.horizontal, NinaSpace.s)
         .padding(.vertical, NinaSpace.s)
         .ninaGlass(in: .rect(cornerRadius: NinaRadius.card, style: .continuous))
-        .padding(.horizontal, NinaSpace.s)
+        // 16 pt from the edges, like the cards and section headers above it.
+        .padding(.horizontal, NinaSpace.l)
         .padding(.bottom, NinaSpace.xs)
         .sensoryFeedback(NinaHaptic.selection, trigger: flash)
         .onChange(of: flash) { _, _ in flashOnce() }
@@ -181,7 +182,8 @@ struct LogComposer<Destination: View>: View {
     private var fieldRow: some View {
         HStack(alignment: .bottom, spacing: NinaSpace.s) {
             HStack(alignment: .bottom, spacing: 0) {
-                TextField("Log food", text: $text, prompt: Text(placeholder), axis: .vertical)
+                // The prompt in secondary grey: the system's placeholder grey is too faint on the card.
+                TextField("Log food", text: $text, prompt: Text(placeholder).foregroundStyle(.secondary), axis: .vertical)
                     .lineLimit(1...4)
                     .textFieldStyle(.plain)
                     .font(NinaFont.row)

@@ -15,8 +15,11 @@ struct TodayMealSuggestion: Identifiable {
     let id: String
     let target: Target
     let title: String
-    /// "456 kcal · 3 foods", "1 pot (150 g) · 95 kcal".
+    /// "456 kcal · 3 foods", "1 pot (150 g) · 95 kcal" (VoiceOver, Today's chips).
     let detail: String
+    /// The same without the kcal – "3 foods", "1 pot (150 g)": the log sheet's Up next row, whose
+    /// kcal stand on the name's line as in the food rows.
+    let amountDetail: String
     let emoji: String
     let category: FoodCategory
     let energy: Double

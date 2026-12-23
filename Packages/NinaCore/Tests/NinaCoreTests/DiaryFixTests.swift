@@ -114,6 +114,20 @@ struct QuickAddOutcomeTests {
                 == "Click a line to pick another food. Return adds the 2 found; the line not found stays in the search field.")
         #expect(QuickAddOutcome.footer(resolved: 1, total: 3, isMac: false).hasSuffix("the lines not found stay in the search field."))
         #expect(QuickAddOutcome.footer(resolved: 0, total: 2, isMac: false) == "Tap a line to search for it.")
+        // Log Food's field at the bottom (iPhone, iPad): the lines stay "in the field".
+        #expect(QuickAddOutcome.footer(resolved: 1, total: 2, isMac: false, inComposer: true)
+                == "Tap a line to pick another food. Return adds the 1 found; the line not found stays in the field.")
+    }
+
+    /// While lines go to Nina: what Return does, and "Click" a line on the Mac, "Tap" elsewhere.
+    @Test func theNinaFooterSaysWhatReturnDoes() {
+        let mac = QuickAddOutcome.ninaFooter(isMac: true)
+        let phone = QuickAddOutcome.ninaFooter(isMac: false)
+        #expect(mac.hasPrefix("Return sends it to Nina"))
+        #expect(mac.contains("Click a line"))
+        #expect(!mac.contains("Tap a line"))
+        #expect(phone.contains("Tap a line"))
+        #expect(phone.contains("\u{2726}"))
     }
 
     @Test func whatIsLeftStaysInTheSearchField() {

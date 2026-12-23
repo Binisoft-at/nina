@@ -2,8 +2,8 @@ import Foundation
 
 /// What quick add ("2 eggs, 1 Wurstsemmel, coffee") does with the lines it understood and those it
 /// didn't: nothing is dropped without a word. The button says how many lines it adds, the footer
-/// what Return does, the toast names what wasn't found, and those lines stay in the search field to
-/// search for or create.
+/// what Return does, the toast names what wasn't found, and those lines stay in the field (the
+/// search field; on iPhone and iPad Log Food's field at the bottom) to search for or create.
 public enum QuickAddOutcome {
     /// The add button: "Add · 180 kcal", "Add All 3 · 540 kcal"; with lines not found
     /// "Add 2 of 3 · 360 kcal".
@@ -12,13 +12,22 @@ public enum QuickAddOutcome {
         return resolved == 1 ? "Add · \(energy)" : "Add All \(resolved) · \(energy)"
     }
 
-    /// The footer under the lines: how to change a line, and what Return does.
-    public static func footer(resolved: Int, total: Int, isMac: Bool) -> String {
+    /// The footer under the lines: how to change a line, and what Return does. `inComposer`: Log
+    /// Food's field at the bottom (iPhone, iPad), where the lines not found stay "in the field".
+    public static func footer(resolved: Int, total: Int, isMac: Bool, inComposer: Bool = false) -> String {
         let tap = isMac ? "Click" : "Tap"
         if resolved >= total { return "\(tap) a line to pick another food. Press Return to add everything." }
         if resolved == 0 { return "\(tap) a line to search for it." }
         let rest = total - resolved == 1 ? "the line not found stays" : "the lines not found stay"
-        return "\(tap) a line to pick another food. Return adds the \(resolved) found; \(rest) in the search field."
+        let field = inComposer ? "the field" : "the search field"
+        return "\(tap) a line to pick another food. Return adds the \(resolved) found; \(rest) in \(field)."
+    }
+
+    /// The footer while lines go to Nina (round 9, the log sheet): what Return does, and how to
+    /// change a line ("Click" on the Mac).
+    public static func ninaFooter(isMac: Bool) -> String {
+        let tap = isMac ? "Click" : "Tap"
+        return "Return sends it to Nina: the foods found are logged as shown, and Nina adds the ones marked \u{2726} with estimated values. \(tap) a line for other foods."
     }
 
     /// How a line that found nothing is named: its food words ("Wurstsemmel"), else as typed.

@@ -1,7 +1,7 @@
 import SwiftUI
 import NinaCore
 
-/// Up to four of a saved meal's foods' badges, overlapping by a third, each on a ring in the
+/// Up to three of a saved meal's foods' badges, overlapping by a third, each on a ring in the
 /// surface colour behind it; the overlap grows with the badges (text size). Meals & Recipes' rows
 /// and – round 9 – the log sheet's "Your meals" tiles and rows of a meal without an emoji of its
 /// own. Decorative: the name next to it says what it is.
@@ -40,7 +40,7 @@ struct SavedMealBadges: View {
         _scaled = ScaledMetric(wrappedValue: size, relativeTo: .body)
     }
 
-    /// A saved meal's foods (the caller passes at most four).
+    /// A saved meal's foods (the caller passes at most three).
     init(items: [RecipeItem], size: CGFloat = SavedMealBadges.size, ring: Color = NinaColor.card) {
         self.init(badges: items.map(Badge.init(item:)), size: size, ring: ring)
     }

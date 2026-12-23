@@ -1604,9 +1604,9 @@ final class AppModel {
             // Yesterday with nothing logged (one copy row), the protein pills with Snacks counting,
             // Today scrolled to Dinner (TodayDemo.swift; TodayView does the scrolling).
             prepareTodayDemo(launch.screen ?? "")
-        case "add-omni", "add-words", "add-ask":
+        case "add-omni", "add-words", "add-ask", "add-nina":
             // Log Food as the bar opens it: the field at the bottom, the day and meal above it
-            // (FoodSearchView types the demo text of add-words and add-ask).
+            // (FoodSearchView types the demo text of add-words, add-ask and add-nina).
             openComposer(.shown(day: today))
         case "add-meals":
             // The Your meals tiles (DemoData's saved meals).

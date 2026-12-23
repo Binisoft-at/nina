@@ -95,14 +95,14 @@ extension AppModel {
             let count = (recipe.items ?? []).count
             let foods = count == 1 ? "1 food" : "\(count) foods"
             return TodayMealSuggestion(id: suggestion.id, target: .savedMeal(recipe), title: recipe.displayName,
-                                       detail: "\(Fmt.energy(energy)) · \(foods)", emoji: recipe.symbol, category: .dishes,
-                                       energy: energy)
+                                       detail: "\(Fmt.energy(energy)) · \(foods)", amountDetail: foods, emoji: recipe.symbol,
+                                       category: .dishes, energy: energy)
         }
         guard let amount = suggestion.amount, let record = library.record(suggestion.ref) else { return nil }
         let energy = record.nutrients(forAmount: amount.total).energy
         return TodayMealSuggestion(id: suggestion.id, target: .food(record, amount), title: record.displayName(language),
-                                   detail: "\(amount.text) · \(Fmt.energy(energy))", emoji: record.emoji,
-                                   category: record.category, energy: energy)
+                                   detail: "\(amount.text) · \(Fmt.energy(energy))", amountDetail: amount.text,
+                                   emoji: record.emoji, category: record.category, energy: energy)
     }
 
     /// ⊕ on a suggestion: the saved meal (all its foods) or the food at its usual amount, with the

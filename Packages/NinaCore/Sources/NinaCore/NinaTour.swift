@@ -67,7 +67,7 @@ public enum NinaTour {
             ),
             TourStep(
                 id: "recentsPerMeal", since: 6, symbol: "clock.arrow.circlepath", title: "Recents for this meal",
-                body: "When you log, the foods you usually have at that meal come first, under \u{201C}Mostly at breakfast\u{201D}. Change the meal at the top and the list follows – on your Apple Watch too.",
+                body: "When you log, the foods you usually have at that meal come first, under \u{201C}Mostly at breakfast\u{201D}. Change the meal above the field and the list follows – on your Apple Watch too.",
                 macBody: "When you log (⌘N), the foods you usually have at that meal come first – under \u{201C}Mostly at breakfast\u{201D}. Everything else you logged lately follows, newest first. Change the meal at the top and the list follows.",
                 goal: .none
             ),
@@ -235,7 +235,7 @@ public enum NinaTour {
             ),
             TourStep(
                 id: "quickAddSmarter", since: 8, symbol: "text.bubble", title: "Quick add, smarter",
-                body: "Type a whole meal: \u{201C}ein Viertel Wein\u{201D}, \u{201C}ein Krügerl\u{201D}, \u{201C}1 Pizza\u{201D} (the whole one) and \u{201C}250 ml milk\u{201D} land on the right food and amount. A line Nina doesn't know stays in the search field, and an amount Nina had to guess says so.",
+                body: "Type a whole meal: \u{201C}ein Viertel Wein\u{201D}, \u{201C}ein Krügerl\u{201D}, \u{201C}1 Pizza\u{201D} (the whole one) and \u{201C}250 ml milk\u{201D} land on the right food and amount. Without Ask Nina, a line Nina doesn't know stays in the field, and an amount Nina had to guess says so.",
                 macBody: "Type a whole meal and press Return: \u{201C}ein Viertel Wein\u{201D}, \u{201C}ein Krügerl\u{201D}, \u{201C}1 Pizza\u{201D} (the whole one) and \u{201C}250 ml milk\u{201D} now land on the right food and amount. A line Nina doesn't know stays in the search field, and an amount Nina had to guess says so.",
                 goal: .none
             ),
@@ -309,7 +309,7 @@ public enum NinaTour {
             ),
             TourStep(
                 id: "planFood", since: 11, symbol: "calendar.badge.plus", title: "Plan tomorrow's food",
-                body: "Open Log Food, tap the meal at the top and pick Tomorrow, then add a food: it's planned, not eaten. On Today, tapping tomorrow in the week strip does the same, and one tap on its circle marks it eaten when the day comes.",
+                body: "Open Log Food, tap the meal above the field at the bottom and pick Tomorrow, then add a food: it's planned, not eaten. On Today, tapping tomorrow in the week strip does the same, and one tap on its circle marks it eaten when the day comes.",
                 macBody: "Press ⌘N, click the meal above the results and choose Tomorrow, then add a food: it's planned, not eaten. On Today, click tomorrow in the week strip and log as usual – or right-click a day in Plan → Plan Food…. When the day comes, one click on its circle marks it eaten.",
                 goal: .increased(\.plannedCount)
             ),
@@ -431,7 +431,7 @@ public enum NinaTour {
             // text, and Nina adds what the library doesn't know.
             TourStep(
                 id: "omniLog", since: 12, symbol: "text.cursor", title: "Tell Nina what you ate",
-                body: "Tap the bar at the bottom – it says which day and meal, like \u{201C}Yesterday's Breakfast – what did you eat?\u{201D} – then type \u{201C}2 eggs and a toast\u{201D} or \u{201C}gestern Abend Pizza\u{201D} and tap Send: what Nina knows is logged at once, with Undo. With Ask Nina set up, Nina adds the foods it doesn't know yet with estimated values and tells you what it added.",
+                body: "The bar at the bottom names the day and meal, like \u{201C}Yesterday's Breakfast – what did you eat?\u{201D}. Tap it, type \u{201C}2 eggs and a toast\u{201D} or \u{201C}gestern Abend Pizza\u{201D} and tap Send: what Nina knows is logged at once with Undo, and with Ask Nina set up, Nina adds the foods it doesn't know yet with estimated values and tells you what it added.",
                 macBody: "Press ⌘N and type what you ate – \u{201C}2 eggs and a toast\u{201D} or \u{201C}gestern Abend Pizza\u{201D} – then press Return. A whole meal is logged at once, with Undo; a single food opens its portion first. With Ask Nina set up (Settings → AI), Nina adds the foods it doesn't know yet with estimated values and tells you what it added.",
                 goal: .none
             ),

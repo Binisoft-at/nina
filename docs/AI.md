@@ -101,7 +101,7 @@ health (from the nutrient markers) and one concrete tip – marked **Written by 
 
 Type what you ate in Log Food – "2 Eier und ein Kürbiskernweckerl", "gestern Abend eine
 Leberkässemmel" – and tap send. What Nina's own library finds is logged as the Understood card
-shows it. What it can't find goes to Nina:
+shows it. What isn't in your foods or the built-in foods goes to Ask Nina:
 
 - The button says **Let Nina log it** (✦) when something in your text isn't in the library. The
   sheet closes at once; the meal shows **Nina is logging "…"…** with the foods as Nina names them,

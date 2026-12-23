@@ -385,16 +385,24 @@ private struct AIProposalTick<Content: View>: View {
     }
 }
 
-/// "Estimate": nutrients the assistant estimated (no label given).
+/// "✦ Estimate": nutrients Nina estimated (no label given) – the one estimate tag, in Ask Nina's
+/// preview and on a diary entry whose food Nina made from words (until it is edited, DayParts'
+/// `EntryRow`): accent ink on an accent tint.
 struct AIEstimateTag: View {
     var body: some View {
-        Text("Estimate")
-            .font(NinaFont.micro)
-            .foregroundStyle(NinaColor.underInk)
-            .padding(.horizontal, NinaSpace.xs)
-            .padding(.vertical, NinaSpace.xxs)
-            .ninaTinted(NinaColor.under, in: .capsule)
-            .accessibilityLabel("estimated values")
+        HStack(spacing: NinaSpace.xxs) {
+            Image(systemName: "sparkles")
+            Text("Estimate")
+        }
+        .font(NinaFont.micro)
+        .foregroundStyle(NinaColor.accentInk)
+        .lineLimit(1)
+        .fixedSize()
+        .padding(.horizontal, NinaSpace.xs + 1)
+        .padding(.vertical, NinaSpace.xxs)
+        .ninaTinted(NinaColor.accent, in: .capsule)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("estimated values")
     }
 }
 

@@ -174,19 +174,28 @@ struct QuickMatchRow: View {
     }
 
     /// The amount as a chip ("150 g", "≈ 1 serving" + "guessed") and the typed words it came from
-    /// ("from “150 g chicken”", one line), or the typed words of a line Nina didn't find.
+    /// ("from “150 g chicken”", one line), or the typed words of a line Nina didn't find. The
+    /// symbol-and-word parts are HStacks, not Labels: a Label in `NinaFlow` lost its title on iOS
+    /// (a narrow, tall frame that dropped the badge beside it).
     @ViewBuilder
     private var amountLine: some View {
         if shown == .nina {
             NinaFlow(spacing: NinaSpace.s, lineSpacing: NinaSpace.xs) {
-                Label("Nina adds it", systemImage: "sparkles")
-                    .font(NinaFont.note.weight(.semibold))
-                    .foregroundStyle(NinaColor.accentInk)
-                Text("from \u{201C}\(match.item.original)\u{201D}")
-                    .font(NinaFont.note)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
+                HStack(spacing: NinaSpace.xxs) {
+                    Image(systemName: "sparkles")
+                    Text("Nina adds it")
+                }
+                .font(NinaFont.note.weight(.semibold))
+                .foregroundStyle(NinaColor.accentInk)
+                .lineLimit(1)
+                .fixedSize()
+                if showsOrigin {
+                    Text("from \u{201C}\(match.item.original)\u{201D}")
+                        .font(NinaFont.note)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
             }
         } else if let amount = match.amountText {
             NinaFlow(spacing: NinaSpace.s, lineSpacing: NinaSpace.xs) {
@@ -201,9 +210,12 @@ struct QuickMatchRow: View {
                 .padding(.vertical, NinaSpace.xs)
                 .background(Color.secondary.opacity(0.12), in: .capsule)
                 if match.amountIsGuess {
-                    Label("guessed – tap to check, or type it", systemImage: "exclamationmark.circle")
-                        .font(NinaFont.note.weight(.semibold))
-                        .foregroundStyle(NinaColor.outsideInk)
+                    HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xxs) {
+                        Image(systemName: "exclamationmark.circle")
+                        Text("guessed – tap to check, or type it")
+                    }
+                    .font(NinaFont.note.weight(.semibold))
+                    .foregroundStyle(NinaColor.outsideInk)
                 }
                 Text("from \u{201C}\(match.item.original)\u{201D}")
                     .font(NinaFont.note)
@@ -219,6 +231,15 @@ struct QuickMatchRow: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(2)
         }
+    }
+
+    /// "from “…”" under a line going to Nina only when it says more than the title (the typed words
+    /// had an amount): never "“Kürbiskernstangerl”" over "from “Kürbiskernstangerl”".
+    private var showsOrigin: Bool {
+        guard shown == .nina else { return true }
+        let original = match.item.original.trimmingCharacters(in: .whitespacesAndNewlines)
+        let query = match.item.query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return original.localizedCaseInsensitiveCompare(query) != .orderedSame
     }
 
     private var lineTitle: String {
@@ -238,7 +259,7 @@ struct QuickMatchRow: View {
             if match.isResolved { parts.append("\(Fmt.energy(match.nutrients.energy, showUnit: false)) kilocalories") }
             if match.amountIsGuess { parts.append("amount guessed") }
         }
-        parts.append("from \u{201C}\(match.item.original)\u{201D}")
+        if showsOrigin { parts.append("from \u{201C}\(match.item.original)\u{201D}") }
         return parts.joined(separator: ", ")
     }
 
@@ -366,6 +387,9 @@ struct SavedMealTile: View {
 /// shortest is "456 kcal", which always fits a tile).
 struct SavedMealDetailLine: View {
     let detail: [String]
+    var font: Font = NinaFont.note
+    /// A row at the largest sizes: when even the shortest doesn't fit, it wraps (a tile cuts it).
+    var wraps = false
 
     /// Always three, longest first (a shorter list repeats its last one).
     private var options: [String] {
@@ -379,11 +403,16 @@ struct SavedMealDetailLine: View {
             whole(options[0])
             whole(options[1])
             whole(options[2])
-            // Past the largest sizes (a strip turns into rows there): cut at the end as a last resort.
-            Text(options[2])
-                .lineLimit(1)
+            if wraps {
+                Text(options[2])
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                // Past the largest sizes (a strip turns into rows there): cut at the end as a last resort.
+                Text(options[2])
+                    .lineLimit(1)
+            }
         }
-        .font(NinaFont.note)
+        .font(font)
         .foregroundStyle(.secondary)
     }
 
@@ -396,12 +425,14 @@ struct SavedMealDetailLine: View {
 
 /// A saved meal as a list row (round 9): with only one saved meal, and at the accessibility sizes,
 /// where a strip of cards would be one lone card or cut its text. The same as a tile otherwise:
-/// a tap logs it (⊕ → ✓), touch and hold for "Adjust & Log…".
+/// a tap logs it (⊕ → ✓), touch and hold for "Adjust & Log…". The detail is the longest variant
+/// that fits whole on one line, as on a tile (never "319 kcal ·" over "3 foods").
 struct SavedMealRow: View {
     let name: String
     let symbol: String
     let badges: [SavedMealBadges.Badge]
-    let detail: String
+    /// Longest first (`SavedMealCardText.details`).
+    let detail: [String]
     let log: () -> Void
     let adjust: () -> Void
 
@@ -409,7 +440,7 @@ struct SavedMealRow: View {
     @State private var confirmed = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    init(name: String, symbol: String, badges: [SavedMealBadges.Badge] = [], detail: String,
+    init(name: String, symbol: String, badges: [SavedMealBadges.Badge] = [], detail: [String],
          log: @escaping () -> Void, adjust: @escaping () -> Void) {
         self.name = name
         self.symbol = symbol
@@ -437,10 +468,7 @@ struct SavedMealRow: View {
                         .foregroundStyle(.primary)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(detail)
-                        .font(NinaFont.rowDetail)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+                    SavedMealDetailLine(detail: detail, font: NinaFont.rowDetail, wraps: typeSize.isAccessibilitySize)
                 }
                 Spacer(minLength: NinaSpace.s)
                 RowAddSymbol(confirmed: confirmed, scales: true)
@@ -450,7 +478,7 @@ struct SavedMealRow: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(name), \(detail)")
+        .accessibilityLabel("\(name), \(detail.first ?? "")")
         .accessibilityHint("Logs it. Touch and hold to adjust the amounts first.")
         .contextMenu {
             Button("Adjust & Log…", systemImage: "slider.horizontal.3", action: adjust)
@@ -531,38 +559,53 @@ struct MealTargetMenu<Extra: View>: View {
     }
 
     /// One line; the day keeps its room and the meal's name gives way first. At the accessibility
-    /// sizes the day goes on a line of its own, so it is never cut.
+    /// sizes one line only where it fits whole (Adjust & Log), else the day goes on a line of its
+    /// own (the log sheet, beside Scan and Quick Calories), so it is never cut.
     private var label: some View {
         Group {
             if typeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs) {
-                        mealText
-                            .lineLimit(2)
-                        chevron
-                    }
-                    if let dayText {
-                        Text(dayText)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(2)
-                    }
+                ViewThatFits(in: .horizontal) {
+                    oneLine
+                        .fixedSize(horizontal: true, vertical: false)
+                    twoLines
                 }
             } else {
-                HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs) {
-                    mealText
-                    if let dayText {
-                        Text("\u{00B7} \(dayText)")
-                            .foregroundStyle(.secondary)
-                            .layoutPriority(1)
-                    }
-                    chevron
-                }
-                .lineLimit(1)
+                oneLine
             }
         }
         .font(.subheadline.weight(.semibold))
         .padding(.vertical, NinaSpace.xs)
         .contentShape(.rect)
+    }
+
+    /// "To 🍝 Dinner · Today ⌄".
+    private var oneLine: some View {
+        HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs) {
+            mealText
+            if let dayText {
+                Text("\u{00B7} \(dayText)")
+                    .foregroundStyle(.secondary)
+                    .layoutPriority(1)
+            }
+            chevron
+        }
+        .lineLimit(1)
+    }
+
+    /// "To 🍝 Dinner ⌄" over "Today".
+    private var twoLines: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs) {
+                mealText
+                    .lineLimit(2)
+                chevron
+            }
+            if let dayText {
+                Text(dayText)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
+        }
     }
 
     private var mealText: some View {

@@ -192,7 +192,7 @@ private extension View {
     }
 }
 
-/// A saved meal or recipe as a card: up to four of its foods' badges overlapping (a recipe: its
+/// A saved meal or recipe as a card: up to three of its foods' badges overlapping (a recipe: its
 /// symbol), the name, its foods, "456 kcal · 3 foods" (a recipe: "315 kcal per serving"), and for
 /// a saved meal a Log button. At the accessibility sizes the parts stack.
 private struct SavedMealCard: View {
@@ -202,6 +202,8 @@ private struct SavedMealCard: View {
     let onLog: () -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// The badges' size as the text size scales it (`SavedMealBadges` scales the same way).
+    @ScaledMetric(relativeTo: .body) private var badgeSize: CGFloat = SavedMealBadges.size
     /// Bumped by Log: a success tap (the toast has the Undo).
     @State private var logged = 0
 
@@ -277,15 +279,27 @@ private struct SavedMealCard: View {
         .sensoryFeedback(NinaHaptic.success, trigger: logged)
     }
 
-    /// Up to four of a saved meal's foods, overlapping; a recipe (or an empty meal) shows its symbol.
+    /// Up to three of a saved meal's foods, overlapping (as on the log sheet); a recipe (or an
+    /// empty meal) shows its symbol. One column as wide as three badges, so every card's name
+    /// starts at the same edge; at the accessibility sizes the column takes only what it needs,
+    /// so the name keeps the width.
     @ViewBuilder
     private var badges: some View {
-        let items = Array(recipe.sortedItems.prefix(4))
-        if isMeal, !items.isEmpty {
-            SavedMealBadges(items: items)
-        } else {
-            SymbolBadge(recipe.symbol, size: 44)
+        let items = Array(recipe.sortedItems.prefix(3))
+        Group {
+            if isMeal, !items.isEmpty {
+                SavedMealBadges(items: items)
+            } else {
+                SymbolBadge(recipe.symbol, size: 44)
+            }
         }
+        .frame(width: typeSize.isAccessibilitySize ? nil : artWidth, alignment: .leading)
+    }
+
+    /// Three ringed badges overlapping by a third (`SavedMealBadges`): 96 pt at the default size.
+    private var artWidth: CGFloat {
+        let side = NinaBadge.side(SavedMealBadges.size, scaled: badgeSize)
+        return 3 * (side + 4) - 2 * side / 3
     }
 
     private var texts: some View {
@@ -304,7 +318,8 @@ private struct SavedMealCard: View {
     }
 
     /// The name, with ★ after its last word when it is a favorite: one text, so at the large sizes
-    /// the star wraps with the name instead of squeezing it.
+    /// the star wraps with the name instead of squeezing it. A no-break space keeps the star with
+    /// the last word ("Topfen und / Beeren ★"), never alone on a line.
     private var title: some View {
         nameText
             .font(NinaFont.cardTitle)
@@ -315,7 +330,7 @@ private struct SavedMealCard: View {
     private var nameText: Text {
         guard recipe.isFavorite else { return Text(recipe.displayName) }
         let star = Text(Image(systemName: "star.fill")).font(NinaFont.note).foregroundStyle(NinaColor.favorite)
-        return Text("\(recipe.displayName) \(star)")
+        return Text("\(recipe.displayName)\u{00A0}\(star)")
     }
 
     /// "456 kcal · 3 foods"; a recipe: "315 kcal per serving".

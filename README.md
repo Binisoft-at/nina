@@ -23,10 +23,11 @@ itself stays in your training app.
   Pizza") and tap Send: what Nina knows is logged at once, with Undo. The bar no longer folds into
   the tab bar while you scroll.
 - **Nina adds what it doesn't know** – with Ask Nina set up (your own Anthropic key, Settings → AI),
-  food Nina can't find goes to Nina in one request: it uses the foods it finds in your library,
-  adds new ones with estimated values (marked "✦ Estimate" until you edit them) and says what it
-  added – one Undo takes it all back, also from Today's ⋯. Settings → AI → "Let Nina add foods it
-  can't find" turns it off. Without AI, Log Food works as before: Create, Scan or Quick Calories.
+  what you type that isn't in your foods or the built-in foods goes to Ask Nina in one request:
+  it uses the foods it finds in your library, adds new ones with estimated values (marked
+  "✦ Estimate" until you edit them) and says what it added – one Undo takes it all back, also
+  from Today's ⋯. Settings → AI → "Let Nina add foods it can't find" turns it off. Without AI,
+  Log Food works as before: Create, Scan or Quick Calories.
   **Ask Nina asks for your OK once more on each device**, because it now also gets what you type
   in Log Food when a food isn't found ([docs/AI.md](docs/AI.md)).
 - **Calmer meals** – "P 12/35 g" shows on meals that have food: the protein eaten there against the

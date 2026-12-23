@@ -36,7 +36,7 @@ instead of tap and touch and hold); the iPhone texts have at most two sentences.
 | setup-ai | 2 | the setup prompt for another AI in ⋯ → Create… → Import My Data (Mac: Create → Import My Data) | – (Continue) |
 | log | 1 | search and add a food | an entry is eaten |
 | quick | 1 | type a whole meal like a message in Log Food's field at the bottom; Send logs it all | another entry is eaten |
-| recentsPerMeal | 6 | the Recent list follows the meal being logged: "Mostly at breakfast" first, then the rest, newest first (Mac: ⌘N; the watch's Log list too) | – (Continue) |
+| recentsPerMeal | 6 | the Recent list follows the meal being logged (the meal above the field): "Mostly at breakfast" first, then the rest, newest first (Mac: ⌘N, the meal at the top; the watch's Log list too) | – (Continue) |
 | undo | 1 | delete and Undo | an entry is deleted and restored |
 | move | 1 | move an entry to another meal | the meal layout changes |
 | plan | 1 | confirm a planned meal: tap the dashed circle of the planned dinner | a planned entry is confirmed |
@@ -64,7 +64,7 @@ instead of tap and touch and hold); the iPhone texts have at most two sentences.
 | backgroundWeighIns | 7 | a scale weigh-in in Apple Health reaches the Coach widget and the watch without opening Nina; needs Settings → Apple Health → Weight (Mac: it happens on the iPhone; the Mac counts only weigh-ins typed in Nina) | – (Continue) |
 | backupList | 7 | Settings → Import & Export → Backups on This iPhone: every weekly backup with date and size; ⋯ → Restore… (only what's missing, Undo) or Show in Files (Mac: Settings, ⌘, → Data → Import & Export… → Backups on This Mac, Show in Finder) | – (Continue) |
 | aiPackage | 8 | Create → AI Package: photos of labels, foods and recipes plus notes, Download AI Package for ChatGPT, then its answer file imports foods, usual meals and recipes with a preview and one Undo (Mac: File → AI Package…, drag photos in, drop the answer) | – (Continue) |
-| quickAddSmarter | 8 | quick add lands on the right food and amount ("ein Viertel Wein", "ein Krügerl", "1 Pizza", "250 ml milk"); a line Nina doesn't know stays in the search field; a guessed amount says so | – (Continue) |
+| quickAddSmarter | 8 | quick add lands on the right food and amount ("ein Viertel Wein", "ein Krügerl", "1 Pizza", "250 ml milk"); without Ask Nina, a line Nina doesn't know stays in the field (Mac: the search field); a guessed amount says so | – (Continue) |
 | adjustMeal | 8 | touch and hold one of Your meals (or a meal's + on Today → Adjust & Log): usual amounts filled in, − / + or type, untick, add a food, Log; Remember these amounts; a planned meal is ticked off instead of logged twice (Mac: right-click, Return logs, Edit Meal… in the meal's + menu) | – (Continue) |
 | undoBar | 9 | iPhone: Undo shows in the bar at the bottom of the screen; shaking still undoes (Mac: the message and ⌘Z; sheets end in one row of buttons, Return presses the main one, Esc cancels) | – (Continue) |
 | allChecked | 9 | the daily checks sit at the foot of the summary card; the last tick folds them into "All done today" | – (Continue) |
@@ -75,7 +75,7 @@ instead of tap and touch and hold); the iPhone texts have at most two sentences.
 | thaliaChecks | 10 | Thalia also gets each day's checks (logged, calories in range, protein target, on plan, water target); a linked item in Thalia ticks itself (Mac: Settings, ⌘, → Data → Thalia) | – (Continue) |
 | heroBand | 11 | Today's summary is a compact band: tap the ring for the full card, double-tap for the day's nutrients; the bar at the bottom is where you log and stays put while scrolling (Mac: the band in a narrow window – click the ring –, the full card in the day column) | – (Continue) |
 | usualMeal | 11 | meals are cards: the meal's name opens its menu (Quick Calories, a saved meal, Copy from Yesterday …), ✓ Eaten confirms the planned food, the meal you're about to have offers the usual foods as one-tap chips (Mac: right-click a chip for another amount or Not Today). Was version 9's suggested usual meal | – (Continue) |
-| planFood | 11 | plan tomorrow's food: Log Food → the meal at the top → Tomorrow, then add a food – planned, not eaten; on Today, tomorrow in the week strip does the same (Mac: ⌘N, or right-click a day in Plan → Plan Food…) | a planned entry is added |
+| planFood | 11 | plan tomorrow's food: Log Food → the meal above the field at the bottom → Tomorrow, then add a food – planned, not eaten; on Today, tomorrow in the week strip does the same (Mac: ⌘N, or right-click a day in Plan → Plan Food…) | a planned entry is added |
 | logTools | 11 | Log Food's barcode and ⚡ icons, the meal menu with the day (Other Day…) and Close After Adding; touch and hold + at the top of Today for Quick Calories, water, a weigh-in and more (Mac: the icons in the search field, Add and Keep Open, the arrow next to + in the toolbar) | – (Continue) |
 | searchLog | 11 | the Search tab logs: ⊕ next to a food (the meal of the hour), touch and hold for Log to, a typed meal's top row, recent searches (Mac: Search, ⇧⌘F; a diary result opens its day) | – (Continue) |
 | undoLater | 11 | ⋯ → Undo "…" for two minutes after the message is gone, ⋯ → Share Day… as plain text (Mac: ⌘Z; Share Day… in the toolbar, Day → Copy Day as Text, ⌥⌘C) | – (Continue) |
@@ -95,7 +95,7 @@ instead of tap and touch and hold); the iPhone texts have at most two sentences.
 | meetNina | 11 | Meet Nina: the pear with the bowl of berries greets in Ask Nina, sits beside its evening note and invites on an empty day; Settings → Nina on screen: Full, Compact or Quiet (no figure, no unasked hints) | – (Continue) |
 | askNina | 11 | Ask Nina: Nina at the top of Today (✦ with Settings → Nina on screen → Quiet; Mac: the sidebar, ⌘J) asks about the week, protein or the plan, or plans tomorrow; in the chat, what it suggests is a preview, nothing is saved before Confirm | – (Continue) |
 | aiSummaries | 11 | Settings → AI → Evening summary with AI: a few sentences from Ask Nina on the Your day card; Ask Nina about this day, Explain with Nina on Patterns | – (Continue) |
-| omniLog | 12 | the bar at the bottom names the day and meal ("Yesterday's Breakfast – what did you eat?"); type what you ate ("2 eggs and a toast", "gestern Abend Pizza") and Send: what Nina knows is logged at once with Undo; with Ask Nina set up, Nina adds the foods it doesn't know yet with estimated values and says what it added (Mac: ⌘N, Return – a whole meal is logged at once, a single food opens its portion first) | – (Continue) |
+| omniLog | 12 | the bar at the bottom names the day and meal ("Yesterday's Breakfast – what did you eat?"); tap it, type what you ate ("2 eggs and a toast", "gestern Abend Pizza") and Send: what Nina knows is logged at once with Undo; with Ask Nina set up, Nina adds the foods it doesn't know yet with estimated values and says what it added (Mac: ⌘N, Return – a whole meal is logged at once, a single food opens its portion first) | – (Continue) |
 | everywhere | 1 | sync, watch, widgets, Health | – (Continue) |
 | finish | 1 | where to replay | – (Done) |
 
@@ -107,7 +107,8 @@ ends with finish.
 People who finished version 11 (1.7.0) get "What's new" with the one version 12 step of round 9:
 omniLog (read-only, Continue). The texts of quick, protein, heroBand, usualMeal and askNina
 changed with it (Log Food's field at the bottom, the P x/y g pill, the bar where you log, chips on
-the next meal only, previews in the chat).
+the next meal only, previews in the chat), and so did the iPhone texts of recentsPerMeal, planFood
+and quickAddSmarter (the meal sits above the field at the bottom now; the Mac texts stay).
 
 People who finished version 10 (1.6.0) get "What's new" with the 22 version 11 steps of rounds 7
 and 8, in the order of the table (heroBand … aiSummaries), then omniLog. planFood is hands-on (on the

@@ -107,7 +107,7 @@ struct AISettingsView: View {
 
     static let onFooter = "Ask Nina answers questions about your diary, your plan and your progress, and plans meals – with your own Anthropic API key. In the chat, nothing changes in Nina until you confirm it."
     static let offFooter = "Ask Nina is hidden on all your devices and nothing is sent to Anthropic. Your chats stay on this device until you delete them."
-    static let quickLogFooter = "In Log Food, food Nina can't find goes to Nina, which logs it with estimated values and tells you what it added. One Undo takes it all back."
+    static let quickLogFooter = "In Log Food, when something you type isn't in your foods or the built-in foods, Nina estimates its values, logs it and tells you what it added. One Undo takes it all back."
     static let chatsFooter = "Chats and evening summaries are kept on this device only – not in iCloud and not in device backups."
     static let healthNote = "“Share Apple Health values” adds weigh-ins and active energy read from Apple Health to what Ask Nina sees. Off, Ask Nina only sees what you typed into Nina. Photos are never sent. “Evening summary with AI” has Ask Nina write the “Your day” card once each evening after 7 pm – one short request with that day's numbers, your markers and your plan. When you log more, tap Update for a new one."
 }

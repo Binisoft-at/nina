@@ -340,6 +340,49 @@ struct MealSection: View {
     }
 }
 
+/// A past day with nothing logged (round 9, after the run-66 screenshots): ONE card instead of a
+/// card per meal, so the four meals fit on one screen with the hero – first the row to copy the
+/// day before (`DayCopyRow`; "Nothing logged on Tuesday" without food the day before), then each
+/// meal's header, the same as on a meal card (the meal's menu, ⊕, the drop target, the scroll id),
+/// without "Nothing logged" under each name: the card says it once. Nina's rows still show under a
+/// meal she is logging into (`QuickLogRows`).
+struct EmptyDaySection: View {
+    let day: DayKey
+    let slots: [MealSlot]
+    /// The day before's eaten kcal for the copy row; nil: nothing to copy.
+    let copyEnergy: Double?
+    /// The saved meals for the + menus (queried once by the day, `DayView`).
+    var savedMeals: [Recipe] = []
+
+    @Environment(AppModel.self) private var app
+
+    /// Less air than a meal card's own header row: each meal is about 52 pt.
+    private static let rowInsets = EdgeInsets(top: NinaSpace.xxs, leading: NinaSpace.l,
+                                               bottom: NinaSpace.xxs, trailing: NinaSpace.l)
+
+    var body: some View {
+        Section {
+            DayCopyRow(day: day, energy: copyEnergy)
+                .selectionDisabled()
+                .listRowInsets(Self.rowInsets)
+                .ninaRowSurface()
+            ForEach(slots) { (slot: MealSlot) in
+                MealCardHeader(slot: slot, day: day, entries: [], savedMeals: savedMeals, showsEmptyText: false)
+                    .selectionDisabled()
+                    .dropDestination(for: NinaEntryDrag.self) { drags, _ in
+                        app.todayDrop(drags, on: day, meal: slot.id)
+                    }
+                    .listRowInsets(Self.rowInsets)
+                    .ninaRowSurface()
+                    // The meal's scroll target (`DayView.mealID`: Nina's "Show").
+                    .id(DayView.mealID(slot.id))
+                // Nina logging into this meal, or what went wrong (QuickLogRow.swift).
+                QuickLogRows(day: day, meal: slot.id)
+            }
+        }
+    }
+}
+
 /// One diary entry (§5.3): badge, name over amount · time · tag, and the kcal over "P · C · F"
 /// in one quiet colour (round 9). A food Nina made from words carries "✦ Estimate" until it is
 /// edited (`FoodSource.ai`). A planned entry leads with a dashed circle that marks it eaten (the
@@ -451,7 +494,9 @@ struct EntryRow: View {
         if estimate || detailText != nil {
             HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs) {
                 if estimate {
-                    EntryEstimateTag()
+                    // The same tag as in Ask Nina's preview; the row's spoken text says it.
+                    AIEstimateTag()
+                        .accessibilityHidden(true)
                 }
                 if let detail = detailText {
                     Text(detail)
@@ -549,25 +594,6 @@ struct EntryRow: View {
     private static func grams(_ value: Double) -> String {
         let text = Fmt.number(value)
         return value.rounded() == 1 ? "\(text) gram" : "\(text) grams"
-    }
-}
-
-/// "✦ Estimate" on an entry whose food Nina made from words (round 9): accent ink on an accent
-/// tint, until the food is edited.
-private struct EntryEstimateTag: View {
-    var body: some View {
-        HStack(spacing: NinaSpace.xxs) {
-            Image(systemName: "sparkles")
-            Text("Estimate")
-        }
-        .font(NinaFont.micro)
-        .foregroundStyle(NinaColor.accentInk)
-        .lineLimit(1)
-        .fixedSize()
-        .padding(.horizontal, NinaSpace.xs + 1)
-        .padding(.vertical, NinaSpace.xxs)
-        .ninaTinted(NinaColor.accent, in: .capsule)
-        .accessibilityHidden(true)
     }
 }
 

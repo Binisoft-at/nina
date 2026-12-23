@@ -206,6 +206,27 @@ struct LogTargetTests {
         #expect(target(3, "dinner").barPrompt(today: today, meals: meals, calendar: calendar) == "Plan Saturday's Dinner…")
         #expect(target(10, "lunch").barPrompt(today: today, meals: meals, calendar: calendar) == "Plan 2 Jan · Lunch…")
 
+        // The middle step, when the question doesn't fit: still names the day, still a way in.
+        #expect(target(0, "breakfast").barMedium(today: today, meals: meals, calendar: calendar) == "Log today's Breakfast…")
+        #expect(target(-1, "breakfast").barMedium(today: today, meals: meals, calendar: calendar)
+                == "Log yesterday's Breakfast…")
+        #expect(target(-3, "dinner").barMedium(today: today, meals: meals, calendar: calendar) == "Log Sunday's Dinner…")
+        #expect(target(-10, "breakfast").barMedium(today: today, meals: meals, calendar: calendar)
+                == "Log 13 Dec · Breakfast…")
+        #expect(target(1, "dinner").barMedium(today: today, meals: meals, calendar: calendar) == "Plan tomorrow's Dinner…")
+        #expect(target(3, "dinner").barMedium(today: today, meals: meals, calendar: calendar) == "Plan Saturday's Dinner…")
+        #expect(target(10, "lunch").barMedium(today: today, meals: meals, calendar: calendar) == "Plan 2 Jan · Lunch…")
+        #expect(target(0, "snack").barMedium(today: today, meals: meals, calendar: calendar) == "Log today's Snacks…")
+        // Each step is shorter than the one before (on days before; ahead the plan line is short already).
+        for offset in [0, -1, -3, -10] {
+            let one = target(offset, "breakfast")
+            let prompt = one.barPrompt(today: today, meals: meals, calendar: calendar)
+            let medium = one.barMedium(today: today, meals: meals, calendar: calendar)
+            let short = one.barShort(today: today, meals: meals, calendar: calendar)
+            #expect(prompt.count > medium.count)
+            #expect(medium.count > short.count)
+        }
+
         #expect(target(0, "lunch").barShort(today: today, meals: meals, calendar: calendar) == "Today · Lunch")
         #expect(target(-1, "breakfast").barShort(today: today, meals: meals, calendar: calendar) == "Yesterday · Breakfast")
         #expect(target(-3, "dinner").barShort(today: today, meals: meals, calendar: calendar) == "Sun · Dinner")

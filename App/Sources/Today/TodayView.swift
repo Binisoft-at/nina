@@ -20,10 +20,10 @@ struct TodayView: View {
 }
 
 /// One day of the diary (round 6, §6 Today; round 7; round 9 calmer): the week strip, the summary
-/// card (the band or the full card, `TodayHero`), on an empty past day one row to copy the day
-/// before, the meals as cards (an empty meal is one row; only today's next meal offers one-tap
-/// chips), then a workout from Apple Health to answer, the one coach card, Your day and the day's
-/// footer (water and the day tools in one card).
+/// card (the band or the full card, `TodayHero`), the meals as cards (an empty meal is one row;
+/// only today's next meal offers one-tap chips; an empty past day is one card with a row to copy
+/// the day before and every meal's header), then a workout from Apple Health to answer, the one
+/// coach card, Your day and the day's footer (water and the day tools in one card).
 ///
 /// On a wide Mac window or an iPad in regular width the day itself (hero, coach card, water, day
 /// tools) is a column of its own on the left and the meals list fills the rest; the week strip
@@ -34,6 +34,7 @@ struct DayView: View {
 
     @Environment(AppModel.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
@@ -213,7 +214,9 @@ struct DayView: View {
                         // `-DemoScreen today-end`: the end of the day (water, the day's tools);
                         // `today-morning`: the first meal and the next meal's chips;
                         // `today-scrolled`: Dinner at the top, the bar at the bottom while scrolled;
-                        // `daysummary:ai`: the whole Your day card, with its new pattern.
+                        // `today-protein`: Lunch (empty, no pill), Snacks with its pill and Dinner;
+                        // `daysummary:ai`: the whole Your day card, with its new pattern;
+                        // `quicklog`: Nina's report; `quicklog-error`: the meal with the failed row.
                         switch app.launch.screen {
                         case "today-end":
                             try? await Task.sleep(for: .milliseconds(600))
@@ -224,9 +227,21 @@ struct DayView: View {
                         case "today-scrolled":
                             try? await Task.sleep(for: .milliseconds(600))
                             proxy.scrollTo(DayView.mealID(MealSlot.dinner.id), anchor: .top)
+                        case "today-protein":
+                            try? await Task.sleep(for: .milliseconds(600))
+                            proxy.scrollTo(DayView.mealID(MealSlot.lunch.id), anchor: .top)
                         case "daysummary:ai":
+                            // The card fills itself in (its note, the pattern) only once its row is
+                            // in the list: bring it in, let the rows between be laid out (the
+                            // footer), then scroll to it again once it has its full height.
                             try? await Task.sleep(for: .milliseconds(1200))
                             proxy.scrollTo(YourDaySection.cardID, anchor: .top)
+                            try? await Task.sleep(for: .milliseconds(1200))
+                            proxy.scrollTo(DayView.footerID, anchor: .bottom)
+                            try? await Task.sleep(for: .milliseconds(600))
+                            proxy.scrollTo(YourDaySection.cardID, anchor: .top)
+                        case "quicklog", "quicklog-error":
+                            await scrollToQuickLogDemo(proxy, reportAnchor: .center)
                         default:
                             break
                         }
@@ -245,17 +260,6 @@ struct DayView: View {
         List(selection: $selection) {
             if includesDay {
                 summarySection(protein: protein)
-            }
-
-            // An empty past day: one row to copy the day before (in place of a copy button per meal).
-            if let energy = copyDayEnergy {
-                Section {
-                    DayCopyRow(day: day, energy: energy)
-                        .selectionDisabled()
-                        .listRowSeparator(.hidden)
-                        .ninaRowSurface()
-                }
-                .listSectionSeparator(.hidden)
             }
 
             // iPad (regular width) and the Mac: Nina's first-meal invitation or the tip. On iPhone
@@ -279,12 +283,19 @@ struct DayView: View {
                 }
             }
 
-            ForEach(slots) { slot in
-                let mealEntries = entries.filter { $0.meal == slot.id }
-                MealSection(slot: slot, day: day, entries: mealEntries,
-                            protein: shownProtein(protein, slot: slot, hasFood: !mealEntries.isEmpty),
-                            savedMeals: savedMeals, suggestions: shownSuggestions(for: slot),
-                            isNextMeal: isNextMeal(slot), hideSuggestions: { hideSuggestions(slot.id) })
+            if isEmptyPastDay {
+                // An empty past day: one card – the row to copy the day before (in place of a copy
+                // button per meal), then each meal's header – so the four meals fit on one screen
+                // with the hero (EmptyDaySection, DayParts.swift).
+                EmptyDaySection(day: day, slots: slots, copyEnergy: copyDayEnergy, savedMeals: savedMeals)
+            } else {
+                ForEach(slots) { slot in
+                    let mealEntries = entries.filter { $0.meal == slot.id }
+                    MealSection(slot: slot, day: day, entries: mealEntries,
+                                protein: shownProtein(protein, slot: slot, hasFood: !mealEntries.isEmpty),
+                                savedMeals: savedMeals, suggestions: shownSuggestions(for: slot),
+                                isNextMeal: isNextMeal(slot), hideSuggestions: { hideSuggestions(slot.id) })
+                }
             }
 
             if includesDay {
@@ -399,11 +410,39 @@ struct DayView: View {
                 Divider()
                 ScrollViewReader { proxy in
                     diaryList(includesDay: false, protein: protein)
+                        .task {
+                            // `-DemoScreen quicklog` / `quicklog-error` (the Mac, a wide iPad):
+                            // Nina's report at the top, or the meal with the failed row.
+                            guard app.launch.screen == "quicklog" || app.launch.screen == "quicklog-error" else { return }
+                            await scrollToQuickLogDemo(proxy, reportAnchor: .top)
+                        }
                         .modifier(TodayMealScroll(proxy: proxy))
                 }
             }
         }
         .background(NinaColor.screen)
+    }
+
+    /// The quick-log screenshots: `quicklog` scrolls to Nina's done report (saved once the food
+    /// library is in, so it waits for it), `quicklog-error` to the header of the meal with the
+    /// failed row.
+    private func scrollToQuickLogDemo(_ proxy: ScrollViewProxy, reportAnchor: UnitPoint) async {
+        let quickLog = QuickLog.demo
+        if app.launch.screen == "quicklog" {
+            for _ in 0..<20 where !quickLog.jobs.contains(where: { $0.report != nil }) {
+                try? await Task.sleep(for: .milliseconds(150))
+            }
+            // The report's rows join the list a moment after the report itself.
+            try? await Task.sleep(for: .milliseconds(400))
+            if let id = quickLog.jobs.first(where: { $0.report != nil })?.id {
+                proxy.scrollTo(QuickLogRows.rowID(id), anchor: reportAnchor)
+            }
+        } else {
+            try? await Task.sleep(for: .milliseconds(600))
+            if let meal = quickLog.jobs.first?.request.target.meal {
+                proxy.scrollTo(DayView.mealID(meal), anchor: .top)
+            }
+        }
     }
 
     private func dayColumn(protein: ProteinMeals.Day?) -> some View {
@@ -598,6 +637,11 @@ struct DayView: View {
         return meal
     }
 
+    /// A past day with nothing on it: its meals go in one card (`EmptyDaySection`).
+    private var isEmptyPastDay: Bool {
+        entries.isEmpty && day < app.today
+    }
+
     /// The day before's eaten kcal for the copy row: an empty past day whose day before has eaten
     /// food (`MealCardContent.copyDayOffer`); nil otherwise. From the week strip's cached kcal.
     private var copyDayEnergy: Double? {
@@ -769,18 +813,20 @@ struct DayView: View {
             }
         }
         if !editMode.isEditing {
-            // Round 9: plain glass – the bar at the bottom is where you log; the + opens the same
-            // sheet and keeps its menu.
+            // Round 9: plain – the bar at the bottom is where you log; the + opens the same sheet
+            // and keeps its menu. The toolbar's own glass draws it once, in a capsule of its own
+            // (a glass button style on it drew a second glass inside that one).
             ToolbarItem(placement: .topBarTrailing) {
                 logFoodMenu
-                    .buttonStyle(.glass)
             }
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
         }
         if isCompactWidth {
             // iPhone: the title is inline and only two buttons fit beside •••; a third is folded
             // into a second ••• by iOS. With Ask Nina on, ✦ takes the calendar's place (Pick a Date…
-            // stays in the title's menu); without it, the calendar.
+            // stays in the title's menu); without it, the calendar. At large text the date under
+            // the title is short (`relativeSubtitle`), so ✦ keeps its room; ••• has Ask Nina too
+            // at the accessibility sizes.
             if AskNina.isOn(app), !editMode.isEditing {
                 ToolbarItem(placement: .topBarTrailing) {
                     askNinaButton
@@ -881,6 +927,10 @@ struct DayView: View {
             } else {
                 Button("Select Entries", systemImage: "checkmark.circle") { withAnimation { editMode = .active } }
             }
+            // At the accessibility sizes iOS may fold ✦ out of the toolbar: Ask Nina stays here.
+            if isCompactWidth, typeSize.isAccessibilitySize, AskNina.isOn(app), !editMode.isEditing {
+                Button("Ask Nina", systemImage: "sparkles") { app.askNina() }
+            }
             shareDayLink
             Button("Create…", systemImage: "plus.square.on.square") { app.sheet = .create }
             Button("Import CSV…", systemImage: "doc.on.clipboard") { app.sheet = .quickImport(nil) }
@@ -914,9 +964,14 @@ struct DayView: View {
         }
     }
 
-    /// The date under a relative title ("Today" → "Tuesday, 16 December"); none under a date.
+    /// The date under a relative title ("Today" → "Tuesday, 16 December"); none under a date. On
+    /// iPhone at large text it is short ("Wed, 23 Dec"): the long one left no room for ✦ beside +
+    /// and ••• on some days ("Wednesday, December 23"), and iOS dropped it.
     private var relativeSubtitle: String {
         guard abs(app.today.days(to: day)) <= 1 else { return "" }
+        if isCompactWidth, typeSize >= .xLarge {
+            return day.date().formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+        }
         return day.date().formatted(.dateTime.weekday(.wide).day().month(.wide))
     }
     #endif

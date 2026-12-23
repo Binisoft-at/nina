@@ -212,14 +212,16 @@ struct FoodSearchView: View {
                 .onChange(of: meal) { _, value in mealPicked(value) }
                 #if os(iOS)
                 .background {
-                    // The sheet's height as if there were no keyboard.
+                    // The sheet's height as if there were no keyboard: measured inside the view
+                    // that ignores it (measured outside, it was the height above the keyboard, and
+                    // the strip never showed while the keyboard was up).
                     Color.clear
-                        .ignoresSafeArea(.keyboard)
                         .onGeometryChange(for: CGFloat.self) { proxy in
                             proxy.size.height
                         } action: { height in
                             sheetHeight = height
                         }
+                        .ignoresSafeArea(.keyboard)
                 }
                 #endif
         }
@@ -318,6 +320,16 @@ struct FoodSearchView: View {
                     #endif
                 }
             }
+            #if os(macOS)
+            // What Return does with the words ("Nina adds “Kürbiskernstangerl”"), as under the
+            // iPhone's field.
+            if mode.isLogging, !query.isEmpty, let hint = route.hint(topName: hintName(route)) {
+                Text(hint)
+                    .font(NinaFont.rowDetail)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            #endif
             proteinHintText
         }
     }
@@ -686,10 +698,22 @@ struct FoodSearchView: View {
                 noStrongSection(route)
             }
             logResults(ring: route == .logTop ? topRecord?.ref : nil)
-            if !cut.strong.isEmpty || isQuick {
+            if showsActionsAfterWords {
                 actionsSection
             }
         }
+    }
+
+    /// "Can't find it?" under the words' results. Under a quick add in the composer only while a
+    /// line isn't found: Scan and Quick Calories are beside "To … ⌄" there already.
+    private var showsActionsAfterWords: Bool {
+        if isQuick, usesComposer {
+            return matches.contains { (match: QuickMatch) -> Bool in
+                let state = lineState(match)
+                return state == .notFound || state == .nina
+            }
+        }
+        return !cut.strong.isEmpty || isQuick
     }
 
     /// Nothing strong for the words: Nina logs it (a tap sends it), else "No food called …" with
@@ -884,7 +908,7 @@ struct FoodSearchView: View {
             Section("Your meals") {
                 ForEach(meals.prefix(12)) { record in
                     SavedMealRow(name: record.displayName(app.language), symbol: mealSymbol(record),
-                                 badges: mealBadgeList(record), detail: mealCardDetail(record).first ?? "",
+                                 badges: mealBadgeList(record), detail: mealCardDetail(record),
                                  log: { quickAdd(record) }, adjust: { adjust(record) })
                 }
                 .ninaRowSurface()
@@ -892,10 +916,12 @@ struct FoodSearchView: View {
         } else if !meals.isEmpty {
             // With Reduce Motion a card half out of view only fades.
             let still = reduceMotion
-            // The cards sit on the sheet's background, lined up with the cards below; the strip
-            // snaps card by card, and a card half out of view steps back a little.
+            // The cards sit on the sheet's background, the first one lined up with the cards (the
+            // Mac: the rows) below; the strip snaps card by card, and a card half out of view steps
+            // back a little. iPhone and iPad: the next card peeks out to the screen's edge. The Mac
+            // shows its scroller (a mouse has no sideways swipe).
             Section("Your meals") {
-                ScrollView(.horizontal, showsIndicators: false) {
+                ScrollView(.horizontal, showsIndicators: Self.stripShowsIndicators) {
                     HStack(alignment: .top, spacing: NinaSpace.s + 2) {
                         ForEach(meals.prefix(12)) { record in
                             savedMealCard(record)
@@ -910,13 +936,26 @@ struct FoodSearchView: View {
                     // Room for the press (0.96) and the shadow-free card edges: nothing is clipped.
                     .padding(.vertical, NinaSpace.s)
                 }
-                .contentMargins(.horizontal, NinaSpace.l, for: .scrollContent)
+                // No side margin of its own: the row is already where the cards are (a margin
+                // doubled the inset and left the third card a 3 pt sliver).
+                #if os(iOS)
+                .scrollClipDisabled()
+                #endif
                 .scrollTargetBehavior(.viewAligned)
                 .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
             }
         }
+    }
+
+    /// The Mac's strip shows its scroller; on iPhone and iPad a swipe moves it.
+    private static var stripShowsIndicators: Bool {
+        #if os(macOS)
+        return true
+        #else
+        return false
+        #endif
     }
 
     /// A saved meal as a card (`SavedMealTile`): a tap logs it, touch and hold for "Adjust & Log…".
@@ -955,7 +994,9 @@ struct FoodSearchView: View {
             case .serving: grams = nil
             }
         }
-        return SavedMealCardText.details(energy: energy, foodCount: nil, servingText: Fmt.amount(amount), grams: grams)
+        // The portion without its weight ("1 serving"): `details` adds the weight once.
+        let serving = amount.compactText(count: AmountText.quantity, measure: { Fmt.number($0, decimals: $0 < 10 ? 1 : 0) })
+        return SavedMealCardText.details(energy: energy, foodCount: nil, servingText: serving, grams: grams)
     }
 
     // MARK: Quick add
@@ -973,6 +1014,46 @@ struct FoodSearchView: View {
             }
             .ninaRowSurface()
             #if os(macOS)
+            macQuickActions
+            #endif
+        } header: {
+            Text("Understood")
+                .info(LogInfo.quickAdd.title, LogInfo.quickAdd.text)
+        } footer: {
+            // Whole: the Mac's section footer cut it to one line.
+            Text(quickFooter)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    #if os(macOS)
+    /// The Mac's buttons under the lines. Lines going to Nina: "✦ Let Nina log it" first (what
+    /// Return does), and "Add Only What Was Found · 2 kcal" when something was found; else the add
+    /// button. The button was "Add 1 of 2" and skipped Nina while Return sent the text to her.
+    @ViewBuilder
+    private var macQuickActions: some View {
+        let route = self.route
+        if mode.isLogging, Self.goesToNina(route) {
+            Button {
+                send()
+            } label: {
+                NinaButtonLabel(route.title, symbol: route.symbol)
+                    .frame(maxWidth: .infinity)
+            }
+            .ninaPrimaryAction()
+            .listRowBackground(Color.clear)
+            let found = matches.filter(\.isResolved)
+            if !found.isEmpty {
+                Button {
+                    logMatches()
+                } label: {
+                    Text("Add Only What Was Found \u{00B7} \(Fmt.energy(found.map(\.nutrients.energy).reduce(0, +)))")
+                        .frame(maxWidth: .infinity)
+                }
+                .ninaCardAction()
+                .listRowBackground(Color.clear)
+            }
+        } else {
             Button {
                 logMatches()
             } label: {
@@ -982,14 +1063,9 @@ struct FoodSearchView: View {
             .ninaPrimaryAction()
             .disabled(!matches.contains(where: \.isResolved))
             .listRowBackground(Color.clear)
-            #endif
-        } header: {
-            Text("Understood")
-                .info(LogInfo.quickAdd.title, LogInfo.quickAdd.text)
-        } footer: {
-            Text(quickFooter)
         }
     }
+    #endif
 
     /// "Add All 3 · 540 kcal"; with lines not found "Add 2 of 3 · 360 kcal" (`QuickAddOutcome`).
     private var quickAddTitle: String {
@@ -1009,15 +1085,16 @@ struct FoodSearchView: View {
 
     /// How to change a line, and what Return does – also with lines not found.
     private var quickFooter: String {
+        #if os(macOS)
+        let isMac = true
+        #else
+        let isMac = false
+        #endif
         if mode.isLogging, matches.contains(where: { lineState($0) == .nina }) {
-            return "Return sends it to Nina: the foods found are logged as shown, and Nina adds the ones marked \u{2726} with estimated values. Tap a line for other foods."
+            return QuickAddOutcome.ninaFooter(isMac: isMac)
         }
         let resolved = matches.filter(\.isResolved).count
-        #if os(macOS)
-        return QuickAddOutcome.footer(resolved: resolved, total: matches.count, isMac: true)
-        #else
-        return QuickAddOutcome.footer(resolved: resolved, total: matches.count, isMac: false)
-        #endif
+        return QuickAddOutcome.footer(resolved: resolved, total: matches.count, isMac: isMac, inComposer: usesComposer)
     }
 
     // MARK: Can't find it?
@@ -1226,6 +1303,11 @@ struct FoodSearchView: View {
         // `-DemoScreen add-ask`: a food Nina doesn't know next to one it does – Nina adds it.
         if app.launch.isDemo, app.launch.screen == "add-ask", text.isEmpty, added == 0 {
             text = "K\u{00FC}rbiskernstangerl und ein Verl\u{00E4}ngerter"
+        }
+        // `-DemoScreen add-nina`: one food Nina doesn't know – the Nina row, the loose hits under
+        // "Other foods".
+        if app.launch.isDemo, app.launch.screen == "add-nina", text.isEmpty, added == 0 {
+            text = "K\u{00FC}rbiskernstangerl"
         }
         readText()
         if usesComposer {
@@ -1613,7 +1695,7 @@ struct FoodSearchView: View {
             let route = self.route
             LogComposer(text: $text, focus: $composerFocused, placeholder: composerPlaceholder, route: route,
                         chips: stripChips(route), ninaChip: ninaChip(route), showsStrip: showsStrip,
-                        hint: route.hint(topName: hintName(route)),
+                        hint: composerHint(route),
                         isWaiting: route == .wait || isSending, flash: flash, fieldHint: fieldHint,
                         send: { send() }, move: { moveHighlight(by: $0) }) {
                 composerDestination
@@ -1629,9 +1711,27 @@ struct FoodSearchView: View {
     }
 
     #if os(iOS)
-    /// "Food, a meal, or tell Nina"; without Nina the quick-add example.
+    /// "Food, a meal, or tell Nina"; without Nina the quick-add example. At the accessibility
+    /// sizes a shorter one: the field's prompt is one line, and "tell…" lost the word Nina.
     private var composerPlaceholder: String {
-        ninaReady ? "Food, a meal, or tell Nina" : Self.searchPrompt
+        if typeSize.isAccessibilitySize {
+            return ninaReady ? "Food, or tell Nina" : "Food, or \u{201C}2 eggs\u{201D}"
+        }
+        return ninaReady ? "Food, a meal, or tell Nina" : Self.searchPrompt
+    }
+
+    /// The line under the destination. While the strip gives way (the accessibility sizes, a short
+    /// sheet), a quick add's total joins it: "Return adds all 3 · 336 kcal".
+    private func composerHint(_ route: OmniRoute) -> String? {
+        guard let hint = route.hint(topName: hintName(route)) else { return nil }
+        switch route {
+        case .logAll, .logFound:
+            guard !showsStrip else { return hint }
+            let energy = matches.filter(\.isResolved).map(\.nutrients.energy).reduce(0, +)
+            return "\(hint) \u{00B7} \(Fmt.energy(energy))"
+        default:
+            return hint
+        }
     }
 
     /// VoiceOver's hint on the field: "To yesterday's Breakfast".

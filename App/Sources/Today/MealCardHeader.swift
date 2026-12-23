@@ -7,8 +7,9 @@ import NinaCore
 // with the protein pill "P 12/35 g" (only on a meal with food, `MealCardContent.showsProtein`),
 // the kcal, "✓ Eaten" while planned food is there and a quiet ⊕. An empty meal is that one row:
 // "Nothing logged" on a past day, "Nothing planned" on a day ahead; only the next meal on today
-// offers the usual foods as one-tap chips under it. An empty past day gets one copy row above its
-// meals (`DayCopyRow`). VoiceOver reads the header as a heading: "Dinner, 640 kcal, 3 items".
+// offers the usual foods as one-tap chips under it. An empty past day is one card: a copy row
+// (`DayCopyRow`), then every meal's header without "Nothing logged" (`EmptyDaySection`, DayParts).
+// VoiceOver reads the header as a heading: "Dinner, 640 kcal, 3 items".
 
 /// The first row of a meal's section.
 struct MealCardHeader: View {
@@ -22,6 +23,9 @@ struct MealCardHeader: View {
     /// The meal shows one-tap suggestions: its menus offer "Hide Suggestions for Today".
     var hasSuggestions = false
     var hideSuggestions: () -> Void = {}
+    /// "Nothing logged" / "Nothing planned" under the name of an empty meal; off in an empty past
+    /// day's one card (`EmptyDaySection`), which says it once.
+    var showsEmptyText = true
 
     @Environment(AppModel.self) private var app
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -147,7 +151,7 @@ struct MealCardHeader: View {
     /// "Nothing logged" (a past day) or "Nothing planned" (a day ahead) while the meal is empty and
     /// Nina isn't logging into it; none on today (the next meal's chips invite instead).
     private var emptyText: String? {
-        guard entries.isEmpty, !isNinaWorking else { return nil }
+        guard showsEmptyText, entries.isEmpty, !isNinaWorking else { return nil }
         return MealCardContent.emptySubtitle(day: day, today: app.today)
     }
 
@@ -319,7 +323,10 @@ struct MealEmptyRow: View {
                 }
                 InfoButton(TodayInfo.suggestions.title, TodayInfo.suggestions.text)
             }
-            .padding(.vertical, NinaSpace.s)
+            // Close to its header, with air below: the chips belong to the meal and clear the
+            // card's rounded corner (the press scale still has room at the top).
+            .padding(.top, NinaSpace.xxs)
+            .padding(.bottom, NinaSpace.l)
         }
         .scrollIndicators(.hidden)
         .contentMargins(.horizontal, NinaSpace.l, for: .scrollContent)
@@ -330,18 +337,20 @@ struct MealEmptyRow: View {
     }
 }
 
-/// An empty past day (round 9): one row above the meals instead of a copy button in each –
-/// "Nothing logged on Tuesday" and "Copy Monday · 1,840 kcal", the day before's eaten food copied
-/// into the same meals (`AppModel.copy`, with Undo). Only while the day before has eaten food
-/// (`MealCardContent.copyDayOffer`).
+/// An empty past day (round 9): the first row of its one card (`EmptyDaySection`) instead of a
+/// copy button in each meal – "Copy Monday · 1,840 kcal", the day before's eaten food copied into
+/// the same meals (`AppModel.copy`, with Undo), with "Nothing logged on Tuesday" beside it where
+/// both fit on one line whole (never "Copy Monday ·" over "2,392 kcal"); at the largest text sizes
+/// the words over the button, wrapped. Without eaten food the day before
+/// (`MealCardContent.copyDayOffer` nil) the row only says the day is empty.
 struct DayCopyRow: View {
     let day: DayKey
-    /// The day before's eaten kcal.
-    let energy: Double
+    /// The day before's eaten kcal; nil: nothing to copy.
+    let energy: Double?
 
     @Environment(AppModel.self) private var app
 
-    init(day: DayKey, energy: Double) {
+    init(day: DayKey, energy: Double?) {
         self.day = day
         self.energy = energy
     }
@@ -349,36 +358,46 @@ struct DayCopyRow: View {
     private var dayBefore: DayKey { day.adding(days: -1) }
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: NinaSpace.s) {
-                nothingLogged
-                Spacer(minLength: NinaSpace.s)
-                copyButton
-            }
-            VStack(alignment: .leading, spacing: NinaSpace.xxs) {
-                nothingLogged
-                copyButton
+        Group {
+            if let energy {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: NinaSpace.s) {
+                        nothingLogged(oneLine: true)
+                        Spacer(minLength: NinaSpace.s)
+                        copyButton(energy, oneLine: true)
+                    }
+                    // The meals under it say the rest: the button alone, on one line.
+                    copyButton(energy, oneLine: true)
+                    VStack(alignment: .leading, spacing: 0) {
+                        nothingLogged(oneLine: false)
+                        copyButton(energy, oneLine: false)
+                    }
+                }
+            } else {
+                nothingLogged(oneLine: false)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var nothingLogged: some View {
+    /// `oneLine`: whole on one line or not at all (a `ViewThatFits` candidate), else wrapped.
+    private func nothingLogged(oneLine: Bool) -> some View {
         Text("Nothing logged on \(MealMenuItems.weekdayName(day))")
             .font(NinaFont.rowDetail)
             .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(minHeight: NinaSpace.hitTarget, alignment: .leading)
+            .lineLimit(oneLine ? 1 : nil)
+            .fixedSize(horizontal: oneLine, vertical: !oneLine)
     }
 
     /// "Copy Monday · 1,840 kcal".
-    private var copyButton: some View {
+    private func copyButton(_ energy: Double, oneLine: Bool) -> some View {
         let name = MealMenuItems.weekdayName(dayBefore)
         return Button {
             app.copy(app.store.entries(on: dayBefore).filter(\.isEaten), to: day)
         } label: {
             Label("Copy \(name) · \(Fmt.energy(energy))", systemImage: "arrow.uturn.down")
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(oneLine ? 1 : nil)
+                .fixedSize(horizontal: oneLine, vertical: !oneLine)
                 .frame(minHeight: NinaSpace.hitTarget)
                 .contentShape(.rect)
         }

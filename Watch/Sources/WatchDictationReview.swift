@@ -40,7 +40,8 @@ struct WatchQuickConfirmView: View {
         .containerBackground(WatchStyle.background, for: .navigation)
         .toolbar {
             // In the trailing corner: centred, it covered the middle of the second line's
-            // detail ("1 slice (25 [✓] 7 kcal"), which ends well before the corner.
+            // detail. A line's detail is its amount over its kcal (`WatchQuickMatchRow`), two
+            // short lines at the leading edge, so neither reaches the corner.
             ToolbarItemGroup(placement: .bottomBar) {
                 Spacer()
                 if let matches {
@@ -98,7 +99,8 @@ struct WatchQuickConfirmView: View {
     }
 
     /// "“2 eggs and a toast”" over "To Snacks · 640 kcal" – two short lines, so the lines heard
-    /// start high enough for a second one to show beside the ✓ button that floats at the bottom.
+    /// start high enough for a second one to show beside the ✓ button that floats at the bottom
+    /// (each line's amount and its kcal sit on short lines of their own, clear of the ✓).
     private func header(_ matches: [QuickMatch]) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text("\u{201C}\(text)\u{201D}")
@@ -169,7 +171,9 @@ struct WatchQuickConfirmView: View {
     }
 }
 
-/// One line: "Eggs / 2 × piece · 156 kcal", "“kebab” not found", with "Amount guessed – check it".
+/// One line: "Eggs / 2 × piece (100 g) / 156 kcal", "“kebab” not found", with "Amount guessed –
+/// check it". The amount and the kcal on lines of their own: one "amount · kcal" line ran to the
+/// trailing corner, under the floating ✓, and wrapped with a "·" left at the end.
 private struct WatchQuickMatchRow: View {
     let match: QuickMatch
 
@@ -180,12 +184,18 @@ private struct WatchQuickMatchRow: View {
             Text(title)
                 .foregroundStyle(match.isResolved ? ForestStyle.primary : ForestStyle.secondary)
                 .lineLimit(2)
-            if let detail {
-                Text(detail)
-                    .font(.caption2)
-                    .foregroundStyle(ForestStyle.secondary)
-                    .lineLimit(2)
+            Group {
+                if match.item.isEnergyOnly {
+                    Text(Fmt.energy(match.nutrients.energy))
+                } else if let amount = match.amountText {
+                    Text(Fmt.amount(amount))
+                        .lineLimit(2)
+                    Text(Fmt.energy(match.nutrients.energy))
+                        .lineLimit(1)
+                }
             }
+            .font(.caption2)
+            .foregroundStyle(ForestStyle.secondary)
             // Nina guessed the amount (one portion): check it before adding.
             if match.amountIsGuess {
                 Text("Amount guessed \u{2013} check it")
@@ -200,12 +210,6 @@ private struct WatchQuickMatchRow: View {
 
     private var title: String {
         WatchQuickLine.title(match, language: model.settings.language)
-    }
-
-    private var detail: String? {
-        if match.item.isEnergyOnly { return Fmt.energy(match.nutrients.energy) }
-        guard let amount = match.amountText else { return nil }
-        return "\(Fmt.amount(amount)) · \(Fmt.energy(match.nutrients.energy))"
     }
 
     /// "Eggs, 2 piece, 100 grams, 156 kilocalories, amount guessed".
@@ -421,10 +425,8 @@ private struct WatchQuickFoodChoice: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(record.displayName(language))
                     .lineLimit(2)
-                Text("\(WatchAmountText.compact(amount)) · \(Fmt.energy(record.nutrients(forAmount: amount.total).energy))")
-                    .font(.caption2)
-                    .foregroundStyle(ForestStyle.secondary)
-                    .lineLimit(1)
+                WatchDetailLine(lead: WatchAmountText.compact(amount),
+                                energy: record.nutrients(forAmount: amount.total).energy)
             }
             Spacer(minLength: 0)
             if isCurrent {
