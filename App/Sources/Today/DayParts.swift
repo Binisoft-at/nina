@@ -250,22 +250,25 @@ private struct WeekStripDay: View {
     }
 }
 
-/// One meal as a card (§5.3, round 7): the header row (`MealCardHeader`: emoji, the name with
-/// the meal's menu, items and protein, kcal, "✓ Eaten" for planned food and a quiet ⊕), then its
-/// entries. Empty, it offers the usual saved meal and foods as one-tap chips today
-/// (`MealEmptyRow`), "Copy from the Day Before" on a past day and "Plan …" on a day ahead. Entries
-/// dropped here move to this meal and day.
+/// One meal as a card (§5.3, round 7; round 9 calmer): the header row (`MealCardHeader`: emoji,
+/// the name with the meal's menu, items and the protein pill, kcal, "✓ Eaten" for planned food and
+/// a quiet ⊕), then its entries, then Nina's rows while she logs into it (`QuickLogRows`). Empty,
+/// it is the header alone ("Nothing logged" on a past day, "Nothing planned" ahead) – only the
+/// next meal on today offers the usual saved meal and foods as one-tap chips (`MealEmptyRow`).
+/// Entries dropped here move to this meal and day.
 struct MealSection: View {
     let slot: MealSlot
     let day: DayKey
     let entries: [LogEntry]
-    /// The meal's protein against the plan's minimum; nil = no pill (no minimum, or the meal
-    /// doesn't count).
+    /// The meal's protein against the plan's minimum; nil = no pill (no minimum, the meal doesn't
+    /// count, or nothing logged there yet).
     var protein: ProteinMeals.Meal? = nil
     /// The saved meals for the + menu (queried once by the day, `DayView`).
     var savedMeals: [Recipe] = []
-    /// The one-tap suggestions while the meal is empty (today only, `MealSuggestions`).
+    /// The one-tap suggestions while the meal is empty (today's next meal only, `MealSuggestions`).
     var suggestions: [TodayMealSuggestion] = []
+    /// This is the next meal on today (`MealSlot.suggested(atMinutes:in:logged:)`).
+    var isNextMeal = false
     /// "Not Today" on the suggestions.
     var hideSuggestions: () -> Void = {}
 
@@ -282,6 +285,8 @@ struct MealSection: View {
                     app.todayDrop(drags, on: day, meal: slot.id)
                 }
                 .ninaRowSurface()
+                // The meal's scroll target (`DayView.mealID`: today-morning, Nina's "Show").
+                .id(DayView.mealID(slot.id))
             // Each row takes its card itself, not the Section: an entry row may bring its own
             // background (`.diaryHighlight(_:)`, which then replaces its `.ninaRowSurface()`).
             ForEach(entries) { entry in
@@ -307,17 +312,25 @@ struct MealSection: View {
             .dropDestination(for: NinaEntryDrag.self) { drags, _ in
                 moveDropped(drags)
             }
-            if entries.isEmpty {
+            // Nina logging into this meal, her report, or what went wrong (QuickLogRow.swift).
+            QuickLogRows(day: day, meal: slot.id)
+            if showsChips {
+                // Edge to edge of the card: the chips' row has its own margins.
                 MealEmptyRow(slot: slot, day: day, suggestions: suggestions, hideSuggestions: hideSuggestions)
                     .selectionDisabled()
-                    .listRowInsets(showsChips ? EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0) : nil)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                     .ninaRowSurface()
             }
         }
     }
 
+    /// Only today's next meal, while it is empty and has suggestions (not at the accessibility
+    /// sizes, where the header's menu and ⊕ are the way in).
     private var showsChips: Bool {
-        MealEmptyRow.showsChips(day: day, today: app.today, suggestions: suggestions, typeSize: typeSize)
+        guard entries.isEmpty else { return false }
+        return MealCardContent.emptyStyle(day: day, today: app.today, isNextMeal: isNextMeal,
+                                          hasSuggestions: !suggestions.isEmpty,
+                                          isAccessibilitySize: typeSize.isAccessibilitySize) == .chips
     }
 
     /// Entries dropped here (from this day or another window's day) move to this meal and day, at
@@ -328,14 +341,16 @@ struct MealSection: View {
 }
 
 /// One diary entry (§5.3): badge, name over amount · time · tag, and the kcal over "P · C · F"
-/// with the letters in the nutrients' colours. A planned entry leads with a dashed circle that
-/// marks it eaten (the text stays readable, no dimming); its kcal sit next to the name and the
-/// amount · "planned 18:30" and the macros get the row's full width under it. A skipped one shows
-/// a dash and secondary text. At the accessibility sizes the numbers move under the name.
+/// in one quiet colour (round 9). A food Nina made from words carries "✦ Estimate" until it is
+/// edited (`FoodSource.ai`). A planned entry leads with a dashed circle that marks it eaten (the
+/// text stays readable, no dimming); its kcal sit next to the name and the amount · "planned
+/// 18:30" and the macros get the row's full width under it. A skipped one shows a dash and
+/// secondary text. At the accessibility sizes the numbers move under the name.
 struct EntryRow: View {
     let entry: LogEntry
     var onConfirm: (() -> Void)?
 
+    @Environment(AppModel.self) private var app
     @Environment(\.dynamicTypeSize) private var typeSize
     /// The dashed circle was tapped: it shows ✓ for a moment, then the entry is marked eaten.
     @State private var ticked = false
@@ -428,15 +443,29 @@ struct EntryRow: View {
         }
     }
 
-    /// Two lines for a planned entry: "1 fillet (154 g) ·" / "planned 18:30" rather than cut.
+    /// Two lines for a planned entry: "1 fillet (154 g) ·" / "planned 18:30" rather than cut. A
+    /// food Nina estimated leads with "✦ Estimate".
     @ViewBuilder
     private var detailLine: some View {
-        if let detail = detailText {
-            Text(detail)
-                .font(NinaFont.rowDetail)
-                .foregroundStyle(.secondary)
-                .lineLimit(typeSize.isAccessibilitySize ? 3 : (entry.isPlanned ? 2 : 1))
+        let estimate = isEstimate
+        if estimate || detailText != nil {
+            HStack(alignment: .firstTextBaseline, spacing: NinaSpace.xs) {
+                if estimate {
+                    EntryEstimateTag()
+                }
+                if let detail = detailText {
+                    Text(detail)
+                        .font(NinaFont.rowDetail)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(typeSize.isAccessibilitySize ? 3 : (entry.isPlanned ? 2 : 1))
+                }
+            }
         }
+    }
+
+    /// The food was made by Nina from the person's words and not edited since (`FoodSource.ai`).
+    private var isEstimate: Bool {
+        app.library.record(entry.ref)?.source == .ai
     }
 
     /// A planned entry below the accessibility sizes: the name with its kcal, then the amount and
@@ -492,13 +521,10 @@ struct EntryRow: View {
             .foregroundStyle(entry.isPlanned || isSkipped ? Color.secondary : Color.primary)
     }
 
-    /// "P 34 · C 0 · F 19" with P, C and F in the nutrients' inks.
+    /// "P 34 · C 0 · F 19" in one quiet colour (the caller's secondary; round 9 dropped the inks).
     private func macroLine(_ values: NutrientValues) -> Text {
-        let protein = Text("P").foregroundStyle(NutrientStyle.ink(.protein))
-        let carbs = Text("C").foregroundStyle(NutrientStyle.ink(.carbs))
-        let fat = Text("F").foregroundStyle(NutrientStyle.ink(.fat))
         let p = Fmt.number(values.protein), c = Fmt.number(values.carbs), f = Fmt.number(values.fat)
-        return Text("\(protein) \(p) · \(carbs) \(c) · \(fat) \(f)")
+        return Text("P \(p) · C \(c) · F \(f)")
     }
 
     /// "Banana, 1 medium (118 g), 105 kilocalories, protein 1 gram, carbs 27 grams, fat 0 grams,
@@ -516,12 +542,32 @@ struct EntryRow: View {
         }
         if let tag = entry.tagList.first { parts.append("tag \(tag)") }
         if !entry.note.isEmpty { parts.append("note: \(entry.note)") }
+        if isEstimate { parts.append("estimated values") }
         return parts.joined(separator: ", ")
     }
 
     private static func grams(_ value: Double) -> String {
         let text = Fmt.number(value)
         return value.rounded() == 1 ? "\(text) gram" : "\(text) grams"
+    }
+}
+
+/// "✦ Estimate" on an entry whose food Nina made from words (round 9): accent ink on an accent
+/// tint, until the food is edited.
+private struct EntryEstimateTag: View {
+    var body: some View {
+        HStack(spacing: NinaSpace.xxs) {
+            Image(systemName: "sparkles")
+            Text("Estimate")
+        }
+        .font(NinaFont.micro)
+        .foregroundStyle(NinaColor.accentInk)
+        .lineLimit(1)
+        .fixedSize()
+        .padding(.horizontal, NinaSpace.xs + 1)
+        .padding(.vertical, NinaSpace.xxs)
+        .ninaTinted(NinaColor.accent, in: .capsule)
+        .accessibilityHidden(true)
     }
 }
 

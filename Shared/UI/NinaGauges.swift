@@ -262,8 +262,9 @@ private struct MacroMeterColumn: View {
     }
 }
 
-/// The dots after a meter's label: a ring each, filled from the centre once reached.
-private struct MacroMeterDots: View {
+/// The dots after a meter's label (or on their own, under Today's band – round 9): a ring each,
+/// filled from the centre once reached.
+struct MacroMeterDots: View {
     let dots: MacroMeter.Dots
     let color: Color
 

@@ -7,18 +7,18 @@ import NinaCore
 ///
 /// - The band (iPhone, iPad in compact width and narrow windows): the day type, a short phase pill
 ///   and ⓘ in one row; a 104 pt ring next to what's left ("890 kcal left") and one line with eaten,
-///   the goal and what's planned; small macro meters (the protein meals as dots in the protein
-///   meter's label); today's checks in one row that scrolls sideways. The week average is in the
-///   ⓘ and in Nutrients of the Day.
+///   the goal and what's planned; four small macro meters across, with the protein meals as dots
+///   in a small row under them (round 9); today's checks as pills that wrap. The week average is in
+///   the ⓘ and in Nutrients of the Day.
 /// - The full card (round 6, the iPad and Mac day column, the tour's practice page): the ring with
 ///   what's left inside it next to eaten and the goal, the macro meters, protein meals as dots with
 ///   the week average, and today's checks at the foot.
 ///
-/// A tap on the ring or the number, or the chevron, switches between them (remembered on this
-/// device); a double tap opens the day's nutrients; swiping changes the day (TodayView adds the
-/// swipe). VoiceOver reads the day-type chip, one summary of the numbers (with actions for Log
-/// Food, Add Water, Nutrients of the Day, Show More or Less and the previous and next day), the
-/// macros and the checks.
+/// A tap on the ring or the number switches between them (remembered on this device; round 9
+/// dropped the chevron); a double tap opens the day's nutrients; swiping changes the day
+/// (TodayView adds the swipe). VoiceOver reads the day-type chip, one summary of the numbers (with
+/// actions for Log Food, Add Water, Nutrients of the Day, Show More or Less and the previous and
+/// next day), the macros, the protein meals and the checks.
 struct TodayHero: View {
     let day: DayKey
     let progress: DayProgress
@@ -122,15 +122,16 @@ struct TodayHero: View {
                 bandNumbers
                 bandMacros
             }
+            // The pills wrap (round 9): no row that scrolls sideways with a half-cut pill at its end.
             if let checks {
-                TodayCoachChecks(day: day, input: checks, layout: .scroll)
+                TodayCoachChecks(day: day, input: checks)
             }
         }
         .transition(.opacity)
     }
 
-    /// The chip, a short phase pill and ⓘ, the chevron at the end; the phase pill goes first when
-    /// it gets tight (it is on the full card and in Progress).
+    /// The chip, a short phase pill and ⓘ; the phase pill goes first when it gets tight (it is on
+    /// the full card and in Progress).
     @ViewBuilder
     private var bandHeader: some View {
         HStack(alignment: .center, spacing: NinaSpace.xs) {
@@ -147,34 +148,14 @@ struct TodayHero: View {
                 }
             }
             Spacer(minLength: 0)
-            switchButton
-        }
-    }
-
-    /// "Show More" / "Show Less": a quiet chevron, 44 pt.
-    @ViewBuilder
-    private var switchButton: some View {
-        if canSwitch {
-            Button(action: switchStyle) {
-                Image(systemName: "chevron.down")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .rotationEffect(.degrees(style == .full ? 180 : 0))
-                    .frame(width: NinaSpace.hitTarget, height: NinaSpace.hitTarget)
-                    .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .padding(.trailing, -NinaSpace.m)
-            .padding(.vertical, -NinaSpace.s)
-            .accessibilityLabel(style == .band ? "Show More" : "Show Less")
-            .accessibilityHint(style == .band ? "Shows the full summary card" : "Shows the compact summary")
         }
     }
 
     /// The ring next to what's left and the line under it; at the accessibility sizes the ring
-    /// stacks above. Tap: the full card; double tap: Nutrients of the Day.
-    /// Without a header row, ⓘ and the chevron sit next to the numbers – outside their one
-    /// VoiceOver element, so they stay reachable on their own.
+    /// stacks above. Tap: the full card; double tap: Nutrients of the Day (VoiceOver: the actions
+    /// Show More / Show Less).
+    /// Without a header row, ⓘ sits next to the numbers – outside their one VoiceOver element, so
+    /// it stays reachable on its own.
     @ViewBuilder
     private var bandNumbers: some View {
         if hasHeader {
@@ -209,12 +190,9 @@ struct TodayHero: View {
         .onTapGesture { switchStyle() })
     }
 
-    /// Without a header row: ⓘ and the chevron next to the numbers.
+    /// Without a header row: ⓘ next to the numbers.
     private var headerTools: some View {
-        HStack(spacing: 0) {
-            InfoButton(heroInfo.title, heroInfo.text)
-            switchButton
-        }
+        InfoButton(heroInfo.title, heroInfo.text)
     }
 
     /// 104 pt (scaling with the text from 96 to 132); the line an eighth of it.
@@ -236,7 +214,7 @@ struct TodayHero: View {
         .frame(width: bandRingSide, height: bandRingSide)
     }
 
-    /// "890 kcal left" over "1,260 eaten · goal 2,150 · ◌ 577 planned".
+    /// "890 kcal left" over "1,260 eaten · goal 2,150 · 577 planned".
     private var bandFigures: some View {
         VStack(alignment: .leading, spacing: NinaSpace.xxs) {
             ViewThatFits(in: .horizontal) {
@@ -293,31 +271,47 @@ struct TodayHero: View {
         .foregroundStyle(.secondary)
     }
 
-    /// "1,260 eaten", "goal 2,150" ("budget 2,450" with activity from Apple Health), "◌ 577 planned".
+    /// "1,260 eaten", "goal 2,150" ("budget 2,450" with activity from Apple Health), "577 planned".
     private var bandLineParts: [String] {
         var parts = ["\(Fmt.energy(progress.energyEaten, showUnit: false)) eaten"]
         let word = progress.activityBonus > 0 ? "budget" : "goal"
         parts.append("\(word) \(Fmt.energy(progress.energyBudget, showUnit: false))")
         if progress.totals.plannedCount > 0 {
-            parts.append("◌ \(Fmt.energy(progress.totals.planned.energy, showUnit: false)) planned")
+            parts.append("\(Fmt.energy(progress.totals.planned.energy, showUnit: false)) planned")
         }
         return parts
     }
 
-    /// Small meters; the protein meter's label carries the protein meals' dots.
+    /// Small meters, four across (round 9: no dots in a label, so the four fit); the protein
+    /// meals' dots in a small row of their own under them, when the plan asks for protein meals.
     private var bandMacros: some View {
-        let dots = proteinDay
         let meters: [MacroMeter] = focus.prefix(4).map { (nutrient: Nutrient) -> MacroMeter in
-            var meter = MacroMeter(nutrient, value: progress.totals.eaten.value(nutrient),
-                                   target: progress.targets.target(for: nutrient) ?? 0)
-            if nutrient == .protein, let dots {
-                meter.dots = MacroMeter.Dots(filled: dots.counted, total: dots.target, spoken: "protein meals \(dots.text)")
-            }
-            return meter
+            MacroMeter(nutrient, value: progress.totals.eaten.value(nutrient),
+                       target: progress.targets.target(for: nutrient) ?? 0)
         }
-        return MacroMeters(meters, style: .compact)
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel("Nutrients")
+        return VStack(alignment: .leading, spacing: NinaSpace.s) {
+            MacroMeters(meters, style: .compact)
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Nutrients")
+            if let dots = proteinDay {
+                bandProteinMeals(dots)
+            }
+        }
+    }
+
+    /// "Protein meals ● ○ ○" under the band's meters.
+    private func bandProteinMeals(_ day: ProteinMeals.Day) -> some View {
+        HStack(alignment: .center, spacing: NinaSpace.s) {
+            Text("Protein meals")
+                .font(NinaFont.label)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            let dots = MacroMeter.Dots(filled: day.counted, total: day.target, spoken: "protein meals \(day.text)")
+            MacroMeterDots(dots: dots, color: NinaColor.protein)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Protein meals, \(day.text)")
+        .accessibilityHint("Meals that reached your protein minimum")
     }
 
     // MARK: Workout from Apple Health
@@ -338,11 +332,10 @@ struct TodayHero: View {
 
     private var hasHeader: Bool { chip != nil || phase != nil }
 
-    /// The header with the chevron that goes back to the band.
+    /// The full card's header: the chip, the phase and ⓘ (a tap on the ring goes back to the band).
     private var header: some View {
         HStack(alignment: .top, spacing: NinaSpace.xs) {
             headerContent
-            switchButton
         }
     }
 
@@ -408,7 +401,7 @@ struct TodayHero: View {
         let pace: TodayInfo.Note? = phase.map { (line: TodayCoachPhaseLine) -> TodayInfo.Note in
             TodayInfo.phase(status: line.status, tone: line.tone, isPaused: line.isPaused, hasPace: line.hasPace)
         }
-        let note = TodayInfo.hero(calories: calories, dayType: type, phase: pace)
+        let note = TodayInfo.hero(calories: calories, dayType: type, phase: pace, mealProtein: proteinDay != nil)
         // The band leaves the week average out: it is here (and in Nutrients of the Day).
         guard style == .band, let weekAverage else { return note }
         return TodayInfo.Note(title: note.title, text: note.text + "\n\n" + TodayInfo.weekAverage(weekAverage))
@@ -457,7 +450,7 @@ struct TodayHero: View {
             .accessibilityAction(named: "Nutrients of the Day") { app.sheet = .dayNutrition(day) }
             .accessibilityActions {
                 if canSwitch {
-                    Button(style == .band ? "Show Details" : "Show Less") { switchStyle() }
+                    Button(style == .band ? "Show More" : "Show Less") { switchStyle() }
                 }
             }
             .accessibilityAction(named: "Previous Day") { app.selectedDay = day.adding(days: -1) }
@@ -659,7 +652,6 @@ struct TodayHero: View {
         }
         if let goalDetail { parts.append(goalDetail) }
         if isPastOnTrack { parts.append("On track") }
-        if style == .band, let protein = proteinDay { parts.append("Protein meals \(protein.text)") }
         return parts.joined(separator: ". ")
     }
 
@@ -774,8 +766,8 @@ private struct TodayHeroProteinDots: View {
 typealias DaySummaryCard = TodayHero
 
 /// The summary card's two looks (round 7): the band – the ring, what's left, the macros and the
-/// checks in about 230 pt, the default – and the full card. A tap on the ring or the number (or
-/// the chevron) switches; this device remembers it.
+/// checks in about 230 pt, the default – and the full card. A tap on the ring or the number
+/// switches; this device remembers it.
 enum TodayHeroStyle: String, Sendable {
     case band, full
 

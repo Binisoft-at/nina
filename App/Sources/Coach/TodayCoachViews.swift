@@ -117,14 +117,11 @@ struct TodayCoachChip: View {
 /// check keeps its name ("✓ 💊 Creatine"). Right after a weigh-in its pill reads "✓ 74.2 · avg
 /// 74.6" for 2 seconds, then the row moves on. Once every check is ticked off the row collapses
 /// into "All done today ✓" (it bounces once, right after the last tick). An ⓘ follows the last pill.
+/// The band and the full card both wrap them (round 9 dropped the band's sideways row, whose last
+/// pill was cut at the card's edge).
 struct TodayCoachChecks: View {
-    /// `.flow`: the pills wrap onto lines (the full card); `.scroll`: one row that scrolls
-    /// sideways (Today's band, round 7) – wrapping again at the accessibility sizes.
-    enum Layout: Sendable { case flow, scroll }
-
     let day: DayKey
     let input: TodayCoachStripInput
-    var layout: Layout = .flow
 
     @State private var shown: [CoachBoard.StripItem]
     /// The weigh-in pill's text while it shows the saved weight.
@@ -135,28 +132,20 @@ struct TodayCoachChecks: View {
     @State private var justFinished = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    init(day: DayKey, input: TodayCoachStripInput, layout: Layout = .flow) {
+    init(day: DayKey, input: TodayCoachStripInput) {
         self.day = day
         self.input = input
-        self.layout = layout
         _shown = State(initialValue: input.items)
     }
-
-    private var scrolls: Bool { layout == .scroll && !typeSize.isAccessibilitySize }
 
     /// Nothing to show: no height at all (the hero adds no gap for it).
     var body: some View {
         VStack(alignment: .leading, spacing: NinaSpace.m) {
             if !shown.isEmpty || input.allDone {
                 Divider()
-                    .padding(.top, layout == .scroll ? NinaSpace.m : NinaSpace.l)
+                    .padding(.top, NinaSpace.l)
             }
-            if !shown.isEmpty, scrolls {
-                pillRow
-                    .transition(.opacity)
-            } else if !shown.isEmpty {
+            if !shown.isEmpty {
                 pills
                     .transition(AnyTransition.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
             } else if input.allDone {
@@ -182,27 +171,6 @@ struct TodayCoachChecks: View {
             InfoButton(TodayInfo.checks.title, TodayInfo.checks.text)
                 .frame(height: NinaSpace.hitTarget)
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(summary)
-    }
-
-    /// One row that scrolls sideways, the ⓘ at its end; the row bleeds to the card's edges.
-    private var pillRow: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: NinaSpace.s) {
-                ForEach(shown) { (item: CoachBoard.StripItem) in
-                    TodayCoachPill(item: item, day: day, flash: item.kind == .weighIn ? flash : nil)
-                        .transition(AnyTransition.scale(scale: 0.85).combined(with: .opacity))
-                }
-                InfoButton(TodayInfo.checks.title, TodayInfo.checks.text)
-                    .frame(height: NinaSpace.hitTarget)
-            }
-            .scrollTargetLayout()
-        }
-        .scrollIndicators(.hidden)
-        .contentMargins(.horizontal, NinaSpace.l, for: .scrollContent)
-        .padding(.horizontal, -NinaSpace.l)
-        .padding(.bottom, -NinaSpace.xs)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(summary)
     }
@@ -650,28 +618,100 @@ struct TodayCoachPhaseStatus: View {
 
 // MARK: - Protein pill
 
-/// Protein of one meal against the plan's minimum in the meal header: "32 / 35 g", with ✓ once
-/// reached (`ProteinPill`); a dashed outline while planned food is part of it.
+/// Protein eaten at one meal against the plan's minimum, in the meal header (round 9):
+/// "P 12/35 g". ✓ once the eaten protein reaches the minimum (`ProteinMeals.Meal.pill` `.met`); a
+/// dashed outline while the planned food would reach it (`.plannedReach`); plain while short. It is
+/// a button of its own – borderless, with a tap area 44 pt high that takes only the pill's room, so
+/// a tap on the row never opens it: a popover says what the numbers mean and why this meal counts,
+/// with "Choose Meals…" (My Plan) while the plan ticks no meals.
 struct TodayCoachProteinPill: View {
     let meal: ProteinMeals.Meal
+    /// The meal's name ("Snacks") for the explanation.
+    var slotName: String = ""
+    /// The meal is the Snacks slot: the explanation says why it counts.
+    var isSnack: Bool = false
 
-    var body: some View {
-        ProteinPill(grams: meal.total.rounded(), goal: meal.minimum.rounded())
-            .overlay {
-                if meal.planned > 0 {
-                    Capsule()
-                        .strokeBorder(NinaColor.protein.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
-                }
-            }
-            .textCase(nil)
-            .fixedSize()
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(accessibilityText)
+    @Environment(AppModel.self) private var app
+    @State private var isExplained = false
+
+    init(meal: ProteinMeals.Meal, slotName: String = "", isSnack: Bool = false) {
+        self.meal = meal
+        self.slotName = slotName
+        self.isSnack = isSnack
     }
 
+    private var state: ProteinMeals.Meal.Pill { meal.pill }
+
+    var body: some View {
+        Button {
+            isExplained = true
+        } label: {
+            ProteinPill(grams: meal.eaten.rounded(), goal: meal.minimum.rounded(), prefix: "P", reached: state == .met)
+                .overlay {
+                    if state == .plannedReach {
+                        Capsule()
+                            .strokeBorder(NinaColor.protein.opacity(0.7), style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
+                    }
+                }
+                // At least 44 pt to tap, without making the header taller (as `InfoButton` does).
+                .padding(.vertical, NinaSpace.m)
+                .contentShape(.rect)
+                .padding(.vertical, -NinaSpace.m)
+        }
+        .buttonStyle(.borderless)
+        .textCase(nil)
+        .fixedSize()
+        .accessibilityLabel(accessibilityText)
+        .accessibilityHint("Explains the number")
+        #if os(macOS)
+        .help("What this number means")
+        #endif
+        .popover(isPresented: $isExplained) {
+            explanation
+        }
+    }
+
+    /// What the pill means for this meal, and – while the plan ticks no meals – "Choose Meals…".
+    private var explanation: some View {
+        let protein = app.settings.plan.protein
+        let listsMeals = !protein.meals.isEmpty
+        return VStack(alignment: .leading, spacing: NinaSpace.s) {
+            Text("Protein per meal")
+                .font(NinaFont.cardTitle)
+            Text(ProteinMeals.explanation(meal, slotName: slotName, isSnack: isSnack, fromWeight: !protein.isSet,
+                                          listsMeals: listsMeals))
+                .font(NinaFont.rowDetail)
+                .fixedSize(horizontal: false, vertical: true)
+            if !listsMeals {
+                Button("Choose Meals…", systemImage: "checklist") {
+                    chooseMeals()
+                }
+                .ninaLink()
+                .frame(minHeight: NinaSpace.hitTarget)
+                .accessibilityHint("Opens My Plan, where you pick the meals that count")
+            }
+        }
+        .frame(width: 280, alignment: .leading)
+        .padding()
+        .presentationCompactAdaptation(.popover)
+    }
+
+    /// My Plan (Protein per Meal → Meals That Count), once the popover is gone.
+    private func chooseMeals() {
+        isExplained = false
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(350))
+            app.present(.plan)
+        }
+    }
+
+    /// "Protein 12 of 35 g, reached".
     private var accessibilityText: String {
-        let state = meal.todayCoachIsReached ? "reached" : "below the minimum"
-        let planned = meal.planned > 0 ? ", planned food included" : ""
-        return "Protein \(meal.todayCoachText.replacingOccurrences(of: " / ", with: " of ")), \(state)\(planned)"
+        let base = "Protein \(Fmt.number(meal.eaten.rounded())) of \(Fmt.grams(meal.minimum))"
+        switch state {
+        case .met: return base + ", reached"
+        case .plannedReach: return base + ", reached with the planned food"
+        case .short: return base
+        }
     }
 }

@@ -19,10 +19,11 @@ struct TodayView: View {
     }
 }
 
-/// One day of the diary (round 6, §6 Today; round 7): the week strip, the summary card (the band
-/// or the full card, `TodayHero`), a workout from Apple Health to answer, the one coach card, the
-/// meals as cards (with one-tap chips while empty), and the day's footer (water and the day tools
-/// in one card).
+/// One day of the diary (round 6, §6 Today; round 7; round 9 calmer): the week strip, the summary
+/// card (the band or the full card, `TodayHero`), on an empty past day one row to copy the day
+/// before, the meals as cards (an empty meal is one row; only today's next meal offers one-tap
+/// chips), then a workout from Apple Health to answer, the one coach card, Your day and the day's
+/// footer (water and the day tools in one card).
 ///
 /// On a wide Mac window or an iPad in regular width the day itself (hero, coach card, water, day
 /// tools) is a column of its own on the left and the meals list fills the rest; the week strip
@@ -45,8 +46,10 @@ struct DayView: View {
     @State private var pickedDate = Date()
     /// The coach parts of the day (chip, checks, card, week average, protein rule).
     @State private var coach: TodayCoachState
-    /// The empty meals' one-tap suggestions (today only): meal id → suggestions.
+    /// The next meal's one-tap suggestions (today only, while it is empty): meal id → suggestions.
     @State private var suggestions: [String: [TodayMealSuggestion]] = [:]
+    /// Today's next meal (`MealSlot.suggested(atMinutes:in:logged:)`): the only one with chips.
+    @State private var nextMealID: String?
     /// The day's width: two columns on a wide Mac window or iPad, a readable width otherwise.
     @State private var width: CGFloat = DayView.initialWidth
     /// "Not now" / "Don't show again" on the "Set your goal" card (device-only).
@@ -84,8 +87,12 @@ struct DayView: View {
 
     /// The footer row's id (the `today-end` screenshot scrolls to it).
     private static let footerID = "today-footer"
-    /// The first-meal invitation's id (the `today-morning` screenshot scrolls to it).
-    private static let firstMealID = "today-first-meal"
+
+    /// A meal's scroll target: its header row (`MealSection`). `today-morning` and
+    /// `today-scrolled` scroll there, and so does Nina's "Show" (`AppModel.todayScrollTarget`).
+    static func mealID(_ slot: String) -> String {
+        "today-meal-" + slot
+    }
 
     private var settings: NinaSettings { app.settings }
 
@@ -203,7 +210,8 @@ struct DayView: View {
                 diaryList(includesDay: true, protein: protein)
                     .task {
                         // `-DemoScreen today-end`: the end of the day (water, the day's tools);
-                        // `today-morning`: the first-meal invitation and the empty meals under it;
+                        // `today-morning`: the first meal and the next meal's chips;
+                        // `today-scrolled`: Dinner at the top, the bar at the bottom while scrolled;
                         // `daysummary:ai`: the whole Your day card, with its new pattern.
                         switch app.launch.screen {
                         case "today-end":
@@ -211,7 +219,10 @@ struct DayView: View {
                             proxy.scrollTo(DayView.footerID, anchor: .bottom)
                         case "today-morning":
                             try? await Task.sleep(for: .milliseconds(600))
-                            proxy.scrollTo(DayView.firstMealID, anchor: .top)
+                            proxy.scrollTo(DayView.mealID(slots.first?.id ?? MealSlot.breakfast.id), anchor: .top)
+                        case "today-scrolled":
+                            try? await Task.sleep(for: .milliseconds(600))
+                            proxy.scrollTo(DayView.mealID(MealSlot.dinner.id), anchor: .top)
                         case "daysummary:ai":
                             try? await Task.sleep(for: .milliseconds(1200))
                             proxy.scrollTo(YourDaySection.cardID, anchor: .top)
@@ -219,6 +230,7 @@ struct DayView: View {
                             break
                         }
                     }
+                    .modifier(TodayMealScroll(proxy: proxy))
             }
         }
     }
@@ -226,10 +238,55 @@ struct DayView: View {
     // MARK: One column
 
     /// The diary as one list; `includesDay` false leaves the day's own parts to the day column.
+    /// One column (round 9): the hero, the meals right after it, then the workout, the coach card,
+    /// the sync card, Your day and the footer – what you log comes first on every day.
     private func diaryList(includesDay: Bool, protein: ProteinMeals.Day?) -> some View {
         List(selection: $selection) {
             if includesDay {
                 summarySection(protein: protein)
+            }
+
+            // An empty past day: one row to copy the day before (in place of a copy button per meal).
+            if let energy = copyDayEnergy {
+                Section {
+                    DayCopyRow(day: day, energy: energy)
+                        .selectionDisabled()
+                        .listRowSeparator(.hidden)
+                        .ninaRowSurface()
+                }
+                .listSectionSeparator(.hidden)
+            }
+
+            // iPad (regular width) and the Mac: Nina's first-meal invitation or the tip. On iPhone
+            // the bar at the bottom and the next meal's chips invite.
+            if entries.isEmpty, day == app.today, !isCompactWidth {
+                if invitesFirstMeal {
+                    Section {
+                        firstMealCard
+                            .ninaListCard()
+                    }
+                    .listSectionSeparator(.hidden)
+                } else {
+                    Section {
+                        TipView(NinaTips.TypeItTip())
+                            #if os(iOS)
+                            // On the page like Today's cards, so in their colour.
+                            .tipBackground(NinaColor.card)
+                            #endif
+                            .listRowBackground(Color.clear)
+                    }
+                }
+            }
+
+            ForEach(slots) { slot in
+                let mealEntries = entries.filter { $0.meal == slot.id }
+                MealSection(slot: slot, day: day, entries: mealEntries,
+                            protein: shownProtein(protein, slot: slot, hasFood: !mealEntries.isEmpty),
+                            savedMeals: savedMeals, suggestions: shownSuggestions(for: slot),
+                            isNextMeal: isNextMeal(slot), hideSuggestions: { hideSuggestions(slot.id) })
+            }
+
+            if includesDay {
                 if let workout {
                     Section {
                         TodayWorkoutCard(suggestion: workout)
@@ -246,35 +303,6 @@ struct DayView: View {
                 }
                 TodayCoachSyncSection(change: coach.missingChange) // "didn't stick" card (TodayCoachSync.swift)
                 YourDaySection(day: day, tick: app.clockTick) // the evening "Your day" card (DaySummaryCard.swift)
-            }
-
-            if entries.isEmpty, day == app.today {
-                if invitesFirstMeal {
-                    Section {
-                        firstMealCard
-                            .ninaListCard()
-                            .id(DayView.firstMealID)
-                    }
-                    .listSectionSeparator(.hidden)
-                } else {
-                    Section {
-                        TipView(NinaTips.TypeItTip())
-                            #if os(iOS)
-                            // On the page like Today's cards, so in their colour.
-                            .tipBackground(NinaColor.card)
-                            #endif
-                            .listRowBackground(Color.clear)
-                    }
-                }
-            }
-
-            ForEach(slots) { slot in
-                MealSection(slot: slot, day: day, entries: entries.filter { $0.meal == slot.id },
-                            protein: protein?.meal(slot.id), savedMeals: savedMeals,
-                            suggestions: shownSuggestions(for: slot), hideSuggestions: { hideSuggestions(slot.id) })
-            }
-
-            if includesDay {
                 Section {
                     dayFooter
                         .ninaListCard(vertical: NinaSpace.s - 2)
@@ -286,7 +314,8 @@ struct DayView: View {
         #if os(iOS)
         .listStyle(.insetGrouped)
         .listSectionSpacing(.compact)
-        .scrollEdgeEffectStyle(.hard, for: .bottom)
+        // A little air over the week strip; no hard edge at the bottom (the bar floats on the cards).
+        .contentMargins(.top, NinaSpace.s, for: .scrollContent)
         .environment(\.editMode, $editMode)
         .onChange(of: editMode.isEditing, initial: true) { _, editing in
             reportSelecting(editing)
@@ -367,7 +396,10 @@ struct DayView: View {
                 dayColumn(protein: protein)
                     .frame(width: width >= 1000 ? 360 : 340)
                 Divider()
-                diaryList(includesDay: false, protein: protein)
+                ScrollViewReader { proxy in
+                    diaryList(includesDay: false, protein: protein)
+                        .modifier(TodayMealScroll(proxy: proxy))
+                }
             }
         }
         .background(NinaColor.screen)
@@ -406,7 +438,6 @@ struct DayView: View {
                        protein: day <= app.today ? protein : nil, checks: day >= app.today ? coach.stripInput : nil,
                        isWide: isWide)
             .simultaneousGesture(daySwipe)
-            .modifier(TodayHeroVisibility(isToday: day == app.today))
     }
 
     private func waterMeter(_ style: WaterMeter.Style) -> some View {
@@ -504,8 +535,8 @@ struct DayView: View {
         )
     }
 
-    /// At most one coach card above the meals (only on today); without a plan, "Set your goal"
-    /// while the goal isn't set.
+    /// At most one coach card (only on today; after the meals in one column, round 9); without a
+    /// plan, "Set your goal" while the goal isn't set.
     private var hasCoachCard: Bool {
         coach.board.card != nil || goalCardReason != nil
     }
@@ -556,24 +587,53 @@ struct DayView: View {
         }
     }
 
-    // MARK: Suggestions
+    // MARK: Meals: protein, the next meal, suggestions
 
-    /// A meal's one-tap suggestions: today, while it is empty.
+    /// The meal's protein for its pill: only on a meal with food that counts
+    /// (`MealCardContent.showsProtein`) – never "0 / 35 g" on an empty meal.
+    private func shownProtein(_ protein: ProteinMeals.Day?, slot: MealSlot, hasFood: Bool) -> ProteinMeals.Meal? {
+        let meal = protein?.meal(slot.id)
+        guard MealCardContent.showsProtein(hasFood: hasFood, counts: meal != nil) else { return nil }
+        return meal
+    }
+
+    /// The day before's eaten kcal for the copy row: an empty past day whose day before has eaten
+    /// food (`MealCardContent.copyDayOffer`); nil otherwise. From the week strip's cached kcal.
+    private var copyDayEnergy: Double? {
+        guard entries.isEmpty, day < app.today else { return nil }
+        let before = day.adding(days: -1)
+        let eaten = app.weekEnergies(weekStart: before.startOfWeek())[before] ?? 0
+        return MealCardContent.copyDayOffer(day: day, today: app.today, dayIsEmpty: true, dayBeforeEaten: eaten)
+    }
+
+    /// Today's next meal (the only one with chips).
+    private func isNextMeal(_ slot: MealSlot) -> Bool {
+        day == app.today && slot.id == nextMealID
+    }
+
+    /// A meal's one-tap suggestions: only today's next meal, while it is empty.
     private func shownSuggestions(for slot: MealSlot) -> [TodayMealSuggestion] {
-        guard day == app.today else { return [] }
+        guard isNextMeal(slot) else { return [] }
         return suggestions[slot.id] ?? []
     }
 
-    /// The suggestions of today's empty meals that aren't put away for today.
+    /// Today's next meal (the late-breakfast rule: a main meal whose time passed with nothing
+    /// logged stays next) and its suggestions, unless it has food or they are put away for today.
     private func loadSuggestions() {
         guard day == app.today else {
             suggestions = [:]
+            nextMealID = nil
             return
         }
+        let calendar = app.store.calendar
+        let logged = entries.filter { !$0.isPlanned }.map(\.meal)
+        let next = MealSlot.suggested(atMinutes: ClockTime.minutes(of: Date(), calendar: calendar), in: settings.meals,
+                                      logged: logged).id
+        if nextMealID != next { nextMealID = next }
         let hidden = MealSuggestions.Hidden(stored: hiddenSuggestions)
-        let logged = Set(entries.map(\.meal))
-        let empty: [String] = slots.map(\.id).filter { !logged.contains($0) && !hidden.isHidden($0, on: day) }
-        suggestions = app.mealSuggestions(for: empty, on: day)
+        let hasFood = entries.contains { $0.meal == next }
+        let wanted: [String] = hasFood || hidden.isHidden(next, on: day) ? [] : [next]
+        suggestions = app.mealSuggestions(for: wanted, on: day)
     }
 
     /// "Not Today": this meal's suggestions go until tomorrow (this device); Undo brings them back.
@@ -708,11 +768,11 @@ struct DayView: View {
             }
         }
         if !editMode.isEditing {
-            // The screen's one prominent action, apart from the ••• menu.
+            // Round 9: plain glass – the bar at the bottom is where you log; the + opens the same
+            // sheet and keeps its menu.
             ToolbarItem(placement: .topBarTrailing) {
                 logFoodMenu
-                    .buttonStyle(.glassProminent)
-                    .tint(NinaColor.actionFill)
+                    .buttonStyle(.glass)
             }
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
         }
@@ -902,30 +962,26 @@ struct DayView: View {
     }
 }
 
-/// Tells the app whether today's hero is on screen (iPhone and iPad): while it shows, the bottom
-/// bar offers the meal of the hour instead of repeating the numbers (`TodayAccessory`).
-private struct TodayHeroVisibility: ViewModifier {
-    let isToday: Bool
+/// Scrolls the meals list to a meal when the app asks for it (`AppModel.todayScrollTarget`: Nina's
+/// "Show" on the bar, a report's day link), then clears the request. On appear too: "Show" may
+/// switch the day first, which builds a new day view with the request already waiting.
+private struct TodayMealScroll: ViewModifier {
+    let proxy: ScrollViewProxy
 
     @Environment(AppModel.self) private var app
 
     func body(content: Content) -> some View {
-        #if os(iOS)
         content
-            .onScrollVisibilityChange(threshold: 0.3) { (visible: Bool) in
-                report(visible)
+            .task(id: app.todayScrollTarget) {
+                guard let meal = app.todayScrollTarget, !app.isSandbox else { return }
+                // Let the list lay out its rows first (a new day's view has just appeared).
+                try? await Task.sleep(for: .milliseconds(250))
+                guard !Task.isCancelled, app.todayScrollTarget == meal else { return }
+                withAnimation(NinaMotion.snappy) {
+                    proxy.scrollTo(DayView.mealID(meal), anchor: .top)
+                }
+                app.todayScrollTarget = nil
             }
-            .onAppear { report(true) }
-            .onDisappear { report(false) }
-        #else
-        content
-        #endif
-    }
-
-    private func report(_ visible: Bool) {
-        guard !app.isSandbox else { return }
-        let value = visible && isToday
-        if app.todayHeroVisible != value { app.todayHeroVisible = value }
     }
 }
 
