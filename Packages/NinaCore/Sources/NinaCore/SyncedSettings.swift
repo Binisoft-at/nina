@@ -26,6 +26,9 @@ public struct SyncedSettings: Equatable, Sendable {
         /// Settings → "Nina on screen" (text "full", "compact" or "quiet"; default compact –
         /// `BuddyPresence`).
         case buddyPresence
+        /// Settings → AI → "Let Nina add foods it can't find" (Bool, default on): Log Food sends
+        /// what the library doesn't know to Nina (round 9, `AIQuickLog`).
+        case aiQuickLog
     }
 
     /// Every key of the object but "v", as read (unknown ones included) and as set.
@@ -135,6 +138,13 @@ public struct SyncedSettings: Equatable, Sendable {
     public var aiEveningSummary: Bool {
         get { bool(.aiEveningSummary) ?? false }
         set { set(.aiEveningSummary, newValue) }
+    }
+
+    /// "Let Nina add foods it can't find" (default on): with Ask Nina set up, Log Food's send hands
+    /// what the library doesn't know to Nina, which logs it with estimated values.
+    public var aiQuickLog: Bool {
+        get { bool(.aiQuickLog) ?? true }
+        set { set(.aiQuickLog, newValue) }
     }
 
     /// "Nina on screen" on all devices: full, compact or quiet (default compact – also for a

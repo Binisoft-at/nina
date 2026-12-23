@@ -675,6 +675,12 @@ extension AIAssistant {
         return .object(members)
     }
 
+    /// The foods Log Food's quick log offers Nina for a line it couldn't find (`AIQuickLog`): each
+    /// in search_foods' shape, so the model reads the same fields in the chat and in quick log.
+    public static func candidateJSON(_ matches: [FoodMatch], language: FoodLanguage) -> [AIJSON] {
+        matches.map { foodJSON($0, language: language) }
+    }
+
     static func foodJSON(_ match: FoodMatch, language: FoodLanguage) -> AIJSON {
         let record = match.record
         var fields: [AIJSON.Member] = [

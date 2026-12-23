@@ -157,4 +157,40 @@ struct ProteinMealsTests {
         #expect(ProteinMeals.ratio(grams: 160, weightKg: 80, leanKg: 64, bodyFat: 30)?.perLeanKg == 2.5)
         #expect(ProteinMeals.ratio(grams: 160, weightKg: 0) == nil)
     }
+
+    // MARK: Round 9: the pill's state and its explanation
+
+    @Test func thePillSaysShortPlannedOrMet() {
+        #expect(ProteinMeals.Meal(id: "lunch", eaten: 10, planned: 5, minimum: 25).pill == .short)
+        // Nothing eaten yet, but the planned food reaches the minimum.
+        #expect(ProteinMeals.Meal(id: "lunch", eaten: 0, planned: 40, minimum: 25).pill == .plannedReach)
+        #expect(ProteinMeals.Meal(id: "lunch", eaten: 25, planned: 0, minimum: 25).pill == .met)
+        // Whole grams, as shown: 24.6 g counts as 25.
+        #expect(ProteinMeals.Meal(id: "lunch", eaten: 24.6, minimum: 25).pill == .met)
+        #expect(ProteinMeals.Meal(id: "lunch", eaten: 30, minimum: 0).pill == .short)
+    }
+
+    @Test func theExplanationSaysWhatTheNumbersMean() {
+        let short = ProteinMeals.Meal(id: "lunch", eaten: 17.4, minimum: 25)
+        #expect(ProteinMeals.explanation(short, slotName: "Lunch", isSnack: false, fromWeight: false, listsMeals: true)
+                == "17 g of protein so far at Lunch. Your plan asks for at least 25 g at each meal that counts.")
+        // Worked out from the weight (no minimum set in the plan).
+        let automatic = ProteinMeals.explanation(short, slotName: "Lunch", isSnack: false, fromWeight: true, listsMeals: true)
+        #expect(automatic.contains("at each meal that counts (0.4 g per kg of body weight)."))
+        let planned = ProteinMeals.Meal(id: "dinner", eaten: 0, planned: 40, minimum: 25)
+        #expect(ProteinMeals.explanation(planned, slotName: "Dinner", isSnack: false, fromWeight: false, listsMeals: true)
+                .hasSuffix("With the planned food it reaches 25 g."))
+        let met = ProteinMeals.Meal(id: "breakfast", eaten: 31, minimum: 25)
+        #expect(ProteinMeals.explanation(met, slotName: "Breakfast", isSnack: false, fromWeight: false, listsMeals: true)
+                .hasSuffix("That's enough for this meal."))
+        // Snacks: the hint only when the plan ticks no meals.
+        let snack = ProteinMeals.Meal(id: "snack", eaten: 12, minimum: 25)
+        let hint = "Snacks count because no meals are ticked under Meals That Count in My Plan → Protein per Meal."
+        #expect(ProteinMeals.explanation(snack, slotName: "Snacks", isSnack: true, fromWeight: false, listsMeals: false)
+                .hasSuffix(hint))
+        #expect(!ProteinMeals.explanation(snack, slotName: "Snacks", isSnack: true, fromWeight: false, listsMeals: true)
+                .contains("Snacks count"))
+        #expect(!ProteinMeals.explanation(short, slotName: "Lunch", isSnack: false, fromWeight: false, listsMeals: false)
+                .contains("Snacks count"))
+    }
 }

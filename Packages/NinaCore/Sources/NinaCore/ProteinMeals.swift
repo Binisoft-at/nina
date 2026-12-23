@@ -197,6 +197,31 @@ public enum ProteinMeals {
         return "+\(Int(missing)) g protein to reach \(Int(minimum.rounded()))"
     }
 
+    // MARK: The meal pill's popover (round 9)
+
+    /// What the meal pill ("P 12/35 g") means, in plain words: the protein eaten at that meal, the
+    /// plan's minimum (and where it comes from), whether planned food would reach it, and – for
+    /// Snacks while no meals are ticked – why Snacks count. Whole grams.
+    public static func explanation(_ meal: Meal, slotName: String, isSnack: Bool, fromWeight: Bool,
+                                   listsMeals: Bool) -> String {
+        let eaten = Int(meal.eaten.rounded())
+        let minimum = Int(meal.minimum.rounded())
+        var sentences = [
+            "\(eaten) g of protein so far at \(slotName).",
+            "Your plan asks for at least \(minimum) g at each meal that counts"
+                + (fromWeight ? " (0.4 g per kg of body weight)." : "."),
+        ]
+        switch meal.pill {
+        case .met: sentences.append("That's enough for this meal.")
+        case .plannedReach: sentences.append("With the planned food it reaches \(minimum) g.")
+        case .short: break
+        }
+        if isSnack, !listsMeals {
+            sentences.append("Snacks count because no meals are ticked under Meals That Count in My Plan → Protein per Meal.")
+        }
+        return sentences.joined(separator: " ")
+    }
+
     // MARK: Ratios
 
     /// Protein per kg of body weight and per kg of lean mass.
@@ -234,5 +259,19 @@ public enum ProteinMeals {
 
     static func oneDecimal(_ value: Double) -> String {
         DisplayNumber.fixed((value * 10).rounded() / 10, decimals: 1)
+    }
+}
+
+extension ProteinMeals.Meal {
+    /// How the meal pill ("P 12/35 g") is drawn (round 9): the ✓ only once the **eaten** protein
+    /// reaches the minimum; a dashed outline when planned food would reach it; plain otherwise.
+    public enum Pill: Equatable, Sendable {
+        case short, plannedReach, met
+    }
+
+    public var pill: Pill {
+        if isProteinMeal { return .met }
+        if ProteinMeals.reaches(total, minimum: minimum) { return .plannedReach }
+        return .short
     }
 }
