@@ -221,9 +221,10 @@ Widgets/Sources        widgets (iPhone) and complications (watch) from one sourc
   it once when it next launches or comes to the front. A background launch (`BackgroundLaunch`)
   skips the food library and the full refresh until a window shows.
 - **Today's next thing** (NinaCore `NextUp`, `Shared/Store/NinaStore+NextUp.swift`): one answer for
-  Today's bar, the watch's Up next, the widget's action line and the reminders. **Links**: every
-  nina:// route is NinaCore `NinaLink`, opened by `AppModel.open(_:)` and on the watch through
-  `WatchLinkAction`.
+  the watch's Up next, the widget's action line and the reminders. Since round 9 Today's bar is the
+  way into Log Food and names the day and meal it logs to (NinaCore `LogTarget`,
+  `AppModel+Log.swift`). **Links**: every nina:// route is NinaCore `NinaLink`, opened by
+  `AppModel.open(_:)` and on the watch through `WatchLinkAction`.
 - **Store notifications** (`RemoteChanges`, `.ninaRemoteChange`): the store posts
   `NSPersistentStoreRemoteChange` for this app's own saves too. A filter that reads the SwiftData
   history and passes on only changes from elsewhere (NinaCore `StoreHistoryCheck`, refreshing

@@ -859,14 +859,15 @@ final class QuickLog {
         let meals = app.settings.meals
         let today = app.today
         let lunch = Self.demoSlot("lunch", in: meals, index: 1)
-        let pending = Self.request(text: "Kürbiskernweckerl und ein Verlängerter", day: today, meal: lunch, status: .eaten, app: app)
+        // The add-ask screen's text: a food the demo library doesn't know yet (it has the Weckerl).
+        let pending = Self.request(text: "Kürbiskernstangerl und ein Verlängerter", day: today, meal: lunch, status: .eaten, app: app)
         let now = Date()
         if failed {
             jobs.append(QuickLogJob(id: UUID(), request: pending, startedAt: now, state: .failed(.offline), seen: true, finishedAt: now))
             return
         }
         jobs.append(QuickLogJob(id: UUID(), request: pending, startedAt: now,
-                                state: .working(names: ["Kürbiskernweckerl", "Verlängerter"], slow: false), seen: false))
+                                state: .working(names: ["Kürbiskernstangerl", "Verlängerter"], slow: false), seen: false))
         let breakfast = Self.demoSlot("breakfast", in: meals, index: 0)
         Task { [weak self] in
             await app.library.ready()
