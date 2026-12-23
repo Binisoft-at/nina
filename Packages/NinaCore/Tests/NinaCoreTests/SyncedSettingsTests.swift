@@ -42,6 +42,30 @@ struct SyncedSettingsTests {
         #expect(!SyncedSettings(encoded: older.encoded).aiEnabled)
     }
 
+    /// Round 9: Nina quick log in Log Food is on until someone turns it off; an older Nina that
+    /// doesn't know the key keeps it, and a newer key next to it stays too.
+    @Test func quickLogSwitch() throws {
+        var settings = SyncedSettings()
+        #expect(settings.aiQuickLog)
+        #expect(!settings.has(.aiQuickLog))
+        settings.aiQuickLog = false
+        let read = SyncedSettings(encoded: settings.encoded)
+        #expect(!read.aiQuickLog)
+        #expect(read.has(.aiQuickLog))
+        #expect(read.aiEnabled)
+        #expect(try Self.object(settings.encoded)["aiQuickLog"] == .bool(false))
+        var back = read
+        back.aiQuickLog = true
+        #expect(SyncedSettings(encoded: back.encoded).aiQuickLog)
+        // A key from a newer Nina next to it is kept when this one writes.
+        var newer = SyncedSettings(encoded: #"{"aiQuickLog":false,"futureSwitch":true,"v":1}"#)
+        #expect(!newer.aiQuickLog)
+        newer.aiEnabled = false
+        let object = try Self.object(newer.encoded)
+        #expect(object["futureSwitch"] == .bool(true))
+        #expect(object["aiQuickLog"] == .bool(false))
+    }
+
     @Test func brokenTextReadsAsNoSettings() {
         for text in ["no json", "{", "[1,2]", "true", "\"thaliaDeliver\"", "{\"thaliaDeliver\":}"] {
             let settings = SyncedSettings(encoded: text)

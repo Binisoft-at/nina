@@ -364,6 +364,13 @@ public struct FoodSearchIndex: Sendable {
     public func scored(_ query: String, usage: [FoodRef: FoodUsage] = [:], now: Date = Date(), limit: Int = 60,
                        matchingParts: Bool = true) -> [(record: FoodRecord, score: Double)] {
         guard let prepared = Query(query) else { return [] }
+        return hits(prepared, usage: usage, now: now, limit: limit, matchingParts: matchingParts).map { ($0.entry.record, $0.score) }
+    }
+
+    /// The boosted hits of a prepared query, best first: `scored` and `ranked` share this loop, so
+    /// both always list the same foods in the same order.
+    func hits(_ prepared: Query, usage: [FoodRef: FoodUsage], now: Date, limit: Int,
+              matchingParts: Bool) -> ArraySlice<(entry: Entry, score: Double)> {
         var buffers = SearchText.DistanceBuffers()
         var results: [(entry: Entry, score: Double)] = []
         for entry in entries {
@@ -381,7 +388,7 @@ public struct FoodSearchIndex: Sendable {
             if lhs.entry.length != rhs.entry.length { return lhs.entry.length < rhs.entry.length }
             return lhs.entry.sortName < rhs.entry.sortName
         }
-        return results.prefix(limit).map { ($0.entry.record, $0.score) }
+        return results.prefix(limit)
     }
 
     static func score(_ query: Query, entry: Entry, matchingParts: Bool = true, buffers: inout SearchText.DistanceBuffers) -> Double? {

@@ -1,0 +1,131 @@
+import Foundation
+import Testing
+@testable import NinaCore
+
+/// Round 9: how well a hit matches what was typed. Return logs only exact and close hits; usage,
+/// favourites and own foods order the list but never make a loose hit look close. Made-up foods.
+@Suite("Search strength")
+struct SearchStrengthTests {
+    static func food(_ id: String, _ name: String, de: String = "", aliases: [String] = [], favorite: Bool = false,
+                     source: FoodSource = .catalog) -> FoodRecord {
+        FoodRecord(ref: FoodRef(id), name: name, nameDE: de, nutrients: NutrientValues([.energy: 100, .protein: 1]),
+                   aliases: aliases, isFavorite: favorite, source: source)
+    }
+
+    static let banana = food("t:banana", "Banana", de: "Banane")
+    static let chips = food("t:chips", "Banana chips", de: "Bananenchips")
+    static let milk = food("t:milk", "Milk, whole", de: "Vollmilch", aliases: ["Milch"])
+    static let tomato = food("t:tomato", "Tomato", de: "Tomate", aliases: ["Paradeiser"])
+    static let roll = food("t:roll", "Bread roll", de: "Brötchen", aliases: ["Semmel"])
+    static let seeds = food("t:seeds", "Pumpkin seeds", de: "Kürbiskerne")
+    static let plums = food("t:plums", "Plums", de: "Zwetschken")
+    static let weckerl = food("t:weckerl", "Weckerl", de: "Weckerl")
+    static let records = [banana, chips, milk, tomato, roll, seeds, plums, weckerl]
+    static let index = FoodSearchIndex(records, language: .english)
+
+    func strength(_ food: FoodRecord, _ query: String) -> MatchStrength? {
+        Self.index.strength(of: food.ref, for: query)
+    }
+
+    @Test func exactCloseAndLoose() {
+        #expect(strength(Self.banana, "Banane") == .exact)
+        #expect(strength(Self.banana, "Banana") == .exact)
+        #expect(strength(Self.banana, "Banan") == .close)
+        #expect(strength(Self.banana, "Bananna") == .close)
+        #expect(strength(Self.banana, "bana") == .close)
+        #expect(strength(Self.banana, "ba").map { $0 <= .loose } ?? true)
+        #expect(strength(Self.chips, "Banana chips") == .exact)
+        #expect(strength(Self.chips, "banana chip") == .close)
+    }
+
+    @Test func aliasesAreExact() {
+        #expect(strength(Self.milk, "Milch") == .exact)
+        #expect(strength(Self.milk, "milk whole") == .exact)
+        #expect(strength(Self.milk, "Milk") == .close)
+        #expect(strength(Self.tomato, "Paradeiser") == .exact)
+        #expect(strength(Self.roll, "Semmel").map { $0 >= .close } == true)
+        #expect(strength(Self.roll, "Semmel") == .exact)
+    }
+
+    @Test func compoundsAreLoose() {
+        // The start of a compound is a hint, not a match.
+        #expect(strength(Self.seeds, "Kürbis") == .loose)
+        #expect(strength(Self.seeds, "Kürbiskerne") == .exact)
+        // Nothing the library knows by these names.
+        for query in ["Zwetschkenfleck", "Kürbiskernweckerl"] {
+            let strong = Self.index.ranked(query).filter { $0.strength >= .close }
+            #expect(strong.isEmpty, "\(query): \(strong.map(\.record.name))")
+        }
+    }
+
+    @Test func boostsNeverMakeALooseHitClose() {
+        let favorite = Self.food("t:seeds", "Pumpkin seeds", de: "Kürbiskerne", favorite: true, source: .custom)
+        let index = FoodSearchIndex([Self.banana, favorite, Self.plums], language: .english)
+        let now = Date(timeIntervalSince1970: 1_798_000_000)
+        let usage = [favorite.ref: FoodUsage(count: 400, lastUsed: now.addingTimeInterval(-60), lastAmount: 30)]
+        let ranked = index.ranked("Kürbis", usage: usage, now: now)
+        let hit = ranked.first { $0.record.ref == favorite.ref }
+        #expect(hit != nil)
+        #expect(hit?.strength == .loose)
+        let plain = FoodSearchIndex([Self.banana, Self.seeds, Self.plums], language: .english).ranked("Kürbis", now: now)
+        #expect((hit?.score ?? 0) > (plain.first { $0.record.ref == Self.seeds.ref }?.score ?? 0))
+    }
+
+    @Test func rankedKeepsScoredOrder() {
+        let now = Date(timeIntervalSince1970: 1_798_000_000)
+        let usage = [Self.chips.ref: FoodUsage(count: 12, lastUsed: now.addingTimeInterval(-3600), lastAmount: 30),
+                     Self.plums.ref: FoodUsage(count: 3, lastUsed: now.addingTimeInterval(-86_400), lastAmount: 100)]
+        for query in ["ban", "Banane", "milch", "kern", "plum", "Semmel mit Butter", "w"] {
+            let scored = Self.index.scored(query, usage: usage, now: now)
+            let ranked = Self.index.ranked(query, usage: usage, now: now)
+            #expect(ranked.map(\.record) == scored.map(\.record), "\(query)")
+            #expect(ranked.map(\.score) == scored.map(\.score), "\(query)")
+        }
+        #expect(Self.index.ranked("").isEmpty)
+        #expect(Self.index.strength(of: FoodRef("t:none"), for: "Banane") == nil)
+        #expect(Self.index.strength(of: Self.banana.ref, for: "Paradeiser") == nil)
+    }
+
+    @Test func compoundTail() {
+        #expect(Self.index.compoundTail("Kürbiskernweckerl") == "weckerl")
+        #expect(Self.index.compoundTail("kürbiskernweckerl") == "weckerl")
+        #expect(Self.index.compoundTail("banane") == nil)
+        #expect(Self.index.compoundTail("Zwetschkenfleck") == nil)
+        #expect(Self.index.compoundTail("") == nil)
+    }
+
+    @Test func theCutKeepsStrongFirstAndCapsTheRest() {
+        func hit(_ index: Int, _ strength: MatchStrength) -> FoodSearchIndex.Ranked {
+            FoodSearchIndex.Ranked(record: Self.food("t:\(index)", "Food \(index)"), score: Double(100 - index),
+                                   strength: strength)
+        }
+        let mixed = [hit(0, .loose), hit(1, .exact)] + (2..<14).map { hit($0, .loose) } + [hit(14, .close)]
+        let cut = SuggestionCut.cut(mixed)
+        #expect(cut.strong.map(\.record.ref.rawValue) == ["t:1", "t:14"])
+        #expect(cut.returnDefault?.record.ref.rawValue == "t:1")
+        #expect(cut.other.count == SuggestionCut.otherWithStrong)
+        #expect(cut.other.first?.record.ref.rawValue == "t:0")
+        let loose = SuggestionCut.cut((0..<10).map { hit($0, .loose) })
+        #expect(loose.strong.isEmpty)
+        #expect(loose.returnDefault == nil)
+        #expect(loose.other.count == SuggestionCut.otherWithoutStrong)
+        #expect(SuggestionCut.otherWithStrong == 8)
+        #expect(SuggestionCut.otherWithoutStrong == 3)
+        #expect(SuggestionCut.cut([]) == SuggestionCut.Cut())
+    }
+
+    /// The bundled catalog in German: the usual words are exact, the round's two examples aren't
+    /// there at all.
+    @Test func theBundledCatalogInGerman() {
+        let index = FoodSearchIndex(FoodCatalog.bundled.foods, language: .german)
+        for query in ["Banane", "Milch", "Paradeiser"] {
+            #expect(index.ranked(query, limit: 5).first?.strength == .exact, "\(query)")
+        }
+        for query in ["Zwetschkenfleck", "Kürbiskernweckerl"] {
+            let strong = index.ranked(query).filter { $0.strength >= .close }
+            #expect(strong.isEmpty, "\(query): \(strong.map(\.record.name))")
+        }
+        let ranked = index.ranked("Banane")
+        #expect(ranked.map(\.record) == index.search("Banane"))
+    }
+}

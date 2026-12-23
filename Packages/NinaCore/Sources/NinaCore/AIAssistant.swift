@@ -18,9 +18,9 @@ import BinisoftKitCore
 public enum AIAssistant {
     /// The app name the kit shows ("Use AI in Nina?").
     public static let appName = "Nina"
-    /// What Nina sends, version 1. Raise it whenever Nina starts sending something new: everyone is
-    /// asked again.
-    public static let consentVersion = 1
+    /// What Nina sends, version 2 (round 9: what you type in Log Food when Nina can't find a food).
+    /// Raise it whenever Nina starts sending something new: everyone is asked again.
+    public static let consentVersion = 2
 
     // MARK: Limits
 
@@ -58,6 +58,7 @@ public enum AIAssistant {
         "Your goals, your plan (phases, day types, protein target, daily checks) and your meal times",
         "Body data you typed into Nina: weigh-ins, measurements, check-ins and phase decisions",
         "What you write in Ask Nina",
+        "What you type in Log Food when Nina can't find a food, with the closest foods from your library",
     ]
 
     /// "Never sent" on the consent sheet.
@@ -210,6 +211,8 @@ public enum AIAssistant {
         public var language: FoodLanguage
         /// Active energy from Apple Health added to today's budget; only when sharing Health is on.
         public var activityBonus: Double?
+        /// The day Today shows when the person isn't looking at today (nil: today, or not known).
+        public var viewedDay: DayKey?
 
         public struct Meal: Equatable, Sendable {
             public var name: String
@@ -225,7 +228,8 @@ public enum AIAssistant {
 
         public init(now: String, today: DayKey, dayStartHour: Int = 0, dayType: String? = nil, goals: DailyTargets,
                     meals: [Meal] = [], eaten: NutrientValues = NutrientValues(), planned: NutrientValues = NutrientValues(),
-                    waterMilliliters: Double = 0, language: FoodLanguage = .english, activityBonus: Double? = nil) {
+                    waterMilliliters: Double = 0, language: FoodLanguage = .english, activityBonus: Double? = nil,
+                    viewedDay: DayKey? = nil) {
             self.now = now
             self.today = today
             self.dayStartHour = dayStartHour
@@ -237,6 +241,7 @@ public enum AIAssistant {
             self.waterMilliliters = waterMilliliters
             self.language = language
             self.activityBonus = activityBonus
+            self.viewedDay = viewedDay
         }
     }
 
@@ -255,6 +260,10 @@ public enum AIAssistant {
             dayLine += "; the diary day starts at \(ClockTime.text(facts.dayStartHour * 60))"
         }
         lines.append(dayLine + ".")
+        if let viewed = facts.viewedDay, viewed != facts.today {
+            let viewedWeekday = Weekdays.longNames[viewed.weekday(calendar: calendar) - 1]
+            lines.append("On screen: \(viewed.rawValue) (\(viewedWeekday)) – the day the person is looking at in Today.")
+        }
         if let dayType = facts.dayType, !dayType.isEmpty { lines.append("Day type today: \(dayType).") }
         lines.append("Goals today: " + goalsText(facts.goals) + ".")
         if let bonus = facts.activityBonus, bonus > 0 {

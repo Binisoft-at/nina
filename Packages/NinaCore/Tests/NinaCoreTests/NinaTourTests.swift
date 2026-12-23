@@ -30,9 +30,11 @@ struct CoachTourTests {
                                      "planWeek", "nutritionFocus", "nutrientMarkers", "nutritionPatterns", "yourDay",
                                      "watchPages", "watchLog", "widgetButtons", "moreWidgets", "siri", "reminderAnswers",
                                      "aiPackageFillDays", "meetNina", "askNina", "aiSummaries"]
+    /// Round 9 (1.8.0): Log Food's field names the day and Nina adds what the library doesn't know.
+    static let versionTwelveSteps = ["omniLog"]
     /// The steps after version 6, in tour order.
     static var laterSteps: [String] {
-        versionSevenSteps + versionEightSteps + versionNineSteps + versionTenSteps + versionElevenSteps
+        versionSevenSteps + versionEightSteps + versionNineSteps + versionTenSteps + versionElevenSteps + versionTwelveSteps
     }
     /// Siri came back in version 11 with its new phrases and controls.
     static let versionSixSteps = ["recentsPerMeal", "planDayTypes", "watchHealth", "thalia", "backup", "autobackup",
@@ -199,7 +201,7 @@ struct CoachTourTests {
         #expect(NinaTour.version >= 8)
         let ids = NinaTour.catalog.steps(newerThan: 7).map(\.id)
         let expected: [String] = ["whats-new"] + Self.versionEightSteps + Self.versionNineSteps + Self.versionTenSteps
-            + Self.versionElevenSteps + ["finish"]
+            + Self.versionElevenSteps + Self.versionTwelveSteps + ["finish"]
         #expect(ids == expected)
         let byID = Dictionary(uniqueKeysWithValues: NinaTour.catalog.allSteps.map { ($0.id, $0) })
         for id in Self.versionEightSteps {
@@ -217,7 +219,8 @@ struct CoachTourTests {
     /// daily checks for Thalia – read-only, with their own Mac texts.
     @Test func peopleWhoTookVersionNineSeeTheClipboardAndThalia() throws {
         #expect(NinaTour.version >= 10)
-        let expected: [String] = ["whats-new"] + Self.versionTenSteps + Self.versionElevenSteps + ["finish"]
+        let expected: [String] = ["whats-new"] + Self.versionTenSteps + Self.versionElevenSteps + Self.versionTwelveSteps
+            + ["finish"]
         #expect(NinaTour.catalog.steps(newerThan: 9).map(\.id) == expected)
         #expect(NinaTour.catalog.steps.filter { $0.since == 10 }.map(\.id) == Self.versionTenSteps)
         let byID = Dictionary(uniqueKeysWithValues: NinaTour.catalog.allSteps.map { ($0.id, $0) })
@@ -237,10 +240,9 @@ struct CoachTourTests {
     /// Planning tomorrow's food ticks itself off on the practice page; the rest are read-only. Every
     /// step has its own Mac text and names the place that exists now.
     @Test func peopleWhoTookVersionTenSeeRoundsSevenAndEight() throws {
-        #expect(NinaTour.version == 11)
-        let expected: [String] = ["whats-new"] + Self.versionElevenSteps + ["finish"]
+        #expect(NinaTour.version >= 11)
+        let expected: [String] = ["whats-new"] + Self.versionElevenSteps + Self.versionTwelveSteps + ["finish"]
         #expect(NinaTour.catalog.steps(newerThan: 10).map(\.id) == expected)
-        #expect(NinaTour.catalog.steps(newerThan: 11).isEmpty)
         #expect(NinaTour.catalog.steps.filter { $0.since == 11 }.map(\.id) == Self.versionElevenSteps)
         let byID = Dictionary(uniqueKeysWithValues: NinaTour.catalog.allSteps.map { ($0.id, $0) })
         for id in Self.versionElevenSteps {
@@ -272,12 +274,40 @@ struct CoachTourTests {
         #expect(NinaTour.chapter(containing: "heroBand")?.id == "everywhere")
     }
 
+    /// Version 12 (round 9, 1.8.0): people who finished version 11 see the one new step – the bar
+    /// that names the day and meal, and Nina adding foods it doesn't know – read-only, with its own
+    /// Mac text. The texts the round touched name what is there now.
+    @Test func peopleWhoTookVersionElevenSeeRoundNine() throws {
+        #expect(NinaTour.version == 12)
+        #expect(NinaTour.catalog.steps(newerThan: 11).map(\.id) == ["whats-new", "omniLog", "finish"])
+        #expect(NinaTour.catalog.steps(newerThan: 12).isEmpty)
+        #expect(NinaTour.catalog.steps.filter { $0.since == 12 }.map(\.id) == Self.versionTwelveSteps)
+        let byID = Dictionary(uniqueKeysWithValues: NinaTour.catalog.allSteps.map { ($0.id, $0) })
+        let step = try #require(byID["omniLog"])
+        #expect(step.goal.isManual)
+        #expect(step.macBody != step.body)
+        #expect(step.body.contains("bar at the bottom"))
+        #expect(step.macBody.contains("⌘N"))
+        #expect(step.symbol == "text.cursor")
+        #expect(NinaTour.chapter(containing: "omniLog")?.id == "everywhere")
+        let everywhere = NinaTour.everywhere.stepIDs
+        #expect(everywhere.firstIndex(of: "omniLog") == everywhere.firstIndex(of: "askNina").map { $0 + 1 })
+        #expect(byID["protein"]?.body.contains("P 17/25 g") == true)
+        #expect(byID["protein"]?.macBody.contains("click") == true)
+        #expect(byID["heroBand"]?.body.contains("shows what's next") == false)
+        #expect(byID["heroBand"]?.macBody.contains("chevron") == false)
+        #expect(byID["usualMeal"]?.body.contains("The meal you're about to have") == true)
+        #expect(byID["quick"]?.body.contains("Log Food's field at the bottom") == true)
+        #expect(byID["askNina"]?.body.contains("In the chat") == true)
+        #expect(byID["askNina"]?.macBody.contains("In the chat") == true)
+    }
+
     /// Version 9 (round 6, 1.5.0): people who finished version 8 (1.4.0) see just the redesign's four
     /// steps – each read-only, with its own Mac text, naming where the thing now is.
     @Test func peopleWhoTookVersionEightSeeTheRedesign() throws {
         let ids = NinaTour.catalog.steps(newerThan: 8).map(\.id)
         let expected: [String] = ["whats-new"] + Self.versionNineSteps + Self.versionTenSteps + Self.versionElevenSteps
-            + ["finish"]
+            + Self.versionTwelveSteps + ["finish"]
         #expect(ids == expected)
         #expect(NinaTour.catalog.steps.filter { $0.since == 9 }.map(\.id) == Self.versionNineSteps)
         let byID = Dictionary(uniqueKeysWithValues: NinaTour.catalog.allSteps.map { ($0.id, $0) })

@@ -578,9 +578,20 @@ extension AIAssistant {
     static let maxServings = 12.0
     static let maxWater = 3000.0
 
-    /// Checks a proposal and builds its preview.
+    /// What the preview does with an entry the diary already has at that meal (same food, the
+    /// saved meal it came from, or the same name).
+    public enum RepeatRule: Sendable {
+        /// The chat: "already there – left out" (the assistant never repeats what is logged).
+        case leftOut
+        /// Log Food's quick log (round 9): the person typed it again, so it is kept – the app marks
+        /// it as a repeat in the report.
+        case allowed
+    }
+
+    /// Checks a proposal and builds its preview. `repeats`: `.allowed` keeps an entry the day
+    /// already has at that meal (the chat keeps `.leftOut`); everything else is checked the same.
     public static func preview(_ input: ProposalInput, id: String, world: ProposalWorld,
-                               calendar: Calendar = .current) -> ProposalOutcome {
+                               calendar: Calendar = .current, repeats: RepeatRule = .leftOut) -> ProposalOutcome {
         var notes: [String] = []
         let first = world.today.adding(days: -pastDays, calendar: calendar)
         let last = world.today.adding(days: futureDays, calendar: calendar)
@@ -680,7 +691,8 @@ extension AIAssistant {
             }
             let name = resolved.record.displayName(world.language)
             let place = "\(shortDay(day, calendar: calendar)) · \(slot.name)"
-            if let existing = world.days[day]?.entries.first(where: { isSame($0, food: resolved.food, name: name, meal: slot.id) }) {
+            if repeats == .leftOut,
+               let existing = world.days[day]?.entries.first(where: { isSame($0, food: resolved.food, name: name, meal: slot.id) }) {
                 let amount = existing.amount.isEmpty ? "" : " (\(existing.amount))"
                 notes.append("\(place): \(name) is already there\(amount) – left out.")
                 continue

@@ -170,6 +170,12 @@ public struct Serving: Codable, Hashable, Sendable, Identifiable {
 /// Where a food came from.
 public enum FoodSource: String, Codable, Sendable {
     case catalog, custom, barcode, imported = "import", recipe
+    /// Made by Nina (Log Food's quick log, round 9) from the person's words: estimated values,
+    /// tagged "✦ Estimate" until the person edits the food. Older builds read "ai" as custom.
+    case ai
+
+    /// The source after the person edits the food: an estimate they changed is theirs.
+    public var afterEdit: FoodSource { self == .ai ? .custom : self }
 }
 
 /// Any food in a form Core can search, scale and show: a catalog food, an own food or a recipe.

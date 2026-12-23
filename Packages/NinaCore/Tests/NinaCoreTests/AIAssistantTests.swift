@@ -224,7 +224,32 @@ struct AIAssistantToolTests {
         #expect(AIAssistant.sent.contains { $0.contains("diary") })
         #expect(AIAssistant.notSent.contains("Photos"))
         #expect(AIAssistant.notSent.contains { $0.contains("Apple Health") })
-        #expect(AIAssistant.consentVersion >= 1)
+        #expect(AIAssistant.consentVersion == 2)
+        // Round 9: Log Food sends what Nina can't find, with the closest library foods.
+        #expect(AIAssistant.sent.contains { $0.contains("Log Food") })
+    }
+
+    /// Round 9: the day on screen goes along only when it isn't today; without it the block is
+    /// byte-for-byte what it was.
+    @Test func theContextNamesTheDayOnScreen() {
+        let facts = AIAssistant.TurnContext(
+            now: "Today is Thursday, 14 March 2030, 09:14 (Europe/Vienna, UTC+01:00).", today: today, dayStartHour: 0,
+            dayType: "", goals: AITestData.goals, meals: [], eaten: NutrientValues(), planned: NutrientValues(),
+            waterMilliliters: 0, language: .english)
+        let plain = AIAssistant.context(facts, calendar: calendar)
+        #expect(!plain.contains("On screen:"))
+        var same = facts
+        same.viewedDay = today
+        #expect(AIAssistant.context(same, calendar: calendar) == plain)
+        var viewed = facts
+        viewed.viewedDay = today.adding(days: -1, calendar: calendar)
+        let text = AIAssistant.context(viewed, calendar: calendar)
+        #expect(text.contains("On screen: 2030-03-13 (Wednesday) – the day the person is looking at in Today."))
+        let lines = text.components(separatedBy: "\n")
+        let diary = lines.firstIndex { $0.hasPrefix("Diary day:") }
+        #expect(diary.map { lines[$0 + 1].hasPrefix("On screen:") } == true)
+        #expect(text.replacingOccurrences(of: "On screen: 2030-03-13 (Wednesday) – the day the person is looking at in Today.\n",
+                                          with: "") == plain)
     }
 }
 

@@ -33,7 +33,7 @@ public struct NinaTourSnapshot: Equatable, Sendable {
 /// The iPhone texts have at most two sentences; the Mac texts may say more (menus and shortcuts).
 /// `swift test` checks the catalog and the chapters.
 public enum NinaTour {
-    public static let version = 11
+    public static let version = 12
 
     public static let catalog = TourCatalog<NinaTourSnapshot>.standard(
         appName: "Nina",
@@ -61,7 +61,7 @@ public enum NinaTour {
             ),
             TourStep(
                 id: "quick", symbol: "text.bubble", title: "Type it like a message",
-                body: "In the search field, type a whole meal like a message: \u{201C}2 eggs, 1 toast and 200 ml milk\u{201D}. Return logs it all – \u{201C}10 dag Extrawurst\u{201D} or \u{201C}ein Achtel Rotwein\u{201D} too.",
+                body: "In Log Food's field at the bottom, type a whole meal like a message: \u{201C}2 eggs, 1 toast and 200 ml milk\u{201D}. Send logs it all – \u{201C}10 dag Extrawurst\u{201D} or \u{201C}ein Achtel Rotwein\u{201D} too.",
                 macBody: "In the search field, write \u{201C}2 eggs, 1 toast and 200 ml milk\u{201D} and press Return. Nina understands amounts and units and logs everything at once.",
                 goal: .increased(\.eatenCount)
             ),
@@ -121,8 +121,8 @@ public enum NinaTour {
             ),
             TourStep(
                 id: "protein", since: 3, symbol: "fork.knife", title: "Protein per meal",
-                body: "With a protein minimum in your plan, each meal header shows a pill like 17 / 25 g that fills once the meal has enough. When you add food, Nina says what's missing: +8 g protein to reach 25.",
-                macBody: "With a protein minimum in your plan, each meal header shows a pill like 17 / 25 g. It fills once the meal has enough. When you add food (⌘N), search says what's missing: +8 g protein to reach 25.",
+                body: "With a protein minimum in your plan, each meal with food shows a pill like P 17/25 g – the protein eaten there against the minimum your plan asks for – with a ✓ once the meal has enough; tap it to see what the numbers mean. When you add food, Nina says what's missing: +8 g protein to reach 25.",
+                macBody: "With a protein minimum in your plan, each meal with food shows a pill like P 17/25 g: the protein eaten at that meal and the minimum your plan asks for. It gets a ✓ once the meal has enough – click it to see what the numbers mean. When you add food (⌘N), search says what's missing: +8 g protein to reach 25.",
                 goal: .none
             ),
             TourStep(
@@ -297,14 +297,14 @@ public enum NinaTour {
             // picks the day); the rest are read-only.
             TourStep(
                 id: "heroBand", since: 11, symbol: "rectangle.compress.vertical", title: "A calmer summary",
-                body: "Today's summary is now one compact band – tap the ring for the full card, or double-tap it for all of the day's nutrients. The bar at the bottom shows what's next, like your usual breakfast or a glass of water, and its ⊕ does it in one tap.",
-                macBody: "In a narrow window, Today's summary is a compact band – click the ring or the chevron for the full card, or double-click it for all of the day's nutrients. A wide window's day column always shows the full card.",
+                body: "Today's summary is one compact band – tap the ring for the full card, or double-tap it for all of the day's nutrients. The bar at the bottom is where you log, and it stays put while you scroll.",
+                macBody: "In a narrow window, Today's summary is a compact band – click the ring for the full card, or double-click it for all of the day's nutrients. A wide window's day column always shows the full card.",
                 goal: .none
             ),
             TourStep(
                 id: "usualMeal", since: 11, symbol: "list.bullet.circle", title: "Everything for a meal",
-                body: "Tap a meal's name for its menu – Quick Calories, a saved meal, Copy from Yesterday and more – and ✓ Eaten confirms its planned food. An empty meal shows what you usually have there as chips, like \u{201C}🥣 Overnight Oats · 420\u{201D}: one tap logs it.",
-                macBody: "Click a meal's name for its menu – Quick Calories, Log a Saved Meal, Adjust & Log, Copy from Yesterday and more – and ✓ Eaten confirms its planned food at once. An empty meal shows what you usually have there as chips: click one to log it, or right-click it for another amount or Not Today.",
+                body: "Tap a meal's name for its menu – Quick Calories, a saved meal, Copy from Yesterday and more – and ✓ Eaten confirms its planned food. The meal you're about to have shows what you usually eat there as chips, like \u{201C}🥣 Overnight Oats · 420\u{201D}: one tap logs it.",
+                macBody: "Click a meal's name for its menu – Quick Calories, Log a Saved Meal, Adjust & Log, Copy from Yesterday and more – and ✓ Eaten confirms its planned food at once. The meal you're about to have shows what you usually eat there as chips: click one to log it, or right-click it for another amount or Not Today.",
                 goal: .none
             ),
             TourStep(
@@ -417,14 +417,22 @@ public enum NinaTour {
             ),
             TourStep(
                 id: "askNina", since: 11, symbol: "sparkles", title: "Ask Nina",
-                body: "Tap Nina at the top of Today (✦ when Settings → Nina on screen is Quiet) to ask about your week, your protein or your plan – or let Nina plan tomorrow. What it suggests shows as a preview, and nothing is saved until you tap Confirm.",
-                macBody: "Ask Nina in the sidebar (⌘J) answers questions about your diary, plan and progress and plans meals with your own Anthropic key. What it suggests shows as a preview with ticks; nothing is saved until you click Confirm, and one Undo takes it back. Set it up in Settings (⌘,) → AI.",
+                body: "Tap Nina at the top of Today (✦ when Settings → Nina on screen is Quiet) to ask about your week, your protein or your plan – or let Nina plan tomorrow. In the chat, what it suggests shows as a preview, and nothing is saved until you tap Confirm.",
+                macBody: "Ask Nina in the sidebar (⌘J) answers questions about your diary, plan and progress and plans meals with your own Anthropic key. In the chat, what it suggests shows as a preview with ticks; nothing is saved until you click Confirm, and one Undo takes it back. Set it up in Settings (⌘,) → AI.",
                 goal: .none
             ),
             TourStep(
                 id: "aiSummaries", since: 11, symbol: "text.quote", title: "Your evening, summed up by Ask Nina",
                 body: "Turn on Settings → AI → Evening summary with AI, and after 7 pm the Your day card has a few sentences from Ask Nina on your plan and your health. Ask Nina about this day on the card, or Explain with Nina on Patterns, opens the chat with the question ready.",
                 macBody: "Turn on Settings (⌘,) → AI → Evening summary with AI, and after 7 pm the Your day card has a few sentences from Ask Nina on your plan and your health – Update writes it again after you log more. Ask Nina about this day on the card, and Explain with Nina on Progress → Nutrition → Patterns, open the chat with the question ready.",
+                goal: .none
+            ),
+            // Version 12 (round 9): Log Food's field names the day and meal, reads them from the
+            // text, and Nina adds what the library doesn't know.
+            TourStep(
+                id: "omniLog", since: 12, symbol: "text.cursor", title: "Tell Nina what you ate",
+                body: "Tap the bar at the bottom – it says which day and meal, like \u{201C}Yesterday's Breakfast – what did you eat?\u{201D} – then type \u{201C}2 eggs and a toast\u{201D} or \u{201C}gestern Abend Pizza\u{201D} and tap Send: what Nina knows is logged at once, with Undo. With Ask Nina set up, Nina adds the foods it doesn't know yet with estimated values and tells you what it added.",
+                macBody: "Press ⌘N and type what you ate – \u{201C}2 eggs and a toast\u{201D} or \u{201C}gestern Abend Pizza\u{201D} – then press Return. What Nina knows is logged at once, with Undo. With Ask Nina set up (Settings → AI), Nina adds the foods it doesn't know yet with estimated values and tells you what it added.",
                 goal: .none
             ),
             TourStep(
