@@ -3,18 +3,50 @@ import SwiftData
 import BinisoftKit
 import NinaCore
 
-/// Confirm of an Ask Nina preview: what is ticked is saved through `NinaStore` in one go – new
-/// foods first, then new saved meals and recipes (their foods are there by then), then the diary
-/// entries, then water – and one Undo takes all of it back. It only adds: nothing existing is
-/// changed. An entry that is in the diary by now (logged elsewhere since the preview) is left out.
+/// Log Food's quick log (round 9, `QuickLog`): the lines the app found itself – logged exactly as
+/// the Understood card showed them, never through Nina's answer – and where Nina's lines go.
+struct QuickLogApply {
+    var found: [QuickMatch]
+    var day: DayKey
+    var meal: String
+    var status: EntryStatus
+}
+
+/// Saving what Ask Nina wrote, through `NinaStore` in one go – new foods first, then new saved
+/// meals and recipes (their foods are there by then), then the diary entries, then water – and
+/// one Undo takes all of it back. It only adds: nothing existing is changed, except a planned
+/// entry that quick log eats.
+///
+/// - `.confirm`: the chat's preview after Confirm. An entry that is in the diary by now (logged
+///   elsewhere since the preview) is left out.
+/// - `.quickLog`: Log Food's quick log, saved at once without a preview. The found lines are
+///   logged first (`logQuickMatches`), then Nina's: a new food that the library has by now (same
+///   name, same brand) is reused, else saved as `FoodSource.ai`; an entry the day has already is
+///   kept (the person typed it again) and marked as a repeat in the report; a planned entry of the
+///   same food at that meal is eaten instead of adding a copy. Every logged thing gets a report row
+///   (`Applied.logged`).
 @MainActor
 enum AskNinaApply {
-    /// What one Confirm saved (for its Undo).
+    enum Mode {
+        case confirm
+        case quickLog(QuickLogApply)
+    }
+
+    /// What one Confirm (or one quick log) saved (for its Undo).
     struct Applied {
         var foods: [Food] = []
         var recipes: [Recipe] = []
         var entries: [LogEntry] = []
         var water: [WaterLog] = []
+        /// Quick log: saved meals still planned there that were eaten as planned (`MealEditUndo`
+        /// puts each plan back).
+        var plans: [MealEditUndo] = []
+        /// Quick log: planned entries of the same food at that meal, eaten instead of a copy.
+        var confirmed: [LogEntry] = []
+        /// How the confirmed entries were before (status, time, change date).
+        var confirmedStates: EntryStateUndo?
+        /// Quick log: one row per logged thing – the found lines first, then Nina's – for the report.
+        var logged: [AIQuickLog.Logged] = []
         /// "Oats (Fri 15 Mar, Breakfast)": already there by then, or its food is gone.
         var skipped: [String] = []
         var toastText = ""
@@ -23,7 +55,7 @@ enum AskNinaApply {
 
         /// Nothing new was added (all of it was there by then).
         var isEmpty: Bool {
-            foods.isEmpty && recipes.isEmpty && entries.isEmpty && water.isEmpty
+            foods.isEmpty && recipes.isEmpty && entries.isEmpty && water.isEmpty && plans.isEmpty && confirmed.isEmpty
         }
 
         /// Something was added and the save went through: the buddy may nod (`AskNina.nodDue`).
@@ -34,23 +66,67 @@ enum AskNinaApply {
 
     /// The source of what Ask Nina saves (`LogEntry.source`).
     static let source = "ask"
+    /// The source of the lines quick log found itself (as the log sheet's quick add).
+    static let quickSource = "quick"
     static let foodNote = "Added by Ask Nina."
     static let estimateNote = "Added by Ask Nina – the values are an estimate. Check them against the label."
 
-    static func apply(_ proposal: AIProposal, app: AppModel) -> Applied {
+    static func apply(_ proposal: AIProposal, app: AppModel, mode: Mode = .confirm) -> Applied {
         let store = app.store
         let language = app.settings.language
         var applied = Applied()
-        /// "new:<key>" → what was saved for it.
+        /// "new:<key>" → what was saved (or, in quick log, reused) for it.
         var made: [String: FoodRecord] = [:]
+        /// "new:<key>" of the foods quick log saved as new (not reused).
+        var madeNew = Set<String>()
+        var quick: QuickLogApply?
+        if case .quickLog(let request) = mode { quick = request }
+        /// Each day's entries before this batch (quick log's repeats are measured against them).
+        var before: [DayKey: [AIAssistant.ProposalWorld.Existing]] = [:]
+        func existing(on day: DayKey) -> [AIAssistant.ProposalWorld.Existing] {
+            if let known = before[day] { return known }
+            let read = store.entries(on: day).map(NinaToolbox.existingEntry)
+            before[day] = read
+            return read
+        }
+
+        // Quick log: the lines the app found, exactly as resolved.
+        if let quick {
+            let target = existing(on: quick.day)
+            let mealName = app.settings.meal(quick.meal).name
+            let result = store.logQuickMatches(quick.found, day: quick.day, meal: quick.meal, status: quick.status,
+                                               source: quickSource, language: language, saveNow: false)
+            applied.entries += result.created
+            applied.plans += result.plans
+            let matches = Dictionary(quick.found.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            for line in result.lines {
+                let match = matches[line.matchID]
+                let record = match?.food
+                let kind: AIQuickLog.Logged.Kind = line.atePlan ? .savedMeal : record.map { loggedKind($0, app: app) } ?? .yours
+                let isRepeat = !line.atePlan && target.contains {
+                    AIAssistant.isSame($0, food: record?.ref.rawValue ?? "", name: line.name, meal: quick.meal)
+                }
+                applied.logged.append(AIQuickLog.Logged(
+                    name: line.name, kind: kind, energy: line.energy,
+                    amountText: match?.amountText.map(Fmt.amount) ?? "",
+                    per100Energy: nil, per100Protein: nil, isRepeat: isRepeat,
+                    entryID: line.entries.first?.uuid.uuidString ?? "", foodID: record?.ref.rawValue, mealName: mealName))
+            }
+        }
 
         for food in proposal.foods where proposal.includes(food: food.id) {
+            let key = AIProposal.newPrefix + food.id
+            if quick != nil, let known = reusable(food, app: app) {
+                made[key] = known
+                continue
+            }
             let draft = FoodDraft(name: food.name, nameDE: food.nameDE, brand: food.brand, category: .other, unit: food.unit,
                                   nutrients: food.per100, servings: food.servings,
-                                  notes: food.isEstimate ? estimateNote : foodNote)
-            let saved = store.saveFood(draft)
+                                  notes: quick != nil || food.isEstimate ? estimateNote : foodNote)
+            let saved = quick != nil ? store.saveFood(draft, source: .ai) : store.saveFood(draft)
             applied.foods.append(saved)
-            made[AIProposal.newPrefix + food.id] = saved.record
+            made[key] = saved.record
+            madeNew.insert(key)
         }
 
         for meal in proposal.meals where proposal.includes(meal: meal.id) {
@@ -67,12 +143,15 @@ enum AskNinaApply {
         }
 
         let calendar = Calendar.current
+        var toConfirm: [LogEntry] = []
         for day in proposal.days {
-            let existing = store.entries(on: day.day).map(NinaToolbox.existingEntry)
+            let known = existing(on: day.day)
+            /// Planned entries of the day that quick log may eat instead of adding a copy.
+            let planned = quick == nil ? [] : store.entries(on: day.day).filter { $0.isPlanned && $0.deletedAt == nil }
             for group in day.groups {
                 for item in group.items where proposal.applies(item) {
                     let label = "\(item.name) (\(AIAssistant.shortDay(day.day, calendar: calendar)), \(group.name))"
-                    if existing.contains(where: { AIAssistant.isSame($0, food: item.food, name: item.name, meal: group.meal) }) {
+                    if quick == nil, known.contains(where: { AIAssistant.isSame($0, food: item.food, name: item.name, meal: group.meal) }) {
                         applied.skipped.append(label)
                         continue
                     }
@@ -83,49 +162,137 @@ enum AskNinaApply {
                     let status = AIAssistant.entryStatus(item.requestedStatus, day: day.day, today: app.today)
                     // A clock time before the diary day starts belongs to the night after (as `NinaStore.defaultTime`).
                     let time = item.minutes.map { day.day.date(minutes: $0, dayStartHour: app.settings.dayStartHour) }
-                    if record.ref.kind == .recipe, record.unit == .serving,
-                       let logged = store.logSavedMeal(record, servings: max(item.amount.text.total, 0.1), day: day.day, meal: group.meal,
-                                                      status: status, source: source, saveNow: false) {
-                        applied.entries += logged
-                    } else {
-                        applied.entries.append(store.log(record, amount: item.amount.text, day: day.day, meal: group.meal, time: time,
-                                                         status: status, source: source, language: language, saveNow: false))
+                    guard quick != nil else {
+                        if record.ref.kind == .recipe, record.unit == .serving,
+                           let logged = store.logSavedMeal(record, servings: max(item.amount.text.total, 0.1), day: day.day, meal: group.meal,
+                                                          status: status, source: source, saveNow: false) {
+                            applied.entries += logged
+                        } else {
+                            applied.entries.append(store.log(record, amount: item.amount.text, day: day.day, meal: group.meal, time: time,
+                                                             status: status, source: source, language: language, saveNow: false))
+                        }
+                        continue
                     }
+
+                    // Quick log.
+                    let isNew = madeNew.contains(item.food)
+                    let kind: AIQuickLog.Logged.Kind = isNew ? .new : loggedKind(record, app: app)
+                    let newFood = isNew ? proposal.foods.first(where: { AIProposal.newPrefix + $0.id == item.food }) : nil
+                    func row(_ name: String, energy: Double, amount: String, entryID: String, isRepeat: Bool) -> AIQuickLog.Logged {
+                        AIQuickLog.Logged(name: name, kind: kind, energy: energy, amountText: amount,
+                                          per100Energy: newFood.map { $0.per100.energy }, per100Protein: newFood.map { $0.per100.protein },
+                                          isRepeat: isRepeat, entryID: entryID, foodID: record.ref.rawValue, mealName: group.name)
+                    }
+                    // The same food planned at this meal: eaten as planned instead of a copy.
+                    if status == .eaten, !isNew,
+                       let plan = planned.first(where: { entry in
+                           entry.meal == group.meal && entry.foodRef == record.ref.rawValue && !toConfirm.contains { $0.uuid == entry.uuid }
+                       }) {
+                        toConfirm.append(plan)
+                        applied.logged.append(row(plan.displayName, energy: plan.energy, amount: plan.amountDescription ?? "",
+                                                  entryID: plan.uuid.uuidString, isRepeat: false))
+                        continue
+                    }
+                    let isRepeat = known.contains { AIAssistant.isSame($0, food: record.ref.rawValue, name: item.name, meal: group.meal) }
+                    if record.ref.kind == .recipe, record.unit == .serving {
+                        let servings = max(item.amount.text.total, 0.1)
+                        if status == .eaten,
+                           let eaten = store.eatPlannedMeal(record, servings: servings, day: day.day, meal: group.meal, source: source) {
+                            applied.plans.append(eaten.change)
+                            var eatenRow = row(record.displayName(language), energy: eaten.energy, amount: Fmt.amount(item.amount.text),
+                                               entryID: "", isRepeat: false)
+                            eatenRow.kind = .savedMeal
+                            applied.logged.append(eatenRow)
+                            continue
+                        }
+                        if let logged = store.logSavedMeal(record, servings: servings, day: day.day, meal: group.meal,
+                                                           status: status, source: source, saveNow: false) {
+                            applied.entries += logged
+                            var mealRow = row(record.displayName(language), energy: logged.map(\.energy).reduce(0, +),
+                                              amount: Fmt.amount(item.amount.text), entryID: logged.first?.uuid.uuidString ?? "",
+                                              isRepeat: isRepeat)
+                            mealRow.kind = .savedMeal
+                            applied.logged.append(mealRow)
+                            continue
+                        }
+                    }
+                    let entry = store.log(record, amount: item.amount.text, day: day.day, meal: group.meal, time: time,
+                                          status: status, source: source, language: language, saveNow: false)
+                    applied.entries.append(entry)
+                    applied.logged.append(row(entry.displayName, energy: entry.energy, amount: entry.amountDescription ?? "",
+                                              entryID: entry.uuid.uuidString, isRepeat: isRepeat))
                 }
             }
             for water in day.water where water.isIncluded {
                 let time = day.day == app.today ? Date() : day.day.date(minutes: 12 * 60)
                 applied.water.append(store.addWater(water.milliliters, day: day.day, time: time))
+                if quick != nil {
+                    applied.logged.append(AIQuickLog.Logged(name: "Water", kind: .builtIn, energy: 0, amountText: Fmt.milliliters(water.milliliters),
+                                                            per100Energy: nil, per100Protein: nil, isRepeat: false, entryID: "",
+                                                            foodID: nil, mealName: ""))
+                }
             }
+        }
+        if !toConfirm.isEmpty {
+            // Eaten as planned (time and change date as a tap on ✓ sets them); Undo puts them back exactly.
+            applied.confirmedStates = store.eat(toConfirm)
+            applied.confirmed = toConfirm
         }
         store.save()
         // A failed save leaves the changes pending (and posts `.ninaSaveFailed`).
         applied.isSaved = !store.context.hasChanges
         app.refresh()
         applied.toastText = toast(applied)
-        AppLog.info("Ask Nina: confirmed \(applied.entries.count) entries, \(applied.foods.count) foods, \(applied.recipes.count) meals, \(applied.water.count) water", category: "ai")
+        let what = quick == nil ? "confirmed" : "quick log saved"
+        AppLog.info("Ask Nina: \(what) \(applied.entries.count) entries, \(applied.foods.count) foods, \(applied.recipes.count) meals, \(applied.water.count) water", category: "ai")
         return applied
+    }
+
+    /// Quick log: a food Nina made that the library has by now – the same name (or German name)
+    /// and brand, counted the same way (never a saved meal) – is used instead of a second copy.
+    static func reusable(_ food: AIProposal.NewFood, app: AppModel) -> FoodRecord? {
+        let names = [food.name, food.nameDE].filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        for name in names {
+            guard let known = app.library.bestMatch(name), known.ref.kind != .recipe, known.unit == food.unit else { continue }
+            if AIQuickLog.isSameFood(name: name, brand: food.brand, existingName: known.name, existingNameDE: known.nameDE,
+                                     existingBrand: known.brand) {
+                return known
+            }
+        }
+        return nil
+    }
+
+    /// The report's tag for a food Nina found in the library.
+    static func loggedKind(_ record: FoodRecord, app: AppModel) -> AIQuickLog.Logged.Kind {
+        switch NinaToolbox.kind(of: record, app: app) {
+        case .builtIn: return .builtIn
+        case .meal: return .savedMeal
+        case .own, .recipe: return .yours
+        }
     }
 
     /// "Saved 4 entries and 1 new food".
     static func toast(_ applied: Applied) -> String {
         var parts: [String] = []
-        if !applied.entries.isEmpty { parts.append(applied.entries.count == 1 ? "1 entry" : "\(applied.entries.count) entries") }
+        let entries = applied.entries.count + applied.confirmed.count
+        if entries > 0 { parts.append(entries == 1 ? "1 entry" : "\(entries) entries") }
         if !applied.foods.isEmpty { parts.append(applied.foods.count == 1 ? "1 new food" : "\(applied.foods.count) new foods") }
         if !applied.recipes.isEmpty { parts.append(applied.recipes.count == 1 ? "1 new meal" : "\(applied.recipes.count) new meals") }
         let water = applied.water.reduce(0) { $0 + $1.amount }
         if water > 0 { parts.append(Fmt.milliliters(water) + " water") }
-        guard !parts.isEmpty else { return "Nothing new to save" }
+        guard !parts.isEmpty else { return applied.plans.isEmpty ? "Nothing new to save" : "Eaten as planned" }
         let list = parts.count == 1 ? parts[0] : parts.dropLast().joined(separator: ", ") + " and " + parts[parts.count - 1]
         return "Saved " + list
     }
 
-    /// Undo: everything the Confirm saved goes for good (and leaves Apple Health, where the Health
-    /// pass wrote it meanwhile).
+    /// Undo: everything the Confirm (or the quick log) saved goes for good (and leaves Apple
+    /// Health, where the Health pass wrote it meanwhile); plans eaten as planned are planned again.
     static func undo(_ applied: Applied, app: AppModel) {
         let entryIDs = applied.entries.map(\.uuid.uuidString)
         let waterIDs = applied.water.map(\.uuid.uuidString)
         let store = app.store
+        for plan in applied.plans.reversed() { store.undo(plan) }
+        if let states = applied.confirmedStates { store.undo(states) }
         store.purge(applied.entries)
         store.purge(applied.water)
         store.purge(applied.recipes)

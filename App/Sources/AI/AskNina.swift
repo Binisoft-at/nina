@@ -441,7 +441,8 @@ final class AskNina {
         revision += 1
         save()
         let chatID = chat.id
-        app.toasts.show(applied.toastText, symbol: "sparkles") { [weak self, weak app] in
+        // The toast's Undo also stays in Today's ⋯ for 2 minutes (`AppModel.undoable`).
+        app.undoable(applied.toastText, symbol: "sparkles") { [weak self, weak app] in
             guard let app else { return }
             AskNinaApply.undo(applied, app: app)
             self?.undone(proposalID, chatID: chatID)
