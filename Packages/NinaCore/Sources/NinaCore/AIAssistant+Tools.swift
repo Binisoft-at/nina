@@ -108,6 +108,7 @@ extension AIAssistant {
             ("name", stringSchema("English name", minLength: 1, maxLength: 80)),
             ("name_de", stringSchema("German name", maxLength: 80)),
             ("brand", stringSchema(nil, maxLength: 60)),
+            ("category", enumSchema(categoryDescription, FoodCategory.allCases.map(\.rawValue))),
             ("unit", enumSchema("g for foods, ml for drinks (default g).", ["g", "ml"])),
             ("per_100", per100),
             ("servings", arraySchema(serving, description: "Household portions", maxItems: 6)),

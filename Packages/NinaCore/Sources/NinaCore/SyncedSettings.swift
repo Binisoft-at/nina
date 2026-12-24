@@ -29,6 +29,9 @@ public struct SyncedSettings: Equatable, Sendable {
         /// Settings → AI → "Let Nina add foods it can't find" (Bool, default on): Log Food sends
         /// what the library doesn't know to Nina (round 9, `AIQuickLog`).
         case aiQuickLog
+        /// Settings → AI → "Review before adding" (Bool, default on): what Nina suggests – typed,
+        /// from a photo or a check-in – waits in an editable review until Add (round 10, `LogReview`).
+        case aiReview
     }
 
     /// Every key of the object but "v", as read (unknown ones included) and as set.
@@ -145,6 +148,13 @@ public struct SyncedSettings: Equatable, Sendable {
     public var aiQuickLog: Bool {
         get { bool(.aiQuickLog) ?? true }
         set { set(.aiQuickLog, newValue) }
+    }
+
+    /// "Review before adding" (default on): Nina's suggestion shows first, editable, and is added
+    /// only with Add. Off, quick log saves at once with Undo (round 9).
+    public var aiReview: Bool {
+        get { bool(.aiReview) ?? true }
+        set { set(.aiReview, newValue) }
     }
 
     /// "Nina on screen" on all devices: full, compact or quiet (default compact – also for a

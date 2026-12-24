@@ -35,6 +35,10 @@ public enum AIQuickLog {
     /// One block, byte-stable: it embeds propose_changes' schema (deterministic JSON).
     public static let system: [String] = [systemText]
 
+    /// Raised whenever `systemText` changes on purpose (its fingerprint is pinned in the tests).
+    /// 2 (round 10): new foods name their category.
+    public static let promptVersion = 2
+
     static let systemText: String = {
         let schema = AIAssistant.proposalSchema.jsonString
         return """
@@ -47,10 +51,11 @@ public enum AIQuickLog {
         itself exactly as listed, so never put them in entries. For a line in <candidates>, use a candidate's id \
         when it is the same food (same kind; brand and preparation fit); usual_amount is one normal portion. Only \
         when no candidate fits, add the food to foods: a short key, the name in the food-name language from \
-        <context> with name_de, typical values per 100 g or 100 ml (energy, protein, carbs and fat; fiber, sugar \
-        and salt when known), estimate true and one natural portion in servings; then log it by its key. Amounts: \
-        the person's number and unit, else the candidate's usual_amount, else one typical portion; use unit \
-        "serving" or a portion's name only when the food has it. Day and meal: the target in <context>, unless the \
+        <context> with name_de, its category when one fits, typical values per 100 g or 100 ml (energy, protein, \
+        carbs and fat; fiber, sugar and salt when known), estimate true and one natural portion in servings; then \
+        log it by its key. Amounts: the person's number and unit, else the candidate's usual_amount, else one \
+        typical portion; use unit "serving" or a portion's name only when the food has it. Day and meal: the \
+        target in <context>, unless the \
         text clearly names another day (at most 30 days back or 60 ahead) or meal; meal is a slot id from \
         <context>; status as the target unless the text says otherwise. Split a dish only when the person lists \
         its parts. Water only for plain water. meals stays empty. note: empty, or one short sentence the person \
@@ -214,6 +219,8 @@ public enum AIQuickLog {
             return .notFood((json["note"]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines))
         }
         if json["note"] == nil { json = json.setting("note", to: .string("")) }
+        // A category Nina doesn't have is dropped (the food is "Other" then), never the answer.
+        json = AIAssistant.withKnownCategories(json)
         let problems = AISchemaCheck.problems(in: json, schema: AIAssistant.proposalSchema)
         guard problems.isEmpty else { return .invalid(problems.joined(separator: "; ")) }
         return .proposal(AIAssistant.ProposalInput(json))
