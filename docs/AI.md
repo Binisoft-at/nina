@@ -106,23 +106,25 @@ shows it. What isn't in your foods or the built-in foods goes to Ask Nina:
 - The button says **Let Nina log it** (✦) when something in your text isn't in the library. The
   sheet closes at once; the meal shows **Nina is logging "…"…** with the foods as Nina names them,
   and **Stop** if you change your mind (nothing is added then).
-- A few seconds later it is in your diary, **saved right away** – no preview. A message says what
-  Nina added, for example "Nina added Kürbiskernweckerl (new) and 2 eggs to yesterday's Dinner ·
-  412 kcal", with **Undo**. One Undo takes back everything from that text (the foods Nina made, the
-  entries, the water). The Undo also stays in Today's ⋯ menu for two minutes.
+- A few seconds later **Nina's suggestion** opens – nothing is in your diary yet (see "Review
+  before adding" below). After **Add**, a message says what Nina added, for example "Nina added
+  Kürbiskernweckerl (new) and 2 eggs to yesterday's Dinner · 412 kcal", with **Undo**. One Undo
+  takes back everything from that text (the foods Nina made, the entries, the water). The Undo also
+  stays in Today's ⋯ menu for two minutes.
 - The meal card shows the same list: each food with a tag – **✦ New · Estimate** (a food Nina
   made, with its values per 100 g and the amount), **Yours**, **Built-in** or **Saved meal**.
   **Check ›** opens the first new food so you can compare it with the label. If something was
   already at that meal ("Already at Lunch – kept both"), **Remove** takes the second one out.
 - A food Nina makes is marked **Estimate** in your foods ("Made by Nina from your words – the
-  values are an estimate"). Change its values and it becomes one of your own foods.
+  values are an estimate"). Change its values and it becomes one of your own foods. It gets its
+  food group (Bread, Dairy, Drinks …) when one fits, otherwise Other – in the chat too.
 - Day and meal: the ones Log Food shows (the meal card you came from, the day on screen, or the
   words in your text – "gestern", "zum Frühstück"). Nina may log on another day only when you
   name it, and only within 30 days back and 60 days ahead, the same range as in the chat.
 - A planned entry of the same food at that meal is ticked off as eaten instead of being added a
   second time.
-- On another screen, the bar at the bottom says what Nina added, with **Show** (it takes you to
-  that day and meal).
+- On another screen, the bar at the bottom says Nina is done, with **Show** (it opens the
+  suggestion, or takes you to that day and meal once it is added).
 - If you close the app while Nina is working, nothing is lost: when you open Nina again, the meal
   shows **Nina was interrupted** with **Try Again** and **Edit**. Nina never sends it again on its
   own, so nothing is logged twice.
@@ -133,6 +135,38 @@ log only what the library finds.
 The switch: Settings → AI → **Let Nina add foods it can't find** (on by default, for all your
 devices; it shows while **Use AI in Nina** is on). Off, Log Food logs only what the library finds
 and offers **Create** for the rest.
+
+## Review before adding
+
+Whatever Nina suggests – from Log Food, a meal photo or a check-in – is shown to you first, and
+nothing is added until you tap **Add**:
+
+- **Nina's suggestion** lists every food with its amount, kcal and protein, carbs and fat, and a
+  tag: **✦ Estimate** (values Nina estimated), **Edited** (values you typed), **New** (a food Nina
+  makes, saved to your foods with Add), **Yours**, **Built-in**, **Saved meal** or **Quick**
+  (calories only). At the top: what it came from and Nina's one line ("I counted the Weckerl as
+  one piece of 80 g."); what Nina left out and why.
+- Change anything first: the amount (**−** / **+**, or tap the number and type one), the unit
+  where the food has portions (⌃⌄), kcal and macros (tap the P · C · F line and type them), the
+  name of a food Nina makes, the meal (each food, or **Move To** in its menu). Values you type for
+  a food Nina makes become that food's own – it isn't an estimate any more; on any other food they
+  count for this one entry only. **×** or a swipe removes a food (with Undo); **Back to Nina's
+  Suggestion** in the food's menu undoes your changes to it.
+- At the bottom: the total and **left after this** for the day – against your plan's targets
+  (Apple Health's activity bonus doesn't count here, so the number is the same on every device).
+- **Add to Lunch** (the meal it was meant for, first) adds everything with one tap; the buttons
+  beside it put everything into **Breakfast**, **Dinner** or **Snack** instead. When the foods go
+  to different meals (a check-in), **Add** keeps each food's meal. Everything is saved in one go,
+  with one Undo – Undo brings the suggestion back.
+- **Cancel** adds nothing (Undo in the message brings it back). Swipe the sheet away and the
+  suggestion waits: the meal shows **Nina's suggestion for "…"** with **Review** and **Add**, and
+  the bar offers it too. It waits on this device for a day, also when you close the app.
+- It opens by itself when you are still where you sent it from (Today, or the page you were on)
+  and nothing else is open; otherwise it waits.
+
+The switch: Settings → AI → **Review before adding** (on by default, for all your devices). Off,
+what you type in Log Food is saved at once with a message and Undo, as before (photos and
+check-ins are always shown first).
 
 When it doesn't work, the meal card says why, and your text is kept:
 
@@ -162,8 +196,8 @@ In the chat, when Ask Nina wants to add something, a **Preview** card appears fi
 
 Untick anything you don't want, then **Confirm** (or **Not Now**). Confirm saves everything ticked
 in one go and shows a message with **Undo** (it also stays in Today's ⋯ menu for two minutes).
-Ask Nina hears what you did with the preview, so it won't add things twice. (Log Food is the one
-place where Nina saves without a preview – see above.)
+Ask Nina hears what you did with the preview, so it won't add things twice. (Log Food shows its
+own preview – Nina's suggestion, see "Review before adding" – unless you turn that off.)
 
 The rules it works by:
 

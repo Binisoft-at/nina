@@ -504,6 +504,8 @@ private struct SheetContent: View {
         case .daySummary(let day):
             DaySummaryDetailView(day: day)
                 .sheetFrame(minWidth: 520, minHeight: 540)
+        case .logReview(let id):
+            LogReviewSheet(jobID: id)
         }
     }
 }

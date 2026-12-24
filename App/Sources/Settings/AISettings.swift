@@ -5,7 +5,8 @@ import NinaCore
 /// Settings → AI (iPhone and iPad: a row in Settings; the Mac: the AI tab): "Use AI in Nina", the
 /// kit's key, model, depth, consent and usage, and Nina's own switches – "Share Apple Health
 /// values" (this device, off), "Evening summary with AI" (all devices, off), "Let Nina add foods
-/// it can't find" (Log Food's quick log, all devices, on) – and Delete Chat History. The API key
+/// it can't find" (Log Food's quick log, all devices, on), "Review before adding" (round 10: Nina's
+/// suggestions wait for Add, all devices, on) – and Delete Chat History. The API key
 /// never shows in full: the kit shows "sk-ant-…xyz4".
 struct AISettingsView: View {
     @Environment(AppModel.self) private var app
@@ -16,6 +17,7 @@ struct AISettingsView: View {
     @State private var flippedOn: Bool?
     @State private var flippedEvening: Bool?
     @State private var flippedQuickLog: Bool?
+    @State private var flippedReview: Bool?
 
     var body: some View {
         // The real settings, also from the tour's practice page; only the screenshot demo shows
@@ -49,10 +51,14 @@ struct AISettingsView: View {
                         flippedQuickLog = on
                         app.store.updateSyncedSettings { $0.aiQuickLog = on }
                     }))
+                    Toggle("Review before adding", isOn: Binding(get: { reviewsFirst }, set: { on in
+                        flippedReview = on
+                        app.store.updateSyncedSettings { $0.aiReview = on }
+                    }))
                 } header: {
                     Text("Log Food")
                 } footer: {
-                    Text(Self.quickLogFooter)
+                    Text(reviewsFirst ? Self.quickLogFooter : Self.quickLogAtOnceFooter)
                 }
                 .ninaRowSurface()
                 Section {
@@ -103,11 +109,16 @@ struct AISettingsView: View {
         .onChange(of: app.settings.synced.aiEnabled) { _, _ in flippedOn = nil }
         .onChange(of: app.settings.synced.aiEveningSummary) { _, _ in flippedEvening = nil }
         .onChange(of: app.settings.synced.aiQuickLog) { _, _ in flippedQuickLog = nil }
+        .onChange(of: app.settings.synced.aiReview) { _, _ in flippedReview = nil }
     }
+
+    /// "Review before adding" (round 10): Nina's suggestions wait for Add.
+    private var reviewsFirst: Bool { flippedReview ?? app.settings.synced.aiReview }
 
     static let onFooter = "Ask Nina answers questions about your diary, your plan and your progress, and plans meals – with your own Anthropic API key. In the chat, nothing changes in Nina until you confirm it."
     static let offFooter = "Ask Nina is hidden on all your devices and nothing is sent to Anthropic. Your chats stay on this device until you delete them."
-    static let quickLogFooter = "In Log Food, when something you type isn't in your foods or the built-in foods, Nina estimates its values, logs it and tells you what it added. One Undo takes it all back."
+    static let quickLogFooter = "In Log Food, when something you type isn't in your foods or the built-in foods, Nina estimates its values and shows you the suggestion first: change amounts, values or meals, then Add – or add it all to Breakfast, Lunch, Dinner or a Snack with one tap. One Undo takes it all back."
+    static let quickLogAtOnceFooter = "In Log Food, when something you type isn't in your foods or the built-in foods, Nina estimates its values, logs it at once and tells you what was added. One Undo takes it all back."
     static let chatsFooter = "Chats and evening summaries are kept on this device only – not in iCloud and not in device backups."
     static let healthNote = "“Share Apple Health values” adds weigh-ins and active energy read from Apple Health to what Ask Nina sees. Off, Ask Nina only sees what you typed into Nina. Photos are never sent. “Evening summary with AI” has Ask Nina write the “Your day” card once each evening after 7 pm – one short request with that day's numbers, your markers and your plan. When you log more, tap Update for a new one."
 }

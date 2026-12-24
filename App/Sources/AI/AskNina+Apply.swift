@@ -12,6 +12,12 @@ struct QuickLogApply {
     var status: EntryStatus
     /// A clock time typed with the text ("um 19:30") for the found lines; nil: the meal's usual time.
     var time: Date? = nil
+    /// Round 10, a review's Add (`LogReview`): its calorie-only lines ("300 kcal"), logged as quick
+    /// entries after the found lines.
+    var quick: [LogReview.QuickEntry] = []
+    /// Round 10: the new foods ("new:<key>") whose values the person typed in the review – saved as
+    /// typed, never swapped for a library food of the same name.
+    var editedFoods: Set<String> = []
 }
 
 /// Saving what Ask Nina wrote, through `NinaStore` in one go – new foods first, then new saved
@@ -21,7 +27,9 @@ struct QuickLogApply {
 ///
 /// - `.confirm`: the chat's preview after Confirm. An entry that is in the diary by now (logged
 ///   elsewhere since the preview) is left out.
-/// - `.quickLog`: Log Food's quick log, saved at once without a preview. The found lines are
+/// - `.quickLog`: Log Food's quick log – saved at once (Settings → AI → "Review before adding" off)
+///   or with the review's Add (round 10, `LogReview`: the found lines are in the proposal then,
+///   with the calorie-only lines in `QuickLogApply.quick`). The found lines are
 ///   logged first (`logQuickMatches`), then Nina's: a new food that the library has by now (same
 ///   name, same brand) is reused, else saved as `FoodSource.ai`; an entry the day has already is
 ///   kept (the person typed it again) and marked as a repeat in the report; a planned entry of the
@@ -114,18 +122,31 @@ enum AskNinaApply {
                     per100Energy: nil, per100Protein: nil, isRepeat: isRepeat,
                     entryID: line.entries.first?.uuid.uuidString ?? "", foodID: record?.ref.rawValue, mealName: mealName))
             }
+            // A review's calorie-only lines (as typed there).
+            for line in quick.quick {
+                let time = line.minutes.map { line.day.date(minutes: $0, dayStartHour: app.settings.dayStartHour) } ?? quick.time
+                let entry = store.logQuick(name: line.name, nutrients: line.nutrients, day: line.day, meal: line.meal, time: time,
+                                           status: line.status, source: quickSource, saveNow: false)
+                applied.entries.append(entry)
+                applied.logged.append(AIQuickLog.Logged(
+                    name: entry.displayName, kind: .yours, energy: line.nutrients.energy, amountText: "",
+                    per100Energy: nil, per100Protein: nil, isRepeat: false, entryID: entry.uuid.uuidString, foodID: nil,
+                    mealName: app.settings.meal(line.meal).name))
+            }
         }
 
         for food in proposal.foods where proposal.includes(food: food.id) {
             let key = AIProposal.newPrefix + food.id
-            if quick != nil, let known = reusable(food, app: app) {
+            if let quick, !quick.editedFoods.contains(key), let known = reusable(food, app: app) {
                 made[key] = known
                 continue
             }
-            let draft = FoodDraft(name: food.name, nameDE: food.nameDE, brand: food.brand, category: .other, unit: food.unit,
-                                  nutrients: food.per100, servings: food.servings,
-                                  notes: quick != nil || food.isEstimate ? estimateNote : foodNote)
-            let saved = quick != nil ? store.saveFood(draft, source: .ai) : store.saveFood(draft)
+            // Round 10: the category Nina named ("Other" without one). A quick-log food is "✦ Estimate"
+            // (`FoodSource.ai`) until edited – values the person typed in the review count as edited.
+            let draft = FoodDraft(name: food.name, nameDE: food.nameDE, brand: food.brand, category: food.category ?? .other,
+                                  unit: food.unit, nutrients: food.per100, servings: food.servings,
+                                  notes: food.isEstimate ? estimateNote : foodNote)
+            let saved = quick != nil ? store.saveFood(draft, source: food.isEstimate ? .ai : .custom) : store.saveFood(draft)
             applied.foods.append(saved)
             made[key] = saved.record
             madeNew.insert(key)
@@ -170,8 +191,10 @@ enum AskNinaApply {
                                                           status: status, source: source, saveNow: false) {
                             applied.entries += logged
                         } else {
-                            applied.entries.append(store.log(record, amount: item.amount.text, day: day.day, meal: group.meal, time: time,
-                                                             status: status, source: source, language: language, saveNow: false))
+                            let entry = store.log(record, amount: item.amount.text, day: day.day, meal: group.meal, time: time,
+                                                  status: status, source: source, language: language, saveNow: false)
+                            if let custom = item.customNutrients { entry.nutrients = custom.encoded }
+                            applied.entries.append(entry)
                         }
                         continue
                     }
@@ -186,8 +209,9 @@ enum AskNinaApply {
                                           isRepeat: isRepeat, entryID: entryID, foodID: record.ref.rawValue, mealName: group.name,
                                           isLiquid: newFood?.unit == .milliliter)
                     }
-                    // The same food planned at this meal: eaten as planned instead of a copy.
-                    if status == .eaten, !isNew,
+                    // The same food planned at this meal: eaten as planned instead of a copy (not with
+                    // values typed in the review – those make an entry of their own).
+                    if status == .eaten, !isNew, item.customNutrients == nil,
                        let plan = planned.first(where: { entry in
                            entry.meal == group.meal && entry.foodRef == record.ref.rawValue && !toConfirm.contains { $0.uuid == entry.uuid }
                        }) {
@@ -221,6 +245,8 @@ enum AskNinaApply {
                     }
                     let entry = store.log(record, amount: item.amount.text, day: day.day, meal: group.meal, time: time,
                                           status: status, source: source, language: language, saveNow: false)
+                    // Values typed in the review for this one entry (the food stays as it is).
+                    if let custom = item.customNutrients { entry.nutrients = custom.encoded }
                     applied.entries.append(entry)
                     applied.logged.append(row(entry.displayName, energy: entry.energy, amount: entry.amountDescription ?? "",
                                               entryID: entry.uuid.uuidString, isRepeat: isRepeat))

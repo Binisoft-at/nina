@@ -71,6 +71,15 @@ struct AIFoodCategoryTests {
         #expect(AIAssistant.withKnownCategories(.string("x")) == .string("x"))
     }
 
+    @Test func theDemoAnswerNamesCategories() {
+        let answer = AIQuickLog.demoAnswer(text: "Kürbiskernweckerl und ein Verlängerter", day: today, meal: "breakfast")
+        guard case .proposal(let input) = AIQuickLog.parse(answer) else {
+            Issue.record("the demo answer didn't read")
+            return
+        }
+        #expect(input.foods.map(\.category) == [.bread, .beverages])
+    }
+
     @Test func olderStoredProposalsStillRead() throws {
         // A chat saved before round 10: no "category" on foods, no "customNutrients" on items.
         let food = #"{"id":"f1","name":"Roll","nameDE":"","brand":"","unit":"g","per100":{"energy":270},"servings":[],"isEstimate":true,"isIncluded":true}"#

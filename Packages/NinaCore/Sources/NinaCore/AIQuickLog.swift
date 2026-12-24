@@ -465,14 +465,14 @@ public enum AIQuickLog {
         let dayText = AIJSON.string(day.rawValue).jsonString
         let mealText = AIJSON.string(meal).jsonString
         var foods = [
-            #"{"key":"k1","name":"Pumpkin seed roll","name_de":"Kürbiskernweckerl","unit":"g","per_100":{"energy_kcal":290,"protein_g":11,"carbs_g":42,"fat_g":8,"fiber_g":5},"servings":[{"name":"piece","amount":80}],"estimate":true}"#,
+            #"{"key":"k1","name":"Pumpkin seed roll","name_de":"Kürbiskernweckerl","category":"bread","unit":"g","per_100":{"energy_kcal":290,"protein_g":11,"carbs_g":42,"fat_g":8,"fiber_g":5},"servings":[{"name":"piece","amount":80}],"estimate":true}"#,
         ]
         var entries = [
             #"{"day":\#(dayText),"meal":\#(mealText),"food":"k1","amount":1,"unit":"piece"}"#,
         ]
         let words = Set(SearchText.tokens(text))
         if !words.isDisjoint(with: ["verlangerter", "kaffee", "coffee", "melange"]) {
-            foods.append(#"{"key":"k2","name":"Coffee with milk","name_de":"Verlängerter","unit":"ml","per_100":{"energy_kcal":12,"protein_g":0.7,"carbs_g":1,"fat_g":0.6},"servings":[{"name":"cup","amount":200}],"estimate":true}"#)
+            foods.append(#"{"key":"k2","name":"Coffee with milk","name_de":"Verlängerter","category":"beverages","unit":"ml","per_100":{"energy_kcal":12,"protein_g":0.7,"carbs_g":1,"fat_g":0.6},"servings":[{"name":"cup","amount":200}],"estimate":true}"#)
             entries.append(#"{"day":\#(dayText),"meal":\#(mealText),"food":"k2","amount":1,"unit":"cup"}"#)
         }
         return #"{"note":"I counted the Weckerl as one piece of 80 g.","foods":["#

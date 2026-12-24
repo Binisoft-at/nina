@@ -8,7 +8,9 @@ import NinaCore
 ///   777 kcal"; VoiceOver hears the one with every name), a row per thing logged with its tag
 ///   ("✦ New · Estimate", "Yours", "Built-in", "Saved meal"), Remove on a repeat ("Already at
 ///   Lunch – kept both"), Check › (the first new food), Open in Ask Nina, ×;
-/// - failed: why, with Try Again, Settings → AI, Open in Ask Nina or Edit – the text is never lost.
+/// - failed: why, with Try Again, Settings → AI, Open in Ask Nina or Edit – the text is never lost;
+/// - review (round 10, "Review before adding"): "Nina's suggestion for “…”", what it holds, Review
+///   (`LogReviewSheet`) and Add (as suggested, with Undo); × cancels it (with Undo).
 ///
 /// Each row sits on the card (`.ninaRowSurface()`); buttons are borderless, so a tap on one never
 /// counts as a tap on the row. A finished report plays the success haptic; `QuickLog` announces
@@ -87,6 +89,65 @@ private struct QuickLogRow: View {
             failed(problem)
         case .undone:
             EmptyView()
+        case .review:
+            review
+        }
+    }
+
+    // MARK: Review (round 10)
+
+    /// "Nina's suggestion for “2 Semmeln …”" · "3 foods · 412 kcal · not added yet" · Review, Add.
+    private var review: some View {
+        let waiting = quickLog.review(for: job.id)
+        return VStack(alignment: .leading, spacing: NinaSpace.s) {
+            HStack(alignment: .top, spacing: NinaSpace.s) {
+                Image(systemName: "sparkles")
+                    .foregroundStyle(NinaColor.accentInk)
+                    .frame(width: NinaSpace.xxl)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: NinaSpace.xxs) {
+                    Text(reviewHeadline(waiting))
+                        .font(NinaFont.rowDetail.weight(.semibold))
+                        .lineLimit(3)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let waiting {
+                        Text("\(waiting.countText) \u{00B7} \(Fmt.energy(waiting.totals.energy)) \u{00B7} not added yet")
+                            .font(NinaFont.note)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
+                Button {
+                    quickLog.discard(job.id, app: app)
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(NinaFont.label)
+                        .foregroundStyle(Color.secondary)
+                        .frame(minWidth: Self.hit, minHeight: Self.hit)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Cancel Nina's suggestion")
+                .accessibilityHint("Nothing is added, with Undo")
+            }
+            actions {
+                action("Review", hint: "Shows Nina's suggestion to check and change before adding") {
+                    app.openLogReview(job.id)
+                }
+                action("Add", hint: "Adds it as Nina suggested, with Undo") {
+                    quickLog.add(job.id, app: app)
+                }
+            }
+        }
+    }
+
+    private func reviewHeadline(_ review: LogReview?) -> String {
+        switch review?.origin ?? .typed {
+        case .photo: return "Nina's suggestion from your photo"
+        case .call: return "Nina's suggestion from your check-in"
+        case .typed: return "Nina's suggestion for \u{201C}\(job.request.text)\u{201D}"
         }
     }
 
