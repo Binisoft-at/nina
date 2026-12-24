@@ -37,7 +37,8 @@ struct PhotoRouteTests {
     @Test func aLabelNeedsNoAI() {
         let route = PhotoRoute.plan(codes: [], label: Self.label, ai: .ready)
         #expect(route.steps == [.label(Self.label), .ai, .search])
-        #expect(PhotoRoute.headline(route.first) == PhotoRoute.noAINeeded)
+        #expect(PhotoRoute.headline(route.first) == "No AI needed – read from the label")
+        #expect(PhotoRoute.headline(route.first) == PhotoRoute.noAINeededLabel)
         #expect(PhotoRoute.detail(route.first) == NutritionLabelText.notes)
         var warned = Self.label
         warned.warnings = ["Sugar is more than the carbohydrate – check both."]
@@ -49,7 +50,7 @@ struct PhotoRouteTests {
         #expect(route.steps == [.ai, .search])
         #expect(!route.first.needsNoAI)
         #expect(!route.offersNina)
-        #expect(PhotoRoute.headline(.ai) == "Nina is looking at your photo…")
+        #expect(PhotoRoute.headline(.ai) == "Nina is looking at your meal…")
         // A small QR code in the background (a menu's) doesn't stop Nina.
         let menu = PhotoRoute.plan(codes: [code("https://example.com/menu", area: 0.005)], label: nil, ai: .ready)
         #expect(menu.steps == [.ai, .search])
@@ -74,6 +75,19 @@ struct PhotoRouteTests {
         let both = PhotoRoute.plan(codes: [code("nina://today"), code("96385074", .linear)], label: nil, ai: .ready)
         #expect(both.first == .product("96385074"))
         #expect(!both.steps.contains(.link(.today(day: nil))))
+        // A link to the camera itself: the person is there already – Nina looks at the photo.
+        let camera = PhotoRoute.plan(codes: [code("nina://photo?meal=lunch"), code("nina://scan")], label: nil, ai: .ready)
+        #expect(camera.steps == [.ai, .search])
+        #expect(PhotoRoute.isCamera(.photo(meal: nil, day: nil)))
+        #expect(PhotoRoute.isCamera(.scan))
+        #expect(!PhotoRoute.isCamera(.today(day: nil)))
+    }
+
+    @Test func theProductLineNamesNoSourceBeforeTheLookup() {
+        // Own foods with that barcode come first, so the line before the lookup names both.
+        let detail = PhotoRoute.detail(.product("96385074"))
+        #expect(detail?.contains("your own foods first, then Open Food Facts") == true)
+        #expect(PhotoRoute.headline(.product("96385074")) == "No AI needed – here's the data")
     }
 
     @Test func withoutAskNina() {
@@ -82,7 +96,7 @@ struct PhotoRouteTests {
         let key = PhotoRoute.plan(codes: [], label: nil, ai: .needsKey)
         #expect(key.steps == [.setUpAI(.needsKey), .search])
         #expect(!key.mayUseAI)
-        #expect(PhotoRoute.headline(key.first) == "Set up Ask Nina to have meal photos read")
+        #expect(PhotoRoute.headline(key.first) == "To read a meal photo, set up Ask Nina")
         #expect(PhotoRoute.detail(.setUpAI(.needsKey))?.contains("Settings → AI") == true)
         #expect(PhotoRoute.detail(.setUpAI(.needsConsent))?.contains("your OK") == true)
         #expect(PhotoRoute.detail(.setUpAI(.needsModel))?.contains("Choose a model") == true)
@@ -95,11 +109,14 @@ struct PhotoRouteTests {
 
     @Test func theLiveCamerasPick() {
         let product = FoodCode.product("96385074")
-        let link = FoodCode.link(.scan)
+        let link = FoodCode.link(.today(day: nil))
         #expect(PhotoRoute.liveCode([.other(host: "example.com"), product]) == product)
         #expect(PhotoRoute.liveCode([.other(host: "example.com"), link]) == link)
         // Codes that aren't food only show their hint.
         #expect(PhotoRoute.liveCode([.other(host: "example.com"), .book, .closedLink(.water(ml: nil))]) == nil)
+        // A link to the camera itself doesn't open it again; a product next to it still counts.
+        #expect(PhotoRoute.liveCode([.link(.photo(meal: nil, day: nil))]) == nil)
+        #expect(PhotoRoute.liveCode([.link(.scan), product]) == product)
         #expect(PhotoRoute.liveCode([]) == nil)
     }
 }

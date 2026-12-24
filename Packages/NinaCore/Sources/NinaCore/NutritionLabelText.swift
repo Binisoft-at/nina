@@ -47,7 +47,8 @@ public enum NutritionLabelText {
         public var confidence: Confidence
         /// "The calories don't fit the fat, carbohydrate and protein – check the values."
         public var warnings: [String]
-        /// The label gave values per serving (a US panel); `per100` is worked out from the serving size.
+        /// The label gave values per serving (a US panel, or a table with only a per-portion
+        /// column); `per100` is worked out from the serving size.
         public var fromServing: Bool
 
         public init(per100: NutrientValues, unit: BaseUnit = .gram, portion: Double? = nil, portionName: PortionName? = nil,
@@ -77,7 +78,7 @@ public enum NutritionLabelText {
             let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
             return FoodDraft(name: trimmed.isEmpty ? NutritionLabelText.defaultName : trimmed, nameDE: nameDE, brand: brand,
                              unit: unit, nutrients: per100, servings: serving.map { [$0] } ?? [],
-                             barcode: barcode.filter(\.isNumber), notes: NutritionLabelText.notes)
+                             barcode: barcode.filter { $0.isASCII && $0.isNumber }, notes: NutritionLabelText.notes)
         }
     }
 
@@ -106,14 +107,19 @@ public enum NutritionLabelText {
         read(lines: rows(boxes))
     }
 
-    /// The table in its rows, top to bottom.
+    /// The table in its rows, top to bottom. A line in the linear format ("Brennwert 1046 kJ /
+    /// 250 kcal; Fett 9 g, davon gesättigte Fettsäuren 5,2 g; …") is read in its parts; lines above
+    /// the table's heading ("Nährwerte pro 100 g") don't count – an ingredient list there
+    /// ("…, Eiweiß 2 g") isn't the table.
     public static func read(lines: [String]) -> Reading? {
-        var rows = lines.map(Row.init)
+        var rows = lines.flatMap(linearParts).map(Row.init)
         merge(&rows)
+        if let heading = headingIndex(rows) { rows = Array(rows[heading...]) }
         let layout = Layout(rows)
         if layout.isServingPanel, (layout.portion ?? 0) <= 0 { return nil }
+        let perPortion = layout.isServingPanel || layout.isPortionTable
 
-        // Per 100 g (or per serving on a US panel) as printed.
+        // Per 100 g (or per serving on a US panel, per portion on a table with only that column) as printed.
         var read = Values()
         for row in rows {
             guard let line = row.line, line != .skip else { continue }
@@ -124,8 +130,8 @@ public enum NutritionLabelText {
         var grams = read.grams
         var sodium = read.salt.map(NutrientValues.sodium(fromSalt:)) ?? read.sodium
 
-        // A US panel: per serving → per 100 g.
-        if layout.isServingPanel, let serving = layout.portion {
+        // A US panel or a table per portion only: per serving → per 100 g.
+        if perPortion, let serving = layout.portion, serving > 0 {
             let factor = 100 / serving
             energy *= factor
             grams = grams.mapValues { $0 * factor }
@@ -134,7 +140,7 @@ public enum NutritionLabelText {
 
         // What can't be right per 100 g is left out, and said.
         if energy > 900 {
-            if let kilojoules = read.kilojoules, Energy.kilocalories(fromKilojoules: kilojoules) <= 900, !layout.isServingPanel {
+            if let kilojoules = read.kilojoules, Energy.kilocalories(fromKilojoules: kilojoules) <= 900, !perPortion {
                 energy = Energy.kilocalories(fromKilojoules: kilojoules)
             } else {
                 return nil
@@ -166,14 +172,80 @@ public enum NutritionLabelText {
         let confidence: Reading.Confidence
         if !warnings.isEmpty {
             confidence = .low
-        } else if layout.assumesPer100 || main.count < 6 {
+        } else if layout.assumesPer100 || layout.isPortionTable || main.count < 6 {
             confidence = .medium
         } else {
             confidence = .high
         }
         return Reading(per100: values, unit: layout.unit, portion: layout.portion, portionName: layout.portionName,
                        lines: lines, missing: mainLines.filter { values[$0] == nil }, confidence: confidence,
-                       warnings: warnings, fromServing: layout.isServingPanel)
+                       warnings: warnings, fromServing: perPortion)
+    }
+
+    // MARK: The linear format and the heading
+
+    /// Words that start an ingredient or allergen list: such a line is never cut into parts.
+    static let ingredientWords: Set<String> = [
+        "zutaten", "ingredients", "ingredienti", "ingredientes", "ingredienten", "allergene", "allergens",
+    ]
+
+    /// A line in its parts when it is in the linear format – cut at ";" and "•", and at ",", "."
+    /// or ":" after a word or unit and before the next word ("9 g, davon …", "pro 100 g: Brennwert …")
+    /// – and at least two parts are nutrient lines with a value. Any other line stays whole, so a
+    /// table's row ("Fett 1,5 g 2,3 g"), a decimal comma and an ingredient list never change.
+    static func linearParts(_ line: String) -> [String] {
+        let characters = Array(line)
+        var parts: [String] = []
+        var current = ""
+        for (index, character) in characters.enumerated() {
+            if character == ";" || character == "•" {
+                parts.append(current)
+                current = ""
+                continue
+            }
+            if character == "," || character == "." || character == ":" {
+                let before = index > 0 ? characters[index - 1] : " "
+                var next = index + 1
+                while next < characters.count, characters[next] == " " { next += 1 }
+                let spaced = next > index + 1
+                if before.isLetter || before == ")", spaced, next < characters.count, characters[next].isLetter {
+                    parts.append(current)
+                    current = ""
+                    continue
+                }
+            }
+            current.append(character)
+        }
+        parts.append(current)
+        let pieces = parts.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        guard pieces.count > 1 else { return [line] }
+        let rows = pieces.map(Row.init)
+        if rows.contains(where: { row in row.words.contains(where: ingredientWords.contains) }) { return [line] }
+        let valued = rows.filter { row in
+            guard let line = row.line, line != .skip else { return false }
+            return !row.values.isEmpty
+        }
+        return valued.count >= 2 ? pieces : [line]
+    }
+
+    /// The words of a table's heading ("Nährwerte", "Nutrition information", "Typical values").
+    static let headingWords: Set<String> = [
+        "nahrwerte", "nahrwert", "nahrwertangaben", "nahrwertinformation", "nahrwertinformationen", "nahrwerttabelle",
+        "nutrition", "nutritional", "valeurs", "valori", "voedingswaarden", "voedingswaarde", "typical", "durchschnittliche",
+    ]
+
+    /// The table's heading: the first row without a line that names "100 g" or a heading word
+    /// and has the table's lines below it. A footnote ("Nährwerte können schwanken") isn't one.
+    static func headingIndex(_ rows: [Row]) -> Int? {
+        rows.indices.first { index in
+            let row = rows[index]
+            guard row.line == nil else { return false }
+            let named = row.words.contains(where: headingWords.contains) || markers(row.tokens).contains(where: \.isHundred)
+            return named && rows[(index + 1)...].contains { below in
+                guard let line = below.line else { return false }
+                return line != .skip
+            }
+        }
     }
 
     /// The values against each other: the macros' energy (EU: 4 kcal/g protein and carbohydrate,
@@ -269,14 +341,17 @@ extension NutritionLabelText {
     }
 
     /// A label row with no numbers takes the numbers of the row below when that row has no label
-    /// ("Fett" / "3,2 g"); an energy row with only kJ takes a kcal row below it.
+    /// ("Fett" / "3,2 g") or only the rest of a label that ran onto the next line ("davon
+    /// gesättigte" / "Fettsäuren 5,2 g"); an energy row with only kJ takes a kcal row below it.
     static func merge(_ rows: inout [Row]) {
         var index = 0
         while index + 1 < rows.count {
             let row = rows[index]
             let next = rows[index + 1]
             let nextIsValues = next.words.isEmpty && !next.values.isEmpty
-            if let line = row.line, line != .skip, nextIsValues {
+            let nextEndsTheLabel = row.values.isEmpty && next.line == nil && !next.values.isEmpty && next.words.count <= 2
+                && NutritionLabelText.markers(next.tokens).isEmpty
+            if let line = row.line, line != .skip, nextIsValues || nextEndsTheLabel {
                 let joins = row.values.isEmpty
                     || (line == .energy && next.hasEnergyUnits && !row.values.contains { $0.unit == next.values.first?.unit })
                 if joins {

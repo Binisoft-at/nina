@@ -4,7 +4,7 @@ import Foundation
 // reads the codes in the still and its text on the device; this decides, in order:
 //   1. a product's barcode or a QR code naming a product → look it up (own foods, then Open Food
 //      Facts) – "No AI needed – here's the data";
-//   2. a nina:// link that only shows something → open it;
+//   2. a nina:// link that only shows something → open it (one to the camera itself counts as none);
 //   3. a nutrition table (`NutritionLabelText`) → a food from the label – no AI either;
 //   4. a code that isn't food and fills a good part of the picture → "This code isn't for food";
 //   5. Nina looks at the photo (Ask Nina set up and the consent given) – or, when Ask Nina still
@@ -80,7 +80,7 @@ public struct PhotoRoute: Equatable, Sendable {
         if let product = found.lazy.compactMap(\.productCode).first {
             steps.append(.product(product))
         } else if let link = found.lazy.compactMap({ code -> NinaLink? in
-            if case .link(let link) = code { return link }
+            if case .link(let link) = code, !isCamera(link) { return link }
             return nil
         }).first {
             steps.append(.link(link))
@@ -120,24 +120,40 @@ public struct PhotoRoute: Equatable, Sendable {
     /// The code the live camera acts on at once, without a photo: a product or a link Nina opens
     /// (the first of the best). Codes that aren't food only show their hint.
     public static func liveCode(_ codes: [FoodCode]) -> FoodCode? {
-        guard let best = FoodCode.best(codes), best.rank >= 2 else { return nil }
+        let usable = codes.filter { code in
+            if case .link(let link) = code { return !isCamera(link) }
+            return true
+        }
+        guard let best = FoodCode.best(usable), best.rank >= 2 else { return nil }
         return best
+    }
+
+    /// A link to the camera itself (nina://photo, nina://scan): the person is already there, so
+    /// it neither opens again nor stops Nina.
+    public static func isCamera(_ link: NinaLink) -> Bool {
+        switch link {
+        case .photo, .scan: true
+        default: false
+        }
     }
 
     // MARK: Words
 
-    /// The card's headline when the data came without AI.
+    /// The product card's headline: the data came from the barcode database, without AI.
     public static let noAINeeded = "No AI needed – here's the data"
+    /// The label card's headline.
+    public static let noAINeededLabel = "No AI needed – read from the label"
 
-    /// The line for a step: "No AI needed – here's the data", "This code isn't for food",
-    /// "Nina is looking at your photo…".
+    /// The line for a step: "No AI needed – here's the data", "No AI needed – read from the
+    /// label", "This code isn't for food", "Nina is looking at your meal…".
     public static func headline(_ step: Step) -> String {
         switch step {
-        case .product, .label: noAINeeded
+        case .product: noAINeeded
+        case .label: noAINeededLabel
         case .link: "A Nina link"
         case .notFood(let code): code.liveHint
-        case .ai: "Nina is looking at your photo…"
-        case .setUpAI: "Set up Ask Nina to have meal photos read"
+        case .ai: "Nina is looking at your meal…"
+        case .setUpAI: "To read a meal photo, set up Ask Nina"
         case .search: "Search for the food instead"
         }
     }
@@ -146,7 +162,7 @@ public struct PhotoRoute: Equatable, Sendable {
     /// label's values are only as good as the photo.
     public static func detail(_ step: Step) -> String? {
         switch step {
-        case .product: "From Open Food Facts, a free database anyone can improve. Check the values against the package."
+        case .product: "Looked up by its barcode – your own foods first, then Open Food Facts. Check the values against the package."
         case .label(let reading):
             reading.warnings.first ?? (reading.confidence == .high ? "Read from the label on your photo." : NutritionLabelText.notes)
         case .notFood(let code): code.detail

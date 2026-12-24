@@ -308,6 +308,100 @@ struct NutritionLabelTextTests {
         #expect(label.portionName == NutritionLabelText.PortionName(en: "slice", de: "Scheibe"))
     }
 
+    // MARK: The linear format, wrapped labels, what comes before the table
+
+    @Test func theLinearFormatOfSmallPacks() throws {
+        // A small pack prints the declaration as running text, wrapped onto a second line.
+        let german = try read("""
+        Durchschnittliche Nährwerte pro 100 g: Brennwert 1046 kJ / 250 kcal; Fett 9 g, davon gesättigte
+        Fettsäuren 5,2 g; Kohlenhydrate 31 g, davon Zucker 2 g; Eiweiß 10 g; Salz 0,8 g.
+        """)
+        #expect(matches(german.per100, [.energy: 250, .fat: 9, .saturatedFat: 5.2, .carbs: 31, .sugar: 2, .protein: 10,
+                                        .sodium: 320]))
+        #expect(!german.fromServing)
+        #expect(german.confidence == .high)
+        let english = try read("Nutrition information per 100g: Energy 1046kJ/250kcal, Fat 9g, of which saturates 5.2g, "
+                               + "Carbohydrate 31g, of which sugars 2g, Protein 10g, Salt 0.8g")
+        #expect(matches(english.per100, [.energy: 250, .fat: 9, .saturatedFat: 5.2, .carbs: 31, .sugar: 2, .protein: 10,
+                                         .sodium: 320]))
+        // A decimal comma, a table's row and an ingredient list are never cut.
+        #expect(NutritionLabelText.linearParts("Fett 1,5 g 2,3 g 3 %") == ["Fett 1,5 g 2,3 g 3 %"])
+        #expect(NutritionLabelText.linearParts("Brennwert / Energy 1.598 kJ / 380 kcal 719 kJ / 171 kcal").count == 1)
+        #expect(NutritionLabelText.linearParts("Zutaten: Weizenmehl, Zucker, Eiweiß 2 g, Fett 3 g, 250 kcal").count == 1)
+        #expect(NutritionLabelText.linearParts("Fett 9 g, davon gesättigte Fettsäuren 5,2 g")
+                == ["Fett 9 g", "davon gesättigte Fettsäuren 5,2 g"])
+    }
+
+    @Test func aLabelThatRanOntoTheNextLine() throws {
+        let label = try read("""
+        Nährwerte pro 100 g
+        Energie 1046 kJ / 250 kcal
+        Fett 9 g
+        davon gesättigte
+        Fettsäuren 5,2 g
+        Kohlenhydrate 31 g
+        Eiweiß 10 g
+        """)
+        #expect(label.per100[.saturatedFat] == 5.2)
+        #expect(label.per100[.fat] == 9)
+    }
+
+    @Test func anIngredientListAboveTheTable() throws {
+        // The list's second line names protein and fat – the table below has the values.
+        let label = try read("""
+        Zutaten: Weizenmehl, Zucker, Palmfett, Salz,
+        Magermilchpulver, Eiweiß 2 g, Fett 3 g
+        Nährwerte pro 100 g
+        Energie 1600 kJ / 380 kcal
+        Fett 8 g
+        Kohlenhydrate 60 g
+        davon Zucker 14 g
+        Eiweiß 11 g
+        """)
+        #expect(matches(label.per100, [.energy: 380, .fat: 8, .carbs: 60, .sugar: 14, .protein: 11]))
+        #expect(label.warnings.isEmpty)
+        // A note below the table that names "Nährwerte" isn't its heading.
+        let footnote = try read("""
+        Energie 1046 kJ / 250 kcal
+        Fett 9 g
+        Kohlenhydrate 31 g
+        Eiweiß 10 g
+        Nährwerte können schwanken
+        """)
+        #expect(footnote.per100.energy == 250)
+    }
+
+    @Test func aTableWithOnlyAPortionColumn() throws {
+        // One value per row under "pro Portion (30 g)": per 100 g is worked out, and said.
+        let label = try read("""
+        Nährwerte pro Portion (30 g)
+        Energie 452 kJ / 108 kcal
+        Fett 1,2 g
+        Kohlenhydrate 20 g
+        Eiweiß 3,6 g
+        Salz 0,3 g
+        """)
+        #expect(label.fromServing)
+        #expect(label.portion == 30)
+        #expect(near(label.per100.energy, 360))
+        #expect(near(label.per100[.fat], 4))
+        #expect(near(label.per100[.carbs], 66.667))
+        #expect(near(label.per100[.protein], 12))
+        #expect(near(label.per100[.sodium], 400))
+        #expect(label.confidence == .medium)
+        // Two values per row: the 100 g heading was missed, not printed – per 100 g is assumed.
+        let missed = try read("""
+        Nährwerte pro Portion (30 g)
+        Energie 1506 kJ / 360 kcal 452 kJ / 108 kcal
+        Fett 4,0 g 1,2 g
+        Kohlenhydrate 67 g 20 g
+        Eiweiß 12 g 3,6 g
+        """)
+        #expect(!missed.fromServing)
+        #expect(missed.per100.energy == 360)
+        #expect(missed.confidence == .medium)
+    }
+
     // MARK: A US panel
 
     @Test func aNutritionFactsPanel() throws {
@@ -407,7 +501,7 @@ struct NutritionLabelTextTests {
         Eiweiß 9,5 g 14 g
         Salz 0,10 g 0,15 g
         """)
-        let draft = label.draft(name: "  Skyr  ", brand: "Made-up Dairy", barcode: "900-1234-567896")
+        let draft = label.draft(name: "  Skyr  ", brand: "Made-up Dairy", barcode: "900-1234-567896²")
         #expect(draft.name == "Skyr")
         #expect(draft.brand == "Made-up Dairy")
         #expect(draft.barcode == "9001234567896")

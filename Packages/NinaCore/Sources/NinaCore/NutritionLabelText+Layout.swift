@@ -106,6 +106,9 @@ extension NutritionLabelText {
         var isServingPanel = false
         /// Neither "100 g" nor a serving panel was read: per 100 g is assumed.
         var assumesPer100 = false
+        /// No "100 g" column, only a portion's above the table ("Nährwerte pro Portion (30 g)")
+        /// and one value per row: the values are per portion, worked out per 100 g.
+        var isPortionTable = false
 
         init(_ rows: [Row]) {
             let first = rows.firstIndex { row in
@@ -113,9 +116,11 @@ extension NutritionLabelText {
                 return line != .skip
             } ?? rows.count
             var hundred: BaseUnit?
+            var onlyPortion = false
             for (index, row) in rows.enumerated() where row.line == nil {
                 let headings = NutritionLabelText.markers(row.tokens)
                 let columns = NutritionLabelText.columns(headings)
+                if index < first, columns.count == 1, case .portion(_, let size?, _) = columns[0].kind, size > 0 { onlyPortion = true }
                 if hundred == nil, let position = columns.firstIndex(where: \.isHundred), case .hundred(let unit) = columns[position].kind {
                     hundred = unit
                     // Only a heading above the table says which column is which.
@@ -151,9 +156,18 @@ extension NutritionLabelText {
                     }
                     if portion != nil { break }
                 }
+            } else if onlyPortion, portion != nil, rows.allSatisfy({ Layout.columnCount($0) <= 1 }) {
+                isPortionTable = true
             } else {
                 assumesPer100 = true
             }
+        }
+
+        /// How many amounts a nutrient row holds (kJ and kcal don't count).
+        static func columnCount(_ row: Row) -> Int {
+            guard let line = row.line, line != .skip, line != .energy else { return 0 }
+            let masses: Set<Unit> = [.gram, .milligram, .microgram]
+            return row.values.filter { $0.unit == nil || masses.contains($0.unit!) }.count
         }
     }
 

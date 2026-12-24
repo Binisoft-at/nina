@@ -162,6 +162,35 @@ struct AIPhotoLogTests {
         #expect(input.entries.map(\.status) == [nil, .eaten])
     }
 
+    @Test func onlyFoodsAnEntryLogsAndTheTargetsStatus() throws {
+        // f2 is never logged, f3's entry is past the 12: neither is saved as an own food on its own.
+        // Without words Nina's "planned" for today's breakfast becomes the target's status.
+        let entries = (1...11).map { #"{"day":"2026-12-23","meal":"breakfast","food":"usda:\#($0)","amount":100,"unit":"g"}"# }
+            + [#"{"day":"2026-12-23","meal":"breakfast","food":"f1","amount":50,"unit":"g","status":"planned"}"#,
+               #"{"day":"2026-12-23","meal":"breakfast","food":"new:f3","amount":20,"unit":"g"}"#]
+        let food = { (key: String) in
+            #"{"key":"\#(key)","name":"Food \#(key)","name_de":"Essen \#(key)","per_100":{"energy_kcal":100,"protein_g":1,"carbs_g":20,"fat_g":1},"estimate":true}"#
+        }
+        let answer = #"{"note":"A breakfast table.","foods":["# + ["f1", "f2", "f3"].map(food).joined(separator: ",")
+            + #"],"entries":["# + entries.joined(separator: ",") + "]}"
+        guard case .proposal(let input, let notes) = AIPhotoLog.read(answer, targetDay: today, targetMeal: "breakfast",
+                                                                    status: .eaten, hasWords: false) else {
+            Issue.record("proposal")
+            return
+        }
+        #expect(input.entries.count == 12)
+        #expect(input.foods.map(\.key) == ["f1"])
+        #expect(input.entries.allSatisfy { $0.status == .eaten })
+        #expect(notes == ["Only the first 12 foods from the photo are kept – 1 more left out."])
+        // With words Nina's status stays.
+        guard case .proposal(let worded, _) = AIPhotoLog.read(answer, targetDay: today, targetMeal: "breakfast",
+                                                             status: .eaten, hasWords: true) else {
+            Issue.record("worded")
+            return
+        }
+        #expect(worded.entries[11].status == .planned)
+    }
+
     @Test func tooManyFoodsAndOtherAnswers() {
         let entries = (1...15).map { #"{"day":"2026-12-23","meal":"lunch","food":"usda:\#($0)","amount":100,"unit":"g"}"# }
         let many = #"{"note":"A buffet.","entries":["# + entries.joined(separator: ",") + "]}"
@@ -295,5 +324,24 @@ struct AIPhotoLogTests {
         #expect(AIPhotoPrep.strippingMetadata(Data("not a picture".utf8)) == nil)
         #expect(AIPhotoPrep.strippingMetadata(Data([0xFF, 0xD8, 0xFF, 0xE1, 0x10])) == nil)
         #expect(!AIPhotoPrep.hasMetadata(Data([1, 2, 3])))
+    }
+
+    @Test func noThumbnailLeavesThePhoneEither() throws {
+        // JFIF with a 2 × 1 thumbnail (6 bytes of pixels), then a JFXX thumbnail segment.
+        let jfif: [UInt8] = Array("JFIF\0".utf8) + [1, 2, 0, 0, 1, 0, 1, 2, 1] + [9, 9, 9, 8, 8, 8]
+        let jfxx: [UInt8] = Array("JFXX\0".utf8) + [0x13, 7, 7, 7]
+        let picture = [UInt8](Self.jpeg()).dropFirst(2 + 2 + 16)
+        func segment(_ marker: UInt8, _ payload: [UInt8]) -> [UInt8] {
+            [0xFF, marker, UInt8((payload.count + 2) >> 8), UInt8((payload.count + 2) & 0xFF)] + payload
+        }
+        let original = Data([0xFF, 0xD8] + segment(0xE0, jfif) + segment(0xE0, jfxx) + picture)
+        #expect(AIPhotoPrep.hasMetadata(original))
+        let stripped = [UInt8](try #require(AIPhotoPrep.strippingMetadata(original)))
+        // The header stays, 16 bytes long, with a thumbnail of 0 × 0.
+        let header: [UInt8] = [0xFF, 0xE0, 0, 16] + Array("JFIF\0".utf8) + [1, 2, 0, 0, 1, 0, 1, 0, 0]
+        #expect(Array(stripped[2..<20]) == header)
+        #expect(!String(decoding: stripped, as: UTF8.self).contains("JFXX"))
+        #expect(!stripped.contains(9))
+        #expect(AIPhotoPrep.strippingMetadata(Data(stripped)) == Data(stripped))
     }
 }

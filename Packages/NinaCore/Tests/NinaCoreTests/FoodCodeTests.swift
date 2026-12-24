@@ -93,6 +93,10 @@ struct FoodCodeTests {
         #expect(read("nina://log?item=usda%3A09040") == .link(.log(item: "usda:09040", meal: nil)))
         #expect(read("nina://photo?meal=dinner") == .link(.photo(meal: "dinner", day: nil)))
         #expect(read("NINA://SCAN") == .link(.scan))
+        // Capital letters in the host alone (a QR code's alphanumeric mode, a hand-made code).
+        #expect(read("nina://Today") == .link(.today(day: nil)))
+        #expect(read("Nina://PROGRESS") == .link(.progress))
+        #expect(read("nina://WATER?ml=500") == .closedLink(.water(ml: "500")))
         #expect(read("nina://ask?text=Hi") == .link(.ask(text: "Hi")))
         #expect(read("nina://progress") == .link(.progress))
     }

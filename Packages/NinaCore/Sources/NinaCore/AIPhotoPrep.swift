@@ -99,9 +99,10 @@ public enum AIPhotoPrep {
     // MARK: No metadata
 
     /// The JPEG without anything but the picture: Exif and XMP (APP1: location, time, camera),
-    /// the other application segments, comments, an MPF index (APP2) and whatever follows the end
-    /// of the image (a second picture, a depth or gain map) are left out; JFIF (APP0), the colour
-    /// profile (APP2 ICC_PROFILE) and Adobe's colour note (APP14) stay, so the colours look right.
+    /// the other application segments, comments, an MPF index (APP2), thumbnails (JFIF's and
+    /// JFXX) and whatever follows the end of the image (a second picture, a depth or gain map) are
+    /// left out; JFIF's header (APP0), the colour profile (APP2 ICC_PROFILE) and Adobe's colour
+    /// note (APP14) stay, so the colours look right.
     /// Nil when the data isn't a JPEG this can read.
     public static func strippingMetadata(_ jpeg: Data) -> Data? {
         let bytes = [UInt8](jpeg)
@@ -129,7 +130,11 @@ public enum AIPhotoPrep {
             let length = Int(bytes[index]) << 8 | Int(bytes[index + 1])
             guard length >= 2, index + length <= bytes.count else { return nil }
             let payload = bytes[(index + 2)..<(index + length)]
-            if keeps(marker, payload: payload) {
+            if marker == 0xE0, starts(payload, with: "JFIF\0"), payload.count > jfifLength {
+                // JFIF with a thumbnail: the header only (no thumbnail – it can show more than the picture).
+                out += [0xFF, 0xE0, 0, UInt8(jfifLength + 2)]
+                out += payload.prefix(jfifLength - 2) + [0, 0]
+            } else if keeps(marker, payload: payload) {
                 out += [0xFF, marker]
                 out += bytes[index..<(index + length)]
             }
@@ -156,11 +161,14 @@ public enum AIPhotoPrep {
         return stripped != jpeg
     }
 
+    /// A JFIF header without a thumbnail: "JFIF\0", version, units, densities, thumbnail size 0 × 0.
+    static let jfifLength = 14
+
     /// Segments that stay: everything that isn't an application segment or a comment, plus JFIF,
-    /// the ICC profile and Adobe's.
+    /// the ICC profile and Adobe's. JFIF's extension (JFXX) holds only a thumbnail: it goes.
     static func keeps(_ marker: UInt8, payload: ArraySlice<UInt8>) -> Bool {
         switch marker {
-        case 0xE0: return starts(payload, with: "JFIF") || starts(payload, with: "JFXX")
+        case 0xE0: return starts(payload, with: "JFIF\0")
         case 0xE2: return starts(payload, with: "ICC_PROFILE")
         case 0xEE: return starts(payload, with: "Adobe")
         case 0xE1, 0xE3...0xED, 0xEF, 0xFE: return false

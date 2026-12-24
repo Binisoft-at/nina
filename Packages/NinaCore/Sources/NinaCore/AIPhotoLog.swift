@@ -171,8 +171,9 @@ public enum AIPhotoLog {
     }
 
     /// The answer read by `AIQuickLog.parse` and checked by `AIQuickLog.checked`, plus the photo's
-    /// rules: no water (left out, said), at most 12 entries, every new food a ✦ estimate, and – when
-    /// the person wrote nothing – every entry on the target day and meal.
+    /// rules: no water (left out, said), at most 12 entries, every new food a ✦ estimate, only new
+    /// foods an entry logs (one left over isn't saved on its own), and – when the person wrote
+    /// nothing – every entry on the target day and meal with the target's status.
     public static func read(_ answer: String, targetDay: DayKey, targetMeal: String, status: EntryStatus,
                             hasWords: Bool) -> Read {
         switch AIQuickLog.parse(answer) {
@@ -191,13 +192,16 @@ public enum AIPhotoLog {
                 for index in input.entries.indices {
                     input.entries[index].day = targetDay.rawValue
                     input.entries[index].meal = targetMeal
+                    input.entries[index].status = status
                 }
             }
             if input.entries.count > maxEntries {
                 notes.append("Only the first \(maxEntries) foods from the photo are kept – \(input.entries.count - maxEntries) more left out.")
                 input.entries = Array(input.entries.prefix(maxEntries))
             }
-            let checked = AIQuickLog.checked(input, found: [], targetDay: targetDay, targetMeal: targetMeal, status: status)
+            var checked = AIQuickLog.checked(input, found: [], targetDay: targetDay, targetMeal: targetMeal, status: status)
+            let logged = Set(checked.input.entries.map { AIProposal.newKey($0.item.food) ?? $0.item.food })
+            checked.input.foods.removeAll { !logged.contains($0.key) }
             return .proposal(checked.input, notes: notes + checked.notes)
         }
     }

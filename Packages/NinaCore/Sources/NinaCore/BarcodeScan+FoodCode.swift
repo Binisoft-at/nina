@@ -84,9 +84,11 @@ public enum FoodCode: Equatable, Hashable, Sendable {
         return .product(lookup)
     }
 
-    /// The link with its scheme in lower case ("NINA://ADD" from a QR code's capital letters).
+    /// The link with its scheme and host in lower case ("NINA://ADD", "nina://Today" from a QR
+    /// code's capital letters).
     private static func lowercasedScheme(_ url: URL, scheme: String) -> URL {
-        guard url.scheme != scheme, var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
+        guard url.scheme != scheme || url.host != url.host?.lowercased(),
+              var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
         components.scheme = scheme
         components.host = components.host?.lowercased()
         return components.url ?? url
