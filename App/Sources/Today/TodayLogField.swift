@@ -41,6 +41,10 @@ final class TodayLogField {
     var highlight: Int?
     /// Waiting for the food library (a cold start) or handing the text to Nina.
     private(set) var isSending = false
+    /// How many food rows fit above the keyboard (`LogFieldPanel.limit`; the bar sets it).
+    var rowLimit = LogFieldPanel.defaultLimit
+    /// The bar's height from the window's bottom edge (the Mac's toasts float above it).
+    var barHeight: CGFloat = 0
 
     // What the text says, worked out by `update(app:)`.
     private(set) var reading: OmniText.Reading?
@@ -60,7 +64,7 @@ final class TodayLogField {
     /// Everything the suggestions depend on.
     func key(_ app: AppModel) -> String {
         [text, "\(app.library.version)", app.language.rawValue, app.selectedDay.rawValue, pickedMeal ?? "",
-         "\(app.dataVersion)", "\(app.clockTick)", app.today.rawValue, QuickLog.isReady(app) ? "1" : "0"]
+         "\(app.dataVersion)", "\(app.clockTick)", app.today.rawValue, QuickLog.isReady(app) ? "1" : "0", "\(rowLimit)"]
             .joined(separator: "\u{1}")
     }
 
@@ -105,11 +109,14 @@ final class TodayLogField {
         let recents: [String] = trimmed.isEmpty
             ? library.recents(for: destination(app).meal, limit: 8, now: app.now).all.map(\.ref.rawValue)
             : []
+        let shown = panel.rows
         panel = LogFieldPanel.panel(LogFieldPanel.Input(route: route, isQuickAdd: quick && !matches.isEmpty,
                                                         strongIDs: cut.strong.map(\.record.ref.rawValue),
                                                         recentIDs: recents,
-                                                        mealName: app.settings.meal(destination(app).meal).name))
-        if let highlight, highlight >= panel.rows.count { self.highlight = nil }
+                                                        mealName: app.settings.meal(destination(app).meal).name,
+                                                        limit: rowLimit))
+        // A row picked with ↑ / ↓ stays only while the rows do (new words: Return's own row again).
+        highlight = LogFieldPanel.keptHighlight(highlight, old: shown, new: panel.rows)
     }
 
     /// The bar's target (the day on screen, the meal of the hour) with a picked meal, then the words.
@@ -284,7 +291,8 @@ final class TodayLogField {
             input.ninaReady = false
             let next = OmniRoute.route(input)
             let rows = LogFieldPanel.panel(LogFieldPanel.Input(route: next, isQuickAdd: quick,
-                                                               strongIDs: cut.strong.map(\.record.ref.rawValue)))
+                                                               strongIDs: cut.strong.map(\.record.ref.rawValue),
+                                                               limit: rowLimit))
             if let row = rows.returnRow, row != .nina { perform(row, app: app, fromReturn: true) }
         default:
             break
@@ -334,14 +342,6 @@ final class TodayLogField {
     func focus() {
         wantsFocus = true
         focusRequest += 1
-    }
-}
-
-extension OmniRoute {
-    /// Nina logs it (the panel's first row is hers).
-    var goesToNina: Bool {
-        if case .nina = self { return true }
-        return false
     }
 }
 

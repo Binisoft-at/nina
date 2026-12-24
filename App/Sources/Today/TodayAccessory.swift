@@ -81,7 +81,7 @@ struct TodayAccessory: View {
             .task(id: quickLog.unseen?.id) {
                 await expireFinished()
             }
-            .modifier(TodayAccessoryStatusChrome(isOn: statusOnly && mode != .entry))
+            .modifier(TodayAccessoryStatusChrome(isOn: statusOnly, shows: mode != .entry))
     }
 
     @ViewBuilder
@@ -103,7 +103,14 @@ struct TodayAccessory: View {
                     .transition(.blurReplace)
             }
         case .entry:
-            if !statusOnly {
+            if statusOnly {
+                // Nothing to say: no height – but a view stays, so the toast's haptic and its
+                // VoiceOver line still come (a view that only appears with the toast never sees it
+                // change).
+                Color.clear
+                    .frame(height: 0)
+                    .accessibilityHidden(true)
+            } else {
                 entryView
                     .transition(.blurReplace)
             }

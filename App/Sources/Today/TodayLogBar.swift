@@ -22,11 +22,13 @@ struct TodayLogBar: View {
     @Environment(AppModel.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
+    #if os(iOS)
+    /// Compact: an iPhone on its side – little room above the keyboard.
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    #endif
     @FocusState private var focused: Bool
     /// Bumps the drop's bounce.
     @State private var waterTaps = 0
-    /// Plays the success haptic after a row's ⊕.
-    @State private var added = 0
 
     private var field: TodayLogField { TodayLogField.current(app) }
 
@@ -51,9 +53,17 @@ struct TodayLogBar: View {
         .padding(.horizontal, NinaSpace.l)
         .padding(.bottom, NinaSpace.xs)
         .frame(maxWidth: .infinity)
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.height
+        } action: { height in
+            field.barHeight = height
+        }
+        .onDisappear { field.barHeight = 0 }
+        .onChange(of: rowLimit, initial: true) { _, limit in
+            field.rowLimit = limit
+        }
         .animation(NinaMotion.pick(NinaMotion.snappy, reduceMotion: reduceMotion), value: showsPanel)
         .animation(NinaMotion.pick(NinaMotion.snappy, reduceMotion: reduceMotion), value: field.panel)
-        .sensoryFeedback(NinaHaptic.success, trigger: added)
         .task(id: field.key(app)) {
             // A short pause while typing, so each letter doesn't search on its own.
             if !field.text.isEmpty {
@@ -86,6 +96,17 @@ struct TodayLogBar: View {
 
     /// The launch's "Start with the log field" was looked at.
     @MainActor static var launchChecked = false
+
+    /// Food rows above the field: fewer at the accessibility sizes and on an iPhone on its side,
+    /// so the panel and the field fit above the keyboard (`LogFieldPanel.limit`).
+    private var rowLimit: Int {
+        #if os(iOS)
+        let isShort = verticalSizeClass == .compact
+        #else
+        let isShort = false
+        #endif
+        return LogFieldPanel.limit(isAccessibilitySize: typeSize.isAccessibilitySize, isShort: isShort)
+    }
 
     /// The suggestions show while the field has the focus (the demo: always) and there is something.
     private var showsPanel: Bool {
@@ -225,8 +246,8 @@ struct TodayLogBar: View {
             }
             Spacer(minLength: NinaSpace.xs)
             if isReturn { returnMark(isNina: false) }
+            // The toast above the field plays the success haptic (`TodayAccessory`).
             RowAddButton("Add \(name)") {
-                added += 1
                 field.perform(row, app: app)
             }
         }
@@ -234,7 +255,6 @@ struct TodayLogBar: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(name), \(detail)")
         .accessibilityAction(named: "Add") {
-            added += 1
             field.perform(row, app: app)
         }
     }
@@ -243,7 +263,6 @@ struct TodayLogBar: View {
     private func actionRow(_ row: LogFieldPanel.Row, symbol: String, title: String, detail: String?, isReturn: Bool,
                            isNina: Bool, chevron: Bool = false) -> some View {
         Button {
-            if case .addAll = row { added += 1 }
             field.perform(row, app: app)
         } label: {
             HStack(spacing: NinaSpace.s) {
@@ -567,16 +586,21 @@ struct TodayAccessoryHost: ViewModifier {
     }
 }
 
-/// `TodayAccessory(statusOnly:)` above the log field: its own glass capsule while it shows something.
+/// `TodayAccessory(statusOnly:)` above the log field: its own glass capsule while it shows something
+/// (`shows`), nothing at all otherwise. The view keeps its identity either way (no branch on
+/// `shows`), so the toast's haptic and announcement fire when a toast arrives.
 struct TodayAccessoryStatusChrome: ViewModifier {
+    /// The status row above the log field (constant per view).
     let isOn: Bool
+    /// A toast or one of Nina's states is there.
+    let shows: Bool
 
     func body(content: Content) -> some View {
         if isOn {
             content
-                .frame(minHeight: NinaSpace.hitTarget + NinaSpace.xs)
-                .ninaGlass(in: .capsule)
-                .padding(.bottom, NinaSpace.s)
+                .frame(minHeight: shows ? NinaSpace.hitTarget + NinaSpace.xs : 0)
+                .glassEffect(shows ? Glass.regular : Glass.identity, in: Capsule())
+                .padding(.bottom, shows ? NinaSpace.s : 0)
         } else {
             content
         }

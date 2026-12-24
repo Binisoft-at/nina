@@ -349,8 +349,19 @@ struct AppChrome: ViewModifier {
                     .environment(app)
                     .modelContainer(app.container)
             }
-            .toasts(windowToasts, bottomPadding: toastInset)
+            .toasts(windowToasts, bottomPadding: windowToastInset)
             .undoableChanges(in: app.container.mainContext)
+    }
+
+    /// Round 10: on the Mac the window's toasts float above Today's log field (and its
+    /// suggestions while they show); iPhone and iPad show them in the field's own bar.
+    private var windowToastInset: CGFloat {
+        #if os(macOS)
+        if TodayLogBar.isUp(app) {
+            return max(toastInset, TodayLogField.current(app).barHeight + NinaSpace.s)
+        }
+        #endif
+        return toastInset
     }
 
     private var windowToasts: ToastCenter {

@@ -9,8 +9,23 @@ import Foundation
 
 /// What the panel above the log field lists, and what Return does.
 public enum LogFieldPanel {
-    /// The most rows the panel shows (it stays small above the keyboard).
+    /// The most food rows the panel shows (it stays small above the keyboard).
     public static let defaultLimit = 4
+    /// Where room above the keyboard is short – the accessibility text sizes (rows of two lines)
+    /// and an iPhone on its side – fewer rows, so the panel never runs under the navigation bar.
+    public static let compactLimit = 2
+
+    /// The food-row limit for the room there is.
+    public static func limit(isAccessibilitySize: Bool, isShort: Bool) -> Int {
+        isAccessibilitySize || isShort ? compactLimit : defaultLimit
+    }
+
+    /// The row picked with ↑ / ↓ stays picked only while the rows stay the same: new words give
+    /// new rows, and Return goes back to its own row (↵) – never to whatever row now sits there.
+    public static func keptHighlight(_ highlight: Int?, old: [Row], new: [Row]) -> Int? {
+        guard let highlight, old == new, new.indices.contains(highlight) else { return nil }
+        return highlight
+    }
 
     public enum Row: Equatable, Hashable, Sendable, Identifiable {
         /// A food, own food or saved meal (the library's ref key): ⊕ logs its usual amount.

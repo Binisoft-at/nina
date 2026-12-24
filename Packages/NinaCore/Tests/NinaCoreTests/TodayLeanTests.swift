@@ -151,6 +151,36 @@ struct CoachCardSummaryTests {
         #expect(withWeek.hasDetails)
     }
 
+    /// "Gathering data" or "No rate set": the phase pill says it; no "On track" under it.
+    @Test func aPhaseWithoutAVerdictAddsNoLine() {
+        let gathering = CoachCardSummary.Phase(title: "Cut \u{00B7} week 1 of 12", status: "Gathering data", isOnTrack: false)
+        let summary = CoachCardSummary(.init(dayType: "Gym day", phase: gathering))
+        #expect(summary.next == .none)
+        #expect(summary.isShown)
+        #expect(summary.spoken == "Coach. Gym day. Cut, week 1 of 12, Gathering data")
+    }
+
+    /// A day ahead: its checks (they can be ticked early) and its day type – never "On track" or
+    /// "All done today", which speak about today only.
+    @Test func aDayAheadShowsItsChecks() {
+        let creatine = item("creatine", "Creatine")
+        let ahead = CoachCardSummary(.init(dayType: "Gym day", strip: [creatine], allChecksDone: true, isToday: false))
+        #expect(ahead.next == .check(creatine, more: 0))
+        #expect(ahead.hasDetails)
+        let quiet = CoachCardSummary(.init(dayType: "Rest day", isToday: false))
+        #expect(quiet.next == .none)
+        #expect(quiet.askPrompt == "What should I eat on a Rest day?")
+    }
+
+    /// Coaching paused: Ask Nina's question is about the day, not the paused phase.
+    @Test func aPausedPhaseAsksAboutTheDay() {
+        var paused = phase
+        paused.isPaused = true
+        #expect(CoachCardSummary(.init(dayType: "Gym day", phase: paused)).askPrompt == "What should I eat on a Gym day?")
+        #expect(CoachCardSummary(.init(phase: paused)).askPrompt == "How is my plan going?")
+        #expect(CoachCardSummary(.init(phase: paused)).spoken == "Coach. Lean gain, paused")
+    }
+
     @Test func theNameIsThePhaseTitlesFirstPart() {
         #expect(CoachCardSummary.Phase(title: "Cut", status: "In range", isOnTrack: true).name == "Cut")
         #expect(phase.name == "Lean gain")
@@ -246,6 +276,36 @@ struct LogFieldPanelTests {
         #expect(panel.rows.count == 4)
         #expect(panel.rows.last == .open)
         #expect(Set(panel.rows.map(\.id)).count == panel.rows.count)
+        // A limit below one still shows the top food (and Return's row stays on screen).
+        let one = LogFieldPanel.panel(.init(route: .logTop, strongIDs: ids, limit: 0))
+        #expect(one.rows == [.food("f1"), .open])
+        #expect(one.returnRow == .food("f1"))
+    }
+
+    /// Large text and an iPhone on its side: two food rows, so the panel fits above the keyboard.
+    @Test func shortRoomShowsFewerRows() {
+        #expect(LogFieldPanel.limit(isAccessibilitySize: false, isShort: false) == LogFieldPanel.defaultLimit)
+        #expect(LogFieldPanel.limit(isAccessibilitySize: true, isShort: false) == LogFieldPanel.compactLimit)
+        #expect(LogFieldPanel.limit(isAccessibilitySize: false, isShort: true) == LogFieldPanel.compactLimit)
+        let ids = (1...9).map { "f\($0)" }
+        let compact = LogFieldPanel.panel(.init(route: .logTop, strongIDs: ids, limit: LogFieldPanel.compactLimit))
+        #expect(compact.rows == [.food("f1"), .food("f2"), .open])
+        let recents = LogFieldPanel.panel(.init(route: .none, recentIDs: ids, mealName: "Lunch", limit: LogFieldPanel.compactLimit))
+        #expect(recents.rows.count == 2)
+        // Nina's row keeps its place first; the food rows give way.
+        let nina = LogFieldPanel.panel(.init(route: .nina(found: 0, missing: 1), strongIDs: ["x"], limit: LogFieldPanel.compactLimit))
+        #expect(nina.rows.first == .nina)
+        #expect(nina.rows.last == .open)
+    }
+
+    /// ↓ picked a row; new words bring new rows and Return goes back to its own row.
+    @Test func aPickedRowLastsOnlyWhileTheRowsStay() {
+        let rows: [LogFieldPanel.Row] = [.food("banana"), .food("banana-chips"), .open]
+        #expect(LogFieldPanel.keptHighlight(1, old: rows, new: rows) == 1)
+        let typedOn: [LogFieldPanel.Row] = [.food("banana-bread"), .food("banana"), .open]
+        #expect(LogFieldPanel.keptHighlight(1, old: rows, new: typedOn) == nil)
+        #expect(LogFieldPanel.keptHighlight(nil, old: rows, new: rows) == nil)
+        #expect(LogFieldPanel.keptHighlight(5, old: rows, new: rows) == nil)
     }
 }
 
