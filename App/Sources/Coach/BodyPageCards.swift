@@ -163,8 +163,10 @@ struct BodyPagePhaseCard: View {
     private var summary: some View {
         VStack(alignment: .leading, spacing: NinaSpace.m) {
             NinaFlow(spacing: NinaSpace.s) {
-                // A phase still ahead: the calendar, as in My Plan (not the hourglass of "still learning").
-                StatusPill(tone: header.tone.ninaTone, text: header.status, symbol: header.isActive ? nil : "calendar")
+                // The running phase: the pace's own symbol, as on Today and in the check-in (the
+                // tortoise for "Slower than planned", never ↗). A phase still ahead: the calendar,
+                // as in My Plan (not the hourglass of "still learning").
+                StatusPill(tone: header.tone.ninaTone, text: header.status, symbol: header.isActive ? header.paceSymbol : "calendar")
                 if let dates = header.dates {
                     Text(dates)
                         .font(NinaFont.rowDetail)
@@ -200,12 +202,28 @@ struct BodyPagePhaseCard: View {
         pace.rate == nil ? .neutral : header.tone.ninaTone
     }
 
-    /// "Projected end weight 68.3 kg. Review at 68.6 kg – not reached by the planned end at this
-    /// pace." The goal range only when there is no gauge to show it.
+    /// "Your rate +0.11 kg a week, so about 68.3 kg at the planned end. Review at 68.6 kg – not
+    /// reached by the planned end at this pace." The rate names the gauge's unit (its numbers
+    /// carry none); the end weight says it comes from the current pace (the phase sheet's comes
+    /// from the planned rate). The goal range only when there is no gauge to show it.
     private var sentence: String? {
         var parts: [String] = []
         if header.pace == nil, let rate = header.rate { parts.append("Goal " + rate) }
-        if let end = header.projectedEnd { parts.append("Projected end weight " + Fmt.kilograms(end)) }
+        var paceRate: Double?
+        if let pace = header.pace { paceRate = pace.rate }
+        let rateText: String? = paceRate.map { (value: Double) -> String in
+            "Your rate " + BodyPageText.signed(value, decimals: 2) + " kg a week"
+        }
+        let endText: String? = header.projectedEnd.map { (value: Double) -> String in
+            "about " + Fmt.kilograms(value) + " at the planned end"
+        }
+        if let rateText, let endText {
+            parts.append(rateText + ", so " + endText)
+        } else if let rateText {
+            parts.append(rateText)
+        } else if let endText {
+            parts.append("At this pace, " + endText)
+        }
         if let checkpoint = header.checkpointLine { parts.append(checkpoint) }
         guard !parts.isEmpty else { return nil }
         return parts.joined(separator: ". ") + "."
@@ -244,14 +262,18 @@ struct BodyPagePhaseBar: View {
         }
     }
 
+    /// When the review weight is likely due, shaded on the bar itself: as tall as the bar (the
+    /// timeline's frame is taller, for the today tick and the taps) and rounded like its
+    /// segments, so it reads as part of the bar, not as a stray highlight. Explained in the ⓘ
+    /// (`BodyPageInfo.reviewWeight`).
     @ViewBuilder
     private func reviewWindow(width: CGFloat, height: CGFloat) -> some View {
         if let review = timeline.review {
-            // Rounded like the bar's segments, not a hard-edged block behind them.
-            RoundedRectangle(cornerRadius: min(NinaRadius.tile, height / 2), style: .continuous)
+            let bar = min(height, PhaseTimeline.barHeight)
+            RoundedRectangle(cornerRadius: min(NinaRadius.tile, bar / 2), style: .continuous)
                 .fill(NinaColor.body.opacity(0.18))
-                .frame(width: max(3, CGFloat(review.upperBound - review.lowerBound) * width), height: height)
-                .offset(x: CGFloat(review.lowerBound) * width)
+                .frame(width: max(3, CGFloat(review.upperBound - review.lowerBound) * width), height: bar)
+                .offset(x: CGFloat(review.lowerBound) * width, y: (height - bar) / 2)
                 .accessibilityHidden(true)
         }
     }

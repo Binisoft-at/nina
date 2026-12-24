@@ -86,6 +86,9 @@ private struct GoalSetupFlowForm: View {
                 }
                 #endif
         }
+        // Mac: the big Height number isn't focused and selected on step 1 (`focusOnAppear: false`
+        // alone didn't stop AppKit from focusing the sheet's first field).
+        .ninaNoInitialFocus()
         .sheetFrame(minWidth: 520, minHeight: 600)
     }
 
@@ -119,7 +122,8 @@ private struct GoalSetupFlowForm: View {
         .sensoryFeedback(NinaHaptic.selection, trigger: model.page)
     }
 
-    /// "‹ Back to How active" on the last step (its secondary button is Keep My Targets or Fine-tune).
+    /// "‹ Back: Your goal" on the last step, the mirror of "Next: Your targets" (its secondary
+    /// button is Keep My Targets or Fine-tune).
     @ViewBuilder
     private var backLink: some View {
         if model.page == .targets, let previous = model.previous(before: model.page) {
@@ -131,7 +135,7 @@ private struct GoalSetupFlowForm: View {
                 HStack(spacing: NinaSpace.xs) {
                     Image(systemName: "chevron.left")
                         .accessibilityHidden(true)
-                    Text("Back to \(previous.title)")
+                    Text("Back: \(previous.title)")
                 }
                 .foregroundStyle(NinaColor.accent)
             }

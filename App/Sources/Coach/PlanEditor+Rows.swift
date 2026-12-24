@@ -41,11 +41,14 @@ struct PlanEditorPhaseRow: View {
 }
 
 extension PlanEditorData {
-    /// The phase's state as a pill: "Running · week 2 of 21" in the body tint, "Ready to start"
-    /// in the body tint with a play symbol, "Done" / "Ended" and "Planned" neutral.
+    /// The phase's state as a pill: "Current · week 2 of 21" in the body tint with the timeline's
+    /// "current" symbol (not the body tone's figure, which read as a sport), "Ready to start" in
+    /// the body tint with a play symbol, "Done" / "Ended" and "Planned" neutral.
     static func phaseStatusPill(_ phase: CoachPlan.Phase, plan: CoachPlan, today: DayKey) -> StatusPill {
         let text = phaseStatus(phase, plan: plan, today: today)
-        if plan.activePhase(on: today)?.id == phase.id { return StatusPill(tone: .body, text: text) }
+        if plan.activePhase(on: today)?.id == phase.id {
+            return StatusPill(tone: .body, text: text, symbol: PhaseTimeline.currentSymbol)
+        }
         if phase.status == .done || phase.isStarted { return StatusPill(tone: .neutral, text: text, symbol: "checkmark") }
         if let start = phase.start, start <= today { return StatusPill(tone: .body, text: text, symbol: "play.fill") }
         return StatusPill(tone: .neutral, text: text, symbol: "calendar")

@@ -101,13 +101,7 @@ struct BodyPhotoCompareSheet: View {
     private func controls(pose: PhotoPose, pair: ProgressPhotos.Pair) -> some View {
         VStack(spacing: NinaSpace.m) {
             if comparable.count > 1 {
-                Picker("Pose", selection: $pose) {
-                    ForEach(comparable) { item in
-                        Text(item.title).tag(Optional(item))
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
+                posePicker
             }
             HStack(alignment: .top, spacing: NinaSpace.m) {
                 dayPicker("Before", selection: binding(asBefore: true), days: days(pose), excluding: pair.after)
@@ -120,6 +114,22 @@ struct BodyPhotoCompareSheet: View {
             }
         }
         .ninaCard()
+    }
+
+    /// Front · Side · Back as filter chips like the view style under them: one look for a choice
+    /// in this card (the Mac tinted a segmented control's choice green, an action's colour), and
+    /// they wrap at large text sizes.
+    private var posePicker: some View {
+        NinaFlow(spacing: NinaSpace.s) {
+            ForEach(comparable) { (item: PhotoPose) in
+                FilterChip(item.title, isOn: pose == item) {
+                    pose = item
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Pose")
     }
 
     /// Side by Side · Fade · Slider as filter chips (they wrap at large text sizes).

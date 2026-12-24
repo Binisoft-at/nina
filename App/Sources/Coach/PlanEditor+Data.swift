@@ -239,16 +239,26 @@ enum PlanEditorData {
         phase.name.isEmpty ? CoachPlan.Phase.defaultName(for: phase.goal) : phase.name
     }
 
-    /// "Running · week 2 of 21", "Ready to start", "Planned", "Done".
+    /// "Current · week 2 of 21", "Ready to start", "Planned", "Done". The phase you're in is
+    /// "Current", not "Running": next to Gym and Tennis days that read as the sport.
     static func phaseStatus(_ phase: CoachPlan.Phase, plan: CoachPlan, today: DayKey) -> String {
         if plan.activePhase(on: today)?.id == phase.id {
-            guard let week = phase.weekText(on: today) else { return "Running" }
-            return "Running · " + week
+            guard let week = phase.weekText(on: today) else { return "Current" }
+            return "Current · " + week
         }
         if phase.status == .done { return "Done" }
         if phase.isStarted { return "Ended" }
         if let start = phase.start, start <= today { return "Ready to start" }
         return "Planned"
+    }
+
+    /// The phase you're in as one line, the same in Goals & Plan and on the Plan tab: "Lean gain ·
+    /// week 4 of 15", without weeks "Lean gain · current".
+    static func activeLine(_ phase: CoachPlan.Phase, plan: CoachPlan, today: DayKey) -> String {
+        let status = phaseStatus(phase, plan: plan, today: today)
+        let prefix = "Current · "
+        let detail = status.hasPrefix(prefix) ? String(status.dropFirst(prefix.count)) : status.lowercased()
+        return "\(phaseName(phase)) · \(detail)"
     }
 
     /// "3 Mar – ~30 Jun · Gain weight 0.15–0.25 kg a week".

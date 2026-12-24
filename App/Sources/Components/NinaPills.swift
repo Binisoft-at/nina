@@ -3,7 +3,7 @@ import SwiftUI
 // Chips and pills (round 6, §5.4). Pills on cards are solid tinted capsules – glass is only for
 // floating controls. Colour never stands alone: every state has a symbol and a word.
 //
-//     StatusPill(tone: .outside, text: "Slower than planned")
+//     StatusPill(tone: .outside, text: "Slower than planned", symbol: "tortoise.fill")   // PaceSymbol(.slower).symbol
 //     StatusPill(tone: .outside, text: "Faster than planned", symbol: "hare.fill")
 //     Menu { … } label: { DayTypeChip(emoji: "🎾", title: "Tennis", quota: "2 of 2 this week", state: .manual) }
 //         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
@@ -11,12 +11,13 @@ import SwiftUI
 //     ProteinPill(grams: 40, goal: 25)                 // "40 / 25 g ✓"
 //     ProteinPill(grams: 12, goal: 35, prefix: "P")    // "P 12/35 g" (Today's meal cards)
 //     FilterChip("Recent", isOn: scope == .recent) { scope = .recent }
-//     NinaFlow { ForEach(items) { … } }      // wraps chips onto the next line
+//     NinaFlow { ForEach(items) { … } }      // wraps chips onto the next line, centred on each line
+//     NinaFlow(spacing: NinaSpace.xl, alignment: .top) { StatTile(…) … }   // stat tiles: titles on one line
 //     NinaPageTabs(selection: $app.foodsPage, pages: FoodsPage.allCases, title: { $0.title })  // iPhone page tabs
 
 /// A state in a pill: the tone's symbol, a word or two, the tone's ink on its 14 % / 22 % tint.
 /// Replaces `Chip(text:tint:)` for every status ("Slower than planned", "Gathering data",
-/// "Running · week 4 of 15", "Done", "Planned").
+/// "Current · week 4 of 15", "Done", "Planned").
 struct StatusPill: View {
     let tone: NinaTone
     let text: String
@@ -550,10 +551,21 @@ struct NinaPageBar<Page: Hashable & Identifiable>: ViewModifier {
     func body(content: Content) -> some View {
         // Only the tabs' fill slides; the page itself swaps at once, as before. An inset, not a
         // `safeAreaBar`: a bar's scroll edge effect reaches up over the large title and blurred
-        // "Progress" and "Foods" at rest; the navigation bar keeps its own edge effect.
+        // "Progress" and "Foods" at rest. iPhone and iPad: the inset stands on the page colour,
+        // which reaches up under the navigation bar, so scrolled cards go cleanly out of sight
+        // behind the title and the tabs (the edge effect alone left a sharp line half-cut by the
+        // tabs); the bar still draws its title on top.
         content
             .animation(nil, value: selection)
-            .safeAreaInset(edge: .top, spacing: 0) { switcher }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                #if os(iOS)
+                switcher
+                    .frame(maxWidth: .infinity)
+                    .background { NinaColor.screen.ignoresSafeArea(edges: .top) }
+                #else
+                switcher
+                #endif
+            }
     }
 
     private var isCompact: Bool {
@@ -585,14 +597,18 @@ struct NinaPageBar<Page: Hashable & Identifiable>: ViewModifier {
 }
 
 /// Lays chips and pills out in lines, wrapping to the next line when one doesn't fit (pills
-/// at the accessibility sizes, highlight chips, quick amounts).
+/// at the accessibility sizes, highlight chips, quick amounts). Items of different heights on one
+/// line sit centred on it (a two-line "overdue" pill next to a one-line one, a glass button next
+/// to a filled one, a date next to a pill); `.top` for stat tiles, whose titles share a line.
 struct NinaFlow: Layout {
     var spacing: CGFloat
     var lineSpacing: CGFloat
+    var alignment: VerticalAlignment
 
-    init(spacing: CGFloat = NinaSpace.s, lineSpacing: CGFloat = NinaSpace.s) {
+    init(spacing: CGFloat = NinaSpace.s, lineSpacing: CGFloat = NinaSpace.s, alignment: VerticalAlignment = .center) {
         self.spacing = spacing
         self.lineSpacing = lineSpacing
+        self.alignment = alignment
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -609,13 +625,15 @@ struct NinaFlow: Layout {
         }
     }
 
-    /// Each subview's top-left corner and size, and the size of the whole.
+    /// Each subview's top-left corner and size, and the size of the whole. A line is as tall as
+    /// its items reach above and below the alignment guide (for `.center` and `.top`: its
+    /// tallest item); each item sits with its guide on the line's.
     private func arrange(width: CGFloat, subviews: Subviews) -> (points: [CGPoint], sizes: [CGSize], width: CGFloat, height: CGFloat) {
-        var points: [CGPoint] = []
         var sizes: [CGSize] = []
+        var xs: [CGFloat] = []
+        var lineOf: [Int] = []
         var x: CGFloat = 0
-        var y: CGFloat = 0
-        var lineHeight: CGFloat = 0
+        var line = 0
         var widest: CGFloat = 0
         for subview in subviews {
             var size = subview.sizeThatFits(.unspecified)
@@ -625,15 +643,38 @@ struct NinaFlow: Layout {
             }
             if x > 0, x + size.width > width {
                 x = 0
-                y += lineHeight + lineSpacing
-                lineHeight = 0
+                line += 1
             }
-            points.append(CGPoint(x: x, y: y))
             sizes.append(size)
+            xs.append(x)
+            lineOf.append(line)
             widest = max(widest, x + size.width)
             x += size.width + spacing
-            lineHeight = max(lineHeight, size.height)
         }
-        return (points, sizes, widest, y + lineHeight)
+        let lineCount = sizes.isEmpty ? 0 : line + 1
+        var above = [CGFloat](repeating: 0, count: lineCount)
+        var below = [CGFloat](repeating: 0, count: lineCount)
+        var guides: [CGFloat] = []
+        for (index, subview) in subviews.enumerated() {
+            let size = sizes[index]
+            let guide: CGFloat = subview.dimensions(in: ProposedViewSize(size))[alignment]
+            guides.append(guide)
+            let itemLine = lineOf[index]
+            above[itemLine] = max(above[itemLine], guide)
+            below[itemLine] = max(below[itemLine], size.height - guide)
+        }
+        var tops: [CGFloat] = []
+        var y: CGFloat = 0
+        for index in 0..<lineCount {
+            tops.append(y)
+            y += above[index] + below[index] + lineSpacing
+        }
+        let height: CGFloat = lineCount == 0 ? 0 : y - lineSpacing
+        var points: [CGPoint] = []
+        for index in sizes.indices {
+            let itemLine = lineOf[index]
+            points.append(CGPoint(x: xs[index], y: tops[itemLine] + above[itemLine] - guides[index]))
+        }
+        return (points, sizes, widest, height)
     }
 }

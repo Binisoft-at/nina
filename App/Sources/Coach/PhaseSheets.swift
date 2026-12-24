@@ -558,8 +558,9 @@ private struct PhaseSheetRate: View {
         return "\(sign)\(Fmt.number(range.lowerBound, decimals: 2)) to \(sign)\(Fmt.number(range.upperBound, decimals: 2))"
     }
 
-    /// "≈ 0.19–0.31 % of your weight a week · projected end ≈ 68.3 kg" (the end only with an end
-    /// date and a weight).
+    /// "≈ 0.19–0.31 % of your weight a week · end ≈ 68.3 kg at this rate" (the end only with an
+    /// end date and a weight). "At this rate": the planned one – Body's end weight comes from the
+    /// current pace and says so.
     private var liveLine: String? {
         var parts: [String] = []
         let range = draft.rateRange
@@ -570,7 +571,7 @@ private struct PhaseSheetRate: View {
         }
         if let projected = projectedEnd {
             let kilograms = Fmt.kilograms(projected).replacingOccurrences(of: " ", with: "\u{00A0}")
-            parts.append("projected end ≈\u{00A0}\(kilograms)")
+            parts.append("end ≈\u{00A0}\(kilograms) at this rate")
         }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }

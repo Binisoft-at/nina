@@ -14,7 +14,7 @@ import BinisoftKit
 //     Form { … }.sheetActionBar(primary: SheetAction("Next: Waist") { next() },
 //                               secondary: SheetAction("Back") { back() })   // own NavigationStack
 //     SheetHero("Banana", subtitle: "Banane · Fruit") { CategoryBadge(category: .fruit, size: 54) }
-//     StepHeader(index: 0, count: 4, title: "Your Week")
+//     StepHeader(index: 0, count: 4, title: "Your week")   // step titles in sentence case
 //     NavigationStack { … }.presentationDetents([.medium, .large]).ninaEntrySheet()   // solid behind numbers
 
 /// One button of a sheet's action bar.

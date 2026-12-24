@@ -48,6 +48,9 @@ struct BodyPageWeightCard: View {
             } else {
                 BodyPageWeightChartView(chart: chart, summary: weight.summaryText)
                     .frame(height: 220)
+                    // Room for the labels over the plot ("Creatine started", "Phase end"): they
+                    // sit above it and touched the range picker.
+                    .padding(.top, NinaSpace.s)
                 BodyPageWeightLegend(chart: chart)
             }
         }
@@ -569,7 +572,8 @@ struct BodyPageCompositionCard: View {
     @ViewBuilder
     private var ratios: some View {
         if composition.waistToHeight != nil || composition.ffmi != nil || composition.waistToHip != nil {
-            NinaFlow(spacing: NinaSpace.xl, lineSpacing: NinaSpace.m) {
+            // Stat tiles: their titles on one line, also next to one with a detail line.
+            NinaFlow(spacing: NinaSpace.xl, lineSpacing: NinaSpace.m, alignment: .top) {
                 if let ratio = composition.waistToHeight {
                     BodyPageInfoStat(title: "Waist-to-height", value: ratio.formatted(.number.precision(.fractionLength(2))),
                                      detail: BodyComposition.waistToHeightNote, about: BodyPageInfo.waistToHeight)

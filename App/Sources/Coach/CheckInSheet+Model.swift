@@ -74,8 +74,9 @@ struct CheckInSheetFacts {
     /// no tape or body-fat hint to read there.
     var skipsWaistStep: Bool { waistMeasuredToday && !fullSetDue && bodyHints.isEmpty }
 
-    /// The pages of the live check-in (F11).
-    static let pageTitles = ["Your Week", "Waist", "How It Went", "Next Week"]
+    /// The pages of the live check-in (F11), in sentence case like the goal setup's steps (a
+    /// title, not a button: "Next: How it went", "Back: How it went").
+    static let pageTitles = ["Your week", "Waist", "How it went", "Next week"]
 
     /// The direction of the proposal (+1 more food, −1 less).
     var deltaSign: Double { result.delta < 0 ? -1 : 1 }

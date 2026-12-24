@@ -453,7 +453,7 @@ struct InsightsConsistencyCard: View {
                 }
                 VStack(alignment: .leading, spacing: NinaSpace.l) {
                     grid
-                    NinaFlow(spacing: NinaSpace.xxl, lineSpacing: NinaSpace.m) {
+                    NinaFlow(spacing: NinaSpace.xxl, lineSpacing: NinaSpace.m, alignment: .top) {
                         stats
                     }
                 }

@@ -103,7 +103,8 @@ struct CheckInSheet: View {
             Section {
                 if showsBackInHeader(facts) {
                     Button(action: back) {
-                        Label("Back to \(titles[previousPage(facts)])", systemImage: "chevron.left")
+                        // "Back: How it went", the mirror of "Next: How it went".
+                        Label("Back: \(titles[previousPage(facts)])", systemImage: "chevron.left")
                     }
                     .font(.subheadline.weight(.semibold))
                     .ninaLink()
@@ -452,7 +453,9 @@ private struct CheckInHowItWent: View {
             energyRows
             proteinRows
         } header: {
-            Text("How it went")
+            // What the rows hold (logging, calories, protein, checks): the step's title "How
+            // it went" sits right above.
+            Text("The week in numbers")
         } footer: {
             Text(footer)
         }
@@ -922,7 +925,9 @@ private struct CheckInNextWeek: View {
             }
             dueRows
         } header: {
-            Text("Next week")
+            // What the rows hold (as in the phase review): the step's title "Next week" sits
+            // right above.
+            Text("Where you stand")
         } footer: {
             if !result.hasProposal, !facts.needsPhoneForWeighIns {
                 Text("Your targets stay as they are.")

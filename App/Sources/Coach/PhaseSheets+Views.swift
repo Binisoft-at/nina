@@ -17,6 +17,9 @@ struct PhaseGoalCards: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Taps only: loading the phase sets the goal too, and that plays no haptic.
     @State private var taps = 0
+    /// One height for the three symbols (the circle is taller than the triangles), so the words
+    /// share a line.
+    @ScaledMetric(relativeTo: .title3) private var symbolHeight: CGFloat = 24
 
     private static let order: [WeightGoal] = [.gain, .maintain, .lose]
 
@@ -44,10 +47,14 @@ struct PhaseGoalCards: View {
                 Image(systemName: Self.symbol(option))
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(isOn ? NinaColor.body : Color.secondary)
+                    .frame(height: symbolHeight)
                 Text(Self.title(option))
                     .font(NinaFont.pill)
                     .foregroundStyle(isOn ? NinaColor.bodyInk : Color.primary)
             }
+            // Room above the symbol and under the word at the large sizes, where the cards stack
+            // and grow past their 64 pt.
+            .padding(.vertical, NinaSpace.s)
             .frame(maxWidth: .infinity, minHeight: 64)
             .padding(.horizontal, NinaSpace.s)
             .background { background(isOn, shape: shape) }

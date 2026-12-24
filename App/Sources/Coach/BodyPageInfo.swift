@@ -52,7 +52,8 @@ extension BodyPageInfo {
     static let reviewWeight = BodyPageInfo(
         title: "Review weight",
         text: "When your 7-day average – never a single weigh-in – reaches this weight, Nina asks for a review: keep going, "
-            + "hold your weight or start the next phase. Nothing changes until you choose.")
+            + "hold your weight or start the next phase. Nothing changes until you choose. On the phase bar, the shaded "
+            + "stretch is when that's likely, at your phase's pace range.")
 }
 
 // MARK: - Phase status

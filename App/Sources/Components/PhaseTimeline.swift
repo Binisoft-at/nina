@@ -43,7 +43,11 @@ struct PhaseTimeline: View {
     let showsList: Bool
     let onTap: ((String) -> Void)?
 
-    private let barHeight: CGFloat = 16
+    /// The bar's height; the timeline is 10 pt taller (5 above and below: the today tick, taps).
+    static let barHeight: CGFloat = 16
+    /// The phase you're in: "Current" with this symbol (My Plan's pill too) – not the body
+    /// tone's standing figure, which next to "Running" read as the sport.
+    static let currentSymbol = "play.circle.fill"
 
     init(phases: [Phase], today: Double? = nil, showsList: Bool = true, onTap: ((String) -> Void)? = nil) {
         self.phases = phases
@@ -71,7 +75,7 @@ struct PhaseTimeline: View {
         let geometry = GeometryReader { (proxy: GeometryProxy) in
             bar(width: proxy.size.width)
         }
-        .frame(height: barHeight + 10)
+        .frame(height: PhaseTimeline.barHeight + 10)
         if onTap != nil {
             geometry
                 .accessibilityElement(children: .contain)
@@ -93,15 +97,15 @@ struct PhaseTimeline: View {
                     .accessibilityHidden(true)
             }
         }
-        .frame(width: width, height: barHeight + 10, alignment: .topLeading)
+        .frame(width: width, height: PhaseTimeline.barHeight + 10, alignment: .topLeading)
     }
 
     /// A segment; with `onTap` a button that opens its phase, as tall as the whole bar (26 pt).
     @ViewBuilder
     private func segment(_ phase: Phase, width: CGFloat) -> some View {
         let x = CGFloat(clamp(phase.start)) * width + 1
-        let shape = PhaseTimelineSegment(phase: phase, height: barHeight)
-            .frame(width: segmentWidth(phase, width), height: barHeight)
+        let shape = PhaseTimelineSegment(phase: phase, height: PhaseTimeline.barHeight)
+            .frame(width: segmentWidth(phase, width), height: PhaseTimeline.barHeight)
         if let onTap {
             Button {
                 onTap(phase.id)
@@ -130,7 +134,7 @@ struct PhaseTimeline: View {
         Capsule()
             .fill(Color.primary)
             .overlay { Capsule().strokeBorder(NinaColor.card, lineWidth: 1) }
-            .frame(width: 4, height: barHeight + 10)
+            .frame(width: 4, height: PhaseTimeline.barHeight + 10)
             .offset(x: x - 2)
     }
 
@@ -182,7 +186,7 @@ private struct PhaseTimelineLine: View {
     static func stageText(_ stage: PhaseTimeline.Stage) -> String {
         switch stage {
         case .done: "Done"
-        case .running: "Running"
+        case .running: "Current"
         case .planned: "Planned"
         }
     }
@@ -194,12 +198,12 @@ private struct PhaseTimelineLine: View {
         return .neutral
     }
 
-    /// Done ✓ and Planned 📅 as in My Plan's phase list (the neutral tone's own symbol is the
-    /// hourglass of "still learning"); Running keeps the body tone's figure.
+    /// Done ✓, Current and Planned 📅 as in My Plan's phase list (the neutral tone's own symbol
+    /// is the hourglass of "still learning", the body tone's a standing figure).
     private var symbol: String? {
         switch phase.stage {
         case .done: "checkmark"
-        case .running: nil
+        case .running: PhaseTimeline.currentSymbol
         case .planned: "calendar"
         }
     }
@@ -217,7 +221,7 @@ private struct PhaseTimelineLine: View {
         }
     }
 
-    /// The pill sits next to the name; at the accessibility sizes under it ("Running" would break).
+    /// The pill sits next to the name; at the accessibility sizes under it ("Current" would break).
     private var line: some View {
         HStack(alignment: .firstTextBaseline, spacing: NinaSpace.s) {
             PhaseTimelineSegment(phase: phase, height: 8)

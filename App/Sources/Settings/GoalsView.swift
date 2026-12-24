@@ -81,6 +81,8 @@ struct GoalsView: View {
             .onChange(of: app.settings) { _, _ in load() }
             // Leaving saves – also a sheet swiped down or the Settings window closed.
             .onDisappear { save() }
+            // Mac sheet: Height isn't focused and selected on open (a stray key replaced it).
+            .ninaNoInitialFocus()
             // In the Mac Settings window its toasts show here (in a sheet, the sheet shows them).
             .ownToasts(app.toasts)
     }
@@ -185,7 +187,8 @@ struct GoalsView: View {
         let coach = app.settings.plan
         guard coach.isSetUp else { return "Not set up yet" }
         if let running = coach.activePhase(on: app.today) {
-            return "\(PlanEditorData.phaseName(running)) · \(PlanEditorData.phaseStatus(running, plan: coach, today: app.today).lowercased())"
+            // "Lean gain · week 4 of 15", as on the Plan tab.
+            return PlanEditorData.activeLine(running, plan: coach, today: app.today)
         }
         let phases = coach.phases.count, types = coach.dayTypes.count
         return "\(phases) \(phases == 1 ? "phase" : "phases") · \(types) day \(types == 1 ? "type" : "types")"

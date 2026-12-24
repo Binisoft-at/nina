@@ -1,6 +1,30 @@
 import SwiftUI
 import BinisoftKit
 import NinaCore
+#if os(macOS)
+import AppKit
+#endif
+
+extension View {
+    /// Mac: a sheet opens with no text field focused. AppKit makes a new sheet's first field the
+    /// first responder and selects its digits (Height in Goals & Plan and in Set Your Goal, before
+    /// Sex or Born were touched), so one stray key replaced the value. A click or Tab focuses a
+    /// field as usual. Only a sheet's own window is touched; on iPhone and iPad a no-op.
+    func ninaNoInitialFocus() -> some View {
+        #if os(macOS)
+        onAppear {
+            // Next turn of the main queue: after the sheet became the key window and picked its
+            // first field.
+            Task { @MainActor in
+                guard let window = NSApp.keyWindow, window.sheetParent != nil else { return }
+                _ = window.makeFirstResponder(nil)
+            }
+        }
+        #else
+        self
+        #endif
+    }
+}
 
 /// A number to type in a form row (round 6 `InlineNumberField` look, built on round 5's typed
 /// rows, `NumberStep`): the value trailing in rounded digits (accent) with its unit; while the

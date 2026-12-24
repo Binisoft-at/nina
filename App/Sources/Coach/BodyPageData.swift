@@ -66,6 +66,9 @@ struct BodyPagePhaseHeader {
     var statusInfo: BodyPageInfo? = nil
     /// The pace gauge (an active phase with a rate range).
     var pace: BodyPagePace? = nil
+    /// The status's symbol, the same as Today's and the check-in's (`PaceSymbol`: the tortoise for
+    /// "Slower than planned", never an arrow); nil keeps the tone's own.
+    var paceSymbol: String? = nil
 }
 
 /// One weigh-in on the chart.
@@ -529,7 +532,8 @@ extension BodyPageData {
             progress: progress, projectedEnd: line?.isPaused == true ? nil : summary.projectedEnd, checkpointLine: checkpointLine,
             isActive: true, isPaused: line?.isPaused ?? false,
             statusInfo: BodyPageInfo.status(line, plan: plan, rate: summary.rate, range: rateText(phase)),
-            pace: pace(phase, plan: plan, rate: line?.isPaused == true ? nil : summary.rate.value))
+            pace: pace(phase, plan: plan, rate: line?.isPaused == true ? nil : summary.rate.value),
+            paceSymbol: line.map { (statusLine: WeightSignal.StatusLine) -> String in PaceSymbol(statusLine).symbol })
     }
 
     /// The gauge of an active phase with a range: the planned range, the corridor with the plan's
@@ -1051,10 +1055,12 @@ enum BodyPageText {
         return signed(low, decimals: 2) + " to " + signed(high, decimals: 2)
     }
 
-    /// "7 Jan", "~26 May", with the year when it is not this year: "~26 May 2031".
+    /// "7 Jan", "~26 May", with the year when it is not this year in the system's form, as the
+    /// phase sheet writes it: "~May 26, 2031".
     static func day(_ day: DayKey, approx: Bool, today: DayKey) -> String {
-        let text = (approx ? "~" : "") + Fmt.shortDay(day)
-        return day.year == today.year ? text : "\(text) \(day.year)"
+        let prefix = approx ? "~" : ""
+        guard day.year != today.year else { return prefix + Fmt.shortDay(day) }
+        return prefix + day.date().formatted(.dateTime.day().month(.abbreviated).year())
     }
 
     /// The phase's name, else the default name for its goal.

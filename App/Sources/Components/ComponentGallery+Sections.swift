@@ -218,10 +218,10 @@ struct GalleryStates: View {
             GallerySwatch("body", hex: NinaPalette.body, color: NinaTone.body.fill, check: .inkOnTint(NinaPalette.bodyInk))
             NinaFlow {
                 StatusPill(tone: .onTrack, text: "On track")
-                StatusPill(tone: .outside, text: "Slower than planned")
+                StatusPill(tone: .outside, text: "Slower than planned", symbol: "tortoise.fill")
                 StatusPill(tone: .outside, text: "Faster than planned", symbol: "hare.fill")
                 StatusPill(tone: .under, text: "Under")
-                StatusPill(tone: .body, text: "Running · week 4 of 15")
+                StatusPill(tone: .body, text: "Current · week 4 of 15", symbol: PhaseTimeline.currentSymbol)
                 StatusPill(tone: .neutral, text: "Learning your trend")
                 StatusPill(tone: .alert, text: "Not saved")
             }

@@ -123,11 +123,7 @@ private struct PlanWeekView: View {
         let plan = app.settings.plan
         guard plan.isSetUp else { return "Set up phases, day types and daily checks" }
         if let running = plan.activePhase(on: today) {
-            // "Running · week 4 of 15" → "week 4 of 15"; without weeks just "running".
-            let status: String = PlanEditorData.phaseStatus(running, plan: plan, today: today)
-            let prefix = "Running · "
-            let detail: String = status.hasPrefix(prefix) ? String(status.dropFirst(prefix.count)) : status.lowercased()
-            return "\(PlanEditorData.phaseName(running)) · \(detail)"
+            return PlanEditorData.activeLine(running, plan: plan, today: today)
         }
         return "Phases, day types and daily checks"
     }
