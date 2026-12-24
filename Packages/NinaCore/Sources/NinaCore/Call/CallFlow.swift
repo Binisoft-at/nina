@@ -78,6 +78,34 @@ public struct CallFlow: Equatable, Sendable {
     /// without a microphone or speech recognition).
     public var listensAfterSpeaking: Bool { micProblem == nil && !keyboardChosen }
 
+    /// The screen's Talk button would open the microphone now: a microphone and speech
+    /// recognition, Nina reachable, the microphone off, and a step that listens (round 10, C2:
+    /// Talk is greyed out otherwise – it would do nothing).
+    public var canTalk: Bool {
+        guard prepared != nil, micProblem == nil, !aiBlocked, !micOn else { return false }
+        switch phase {
+        case .ready, .ended, .adding, .working, .editing: return false
+        default: return true
+        }
+    }
+
+    /// The screen's keyboard button would show the field now (not before Start, not while Nina
+    /// can't be reached at all).
+    public var canType: Bool {
+        guard prepared != nil, !aiBlocked else { return false }
+        switch phase {
+        case .ready, .ended, .adding, .working, .editing: return false
+        default: return true
+        }
+    }
+
+    /// Done ends the turn now: the microphone listens for meals, a change or "anything else"
+    /// (not for the yes to a readback – that is Add, or a spoken yes).
+    public var canFinishTurn: Bool {
+        guard micOn, case .listening = phase else { return false }
+        return true
+    }
+
     public var isOver: Bool {
         if case .ended = phase { return true }
         return false

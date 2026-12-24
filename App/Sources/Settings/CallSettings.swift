@@ -9,7 +9,7 @@ import NinaCore
 // quiet hours, the spoken language and Nina's voice – the device's or ElevenLabs on the shared
 // Binisoft key, with ElevenLabs' own consent (off; a key another app saved is no consent), the
 // account's voices and speech models, and a preview. Nothing is ever added without a spoken yes or
-// a tap, so there is no switch for that.
+// a tap: "Ask before adding" is shown as Always, not as a switch.
 
 struct CallSettingsView: View {
     var showsDone = false
@@ -94,6 +94,9 @@ struct CallSettingsView: View {
                         .ninaLink()
                 }
             }
+            // Every check-in reads back first and adds only after a yes or Add – not a choice
+            // (yet): the row says so where the other check-in settings are.
+            LabeledContent("Ask before adding", value: "Always")
         } footer: {
             Text(Self.checkInFooter(settings, speechReady: speechReady))
         }
@@ -358,6 +361,16 @@ struct CallSettingsView: View {
         }
         preview = voice
         voice.speak(CallScript.line(.done, language: language))
+    }
+}
+
+/// Settings' row for Check-ins with Nina: On or Off as this device has it – it follows the
+/// switch at once (read from UserDefaults, not once when Settings opened).
+struct CallSettingsRow: View {
+    @AppStorage(CallSettings.Key.ring) private var ring = false
+
+    var body: some View {
+        SettingsTileRow("Check-ins with Nina", symbol: "phone.bubble.fill", hue: .app, value: ring ? "On" : "Off")
     }
 }
 

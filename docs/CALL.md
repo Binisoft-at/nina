@@ -58,8 +58,8 @@ iPad ring too.
   says so.
 - **Spoken language** – like your food names, English or German.
 - **Nina's voice** – this device's voice or ElevenLabs (below), and **Hear Nina** to try it.
-
-There is no switch for "ask before adding": Nina always asks, every time.
+- **Ask before adding: Always** – Nina reads back what she understood and adds it only after your
+  yes or a tap on **Add**, every time. It is not a switch.
 
 ## A check-in, step by step
 
@@ -72,11 +72,15 @@ There is no switch for "ask before adding": Nina always asks, every time.
 3. Nina works it out (one request to the AI, a few seconds) and reads back what she understood,
    meal by meal, with the total: "That's 2,140 kcal – 260 kcal left after this. Shall I add it?"
 4. Say **yes** (or tap **Add**): it goes into your diary in one go, with one **Undo**. Say **no**
-   and what to change ("no, the pizza was only half"), or tap the review to fix it on screen. If
-   you say nothing, the review just waits for your tap – Nina never adds on her own.
+   and what to change ("no, the pizza was only half"), or tap **Change** to fix it on screen.
+   **Cancel** takes the suggestion away (with Undo). If you say nothing, the review just waits for
+   your tap – Nina never adds on her own.
 5. "Anything else?" – tell her, or say "no thanks" and she says goodbye.
 
-**Keyboard** types instead of talking, any time. **End** stops at once; nothing is added.
+**Keyboard** types instead of talking, any time – the words Nina heard so far wait in the field.
+Leaving the app during a check-in does the same (the microphone can't listen there); tap **Talk**
+to go on. **End** stops at once; nothing is added, and a suggestion that waits stays on Today
+("Nina's suggestion … not added yet", with Review and Add).
 
 Language: Nina speaks and listens in your food-name language (Settings → Food names) unless you
 pick one under **Spoken language**. German food names: a German check-in, with Austrian words like

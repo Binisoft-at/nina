@@ -22,7 +22,7 @@ struct CallStartPanel: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-            Label("Your voice becomes text on this iPhone. Only the text goes to the AI.", systemImage: "lock.fill")
+            Label("Your voice becomes text on this device. Only the text goes to the AI.", systemImage: "lock.fill")
                 .font(NinaFont.note)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -210,7 +210,7 @@ struct CallProblemCard: View {
                 }
                 if problem.offersKeyboard {
                     Button {
-                        model.send(.keyboardTapped)
+                        model.chooseKeyboard()
                     } label: {
                         NinaButtonLabel("Type Instead", symbol: "keyboard")
                             .frame(maxWidth: .infinity)

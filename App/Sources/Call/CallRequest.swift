@@ -46,7 +46,8 @@ final class CallRequest {
         cancel()
         gaveUp = false
         let request = Self.request(words, app: app)
-        if app.launch.isDemo {
+        // The demo and the tour's practice page never send: Nina's made-up answer.
+        if app.launch.isDemo || app.isSandbox {
             task = Task { [weak self] in
                 try? await Task.sleep(for: .milliseconds(600))
                 await app.library.ready()
@@ -215,7 +216,7 @@ final class CallRequest {
 
     // MARK: The demo
 
-    /// The demo's made-up answer (never sent): four meals of today.
+    /// The demo's (and the practice page's) made-up answer, never sent: four meals of today.
     static func demoOutcome(_ request: QuickLogRequest, app: AppModel) -> Outcome {
         outcome(AIQuickLog.demoCallAnswer(day: app.today, meals: app.settings.meals), request: request, app: app)
     }

@@ -44,6 +44,7 @@ private struct CallScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.scenePhase) private var scenePhase
     @FocusState private var fieldFocused: Bool
 
     private var flow: CallFlow { model.flow }
@@ -88,12 +89,16 @@ private struct CallScreen: View {
         .onChange(of: model.keyboardShown) { _, shown in
             if shown { fieldFocused = true }
         }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { model.leftApp() }
+        }
         .sensoryFeedback(NinaHaptic.success, trigger: flow.phase == .done) { _, done in done }
     }
 
+    /// End and Not Now: the flow ends the check-in, and its end closes the screen (once).
     private func end() {
         model.send(.endTapped)
-        dismiss()
+        if !model.isClosed { dismiss() }
     }
 
     // MARK: Nina and the state
@@ -153,8 +158,8 @@ private struct CallScreen: View {
                     field
                 }
                 HStack(spacing: NinaSpace.l) {
-                    NinaIconButton("Type instead", symbol: "keyboard") { model.send(.keyboardTapped) }
-                        .disabled(!canType)
+                    NinaIconButton("Type instead", symbol: "keyboard") { model.chooseKeyboard() }
+                        .disabled(!flow.canType)
                     talkButton
                     NinaIconButton("End check-in", symbol: "phone.down.fill", tint: NinaColor.alertInk) { end() }
                 }
@@ -167,10 +172,12 @@ private struct CallScreen: View {
         .background(NinaColor.screen)
     }
 
-    /// Done while Nina listens ("that's all"); otherwise Talk.
+    /// Done while Nina listens for meals ("that's all"); otherwise Talk – greyed out while it
+    /// can't listen (no microphone, the readback's yes already listening, Nina working). Only one
+    /// prominent button at a time: while the readback waits, that is the review's Add.
     @ViewBuilder
     private var talkButton: some View {
-        if flow.isListening {
+        if flow.canFinishTurn {
             Button {
                 model.send(.doneTapped)
             } label: {
@@ -187,21 +194,7 @@ private struct CallScreen: View {
                     .frame(minWidth: 120)
             }
             .ninaSecondaryAction()
-            .disabled(!canTalk)
-        }
-    }
-
-    private var canTalk: Bool {
-        switch flow.phase {
-        case .ended, .adding, .working, .editing: false
-        default: flow.listensAfterSpeaking || model.keyboardShown
-        }
-    }
-
-    private var canType: Bool {
-        switch flow.phase {
-        case .ended, .adding, .working, .editing, .ready: false
-        default: true
+            .disabled(!flow.canTalk)
         }
     }
 

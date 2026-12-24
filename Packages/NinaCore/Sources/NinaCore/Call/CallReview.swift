@@ -87,3 +87,16 @@ public enum CallReview {
         CallScript.readback(readback(review, today: today, meals: meals, calendar: calendar), meals: meals, language: language)
     }
 }
+
+extension CallFlow.Origin {
+    /// Talk to Nina on the check-in notification opens the app with the ring's link: a link that
+    /// arrives this soon after the tap is that one.
+    public static let talkWindow: Double = 15
+
+    /// How a check-in link starts: right after Talk to Nina on the notification at once
+    /// (`.notification`), otherwise on the Start screen (`.link` – the microphone waits for a tap).
+    public static func ofLink(talkTappedAt: Date?, now: Date) -> CallFlow.Origin {
+        guard let tapped = talkTappedAt, now >= tapped, now.timeIntervalSince(tapped) < talkWindow else { return .link }
+        return .notification
+    }
+}

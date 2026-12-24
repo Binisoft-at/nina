@@ -24,9 +24,9 @@ enum CallLaunch {
 
     /// A check-in link's origin: `.notification` right after Talk to Nina, else `.link` (Start).
     static func linkOrigin(now: Date = Date()) -> CallFlow.Origin {
-        defer { talkAt = nil }
-        guard let talkAt, now.timeIntervalSince(talkAt) < 15, now >= talkAt else { return .link }
-        return .notification
+        let tapped = Self.talkAt
+        Self.talkAt = nil
+        return CallFlow.Origin.ofLink(talkTappedAt: tapped, now: now)
     }
 
     static func set(_ origin: CallFlow.Origin, demo: CallDemo? = nil) {
@@ -64,7 +64,9 @@ extension AppModel {
         #if os(iOS)
         if case .call? = sheet { return }
         CallLaunch.set(origin)
-        AppLog.notice("Check-in: opening (\(origin.rawValue)\(reason.map { ", " + $0 } ?? ""))", category: "call")
+        // A link's reason is anyone's text: the log names only the known ones.
+        let why = reason.map { CallPlan.Reason(rawValue: $0)?.rawValue ?? "other" }
+        AppLog.notice("Check-in: opening (\(origin.rawValue)\(why.map { ", " + $0 } ?? ""))", category: "call")
         present(.call(reason: reason))
         #else
         openComposer(.elsewhere)

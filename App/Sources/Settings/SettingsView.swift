@@ -113,8 +113,7 @@ struct SettingsView: View {
             NavigationLink {
                 CallSettingsView()
             } label: {
-                SettingsTileRow("Check-ins with Nina", symbol: "phone.bubble.fill", hue: .app,
-                                value: CallDiaryReads.settings().ring ? "On" : "Off")
+                CallSettingsRow()
             }
             #endif
         }

@@ -283,6 +283,25 @@ final class CallModel {
 
     // MARK: Buttons
 
+    /// The keyboard instead of the microphone: words heard so far in this turn wait in the field,
+    /// so nothing said is lost (a readback's "yes" isn't carried over).
+    func chooseKeyboard() {
+        var heard = ""
+        if case .listening(let purpose) = flow.phase, purpose == .meals || purpose == .correction {
+            heard = flow.transcript
+        }
+        send(.keyboardTapped)
+        if keyboardShown, typed.isEmpty, !heard.isEmpty { typed = heard }
+    }
+
+    /// The app went to the background, where the microphone can't listen: the turn goes to the
+    /// keyboard (Talk listens again on return), instead of the recognizer failing as if speech
+    /// recognition were missing.
+    func leftApp() {
+        guard !closed, flow.isListening || flow.speaking != nil else { return }
+        chooseKeyboard()
+    }
+
     func submitTyped() {
         let words = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !words.isEmpty else { return }
@@ -300,8 +319,8 @@ final class CallModel {
         }
     }
 
-    /// Everything stops (the check-in ended or its screen closed); a review that waits stays in
-    /// Log Food's bar.
+    /// Everything stops (the check-in ended or its screen closed); a review that waits stays on
+    /// Today (its QuickLog row: Review, Add).
     func close() {
         guard !closed else { return }
         closed = true

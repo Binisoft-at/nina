@@ -179,7 +179,7 @@ final class SpeechHearing: CallHearing {
 
     /// The recognizer's answers as plain values (its queue): the words, final, failed.
     nonisolated private static func results(_ report: @escaping @Sendable (String?, Bool, Bool) -> Void)
-        -> (SFSpeechRecognitionResult?, Error?) -> Void {
+        -> @Sendable (SFSpeechRecognitionResult?, Error?) -> Void {
         { result, error in
             report(result?.bestTranscription.formattedString, result?.isFinal ?? false, error != nil && result == nil)
         }
