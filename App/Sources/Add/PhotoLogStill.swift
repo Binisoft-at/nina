@@ -66,9 +66,10 @@ enum PhotoLogStill {
         text.recognitionLanguages = ["de-DE", "en-US"]
         text.usesLanguageCorrection = false
         let handler = VNImageRequestHandler(cgImage: image, orientation: .up, options: [:])
-        do {
-            try handler.perform([barcodes, text])
-        } catch {
+        // One at a time: text recognition that fails (a language it lacks) keeps the codes found.
+        let codesRead = (try? handler.perform([barcodes])) != nil
+        let textRead = (try? handler.perform([text])) != nil
+        guard codesRead || textRead else {
             return Reading(codes: [], label: nil, width: image.width, height: image.height, textBoxes: 0, preview: preview(image),
                            failed: true)
         }
