@@ -1867,8 +1867,8 @@ struct FoodSearchView: View {
             return [LogStripChip(id: "chat", look: .nina, title: route.title, isDefault: true, spoken: route.title,
                                  action: { send() })]
         case .create:
-            // Only the Return default: "No food called …" right above has Create, Scan and Quick
-            // Calories, and Scan and ⚡ are beside "To … ⌄" too.
+            // Only the Return default: Scan and ⚡ are beside "To … ⌄", and "No food called …"
+            // right above shows its own buttons only while this strip gives way.
             return [LogStripChip(id: "create", look: .action("square.and.pencil"), title: route.title, isDefault: true,
                                  spoken: route.title, action: { send() })]
         case .none, .wait:

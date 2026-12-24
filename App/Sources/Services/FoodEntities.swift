@@ -7,7 +7,7 @@ import NinaCore
 
 // Nina's foods, saved meals and meals for Siri, Shortcuts and Spotlight – one family of entities:
 // - `NinaFoodEntity`: every food, saved meal and recipe of the food library. Also in Spotlight
-//   (Settings → Diary → Show Foods in Spotlight, this device): "Skyr" → Nina · 63 kcal per 100 g;
+//   (Settings → Diary → Show foods in Spotlight, this device): "Skyr" → Nina · 63 kcal per 100 g;
 //   a tap opens its page in the log sheet (`OpenFoodIntent`). Only foods – never the diary.
 // - `NinaSavedMealEntity`: the saved meals, for "Log Overnight Oats in Nina".
 // - `NinaMealSlotEntity`: the meals of the day (Breakfast … Snacks, and your own), for "Lunch
@@ -213,7 +213,7 @@ enum NinaShortcutNames {
 /// in a device-only file). Never on the watch, in the demo or on the practice page.
 @MainActor
 enum NinaSpotlight {
-    /// Settings → Diary → Show Foods in Spotlight (this device; on by default).
+    /// Settings → Diary → Show foods in Spotlight (this device; on by default).
     static let enabledKey = "nina.spotlight.foods"
     private static let file = DeviceOnlyFile<String>(name: "spotlight.json")
     private static var running: Task<Void, Never>?
