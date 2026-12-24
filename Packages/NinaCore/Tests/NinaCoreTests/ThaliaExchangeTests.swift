@@ -31,9 +31,20 @@ struct ThaliaExchangeTests {
         ThaliaFeed.WaterRecord(id: "water-3", day: today, time: time("2026-11-22T21:00:00+01:00"), milliliters: 330.4),
     ]
 
+    /// The facts of the six table metrics and the five checks – what Nina 1.6 to 1.8 wrote, and still
+    /// writes unchanged. The facts beyond the table (Nina 1.9.0: the first and last meal of these
+    /// meals, fiber, targets, the score …) have their own tests in ThaliaDayFactsTests.
     static func facts(_ food: [ThaliaFeed.FoodRecord] = meals, _ water: [ThaliaFeed.WaterRecord] = drinks,
                       today: String = today, timeZone: TimeZone = vienna) -> [String: [ExchangeFact]] {
-        ThaliaFeed.facts(food: food, water: water, today: today, timeZone: timeZone)
+        old(ThaliaFeed.facts(food: food, water: water, today: today, timeZone: timeZone))
+    }
+
+    /// Only the table metrics and the checks of each day; a day left with nothing is dropped.
+    static func old(_ facts: [String: [ExchangeFact]]) -> [String: [ExchangeFact]] {
+        facts.compactMapValues { list in
+            let kept = list.filter { $0.kind == "habit.done" || ThaliaFeed.metricIDs.contains($0.metric ?? "") }
+            return kept.isEmpty ? nil : kept
+        }
     }
 
     static func value(_ facts: [ExchangeFact]?, _ metric: String) -> Double? {
@@ -138,6 +149,12 @@ struct ThaliaExchangeTests {
             + [("logged", "Tag erfasst"), ("kcal_in_band", "Kalorien im Zielbereich"), ("protein_target", "Protein-Ziel erreicht"),
                ("on_plan", "Nach Plan"), ("water_target", "Wasser-Ziel erreicht")]
             .map { #"{"id":"\#($0.0)","kind":"habit","title":"\#($0.1)"}"# }
+            // Nina 1.9.0: the metrics beyond the v1 table (the score for Thalia, the rest for Hera).
+            + [("nutrition_score", "Ernährungswert"), ("fiber_g", "Ballaststoffe"), ("sugar_g", "Zucker"),
+               ("saturated_fat_g", "Gesättigte Fette"), ("sodium_mg", "Natrium"), ("caffeine_mg", "Koffein"),
+               ("alcohol_g", "Alkohol"), ("first_meal", "Erste Mahlzeit"), ("last_meal", "Letzte Mahlzeit"),
+               ("kcal_target", "Kalorien-Ziel"), ("protein_target_g", "Protein-Ziel")]
+            .map { #"{"id":"\#($0.0)","kind":"metric","title":"\#($0.1)"}"# }
         #expect(source == #"{"app":"Nina","appVersion":"1.1.0","generatedAt":"2026-11-22T21:15:00+01:00","refs":["#
             + refs.joined(separator: ",") + #"],"source":"nina","v":1}"#)
     }
@@ -209,13 +226,14 @@ struct ThaliaExchangeTests {
 
     @Test func sourceRefsAreTheSixMetricsThenTheFiveChecks() {
         #expect(ThaliaFeed.source == "nina")
-        #expect(ThaliaFeed.refs.count == 11)
+        // Six metrics, five checks, then (Nina 1.9.0) the eleven metrics beyond the table.
+        #expect(ThaliaFeed.refs.count == 22)
         let metrics = Array(ThaliaFeed.refs.prefix(6))
         #expect(metrics.map(\.id) == ["kcal", "protein_g", "carbs_g", "fat_g", "water_ml", "body_weight_kg"])
         #expect(metrics.map(\.title) == ["Kalorien", "Protein", "Kohlenhydrate", "Fett", "Wasser", "Gewicht"])
         #expect(metrics.allSatisfy { $0.kind == "metric" })
         #expect(metrics.last == ExchangeRef(id: "body_weight_kg", title: "Gewicht", kind: "metric"))
-        let checks = Array(ThaliaFeed.refs.dropFirst(6))
+        let checks = Array(ThaliaFeed.refs.dropFirst(6).prefix(5))
         #expect(checks.map(\.id) == ["logged", "kcal_in_band", "protein_target", "on_plan", "water_target"])
         #expect(checks.map(\.title) == ["Tag erfasst", "Kalorien im Zielbereich", "Protein-Ziel erreicht", "Nach Plan",
                                         "Wasser-Ziel erreicht"])
@@ -505,18 +523,42 @@ struct ThaliaExchangeTests {
         #expect(moved[yesterday]?.first { $0.metric == "kcal" }?.at == "2026-11-22T19:00:30+01:00")
     }
 
-    @Test func onlyMetricsOfTheTable() {
-        let all = Self.facts().values.joined()
-        #expect(!all.isEmpty)
-        for fact in all {
+    /// The six metrics of the v1 table stay as they were; everything else Nina sends (Nina 1.9.0) is
+    /// one of `ThaliaFeed.Extra`'s metrics, none of them in the table – a v1 reader keeps them as
+    /// unknown and counts nothing (until Thalia lists them).
+    @Test func tableMetricsAndTheMetricsBeyondIt() {
+        // Entries with only the four table nutrients: the table metrics, all known to Thalia – and
+        // the first and the last meal for Hera, which Thalia doesn't know.
+        let plain = ThaliaFeed.facts(food: Self.meals, water: Self.drinks, today: Self.today, timeZone: Self.vienna).values.joined()
+        #expect(!plain.isEmpty)
+        for fact in plain where ThaliaFeed.metricIDs.contains(fact.metric ?? "") {
             #expect(fact.isKnown)
-            #expect(ThaliaFeed.metricIDs.contains(fact.metric ?? ""))
         }
-        #expect(!all.contains { $0.metric == "fiber_g" })
+        #expect(Set(plain.compactMap(\.metric)).subtracting(ThaliaFeed.metricIDs) == ["first_meal", "last_meal"])
+        #expect(plain.filter(\.isKnown).count == 5)
         #expect(ThaliaFeed.metrics.count == 6)
+        #expect(ThaliaFeed.metrics.map(\.id) == ThaliaFeed.metricIDs)
         #expect(ThaliaFeed.metrics.dropLast().allSatisfy { $0.agg == .sum })
         #expect(ThaliaFeed.metrics.last?.agg == .last)
         #expect(ThaliaFeed.metrics.last?.unit == "kg")
+
+        // With fiber, caffeine, targets and a score: every other metric is one of `Extra`.
+        var coffee = Self.meals[0]
+        coffee.fiber = 6
+        coffee.caffeine = 80
+        let facts = ThaliaFeed.facts(food: [coffee] + Self.meals.dropFirst(), water: Self.drinks, days: [Self.today: Self.targets],
+                                     scores: [Self.today: 71], today: Self.today, timeZone: Self.vienna)
+        let values = (facts[Self.today] ?? []).filter { $0.kind == "value" }
+        let beyond = values.filter { !ThaliaFeed.metricIDs.contains($0.metric ?? "") }
+        #expect(Set(beyond.compactMap(\.metric)) == ["fiber_g", "caffeine_mg", "first_meal", "last_meal", "kcal_target",
+                                                     "protein_target_g", "nutrition_score"])
+        for fact in beyond {
+            #expect(!fact.isKnown, "\(fact.id)")
+            #expect(ExchangeMetric.named(fact.metric ?? "") == nil)
+            #expect(ThaliaFeed.Extra.ids.contains(fact.metric ?? ""))
+        }
+        #expect(Set(ThaliaFeed.Extra.ids).isDisjoint(with: ExchangeMetric.table.map(\.id)))
+        #expect(Set(ThaliaFeed.Extra.ids).count == ThaliaFeed.Extra.all.count)
     }
 
     // MARK: Metrics without a value (owner decision B)
@@ -672,9 +714,10 @@ struct ThaliaExchangeTests {
             Self.weighIn("w-old", "2026-09-20T07:00:00+02:00", 77.0, day: "2026-09-20"),
             Self.weighIn("w-future", "2026-11-23T07:00:00+01:00", 74.0, day: "2026-11-23"),
         ]
-        let facts = ThaliaFeed.facts(food: Self.meals, water: Self.drinks, weights: weights, today: Self.today, timeZone: Self.vienna)
-        let reversed = ThaliaFeed.facts(food: Self.meals.reversed(), water: Self.drinks.reversed(), weights: weights.reversed(),
-                                        today: Self.today, timeZone: Self.vienna)
+        let facts = Self.old(ThaliaFeed.facts(food: Self.meals, water: Self.drinks, weights: weights, today: Self.today,
+                                              timeZone: Self.vienna))
+        let reversed = Self.old(ThaliaFeed.facts(food: Self.meals.reversed(), water: Self.drinks.reversed(),
+                                                 weights: weights.reversed(), today: Self.today, timeZone: Self.vienna))
         #expect(facts == reversed)
         // Only the window: not before it, not after today.
         #expect(Array(facts.keys) == [Self.today])
@@ -811,8 +854,11 @@ struct ThaliaExchangeTests {
             // The food checks at dinner, the water check at the last glass.
             #expect(fact.at == (fact.ref == "water_target" ? "2026-11-22T21:00:00+01:00" : "2026-11-22T19:00:30+01:00"))
         }
-        // The day's figures are the same as without the checks.
-        #expect(day.filter { $0.kind == "value" } == Self.facts()[Self.today])
+        // The day's table figures are the same as without the checks; the rule adds only the day's
+        // targets for Hera (Nina 1.9.0).
+        #expect(day.filter { $0.kind == "value" && ThaliaFeed.metricIDs.contains($0.metric ?? "") } == Self.facts()[Self.today])
+        #expect(day.filter { $0.kind == "value" && !ThaliaFeed.metricIDs.contains($0.metric ?? "") }.map(\.id).sorted()
+            == ["first_meal-2026-11-22", "kcal_target-2026-11-22", "last_meal-2026-11-22", "protein_target_g-2026-11-22"])
     }
 
     @Test func aDayWithoutLoggingMeetsNoFoodCheck() {
@@ -834,8 +880,10 @@ struct ThaliaExchangeTests {
         let facts = ThaliaFeed.facts(food: Self.meals, water: Self.drinks, days: [Self.today: paused], today: Self.today,
                                      timeZone: Self.vienna)
         #expect(Self.checks(facts).isEmpty)
-        // Its figures are still delivered.
-        #expect(facts[Self.today] == Self.facts()[Self.today])
+        // Its figures are still delivered – and its targets, which still apply in a pause.
+        #expect(facts[Self.today]?.filter { ThaliaFeed.metricIDs.contains($0.metric ?? "") } == Self.facts()[Self.today])
+        #expect(Self.value(facts[Self.today], "kcal_target") == 1800)
+        #expect(Self.value(facts[Self.today], "protein_target_g") == 100)
     }
 
     @Test func aMealAddedLaterOverTheBandDropsKcalAndOnPlan() {
@@ -897,7 +945,9 @@ struct ThaliaExchangeTests {
         let read = try ExchangeReader.dayFile(try Data(contentsOf: url), folder: "Nina", fileName: "\(Self.today).json").get()
         #expect(read.skipped.isEmpty)
         #expect(read.file.facts.filter { $0.knownKind == .habitDone }.count == 5)
-        #expect(read.file.facts.filter { $0.knownKind == .value }.count == 5)
+        // The five figures, and for Hera the first and the last meal and the day's two targets.
+        #expect(read.file.facts.filter { $0.knownKind == .value }.count == 9)
+        #expect(read.file.facts.filter(\.isKnown).count == 10)
     }
 
     @Test func sourceIsRewrittenAtOnceWhenTheRefsChange() throws {

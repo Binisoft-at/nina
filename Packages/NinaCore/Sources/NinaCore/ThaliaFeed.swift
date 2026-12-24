@@ -5,9 +5,12 @@ import Foundation
 // weight – and, since Thalia 1.12, a `habit.done` fact per daily check the day met (logged, kcal in
 // band, protein target, on plan, water target), built from plain records, and `source.json` with the
 // six metrics and the five checks as refs.
+// Since Nina 1.9.0 also the facts beyond the v1 table (ThaliaFeed+DayFacts.swift): the nutrition
+// score for Thalia, and fiber, sugar, saturated fat, sodium, caffeine and alcohol, the first and
+// last meal and the day's targets for Hera, which reads the same files.
 // `ThaliaExchangeWriter` writes them; the app (App/Sources/Services/ThaliaExchange.swift) fetches the
 // records from the synced store and runs the passes. Never values from Apple Health, never on the
-// watch. Owner doc: docs/THALIA.md.
+// watch. Owner docs: docs/THALIA.md, docs/HERA.md.
 
 /// Nina's side of the exchange with Thalia.
 public enum ThaliaFeed {
@@ -22,10 +25,10 @@ public enum ThaliaFeed {
     public static let metricIDs = ["kcal", "protein_g", "carbs_g", "fat_g", "water_ml", "body_weight_kg"]
     public static let metrics: [ExchangeMetric] = metricIDs.compactMap(ExchangeMetric.named)
 
-    /// `source.json` → `refs`: the six metrics (kind "metric"), then the five daily checks (kind
-    /// "habit"), with their German titles.
-    public static let refs: [ExchangeRef] = metrics.map { ExchangeRef(id: $0.id, title: $0.title, kind: "metric") }
-        + Check.allCases.map { ExchangeRef(id: $0.rawValue, title: $0.title, kind: "habit") }
+    /// `source.json` → `refs` with the nutrition score shown: the six metrics (kind "metric"), the
+    /// five daily checks (kind "habit"), then the metrics beyond the table (`Extra.all`, kind
+    /// "metric"), with their German titles (`sourceRefs(score:)`).
+    public static let refs: [ExchangeRef] = sourceRefs(score: true)
 
     /// A daily check Nina delivers as `habit.done` when a day met it (Thalia 1.12): the checks the
     /// coach counts (`DayAdherence`) and the water target. `rawValue` is the `ref`.
@@ -64,19 +67,25 @@ public enum ThaliaFeed {
         public var energy: Double
         public var protein: Double
         public var water: Double
+        /// The person set goals (a profile or a plan): only then are `energy` and `protein` someone's
+        /// targets and go out as `kcal_target` and `protein_target_g` (without goals they are the
+        /// standard 2,000 kcal, "nobody's goal"). The checks don't look at it.
+        public var hasGoals: Bool
 
-        public init(isPaused: Bool = false, isIncomplete: Bool = false, energy: Double, protein: Double, water: Double) {
+        public init(isPaused: Bool = false, isIncomplete: Bool = false, energy: Double, protein: Double, water: Double,
+                    hasGoals: Bool = true) {
             self.isPaused = isPaused
             self.isIncomplete = isIncomplete
             self.energy = energy
             self.protein = protein
             self.water = water
+            self.hasGoals = hasGoals
         }
 
-        /// A day's rule from its resolved targets.
-        public init(targets: DailyTargets, isPaused: Bool = false, isIncomplete: Bool = false) {
+        /// A day's rule from its resolved targets (`NinaSettings.targets(for:)`: never the activity bonus).
+        public init(targets: DailyTargets, isPaused: Bool = false, isIncomplete: Bool = false, hasGoals: Bool = true) {
             self.init(isPaused: isPaused, isIncomplete: isIncomplete, energy: targets.energy, protein: targets.protein,
-                      water: targets.water)
+                      water: targets.water, hasGoals: hasGoals)
         }
     }
 
@@ -96,6 +105,14 @@ public enum ThaliaFeed {
         public var protein: Double?
         public var carbs: Double?
         public var fat: Double?
+        /// For Hera (Nina 1.9.0), nil when the entry has no value: grams of fiber, sugar and saturated
+        /// fat, mg of sodium (day sums), mg of caffeine and grams of alcohol (one fact per entry).
+        public var fiber: Double?
+        public var sugar: Double?
+        public var saturatedFat: Double?
+        public var sodium: Double?
+        public var caffeine: Double?
+        public var alcohol: Double?
         /// Eaten (not planned, not skipped).
         public var isEaten: Bool
         public var isDeleted: Bool
@@ -103,6 +120,8 @@ public enum ThaliaFeed {
         public var isFromHealth: Bool
 
         public init(id: String, day: String, time: Date, energy: Double?, protein: Double?, carbs: Double?, fat: Double?,
+                    fiber: Double? = nil, sugar: Double? = nil, saturatedFat: Double? = nil, sodium: Double? = nil,
+                    caffeine: Double? = nil, alcohol: Double? = nil,
                     isEaten: Bool = true, isDeleted: Bool = false, isFromHealth: Bool = false) {
             self.id = id
             self.day = day
@@ -111,10 +130,19 @@ public enum ThaliaFeed {
             self.protein = protein
             self.carbs = carbs
             self.fat = fat
+            self.fiber = fiber
+            self.sugar = sugar
+            self.saturatedFat = saturatedFat
+            self.sodium = sodium
+            self.caffeine = caffeine
+            self.alcohol = alcohol
             self.isEaten = isEaten
             self.isDeleted = isDeleted
             self.isFromHealth = isFromHealth
         }
+
+        /// Counts at all: eaten, not deleted, not from Apple Health.
+        var counts: Bool { isEaten && !isDeleted && !isFromHealth }
     }
 
     /// A water log as plain values (`WaterLog`).
@@ -205,13 +233,18 @@ public enum ThaliaFeed {
     ///   to 0.1 kg, `at` = that weigh-in's time.
     /// - the daily checks (`Check`) of each day in `days` (diary day → its rule), only those the day
     ///   met (`checkFacts`).
+    /// - beyond the v1 table (Nina 1.9.0, `Extra`, ThaliaFeed+DayFacts.swift): fiber, sugar and
+    ///   saturated fat (0.1 g) and sodium (whole mg) like kcal; caffeine and alcohol once per entry
+    ///   above 0; the first and last meal of at least 50 kcal; the day's kcal and protein targets on
+    ///   logged days (`days`); the nutrition score of each day in `scores` (diary day → 0–100).
     ///
     /// Planned, skipped, deleted and Health records never count; days after `today` and before the
     /// window are left out. `at` of a sum is the time of the day's latest record with a value for
     /// that metric. Times are in `timeZone`, cut to the whole second. The same records in any order
     /// give the same facts.
     public static func facts(food: [FoodRecord], water: [WaterRecord], weights: [WeightRecord] = [],
-                             rule: WeighInRule = WeighInRule(), days: [String: DayRule] = [:], today: String,
+                             rule: WeighInRule = WeighInRule(), days: [String: DayRule] = [:],
+                             scores: [String: Int] = [:], today: String,
                              timeZone: TimeZone = .current) -> [String: [ExchangeFact]] {
         guard BinisoftExchange.isDay(today), let first = BinisoftExchange.day(today, adding: -BinisoftExchange.keepDays) else { return [:] }
         func day(_ raw: String, _ time: Date) -> String? {
@@ -230,14 +263,17 @@ public enum ThaliaFeed {
             sum.latest = max(sum.latest, time)
             sums[key, default: [:]][metric] = sum
         }
-        for record in food.sorted(by: { $0.id < $1.id })
-        where record.isEaten && !record.isDeleted && !record.isFromHealth {
+        for record in food.sorted(by: { $0.id < $1.id }) where record.counts {
             guard let key = day(record.day, record.time) else { continue }
             eaten[key] = max(eaten[key] ?? record.time, record.time)
             add("kcal", record.energy, day: key, time: record.time)
             add("protein_g", record.protein, day: key, time: record.time)
             add("carbs_g", record.carbs, day: key, time: record.time)
             add("fat_g", record.fat, day: key, time: record.time)
+            add(Extra.fiber.id, record.fiber, day: key, time: record.time)
+            add(Extra.sugar.id, record.sugar, day: key, time: record.time)
+            add(Extra.saturatedFat.id, record.saturatedFat, day: key, time: record.time)
+            add(Extra.sodium.id, record.sodium, day: key, time: record.time)
         }
         for record in water.sorted(by: { $0.id < $1.id }) where !record.isDeleted && !record.isFromHealth {
             guard let key = day(record.day, record.time) else { continue }
@@ -247,7 +283,7 @@ public enum ThaliaFeed {
 
         var result: [String: [ExchangeFact]] = [:]
         for (key, metricSums) in sums {
-            for metric in metrics {
+            for metric in metrics + Extra.daySums {
                 guard let sum = metricSums[metric.id] else { continue }
                 result[key, default: []].append(fact(metric, day: key, value: sum.total, at: sum.latest, timeZone: timeZone))
             }
@@ -263,6 +299,16 @@ public enum ThaliaFeed {
                                     protein: metricSums["protein_g"]?.total ?? 0, water: metricSums["water_ml"]?.total ?? 0,
                                     eatenAt: eaten[key], waterAt: metricSums["water_ml"]?.latest, timeZone: timeZone)
             if !checks.isEmpty { result[key, default: []].append(contentsOf: checks) }
+            // The day's own targets for Hera, on a logged day.
+            let targets = targetFacts(day: key, rule: dayRule, isLogged: eaten[key] != nil)
+            if !targets.isEmpty { result[key, default: []].append(contentsOf: targets) }
+        }
+        // Caffeine and alcohol per entry, the first and the last meal.
+        for (key, list) in entryFacts(food, timeZone: timeZone, day: day) {
+            result[key, default: []].append(contentsOf: list)
+        }
+        for (key, value) in scores where BinisoftExchange.isDay(key) && key >= first && key <= today {
+            result[key, default: []].append(scoreFact(day: key, value: value, at: eaten[key], timeZone: timeZone))
         }
         return result.mapValues { $0.sorted { ($0.at ?? "", $0.id) < ($1.at ?? "", $1.id) } }
     }
@@ -354,10 +400,11 @@ public enum ThaliaFeed {
     // MARK: source.json and the catalog
 
     /// `source.json` as Nina writes it: source "nina", app "Nina", the version, the refs (six metrics,
-    /// five checks).
-    public static func sourceInfo(appVersion: String, now: Date, timeZone: TimeZone = .current) -> ExchangeSourceInfo {
+    /// five checks, the metrics beyond the table – `nutrition_score` only while the score is shown).
+    public static func sourceInfo(appVersion: String, now: Date, timeZone: TimeZone = .current,
+                                  score: Bool = true) -> ExchangeSourceInfo {
         ExchangeSourceInfo(source: source, app: folderName, appVersion: appVersion,
-                           generatedAt: ExchangeDate.string(now, timeZone: timeZone), refs: refs)
+                           generatedAt: ExchangeDate.string(now, timeZone: timeZone), refs: sourceRefs(score: score))
     }
 
     /// `<group>/Thalia/exchange/catalog.json` – Thalia's structure. Nina uses nothing from it (no
