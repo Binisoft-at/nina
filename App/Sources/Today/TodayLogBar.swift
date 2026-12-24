@@ -569,9 +569,13 @@ extension TodayLogBar {
 
     /// The field belongs under Today – and the tour's practice page (`PracticeLogBar`, iPhone and
     /// iPad) – but not while the day is selecting entries (iPhone: the toolbar takes the bottom).
+    /// The Mac's practice page has no field, so its day keeps the first-meal tip there.
     @MainActor
     static func isShown(_ app: AppModel) -> Bool {
-        replacesAccessory && !app.todaySelecting
+        #if os(macOS)
+        if app.isSandbox { return false }
+        #endif
+        return replacesAccessory && !app.todaySelecting
     }
 
     /// The field is on screen in front: Today is the tab (the Mac: the sidebar's Today), no sheet,

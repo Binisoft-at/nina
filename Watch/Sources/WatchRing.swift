@@ -120,7 +120,7 @@ struct WatchRingHero: View {
                 .frame(width: CGFloat(fit.words.width), height: CGFloat(fit.words.height))
             if let bonus, let line = fit.bonus {
                 Label(bonus, systemImage: "flame.fill")
-                    .font(.system(size: CGFloat(line.size), design: .rounded).monospacedDigit())
+                    .font(.system(size: CGFloat(line.size), weight: .regular, design: .rounded).monospacedDigit())
                     .foregroundStyle(ForestStyle.secondary)
                     .labelStyle(.titleAndIcon)
                     .lineLimit(1)
