@@ -132,9 +132,8 @@ private struct PhoneRoot: View {
         // Round 9: the tab bar and the log bar above it stay as they are while a page scrolls
         // (folded, the bar was squeezed next to the Today tab and cut its text).
         .tabBarMinimizeBehavior(.never)
-        .tabViewBottomAccessory {
-            TodayAccessory()
-        }
+        // Every tab but Today (round 10: Today's log field takes its place there, TodayLogBar.swift).
+        .modifier(TodayAccessoryHost(app: app))
     }
 }
 #endif
@@ -372,6 +371,8 @@ struct AppChrome: ViewModifier {
     @MainActor
     static func accessoryShowsToasts(_ app: AppModel) -> Bool {
         #if os(iOS)
+        // Round 10: Today's log field shows them right above it (iPhone and iPad).
+        if TodayLogBar.isUp(app) { return true }
         guard PlatformInfo.isPhone, !app.isSandbox else { return false }
         if app.tab == .today, app.todaySelecting { return false }
         return app.sheet == nil && app.tour == nil && app.tab != .search

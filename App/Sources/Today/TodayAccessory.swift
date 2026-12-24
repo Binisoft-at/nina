@@ -28,6 +28,13 @@ struct TodayAccessory: View {
     @State private var waterTaps = 0
     /// Plays the soft Undo haptic.
     @State private var undoTaps = 0
+    /// Round 10: above Today's log field (`TodayLogBar`) – only the toast and Nina's states, in a
+    /// glass capsule of its own while there is one; nothing in place of the entry.
+    let statusOnly: Bool
+
+    init(statusOnly: Bool = false) {
+        self.statusOnly = statusOnly
+    }
 
     /// What the bar shows now (first match wins).
     private enum Mode: Equatable {
@@ -74,6 +81,7 @@ struct TodayAccessory: View {
             .task(id: quickLog.unseen?.id) {
                 await expireFinished()
             }
+            .modifier(TodayAccessoryStatusChrome(isOn: statusOnly && mode != .entry))
     }
 
     @ViewBuilder
@@ -95,8 +103,10 @@ struct TodayAccessory: View {
                     .transition(.blurReplace)
             }
         case .entry:
-            entryView
-                .transition(.blurReplace)
+            if !statusOnly {
+                entryView
+                    .transition(.blurReplace)
+            }
         }
     }
 

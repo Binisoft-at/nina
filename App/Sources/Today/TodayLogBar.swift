@@ -1,0 +1,585 @@
+import SwiftUI
+import NinaCore
+
+// Round 10: Today's log field at the bottom (iPhone, iPad, Mac). One glass panel: what is known for
+// the text (`LogFieldPanel`: recent foods, strong hits with ⊕, "Add 3", Nina, Ask Nina, Log Food) and
+// where it goes ("To 🥐 Breakfast · Today ⌄") while typing, the field ("What did you eat?") with 📷,
+// 🎙 and 💧 beside it, or the send button once there is text. On iPhone and iPad the bar's other
+// states sit right above it – a toast with Undo, Nina working, Nina's review and "Show" – in
+// `TodayAccessory(statusOnly:)`, the tab bar's own accessory on the other tabs; on the Mac the
+// window's toasts float above it.
+//
+// iOS keeps it in a `safeAreaBar`, so it rides on the keyboard; a scroll or Esc puts the keyboard
+// away. The log sheet keeps its own field (a meal card's +, ⌘N, links).
+
+/// Today's log field (`TodayLogBarHost` puts it under the day).
+struct TodayLogBar: View {
+    /// C2 ("Nina calls you") sets this to true with `AppModel.startCall(reason:)`.
+    static let showsCall = false
+    /// P2's photo log (until then the stand-in scans a barcode); never on the Mac.
+    static let showsCamera = true
+
+    @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @FocusState private var focused: Bool
+    /// Bumps the drop's bounce.
+    @State private var waterTaps = 0
+    /// Plays the success haptic after a row's ⊕.
+    @State private var added = 0
+
+    private var field: TodayLogField { TodayLogField.current(app) }
+
+    var body: some View {
+        let field = self.field
+        // No spacing: the status row brings its own gap while it shows (`TodayAccessoryStatusChrome`).
+        VStack(alignment: .leading, spacing: 0) {
+            #if os(iOS)
+            TodayAccessory(statusOnly: true)
+            #endif
+            VStack(alignment: .leading, spacing: NinaSpace.xs) {
+                if showsPanel {
+                    panel
+                        .transition(AnyTransition.opacity.combined(with: .move(edge: .bottom)))
+                }
+                fieldRow
+            }
+            .padding(NinaSpace.s)
+            .ninaGlass(in: .rect(cornerRadius: NinaRadius.card, style: .continuous))
+        }
+        .frame(maxWidth: TodayLogBar.maxWidth)
+        .padding(.horizontal, NinaSpace.l)
+        .padding(.bottom, NinaSpace.xs)
+        .frame(maxWidth: .infinity)
+        .animation(NinaMotion.pick(NinaMotion.snappy, reduceMotion: reduceMotion), value: showsPanel)
+        .animation(NinaMotion.pick(NinaMotion.snappy, reduceMotion: reduceMotion), value: field.panel)
+        .sensoryFeedback(NinaHaptic.success, trigger: added)
+        .task(id: field.key(app)) {
+            // A short pause while typing, so each letter doesn't search on its own.
+            if !field.text.isEmpty {
+                try? await Task.sleep(for: .milliseconds(80))
+                guard !Task.isCancelled else { return }
+            }
+            field.update(app)
+        }
+        .task {
+            // A fresh start: "Start with the log field" (once per launch).
+            if !TodayLogBar.launchChecked {
+                TodayLogBar.launchChecked = true
+                app.startLogFieldIfAsked(.launch)
+            }
+            // Asked for before the bar was there (the demo, a quick return).
+            guard field.wantsFocus else { return }
+            await Task.yield()
+            focused = true
+        }
+        .onChange(of: field.focusRequest) { _, _ in focused = true }
+        .onChange(of: field.blurRequest) { _, _ in focused = false }
+        .onChange(of: focused) { _, isOn in
+            field.isFocused = isOn
+            if isOn { field.wantsFocus = false } else { field.highlight = nil }
+        }
+    }
+
+    /// The bar's widest: a readable line on iPad and the Mac.
+    static let maxWidth: CGFloat = 640
+
+    /// The launch's "Start with the log field" was looked at.
+    @MainActor static var launchChecked = false
+
+    /// The suggestions show while the field has the focus (the demo: always) and there is something.
+    private var showsPanel: Bool {
+        let field = self.field
+        guard focused || field.showsPanelUnfocused else { return false }
+        return !field.panel.rows.isEmpty || field.route == .wait || !field.text.isEmpty
+    }
+
+    // MARK: The panel
+
+    private var panel: some View {
+        let field = self.field
+        let rows = field.panel.rows
+        return VStack(alignment: .leading, spacing: NinaSpace.xxs) {
+            destinationLine
+            if let title = field.panel.title {
+                Text(title)
+                    .font(NinaFont.label)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, NinaSpace.s)
+                    .padding(.top, NinaSpace.xs)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            if field.route == .wait {
+                HStack(spacing: NinaSpace.s) {
+                    ProgressView()
+                        .controlSize(.small)
+                    Text("Getting the foods ready\u{2026}")
+                        .font(NinaFont.note)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(NinaSpace.s)
+            }
+            ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                rowView(row, index: index)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Suggestions")
+    }
+
+    /// "To 🥐 Breakfast · Today ⌄" and what Return will do ("Return adds Banana").
+    private var destinationLine: some View {
+        let field = self.field
+        let target = field.destination(app)
+        let status = field.status(app)
+        let dayText = Fmt.dayTitle(target.day, today: app.today)
+        let phrase = app.destination(target.day, target.meal, status)
+        return VStack(alignment: .leading, spacing: 0) {
+            MealTargetMenu(meal: mealBinding(target), meals: app.settings.meals, word: status == .planned ? "For" : "To",
+                           dayText: dayText, spoken: "Log \(phrase), \(dayText.lowercased())") {
+                EmptyView()
+            }
+            if let hint = field.route.hint(topName: hintName) {
+                Text(hint)
+                    .font(NinaFont.note)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+        }
+        .padding(.horizontal, NinaSpace.s)
+    }
+
+    /// The meal menu: a meal picked here holds whatever the words say (until it is logged).
+    private func mealBinding(_ target: LogTarget) -> Binding<String> {
+        Binding<String>(
+            get: { target.meal },
+            set: { (value: String) in
+                let field = self.field
+                field.pickedMeal = value
+                field.update(app)
+            }
+        )
+    }
+
+    /// The name in the hint: the top food, or the text Nina gets.
+    private var hintName: String? {
+        let field = self.field
+        if case .nina = field.route { return field.query }
+        guard let row = field.returnRow, let record = field.record(row, app: app) else { return nil }
+        return record.displayName(app.language)
+    }
+
+    @ViewBuilder
+    private func rowView(_ row: LogFieldPanel.Row, index: Int) -> some View {
+        let field = self.field
+        let isReturn = field.returnRow == row
+        let isHighlighted = field.highlight == index
+        Group {
+            switch row {
+            case .food:
+                if let record = field.record(row, app: app) {
+                    foodRow(record, row: row, isReturn: isReturn)
+                }
+            case .addAll(let count):
+                actionRow(row, symbol: "checkmark.circle.fill", title: count > 1 ? "Add \(count)" : "Add",
+                          detail: linesDetail, isReturn: isReturn, isNina: false)
+            case .addFound(let found, let missing):
+                actionRow(row, symbol: "checkmark.circle.fill", title: found > 1 ? "Add \(found)" : "Add",
+                          detail: "\(linesDetail) \u{00B7} \(missing) not in Nina yet", isReturn: isReturn, isNina: false)
+            case .nina:
+                actionRow(row, symbol: "sparkles", title: "Let Nina log it", detail: ninaDetail, isReturn: isReturn,
+                          isNina: true)
+            case .ask:
+                actionRow(row, symbol: "sparkles", title: "Ask Nina", detail: field.text, isReturn: isReturn, isNina: true)
+            case .open:
+                actionRow(row, symbol: "magnifyingglass", title: "Open in Log Food", detail: openDetail, isReturn: isReturn,
+                          isNina: false, chevron: true)
+            }
+        }
+        .background {
+            if isHighlighted {
+                Color.clear
+                    .ninaTinted(NinaColor.accent, in: RoundedRectangle(cornerRadius: NinaRadius.inner, style: .continuous))
+            }
+        }
+    }
+
+    /// "🍌 Banana  1 medium · 105 kcal  ↵ ⊕": ⊕ logs its usual amount where the bar says.
+    private func foodRow(_ record: FoodRecord, row: LogFieldPanel.Row, isReturn: Bool) -> some View {
+        let amount = record.initialAmount(language: app.language)
+        let energy = record.nutrients(forAmount: amount.total).energy
+        let name = record.displayName(app.language)
+        let detail = "\(Fmt.amount(amount)) \u{00B7} \(Fmt.energy(energy))"
+        return HStack(spacing: NinaSpace.s) {
+            FoodBadge(record: record, size: 32)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(name)
+                    .font(NinaFont.row)
+                    .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+                Text(detail)
+                    .font(NinaFont.note)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: NinaSpace.xs)
+            if isReturn { returnMark(isNina: false) }
+            RowAddButton("Add \(name)") {
+                added += 1
+                field.perform(row, app: app)
+            }
+        }
+        .padding(.leading, NinaSpace.s)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(name), \(detail)")
+        .accessibilityAction(named: "Add") {
+            added += 1
+            field.perform(row, app: app)
+        }
+    }
+
+    /// One action as a whole row: "✓ Add 3 · 2 eggs, toast · 336 kcal ↵".
+    private func actionRow(_ row: LogFieldPanel.Row, symbol: String, title: String, detail: String?, isReturn: Bool,
+                           isNina: Bool, chevron: Bool = false) -> some View {
+        Button {
+            if case .addAll = row { added += 1 }
+            field.perform(row, app: app)
+        } label: {
+            HStack(spacing: NinaSpace.s) {
+                Image(systemName: symbol)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(isNina ? NinaColor.accentInk : NinaColor.accent)
+                    .frame(width: 32, height: 32)
+                    .background {
+                        if isNina {
+                            Color.clear.ninaTinted(NinaColor.accent, in: Circle())
+                        }
+                    }
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(title)
+                        .font(NinaFont.row.weight(.semibold))
+                        .foregroundStyle(isNina ? NinaColor.accentInk : Color.primary)
+                    if let detail, !detail.isEmpty {
+                        Text(detail)
+                            .font(NinaFont.note)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+                            .truncationMode(.middle)
+                    }
+                }
+                Spacer(minLength: NinaSpace.xs)
+                if isReturn { returnMark(isNina: isNina) }
+                if chevron {
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
+                }
+            }
+            .padding(.horizontal, NinaSpace.s)
+            .frame(maxWidth: .infinity, minHeight: NinaSpace.hitTarget, alignment: .leading)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(detail.map { "\(title), \($0)" } ?? title)
+    }
+
+    /// ↵ next to what Return does.
+    private func returnMark(isNina: Bool) -> some View {
+        Image(systemName: "return")
+            .font(NinaFont.note.weight(.bold))
+            .foregroundStyle(isNina ? NinaColor.accentInk : NinaColor.accent)
+            .accessibilityHidden(true)
+    }
+
+    /// "2 eggs, toast · 336 kcal".
+    private var linesDetail: String {
+        let field = self.field
+        let names = field.resolvedLines.map { (match: QuickMatch) -> String in
+            match.food?.displayName(app.language) ?? match.item.original
+        }
+        return "\(names.joined(separator: ", ")) \u{00B7} \(Fmt.energy(field.foundEnergy))"
+    }
+
+    /// "Nina adds “Kürbiskernstangerl” – you see it first".
+    private var ninaDetail: String {
+        let text = field.query
+        return text.isEmpty ? "You see it before it\u{2019}s added" : "\u{201C}\(text)\u{201D} \u{00B7} you see it before it\u{2019}s added"
+    }
+
+    private var openDetail: String {
+        switch field.route {
+        case .create: return "Not in Nina yet \u{2013} create it there"
+        default: return "All results and portions"
+        }
+    }
+
+    // MARK: The field
+
+    private var fieldRow: some View {
+        let field = self.field
+        @Bindable var bindable = field
+        return HStack(alignment: .center, spacing: NinaSpace.xs) {
+            HStack(spacing: 0) {
+                TextField("Log food", text: $bindable.text, prompt: Text(placeholder).foregroundStyle(Color.clear))
+                    .textFieldStyle(.plain)
+                    .font(NinaFont.row)
+                    .focused($focused)
+                    .submitLabel(.send)
+                    .onSubmit { field.submit(app) }
+                    .onKeyPress(.escape) {
+                        focused = false
+                        return .handled
+                    }
+                    .onKeyPress(.upArrow) {
+                        field.moveHighlight(by: -1)
+                        return .handled
+                    }
+                    .onKeyPress(.downArrow) {
+                        field.moveHighlight(by: 1)
+                        return .handled
+                    }
+                    .overlay(alignment: .leading) { placeholderOverlay }
+                    .padding(.vertical, NinaSpace.s + 3)
+                    .padding(.leading, NinaSpace.m)
+                    .padding(.trailing, field.text.isEmpty ? NinaSpace.m : 0)
+                    .accessibilityLabel("Log food")
+                    .accessibilityHint(fieldHint)
+                if !field.text.isEmpty {
+                    Button {
+                        field.clear()
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                            .frame(width: NinaSpace.hitTarget, height: NinaSpace.hitTarget)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Clear")
+                }
+            }
+            .frame(minHeight: NinaSpace.hitTarget)
+            .background(NinaColor.card, in: .rect(cornerRadius: NinaSpace.hitTarget / 2, style: .continuous))
+            if field.text.isEmpty {
+                tools
+            } else {
+                sendButton
+            }
+        }
+    }
+
+    /// "What did you eat?" on today; another day names it ("Yesterday's Breakfast – what did you
+    /// eat?", shorter where it doesn't fit). Drawn over the clear prompt in `NinaColor.placeholder`.
+    @ViewBuilder
+    private var placeholderOverlay: some View {
+        if field.text.isEmpty {
+            let target = field.destination(app)
+            let meals = app.settings.meals
+            Group {
+                if target.day == app.today {
+                    Text(placeholder)
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        Text(target.barPrompt(today: app.today, meals: meals))
+                        Text(target.barMedium(today: app.today, meals: meals))
+                        Text(target.barShort(today: app.today, meals: meals))
+                    }
+                }
+            }
+            .font(NinaFont.row)
+            .foregroundStyle(NinaColor.placeholder)
+            .lineLimit(1)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+
+    /// The field's prompt (VoiceOver reads it).
+    private var placeholder: String {
+        let target = field.destination(app)
+        guard target.day != app.today else { return "What did you eat?" }
+        return target.barPrompt(today: app.today, meals: app.settings.meals)
+    }
+
+    /// "To yesterday's Breakfast".
+    private var fieldHint: String {
+        let field = self.field
+        let target = field.destination(app)
+        let phrase = app.destination(target.day, target.meal, field.status(app))
+        return phrase.prefix(1).uppercased() + phrase.dropFirst()
+    }
+
+    /// 📷 (iPhone and iPad), 🎙 (once the call is there) and 💧 (not on a day ahead).
+    @ViewBuilder
+    private var tools: some View {
+        let target = field.destination(app)
+        #if os(iOS)
+        if TodayLogBar.showsCamera {
+            NinaIconButton("Photo of your meal", symbol: "camera") {
+                focused = false
+                app.openPhotoLog(day: target.day, meal: target.meal)
+            }
+        }
+        if TodayLogBar.showsCall {
+            NinaIconButton("Talk to Nina", symbol: "mic") {
+                focused = false
+                app.startCall(reason: nil)
+            }
+        }
+        #endif
+        if target.day <= app.today {
+            Button {
+                waterTaps += 1
+                app.addWater(app.settings.waterGlass, day: target.day)
+            } label: {
+                Image(systemName: "drop.fill")
+                    .foregroundStyle(NinaColor.water)
+                    .symbolEffect(.bounce, value: waterTaps)
+                    .symbolEffectsRemoved(reduceMotion)
+                    .frame(minWidth: NinaSpace.hitTarget, minHeight: NinaSpace.hitTarget)
+                    .contentShape(.rect)
+            }
+            .ninaPressable(plainOnMac: true)
+            .accessibilityLabel("Add a glass of water")
+            .help("Add a glass of water")
+        }
+    }
+
+    /// ↑ to log, ✓ for a meal, ✦ for Nina, magnifier for Log Food – white on `actionFill` (the
+    /// panel is the glass); a spinner while the foods are still on their way.
+    private var sendButton: some View {
+        let field = self.field
+        let route = field.route
+        let isOff = route == OmniRoute.none
+        let symbol: String = {
+            if case .create = route { return "magnifyingglass" }
+            return route.symbol
+        }()
+        return Button {
+            field.submit(app)
+        } label: {
+            ZStack {
+                Circle()
+                    .fill(NinaColor.actionFill)
+                if route == .wait || field.isSending {
+                    ProgressView()
+                        .tint(Color.white)
+                } else {
+                    Image(systemName: symbol)
+                        .font(NinaFont.row.weight(.semibold))
+                        .foregroundStyle(Color.white)
+                        .contentTransition(.symbolEffect(.replace))
+                }
+            }
+            .frame(width: NinaSpace.hitTarget, height: NinaSpace.hitTarget)
+            .opacity(isOff ? 0.4 : 1)
+            .contentShape(.circle)
+        }
+        .ninaPressable()
+        .disabled(isOff)
+        .accessibilityLabel(sendTitle(route))
+    }
+
+    private func sendTitle(_ route: OmniRoute) -> String {
+        if case .create = route { return "Open in Log Food" }
+        return route.title
+    }
+}
+
+// MARK: - Where it sits
+
+extension TodayLogBar {
+    /// iOS 26.1 lets the tab bar leave its accessory out on Today (`tabViewBottomAccessory(isEnabled:)`),
+    /// where this field takes its place; on 26.0 Today keeps the round-9 bar (it opens Log Food).
+    static var replacesAccessory: Bool {
+        #if os(iOS)
+        if #available(iOS 26.1, *) { return true }
+        return false
+        #else
+        return true
+        #endif
+    }
+
+    /// The field belongs under Today: not on the tour's practice page (its own bar), not while
+    /// Today is selecting entries (iPhone: the toolbar takes the bottom).
+    @MainActor
+    static func isShown(_ app: AppModel) -> Bool {
+        replacesAccessory && !app.isSandbox && !app.todaySelecting
+    }
+
+    /// The field is on screen in front: Today is the tab (the Mac: the sidebar's Today), no sheet,
+    /// no tour. Then it shows the toasts (iPhone and iPad) and may take the focus by itself.
+    @MainActor
+    static func isUp(_ app: AppModel) -> Bool {
+        guard isShown(app), app.sheet == nil, app.tour == nil else { return false }
+        #if os(macOS)
+        return (app.sidebar ?? .today) == .today
+        #else
+        return app.tab == .today
+        #endif
+    }
+}
+
+/// Puts Today's log field under the day: a `safeAreaBar` on iOS (it rides on the keyboard), a
+/// `safeAreaInset` on the Mac.
+struct TodayLogBarHost: ViewModifier {
+    @Environment(AppModel.self) private var app
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        content
+            .safeAreaBar(edge: .bottom) {
+                if TodayLogBar.isShown(app) {
+                    TodayLogBar()
+                }
+            }
+        #else
+        content
+            .safeAreaInset(edge: .bottom) {
+                if TodayLogBar.isShown(app) {
+                    TodayLogBar()
+                }
+            }
+        #endif
+    }
+}
+
+#if os(iOS)
+/// The tab bar's accessory (the round-9 bar, `TodayAccessory`) on every tab but Today, where the
+/// log field takes its place (iOS 26.1; on 26.0 it stays on Today too).
+struct TodayAccessoryHost: ViewModifier {
+    let app: AppModel
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.1, *) {
+            content
+                .tabViewBottomAccessory(isEnabled: app.tab != .today) {
+                    TodayAccessory()
+                }
+        } else {
+            content
+                .tabViewBottomAccessory {
+                    TodayAccessory()
+                }
+        }
+    }
+}
+
+/// `TodayAccessory(statusOnly:)` above the log field: its own glass capsule while it shows something.
+struct TodayAccessoryStatusChrome: ViewModifier {
+    let isOn: Bool
+
+    func body(content: Content) -> some View {
+        if isOn {
+            content
+                .frame(minHeight: NinaSpace.hitTarget + NinaSpace.xs)
+                .ninaGlass(in: .capsule)
+                .padding(.bottom, NinaSpace.s)
+        } else {
+            content
+        }
+    }
+}
+#endif
