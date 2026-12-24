@@ -304,7 +304,7 @@ struct NutriScoreBadge: View {
                 .padding(.vertical, NinaSpace.xxs)
                 .background(NinaColor.inner, in: .capsule)
                 .accessibilityLabel("Nutri-Score \(score.letter), from Open Food Facts")
-            Text("from the package").font(NinaFont.note).foregroundStyle(.secondary)
+            Text("from Open Food Facts").font(NinaFont.note).foregroundStyle(.secondary)
                 .info("Nutri-Score", NutriScore.about)
         }
     }

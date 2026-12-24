@@ -201,7 +201,7 @@ photo, or drop a picture onto Log Food or onto the camera's page.
 
 - **A barcode or a Nina code in view** (no photo needed): a product's barcode opens the **No AI
   needed** card at once – name, brand, kcal, protein, carbs and fat, sugar and salt per 100 g and
-  per serving, the Nutri-Score as printed on the package (information only), the amount (one
+  per serving, the Nutri-Score letter when Open Food Facts has one (information only), the amount (one
   serving to start with) and a button per meal. Your own food with that barcode comes first, then
   Open Food Facts (ODbL). **Add** saves it as your own food (next time it's found without the
   internet) and logs it, with Undo. **Not right? Take a photo instead** goes back to the camera.
@@ -209,11 +209,13 @@ photo, or drop a picture onto Log Food or onto the camera's page.
   your diary is only named. Any other code shows a small note and nothing stops.
 - **The shutter, or a photo you choose:** your device reads it first – barcodes, then text. A
   barcode goes as above; a **nutrition table** gives the same card, read from the label (type a
-  name, check the values); nothing found there goes to Nina.
+  name, check the values). When the photo also shows a barcode Open Food Facts doesn't know, the
+  food saved from the label keeps it, so the next scan finds it. Nothing found there goes to Nina.
 - **Nina looks at the meal** ("Nina is looking at your meal…"): the foods, the amounts and their
   values come back as **Nina's suggestion** with your photo's thumbnail – always shown first, never
   added straight away (see Review before adding). You can close the camera: the suggestion then
-  waits on the meal and the bar.
+  waits on the meal and the bar. When Nina sees no food on the photo, she says what she sees
+  instead – take another photo or search.
 - **Without Ask Nina set up** (the switch, a key, a model, your **Allow** on this device): "To read a
   meal photo, set up Ask Nina" with **Open Settings → AI** and **Search Instead**. Barcodes and
   labels work without it.

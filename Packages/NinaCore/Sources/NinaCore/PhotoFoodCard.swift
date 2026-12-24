@@ -23,7 +23,7 @@ public enum NutriScore: String, CaseIterable, Equatable, Sendable {
     }
 
     /// The card's ⓘ: what the letter is – information, not a rule.
-    public static let about = "Nutri-Score compares foods of the same kind, from A to E, by their energy, sugar, salt, fat, fibre, protein and fruit or vegetables. It's information from the package, not a rule – what fits your day is up to you."
+    public static let about = "Nutri-Score compares foods of the same kind, from A to E, by their energy, sugar, salt, fat, fibre, protein and fruit or vegetables. Open Food Facts works it out from the package's values. It's information about the product, not a rule – what fits your day is up to you."
 }
 
 /// What the "No AI needed" card shows and logs.

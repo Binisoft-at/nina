@@ -28,8 +28,10 @@ struct PhotoLogCameraView: View {
 
     var body: some View {
         ZStack {
+            // Under the navigation bar the sheet keeps its own background: the title stays readable
+            // in light mode (the bar has no fill of its own on iOS 26).
             Color.black
-                .ignoresSafeArea()
+                .ignoresSafeArea(edges: .bottom)
             picture
             VStack(spacing: NinaSpace.m) {
                 if let hint {

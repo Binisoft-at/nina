@@ -184,17 +184,17 @@ enum PhotoLogFiles {
     @MainActor
     @discardableResult
     static func save(_ data: Data, for id: UUID) -> Bool {
-        guard let folder, var url = url(id) else { return false }
+        guard let directory = Self.folder, var file = Self.url(id) else { return false }
         do {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             #if os(iOS)
-            try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            try data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
             #else
-            try data.write(to: url, options: .atomic)
+            try data.write(to: file, options: .atomic)
             #endif
             var values = URLResourceValues()
             values.isExcludedFromBackup = true
-            try url.setResourceValues(values)
+            try file.setResourceValues(values)
             return true
         } catch {
             AppLog.notice("Photo log: the photo couldn't be kept for its review", category: "ai")
@@ -203,20 +203,20 @@ enum PhotoLogFiles {
     }
 
     static func load(_ id: UUID) -> Data? {
-        guard let url = url(id) else { return nil }
-        return try? Data(contentsOf: url)
+        guard let file = Self.url(id) else { return nil }
+        return try? Data(contentsOf: file)
     }
 
     static func remove(_ id: UUID) {
-        guard let url = url(id) else { return }
-        try? FileManager.default.removeItem(at: url)
+        guard let file = Self.url(id) else { return }
+        try? FileManager.default.removeItem(at: file)
     }
 
     /// Deletes every photo no job needs any more (`keeping`: running requests and waiting reviews).
     @MainActor
     static func sweep(keeping: Set<UUID>) {
-        guard let folder,
-              let urls = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])
+        guard let directory = Self.folder,
+              let urls = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.contentModificationDateKey])
         else { return }
         let files = urls.map { url -> (name: String, modified: Date) in
             let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
@@ -224,7 +224,7 @@ enum PhotoLogFiles {
         }
         let stale = PhotoLogTemp.stale(files, keeping: keeping, now: Date())
         for name in stale {
-            try? FileManager.default.removeItem(at: folder.appendingPathComponent(name))
+            try? FileManager.default.removeItem(at: directory.appendingPathComponent(name))
         }
         if !stale.isEmpty { AppLog.info("Photo log: \(stale.count) old photo file(s) removed", category: "ai") }
     }

@@ -106,12 +106,15 @@ final class BarcodeCapture: NSObject, AVCaptureMetadataOutputObjectsDelegate, @u
         let angle = rotation?.videoRotationAngleForHorizonLevelCapture
         return await withCheckedContinuation { (continuation: CheckedContinuation<Data?, Never>) in
             queue.async {
-                guard self.session.isRunning, let photoOutput = self.photoOutput else {
+                // Without an active video connection `capturePhoto` raises an exception (the
+                // output couldn't be added, or the session was interrupted).
+                guard self.session.isRunning, let photoOutput = self.photoOutput,
+                      self.session.outputs.contains(photoOutput),
+                      let connection = photoOutput.connection(with: .video), connection.isEnabled, connection.isActive else {
                     continuation.resume(returning: nil)
                     return
                 }
-                if let angle, let connection = photoOutput.connection(with: .video),
-                   connection.isVideoRotationAngleSupported(angle) {
+                if let angle, connection.isVideoRotationAngleSupported(angle) {
                     connection.videoRotationAngle = angle
                 }
                 let still = BarcodeStill { [weak self] finished, data in
@@ -198,16 +201,19 @@ final class BarcodeCapture: NSObject, AVCaptureMetadataOutputObjectsDelegate, @u
         let offered = output.availableMetadataObjectTypes
         output.metadataObjectTypes = wanted.filter { offered.contains($0) }
         session.commitConfiguration()
-        BarcodeCapture.focusClose(device)
+        BarcodeCapture.focusClose(device, wholePlate: takesPhotos)
         isConfigured = true
         return true
     }
 
     /// Continuous focus on near things, and a little zoom when the camera can't focus close enough.
-    private static func focusClose(_ device: AVCaptureDevice) {
+    /// `wholePlate` (the food camera): continuous focus only – a meal photo needs the whole plate
+    /// in the picture, not a barcode's zoom (up to 3×) or a focus held to things close by.
+    private static func focusClose(_ device: AVCaptureDevice, wholePlate: Bool = false) {
         do { try device.lockForConfiguration() } catch { return }
         defer { device.unlockForConfiguration() }
         if device.isFocusModeSupported(.continuousAutoFocus) { device.focusMode = .continuousAutoFocus }
+        guard !wholePlate else { return }
         if device.isAutoFocusRangeRestrictionSupported { device.autoFocusRangeRestriction = .near }
         let lowest = device.minAvailableVideoZoomFactor
         let highest = min(device.maxAvailableVideoZoomFactor, device.activeFormat.videoMaxZoomFactor)

@@ -117,13 +117,30 @@ struct PhotoLogFlowTests {
         #expect(flow.stage == .lookingUp("9501101542112"))
         let note = PhotoLogFlow.lookupNote("Open Food Facts doesn't know this barcode", next: .label(Self.label))
         #expect(note == "Open Food Facts doesn't know this barcode – here's what the label says.")
-        #expect(flow.moveOn(because: note) == .card(.label(Self.label)))
+        // The label's card keeps the barcode: the food saved from it is found by that code next time.
+        #expect(flow.barcode == "9501101542112")
+        #expect(flow.moveOn(because: note) == .card(.label(Self.label, barcode: "9501101542112")))
+        guard case .card(let card) = flow.stage else {
+            Issue.record("expected the label's card")
+            return
+        }
+        #expect(card.draftToSave(name: "Test crackers")?.barcode == "9501101542112")
         #expect(flow.note == note)
         #expect(flow.offersNina)
         #expect(flow.moveOn() == .nina)
         #expect(flow.note == note)
         #expect(flow.moveOn() == .search)
         #expect(flow.moveOn() == .search)
+    }
+
+    @Test func aLabelWithoutABarcodeSavesNone() {
+        let flow = PhotoLogFlow(route: PhotoRoute.plan(codes: [], label: Self.label, ai: .ready))
+        #expect(flow.barcode == "")
+        #expect(flow.stage == .card(.label(Self.label)))
+        #expect(PhotoLogFlow.stage(for: .label(Self.label)) == .card(.label(Self.label)))
+        // A live product's lookup knows its code too (nothing to read from a label there).
+        #expect(PhotoLogFlow(live: .product("9501101542112")).barcode == "9501101542112")
+        #expect(PhotoLogFlow(live: FoodCode.read("nina://today", symbology: .qr)).barcode == "")
     }
 
     @Test func askNinaInsteadSkipsAhead() {
@@ -156,6 +173,13 @@ struct PhotoLogFlowTests {
         #expect(ready.stage == .nina)
         #expect(PhotoLogFlow.lookupNote("No values", next: .ai) == "No values – Nina is looking at the photo.")
         #expect(PhotoLogFlow.lookupNote("No values", next: .search) == "No values")
+        // The lookup's own texts end with a full stop: one sentence, no ". –".
+        #expect(PhotoLogFlow.lookupNote("Open Food Facts doesn't know 9501101542112 yet.", next: .label(Self.label))
+                == "Open Food Facts doesn't know 9501101542112 yet – here's what the label says.")
+        #expect(PhotoLogFlow.lookupNote("Open Food Facts doesn't know 9501101542112 yet.", next: .ai)
+                == "Open Food Facts doesn't know 9501101542112 yet – Nina is looking at the photo.")
+        #expect(PhotoLogFlow.lookupNote("Open Food Facts doesn't know 9501101542112 yet.", next: .search)
+                == "Open Food Facts doesn't know 9501101542112 yet.")
     }
 
     // MARK: Temp files

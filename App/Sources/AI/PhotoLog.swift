@@ -47,9 +47,26 @@ final class PhotoLog {
     struct Job {
         let id: UUID
         let request: QuickLogRequest
-        let photo: AIPhotoPrep.Photo
+        /// The prepared photo while it may still be sent (Try Again); nil once the review waits –
+        /// then it is only in its temp file.
+        var photo: AIPhotoPrep.Photo?
         let thumbnail: Data?
         var state: State
+    }
+
+    /// An answer no second try changes ("no food on this photo", too large): no Try Again.
+    static let tooMuchText = "That photo was too much at once – try another"
+
+    /// The sheet's and the toast's line for a problem, in a photo's words.
+    static func text(_ problem: QuickLogProblem) -> String {
+        if case .notFood(let note) = problem { return AIPhotoLog.notFoodText(note) }
+        return problem.text
+    }
+
+    /// Whether Try Again (the same photo once more) can help.
+    static func canTryAgain(_ problem: QuickLogProblem) -> Bool {
+        if case .other(let text) = problem, text == tooMuchText { return false }
+        return problem.canTryAgain
     }
 
     let isDemo: Bool
@@ -103,6 +120,14 @@ final class PhotoLog {
         end(id)
     }
 
+    /// The sheet that showed a waiting review closed: the job leaves memory (the review, its
+    /// thumbnail and the photo's file stay with the quick log).
+    func forget(_ id: UUID) {
+        guard let job = jobs[id], case .review = job.state else { return }
+        jobs[id] = nil
+        if shownInSheet == id { shownInSheet = nil }
+    }
+
     /// The job is over without a review (closed after a failure, stopped): its photo goes.
     func end(_ id: UUID) {
         guard let job = jobs[id] else { return }
@@ -136,7 +161,7 @@ final class PhotoLog {
     /// "Still looking…" after `AIPhotoLog.softLimit`, given up after `AIPhotoLog.giveUpAfter`.
     private func run(_ id: UUID, app: AppModel) async {
         await app.library.ready()
-        guard let job = jobs[id], case .working = job.state else { return }
+        guard let job = jobs[id], case .working = job.state, let photo = job.photo else { return }
         let facts = Self.facts(job.request, app: app)
         let service = AskNina.live.service
         var settings: AIConversationSettings
@@ -154,7 +179,7 @@ final class PhotoLog {
         settings = settings.adapted(to: service.selectedModel)
         conversations[id] = conversation
         await conversation.update(from: settings)
-        AppLog.notice(AIPhotoLog.logLine(candidates: facts.candidates.count, photoBytes: job.photo.data.count,
+        AppLog.notice(AIPhotoLog.logLine(candidates: facts.candidates.count, photoBytes: photo.data.count,
                                          hasWords: !facts.words.isEmpty), category: "ai")
         let slow = Task { [weak self] in
             try? await Task.sleep(for: AIPhotoLog.softLimit)
@@ -170,7 +195,7 @@ final class PhotoLog {
         var answer = ""
         var partial = ""
         var ending = AITurnEnding.cancelled
-        for await event in conversation.send(AIPhotoLog.blocks(facts, photo: job.photo, calendar: app.store.calendar)) {
+        for await event in conversation.send(AIPhotoLog.blocks(facts, photo: photo, calendar: app.store.calendar)) {
             switch event {
             case .textDelta(let delta):
                 partial += delta
@@ -208,7 +233,7 @@ final class PhotoLog {
             fail(id, .from(.refused))
             return
         case .contextFull:
-            fail(id, .other("That photo was too much at once – try another"))
+            fail(id, .other(Self.tooMuchText))
             return
         case .toolLimit:
             fail(id, .unreadable)
@@ -229,7 +254,8 @@ final class PhotoLog {
         case .invalid:
             fail(id, .unreadable)
         case .notFood(let note):
-            fail(id, .other(AIPhotoLog.notFoodText(note)))
+            // Shown as "Nina found no food in this photo – …" (`text(_:)`), without Try Again.
+            fail(id, .notFood(note))
         case .proposal(let input, let notes):
             let outcome = AIAssistant.preview(input, id: id.uuidString, world: NinaToolbox.proposalWorld(input, app: app),
                                               calendar: app.store.calendar, repeats: .allowed)
@@ -240,9 +266,9 @@ final class PhotoLog {
                 fail(id, .nothingToLog(leftOut))
                 return
             }
-            let opensNow = openNow || (shownInSheet == id && app.sheet.map(Self.isPhotoSheet) == true)
+            let inSheet = shownInSheet == id && Self.isPhotoSheet(app.sheet)
+            let opensNow = openNow || inSheet
             let reviewID = QuickLog.current(app).offer(review, request: request, thumbnail: job.thumbnail, opensNow: opensNow, app: app)
-            jobs[id]?.state = .review(reviewID)
             if reviewID != id, !isDemo, let data = PhotoLogFiles.load(id) {
                 PhotoLogFiles.save(data, for: reviewID)
                 PhotoLogFiles.remove(id)
@@ -251,6 +277,14 @@ final class PhotoLog {
                 AccessibilityNotification.Announcement(PhotoLogFlow.reviewReady).post()
             }
             if shownInSheet == id { shownInSheet = nil }
+            if inSheet {
+                // The sheet shows "ready" until it has closed (`forget`); the photo isn't needed now.
+                jobs[id]?.state = .review(reviewID)
+                jobs[id]?.photo = nil
+            } else {
+                // No sheet shows it: the quick log has it all (review, thumbnail, the photo's file).
+                jobs[id] = nil
+            }
         }
     }
 
@@ -260,10 +294,10 @@ final class PhotoLog {
         guard let job = jobs[id], case .working = job.state else { return }
         jobs[id]?.state = .failed(problem)
         AppLog.notice("Ask Nina: photo log failed (\(problem.logName))", category: "ai")
-        AccessibilityNotification.Announcement(problem.text).post()
+        AccessibilityNotification.Announcement(Self.text(problem)).post()
         // The sheet is gone: a toast says it, and the photo goes.
         if shownInSheet != id, let app {
-            app.toasts.show(problem.text, symbol: "camera")
+            app.toasts.show(Self.text(problem), symbol: "camera")
             end(id)
         }
     }
@@ -273,8 +307,8 @@ final class PhotoLog {
         jobs[id]?.state = .working(slow: true)
     }
 
-    static func isPhotoSheet(_ sheet: AppSheet) -> Bool {
-        if case .photoLog = sheet { return true }
+    nonisolated static func isPhotoSheet(_ sheet: AppSheet?) -> Bool {
+        if case .photoLog? = sheet { return true }
         return false
     }
 
@@ -322,9 +356,22 @@ final class PhotoLog {
         self.app = app
         sweep(app: app)
         let quickLog = QuickLog.current(app)
-        for job in quickLog.jobs where job.isReview && quickLog.thumbnail(for: job.id) == nil {
-            guard quickLog.review(for: job.id)?.origin == .photo, let data = PhotoLogFiles.load(job.id) else { continue }
-            quickLog.setThumbnail(PhotoLogStill.thumbnail(ofJPEG: data), for: job.id)
+        let ids = quickLog.jobs.filter { job in
+            job.isReview && quickLog.thumbnail(for: job.id) == nil && quickLog.review(for: job.id)?.origin == .photo
+        }.map(\.id)
+        guard !ids.isEmpty else { return }
+        // Read and made small off the main thread (a photo is up to 1.5 MB).
+        Task { [weak quickLog] in
+            let thumbnails = await Task.detached(priority: .utility) { () -> [UUID: Data] in
+                var made: [UUID: Data] = [:]
+                for id in ids {
+                    if let data = PhotoLogFiles.load(id), let small = PhotoLogStill.thumbnail(ofJPEG: data) { made[id] = small }
+                }
+                return made
+            }.value
+            for (id, data) in thumbnails where quickLog?.review(for: id) != nil && quickLog?.thumbnail(for: id) == nil {
+                quickLog?.setThumbnail(data, for: id)
+            }
         }
     }
 

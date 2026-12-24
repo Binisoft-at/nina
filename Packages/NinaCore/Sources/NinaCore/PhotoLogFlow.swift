@@ -141,6 +141,9 @@ public struct PhotoLogFlow: Equatable, Sendable {
     public private(set) var step: PhotoRoute.Step
     /// The route came from a photo (a live code has none: Nina and the label need one).
     public let hasPhoto: Bool
+    /// The product barcode on the photo ("" without one). A label read after that barcode wasn't
+    /// known keeps it, so the food saved from the label is found by its barcode next time.
+    public let barcode: String
     /// Why the flow moved on, shown above the next step.
     public private(set) var note: String?
 
@@ -149,6 +152,10 @@ public struct PhotoLogFlow: Equatable, Sendable {
         self.route = route
         self.step = route.first
         self.hasPhoto = true
+        self.barcode = route.steps.lazy.compactMap { step -> String? in
+            if case .product(let code) = step { return code }
+            return nil
+        }.first ?? ""
     }
 
     /// A code the live camera acted on: only its lookup, then search (no photo to read).
@@ -163,16 +170,18 @@ public struct PhotoLogFlow: Equatable, Sendable {
         self.route = route
         self.step = route.first
         self.hasPhoto = false
+        self.barcode = code.productCode ?? ""
     }
 
     /// What the sheet shows for the current step.
-    public var stage: PhotoLogStage { Self.stage(for: step) }
+    public var stage: PhotoLogStage { Self.stage(for: step, barcode: barcode) }
 
-    public static func stage(for step: PhotoRoute.Step) -> PhotoLogStage {
+    /// `barcode`: the photo's product barcode, for a label card (`PhotoFoodCard.label(_:barcode:)`).
+    public static func stage(for step: PhotoRoute.Step, barcode: String = "") -> PhotoLogStage {
         switch step {
         case .product(let code): .lookingUp(code)
         case .link(let link): .link(link)
-        case .label(let reading): .card(.label(reading))
+        case .label(let reading): .card(.label(reading, barcode: barcode))
         case .notFood(let code): .notFood(code)
         case .ai: .nina
         case .setUpAI(let state): .setUpAI(state)
@@ -237,11 +246,15 @@ extension PhotoLogFlow {
 
     /// Why the flow moved on after a barcode lookup found nothing: Open Food Facts doesn't know
     /// it, or has no values for it.
+    /// The lookup's own sentence ends with a full stop ("Open Food Facts doesn't know … yet."): it
+    /// goes before the dash.
     public static func lookupNote(_ text: String, next: PhotoRoute.Step) -> String {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let sentence = trimmed.hasSuffix(".") ? String(trimmed.dropLast()) : trimmed
         switch next {
-        case .label: return text + " – here's what the label says."
-        case .ai: return text + " – Nina is looking at the photo."
-        default: return text
+        case .label: return sentence + " – here's what the label says."
+        case .ai: return sentence + " – Nina is looking at the photo."
+        default: return trimmed
         }
     }
 }

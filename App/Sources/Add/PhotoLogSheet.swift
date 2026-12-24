@@ -25,7 +25,8 @@ struct PhotoLogSheet: View {
     @State private var target: LogTarget?
     @State private var stage: PhotoLogStage = .camera
     @State private var flow: PhotoLogFlow?
-    @State private var live = PhotoLiveCodes()
+    /// The live camera's codes (not drawn: the sheet doesn't redraw for every frame with a code).
+    @State private var live = PhotoLiveBox()
     /// The still as the camera or the picker gave it (memory only; Nina gets a prepared copy).
     @State private var still: Data?
     /// The still, small, for the sheet.
@@ -140,9 +141,10 @@ struct PhotoLogSheet: View {
         let job = jobID.flatMap { photoLog.job($0) }
         switch job?.state {
         case .failed(let problem)?:
-            PhotoLogMessagePage(problem.text, message: "Nothing was added.", symbol: "exclamationmark.bubble",
-                                primary: problem.canTryAgain ? tryAgain : anotherPhoto,
-                                secondary: searchInstead, more: problem.canTryAgain ? [anotherPhoto] : [])
+            let retries = PhotoLog.canTryAgain(problem)
+            PhotoLogMessagePage(PhotoLog.text(problem), message: "Nothing was added.", symbol: "exclamationmark.bubble",
+                                primary: retries ? tryAgain : anotherPhoto,
+                                secondary: searchInstead, more: retries ? [anotherPhoto] : [])
         case .review(let reviewID)?:
             PhotoLogMessagePage(PhotoLogFlow.reviewReady, message: "Nothing is added until you tap Add.", symbol: "sparkles",
                                 primary: NinaEmptyAction("Review", symbol: "checklist", action: { app.openLogReview(reviewID) }))
@@ -274,7 +276,7 @@ struct PhotoLogSheet: View {
         AppLog.info(reading.logLine, category: "ai")
         var flow = PhotoLogFlow(route: PhotoRoute.plan(codes: reading.codes, label: reading.label, ai: PhotoLog.aiState(app)))
         // A product the person turned away from ("Not right?") isn't looked up again.
-        while case .product(let code) = flow.step, live.ignored.contains(.product(code)) {
+        while case .product(let code) = flow.step, live.codes.ignored.contains(.product(code)) {
             flow.moveOn()
         }
         self.flow = flow
@@ -353,7 +355,7 @@ struct PhotoLogSheet: View {
     private func backToCamera() {
         if let jobID { photoLog.end(jobID) }
         jobID = nil
-        live.resume(ignoring: cardCode)
+        live.codes.resume(ignoring: cardCode)
         cardCode = nil
         flow = nil
         still = nil
@@ -385,7 +387,8 @@ struct PhotoLogSheet: View {
         case .failed:
             photoLog.end(jobID)
         case .review:
-            break
+            // The review waits in the quick log (with its thumbnail); the photo stays in its file.
+            photoLog.forget(jobID)
         }
     }
 
@@ -393,7 +396,7 @@ struct PhotoLogSheet: View {
 
     private func handleLive(_ codes: [FoodCode]) {
         guard stage == .camera, photoProblem == nil else { return }
-        switch live.saw(codes, at: Date()) {
+        switch live.codes.saw(codes, at: Date()) {
         case .act(let code):
             stopCamera()
             hint = nil
@@ -418,7 +421,7 @@ struct PhotoLogSheet: View {
         while hint != nil {
             try? await Task.sleep(for: .milliseconds(500))
             if Task.isCancelled { return }
-            if live.tick(at: Date()) == .clearHint { hint = nil }
+            if live.codes.tick(at: Date()) == .clearHint { hint = nil }
         }
     }
 
@@ -477,4 +480,10 @@ struct PhotoLogSheet: View {
         }
     }
     #endif
+}
+
+/// The live camera's codes (`PhotoLiveCodes`), kept out of SwiftUI's state: the camera reports
+/// every frame with a code in view, and only a changed note (`PhotoLogSheet.hint`) needs drawing.
+private final class PhotoLiveBox {
+    var codes = PhotoLiveCodes()
 }

@@ -1,6 +1,11 @@
 import SwiftUI
 import PhotosUI
 import NinaCore
+#if os(iOS)
+import UIKit
+#elseif os(macOS)
+import AppKit
+#endif
 
 // Round 10, the food camera's pages besides the camera and the cards (PhotoLogSheet.swift):
 // choosing a photo where there is no camera (the Mac: also by dropping an image), the photo while
