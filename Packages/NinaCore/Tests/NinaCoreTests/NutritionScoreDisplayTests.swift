@@ -128,6 +128,11 @@ struct NutritionScoreDisplayTests {
         #expect(fuel?.notJudged == "rest day")
         #expect(fuel?.points == nil && fuel?.fraction == nil && fuel?.tip == nil)
         #expect(fuel?.spoken == "Training fuel, not judged: rest day.")
+        // On screen the reason says that the part is left out, not just "Rest day.".
+        #expect(NutritionScoreCopy.notJudgedLine(fuel?.notJudged ?? "") == "Not judged – rest day.")
+        #expect(NutritionScoreCopy.notJudgedLine("counts once the day is over") == "Not judged – counts once the day is over.")
+        #expect(NutritionScoreCopy.notJudgedLine("Done.") == "Not judged – Done.")
+        #expect(NutritionScoreCopy.notJudgedLine(" ") == "Not judged.")
         #expect(plan?.rows.last?.id == .trainingFuel) // judged parts first
 
         // Today on a rest day: the plan waits – said once, plus training fuel's own reason – and
@@ -154,6 +159,30 @@ struct NutritionScoreDisplayTests {
         let few = NutritionScoreEngine.score(scoreDay(hasGoals: false, pattern: FoodPattern(loggedDays: 2, tellingShare: 1)))
         #expect(few.state == .notScored(.fewFacts))
         #expect(NutritionScoreDisplay.sections(few).count == 3)
+    }
+
+    @Test func addWhatsMissingOnlyWhereLogFoodCanLog() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC") ?? .current
+        let today = DayKey(year: 2030, month: 3, day: 14)
+        #expect(NutritionScoreDisplay.canLog(on: today, today: today, calendar: calendar))
+        #expect(NutritionScoreDisplay.canLog(on: today.adding(days: -2, calendar: calendar), today: today, calendar: calendar))
+        // Log Food goes back 30 days: an older day would open on another one.
+        #expect(NutritionScoreDisplay.canLog(on: today.adding(days: -LogTarget.pastLimit, calendar: calendar), today: today,
+                                             calendar: calendar))
+        #expect(!NutritionScoreDisplay.canLog(on: today.adding(days: -LogTarget.pastLimit - 1, calendar: calendar), today: today,
+                                              calendar: calendar))
+        #expect(!NutritionScoreDisplay.canLog(on: today.adding(days: -60, calendar: calendar), today: today, calendar: calendar))
+        #expect(!NutritionScoreDisplay.canLog(on: today.adding(days: 1, calendar: calendar), today: today, calendar: calendar))
+    }
+
+    @Test func theWeekLineCountsDaysInPlainWords() {
+        // A Tuesday: one finished day this week.
+        #expect(NutritionScoreCopy.weekLine(NutritionWeek(value: nil, scoredDays: 0, days: 1))
+            == "0 of 1 day scored – a week's score needs 4")
+        #expect(NutritionScoreCopy.weekLine(NutritionWeek(value: nil, scoredDays: 2, days: 3))
+            == "2 of 3 days scored – a week's score needs 4")
+        #expect(NutritionScoreCopy.weekLine(NutritionWeek(value: 71.6, scoredDays: 5, days: 7)) == "Week 72 · Good · 5 of 7 days scored")
     }
 
     @Test func aDayTheEngineDidntJudgeHasNoGroups() {

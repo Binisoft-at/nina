@@ -90,6 +90,12 @@ public enum NutritionScoreDisplay {
                       spoken: spoken([NutritionScoreCopy.scoreName + (ring.value == nil ? "" : " " + ring.spoken), title] + lines + [roomText]))
     }
 
+    /// Whether "Add What's Missing" can open Log Food on `day`: only for a day Log Food can log
+    /// to (`LogTarget.pastLimit` days back at most) – an older day would open on another one.
+    public static func canLog(on day: DayKey, today: DayKey, calendar: Calendar = .current) -> Bool {
+        day <= today && day >= today.adding(days: -LogTarget.pastLimit, calendar: calendar)
+    }
+
     // MARK: Groups
 
     /// A part on the sheet: judged (points, value, tip) or not (why).

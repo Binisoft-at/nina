@@ -280,9 +280,10 @@ public enum NutritionScoreCopy {
 
     // MARK: Week
 
-    /// "Week 72 · Good · 5 of 7 days scored", or "3 of 7 days scored – a week's score needs 4".
+    /// "Week 72 · Good · 5 of 7 days scored", or "3 of 7 days scored – a week's score needs 4"
+    /// ("0 of 1 day scored" on a Tuesday).
     public static func weekLine(_ week: NutritionWeek) -> String {
-        let scored = "\(week.scoredDays) of \(week.days) days scored"
+        let scored = scoredDays(week)
         guard let value = week.rounded, let band = week.band else {
             return scored + " – a week's score needs \(NutritionWeek.minimumDays)"
         }

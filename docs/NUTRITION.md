@@ -66,13 +66,17 @@ as 0.
 ## Where you see it
 
 - **Your day** (Today, at the end of the day's list; on iPad and Mac in the day column): "Nutrition
-  score 74 · Good" with its ring and the part with the most room. Today's reads "68 so far" with a
-  dashed ring. Your day's "More" shows it too. Today's summary at the top stays as it is.
+  score 74 · Good" with its ring and the part with the most room. The card shows on past days with
+  food and on today from the evening (19:00, or 30 minutes after your last meal); today's reads
+  "Nutrition score 68 so far" with a dashed ring, or "Log a bit more to see today's score". Your
+  day's "More" shows it too. Today's summary at the top stays as it is.
 - **Tap it** for the whole score: the number, the band, whether it's final or so far, the week, and
   the three groups – Your plan, Food quality, This week's foods – each part with its points, what
   was measured and a tip. ⓘ next to a part says how it is worked out and where the line comes from.
-  Parts left out say why under "Not judged"; alcohol shows what it took off. ‹ › go to the day
-  before or after. A day with too little logged has "Add What's Missing".
+  A part left out says why ("Not judged – rest day."); when a whole group waits for the same
+  reason, it says so once ("These count once the day is over."). Alcohol shows what it took off.
+  ‹ › go to the day before or after (up to 90 days back). A day with too little logged has "Add
+  What's Missing" (up to 30 days back, as far as Log Food goes).
 - **Insights → Nutrition**: the "Nutrition score" card – this week's average (last week's until
   this week has 4 scored days), the last 8 weeks as bars and the newest day.
 - **Ask Nina**: "Why was yesterday's score only 64?" reads the same numbers.

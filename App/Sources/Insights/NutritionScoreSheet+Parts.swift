@@ -59,10 +59,13 @@ struct NutritionScoreRowView: View {
 
     @ScaledMetric(relativeTo: .body) private var ringSize: CGFloat = 40
 
+    /// Grows with the text, up to 64 pt: at the largest sizes the words keep the room.
+    private var shownRingSize: CGFloat { min(ringSize, 64) }
+
     var body: some View {
         HStack(alignment: .center, spacing: NinaSpace.m) {
             ScoreRing(row.ring)
-                .frame(width: ringSize, height: ringSize)
+                .frame(width: shownRingSize, height: shownRingSize)
             VStack(alignment: .leading, spacing: NinaSpace.xxs) {
                 if let dayTitle {
                     Text(dayTitle)
@@ -100,7 +103,8 @@ struct NutritionScoreHeaderView: View {
     let header: NutritionScoreDisplay.Header
     let dayTitle: String
     let weekLine: String?
-    let onLog: () -> Void
+    /// "Add What's Missing"; nil on a day Log Food can't log to (more than 30 days back).
+    let onLog: (() -> Void)?
 
     @ScaledMetric(relativeTo: .largeTitle) private var ringSize: CGFloat = 112
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -132,7 +136,7 @@ struct NutritionScoreHeaderView: View {
                 .background(NinaColor.accent.opacity(0.10), in: .rect(cornerRadius: NinaRadius.inner))
                 .accessibilityHidden(true) // the header's spoken text names it
             }
-            if header.offersLog {
+            if header.offersLog, let onLog {
                 Button(action: onLog) {
                     Label(NutritionScoreCopy.addMissing, systemImage: "plus")
                 }
@@ -212,7 +216,7 @@ struct NutritionScorePartRowView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let reason = row.notJudged {
-                Text(NutritionScoreCopy.sentence(reason))
+                Text(NutritionScoreCopy.notJudgedLine(reason))
                     .font(NinaFont.rowDetail)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

@@ -102,13 +102,16 @@ struct NutritionScoreSheet: View {
     private func list(_ loaded: Loaded) -> some View {
         let score = loaded.score
         let sections = NutritionScoreDisplay.sections(score)
+        let day = loaded.day
+        // "Add What's Missing" only where Log Food can log (30 days back at most).
+        let onLog: (() -> Void)? = NutritionScoreDisplay.canLog(on: day, today: app.today, calendar: app.store.calendar)
+            ? { logMissing(day) } : nil
         return List {
             Section {
                 NutritionScoreHeaderView(header: NutritionScoreDisplay.header(score),
-                                         dayTitle: Fmt.dayTitle(loaded.day, today: app.today),
-                                         weekLine: weekLine(loaded)) {
-                    logMissing(loaded.day)
-                }
+                                         dayTitle: Fmt.dayTitle(day, today: app.today),
+                                         weekLine: weekLine(loaded),
+                                         onLog: onLog)
             }
             .ninaRowSurface()
             ForEach(sections) { section in
@@ -182,9 +185,11 @@ struct NutritionScoreSheet: View {
         return NutritionScoreCopy.weekLine(loaded.week)
     }
 
-    /// "Add What's Missing": Today on that day, and Log Food for it once the sheet has closed.
+    /// "Add What's Missing": Today on that day, and Log Food for it once the sheet has closed – the
+    /// log sheet as a screen showing that day opens it (`LogEntryPoint.shown`: the day, the meal
+    /// that fits), through `openComposer` like every other way in.
     private func logMissing(_ day: DayKey) {
         app.show(day: day)
-        app.present(.addFood(day: day, meal: nil))
+        app.openComposer(.shown(day: day))
     }
 }

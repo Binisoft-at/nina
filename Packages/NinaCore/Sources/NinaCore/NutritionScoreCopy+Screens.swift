@@ -97,8 +97,15 @@ extension NutritionScoreCopy {
         }
     }
 
-    /// The heading over the parts that aren't in the day's score.
+    /// The words in front of why a part isn't in the day's score.
     public static let notJudgedTitle = "Not judged"
+
+    /// Under a part left out of the day's score: "Not judged – rest day."
+    public static func notJudgedLine(_ reason: String) -> String {
+        let text = reason.trimmingCharacters(in: .whitespaces)
+        guard !text.isEmpty else { return notJudgedTitle + "." }
+        return notJudgedTitle + " – " + (text.hasSuffix(".") ? text : text + ".")
+    }
 
     /// The alcohol row.
     public static let alcoholTitle = "Alcohol"
