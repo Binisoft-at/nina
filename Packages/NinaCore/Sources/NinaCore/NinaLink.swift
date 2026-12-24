@@ -23,6 +23,11 @@ public enum NinaLink: Hashable, Sendable {
     case quick
     /// The barcode scanner. `nina://scan`
     case scan
+    /// The food camera (round 10): a photo of a meal for Nina, a barcode or a nutrition label, on
+    /// `meal` (a meal id; nil: the meal of the hour) and `day` (the app keeps it at today or
+    /// before). It only opens the camera – nothing is sent before the person takes a photo.
+    /// `nina://photo[?meal=lunch][&day=2030-03-14]`
+    case photo(meal: String?, day: DayKey?)
     /// Water: `ml` as written (nil: the glass size from Settings; one that isn't an amount adds
     /// nothing and says so). `nina://water[?ml=250]`
     case water(ml: String?)
@@ -107,6 +112,7 @@ public enum NinaLink: Hashable, Sendable {
         case .log(let item, let meal): return ("log", nil, [("item", item), ("meal", meal)])
         case .quick: return ("quick", nil, [])
         case .scan: return ("scan", nil, [])
+        case .photo(let meal, let day): return ("photo", nil, [("meal", meal), ("day", day?.rawValue)])
         case .water(let ml): return ("water", nil, [("ml", ml)])
         case .weigh(let value, let check): return ("weigh", nil, [("value", value), ("check", check ? "1" : nil)])
         case .measure(let mode): return ("measure", nil, [("mode", mode)])
@@ -155,6 +161,7 @@ public enum NinaLink: Hashable, Sendable {
             return .log(item: item, meal: query("meal"))
         case "quick": return .quick
         case "scan": return .scan
+        case "photo": return .photo(meal: query("meal"), day: query("day").flatMap(DayKey.init))
         case "water": return .water(ml: query("ml"))
         case "weigh": return .weigh(value: query("value"), check: query("check") != nil)
         case "measure": return .measure(mode: query("mode"))

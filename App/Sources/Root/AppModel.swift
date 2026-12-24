@@ -1358,6 +1358,14 @@ final class AppModel {
         case .scan:
             show(day: today)
             present(.scanBarcode(day: today, meal: nil))
+        case .photo(let meal, let linkDay):
+            // The food camera (round 10, NinaCore `PhotoRoute`): a day up to today, a meal the
+            // settings have. Until the camera screen is in (`openPhotoLog(day:meal:)`), the
+            // barcode scanner – the part of it that needs no AI.
+            let day = linkDay.map { min($0, today) } ?? today
+            if linkDay != nil { dayChosenAt = Date() }
+            show(day: day)
+            present(.scanBarcode(day: day, meal: knownMeal(meal)))
         case .weigh(let value, let check):
             openWeighIn(value: value, confirm: check)
         case .measure(let raw):

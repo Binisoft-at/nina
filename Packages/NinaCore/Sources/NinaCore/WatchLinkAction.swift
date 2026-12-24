@@ -47,6 +47,9 @@ public enum WatchLinkAction: Equatable, Sendable {
             return .logItem(item: item, meal: meal)
         case .quick, .scan:
             return .log(meal: nil)
+        case .photo(let meal, _):
+            // No camera on the watch: the Log page for that meal.
+            return .log(meal: meal)
         case .water(let ml):
             guard let ml else { return .water(milliliters: nil) }
             guard let amount = WaterAmount.parse(ml) else { return .today }

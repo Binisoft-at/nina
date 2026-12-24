@@ -19,6 +19,9 @@ public enum LogEntryPoint: Equatable, Hashable, Sendable {
     /// Round 10: a spoken check-in with Nina ("Talk to Nina", the evening check-in) about `day`. The
     /// text is speech recognition: it may be misheard, and each part may name its own meal.
     case call(day: DayKey)
+    /// The food camera (round 10): a photo of a meal, opened on `day` – from the bar or the toolbar
+    /// (no meal: the meal of the hour, as the bar) or from a meal card (its meal).
+    case photo(day: DayKey, meal: String?)
 
     /// The AI's "Came in:" line: "the bar on Today, showing yesterday".
     public func spoken(today: DayKey, calendar: Calendar = .current) -> String {
@@ -38,6 +41,10 @@ public enum LogEntryPoint: Equatable, Hashable, Sendable {
             return "a spoken check-in with Nina about \(LogTarget.spokenDay(day, today: today, calendar: calendar)). "
                 + "The text is speech recognition and may be misheard: read words by how they sound (an Austrian "
                 + "food word can come out as an English one), and log each part to the meal or day it names"
+        case .photo(let day, let meal):
+            let shown = LogTarget.spokenDay(day, today: today, calendar: calendar)
+            if let meal, !meal.isEmpty { return "a photo from the food camera for the \(meal) meal, showing \(shown)" }
+            return "a photo from the food camera on Today, showing \(shown)"
         }
     }
 }
@@ -105,6 +112,12 @@ public struct LogTarget: Equatable, Hashable, Sendable {
             // A check-in is about today or a day before it, never one ahead.
             day = max(min(called, today), first)
             daySource = .call
+        case .photo(let shown, let meal):
+            // As the bar (the day on screen) – and a meal card's meal when it came from one.
+            day = min(max(shown, first), last)
+            daySource = .screen
+            named = meal
+            namedSource = .mealCard
         }
         if let named, slots.contains(where: { $0.id == named }) {
             return LogTarget(day: day, meal: named, daySource: daySource, mealSource: namedSource)

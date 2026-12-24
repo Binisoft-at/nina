@@ -267,6 +267,7 @@ Undo in the message.
 | `nina://log?item=<food>` | Log Food straight at one food's amount page, or a saved meal's Adjust & Log (`&meal=lunch`) |
 | `nina://quick` | Quick Calories |
 | `nina://scan` | The barcode scanner |
+| `nina://photo` | The food camera: a barcode, a nutrition label or a photo of your meal for Nina (`?meal=lunch`, `&day=2030-03-14`: that meal and day, up to today) |
 | `nina://water` ✎ | Adds a glass of water (`?ml=250`: that amount, 1 to 5,000 ml) |
 | `nina://weigh` ✎ | The weigh-in (`?value=74.2`: saves it when it looks right, else asks; `&check=1`: always asks) |
 | `nina://measure` | The tape measurement that is due (`?mode=weekly`, `full`, `assessment` or a site like `waist`) |
@@ -287,9 +288,14 @@ Undo in the message.
 
 Day type and check ids are the ones in your plan (My Plan). A link Nina doesn't know opens Today.
 
+A Nina link in a QR code that the food camera sees opens only when it changes nothing (Today, Log
+Food, Search and the like; a link to the camera or the scanner does nothing – you're there already).
+Links marked ✎, Import CSV and links that start the microphone are named on screen, never opened
+from the camera.
+
 **On Apple Watch** the same links open the watch app (from a complication, the Smart Stack or a
 Shortcut on the watch): water, the day type and a check write at once, with the watch's Undo;
-add, log, quick, scan and a saved meal open the Log page (the saved meal itself is logged only on
+add, log, quick, scan, photo and a saved meal open the Log page (the saved meal itself is logged only on
 the iPhone); weigh, measure, the check-in, plan, progress and review open the Coach page (Today
 without a plan). The others open Today.
 
