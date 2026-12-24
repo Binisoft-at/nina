@@ -20,7 +20,7 @@ struct ImportPreview {
     /// One day of a diary file (round 8): what it adds, then what is already there.
     struct DiaryDay: Identifiable {
         let day: DayKey
-        /// "Today, Wed 9 Jan", "Thu 10 Jan".
+        /// "Today · Wed, Jan 9", "Thu, Jan 10" (`AIPackageDates.day`, in the system's date order).
         let title: String
         /// "4 to add · 1 already there".
         let detail: String

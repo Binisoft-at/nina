@@ -5,7 +5,7 @@ import NinaCore
 /// The "Your day" detail (`AppSheet.daySummary`): the verdict, Ask Nina's evening summary and
 /// "Ask Nina about this day" (with AI on), calories against the day's goal with the day type,
 /// protein, planned meals eaten, checks done, what the week so far means for the plan, health
-/// notes from the markers and one tip for tomorrow.
+/// notes from the markers and one tip for the next day ("Today" on yesterday's detail).
 struct DaySummaryDetailView: View {
     let day: DayKey
 

@@ -332,7 +332,7 @@ struct FoodSearchView: View {
                 }
             }
             #if os(macOS)
-            // What Return does with the words ("Nina adds “Kürbiskernstangerl”"), as under the
+            // What Return does with the words ("Nina logs “Kürbiskernstangerl”"), as under the
             // iPhone's field.
             if mode.isLogging, !query.isEmpty, let hint = route.hint(topName: hintName(route)) {
                 Text(hint)
@@ -1644,7 +1644,7 @@ struct FoodSearchView: View {
     }
 
     /// The name in the hint under the destination: the top food for "Return adds Banana"; for Nina
-    /// what Nina gets – the first line not found ("Nina adds “Kürbiskernstangerl”"), else the text.
+    /// what Nina gets – the first line not found ("Nina logs “Kürbiskernstangerl”"), else the text.
     private func hintName(_ route: OmniRoute) -> String? {
         guard case .nina = route else { return topRecord?.displayName(app.language) }
         guard isQuick, !matches.isEmpty else { return query }

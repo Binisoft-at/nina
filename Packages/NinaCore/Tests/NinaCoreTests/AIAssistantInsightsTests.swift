@@ -173,7 +173,7 @@ struct AIAssistantInsightsTests {
         #expect(answer["daily_checks"]?["done"] == .number(1))
         #expect(answer["week_so_far"]?["plan_kg_per_week"] == .number(-0.4))
         #expect(answer["week_so_far"]?["text"]?.stringValue?.contains("on track") == true)
-        #expect(answer["tip_for_tomorrow"]?.stringValue?.isEmpty == false)
+        #expect(answer["tip_for_next_day"]?.stringValue?.isEmpty == false)
         // A past day (or no "today") says nothing about the day still running.
         #expect(AIAssistant.daySummary(summary, today: nil, calendar: calendar)["so_far"] == nil)
     }

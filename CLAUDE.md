@@ -201,6 +201,8 @@ click below and the occasional account step you ask for.
     on device only, `CallVoice`: ElevenLabs only with its own consent and key, else the device voice, `CallRequest`,
     `CallTranscriptFile`, `AppModel+Call`; ElevenLabs sound in Caches/NinaVoice, swept after a day), `Services/ElevenLabsKeychain.swift`, `Services/Notifications+Call.swift`,
     `Settings/CallSettings.swift`, `AppSheet.call(reason:)`/`.callSettings`, `nina://call`; the Mac opens Log Food.
+  - Screenshot fixes: NinaCore `RingCentre` (the watch ring's middle, sized to its innermost ring) with
+    `Watch/Sources/WatchRing.swift`; `LogTarget.barCompact` (the field's short prompt); `DaySummary.Input.nextDayIsToday`.
   - Screens: `quicklog-review(-meals)`, `today-coach-open`, `today-typing`, `today-score`, `score-detail`, `score-week`,
     `score-notscored`, `photo-camera/-code/-label/-review`, `call-ready/-listening/-review/-error/-settings`.
 - `project.yml` (XcodeGen) generates the Xcode project; never committed. All identifiers live in

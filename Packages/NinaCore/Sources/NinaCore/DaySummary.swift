@@ -3,7 +3,8 @@ import Foundation
 /// The summary of one diary day (Today's evening "Your day" card and its detail): a verdict, energy
 /// against the day's goal with the day type, protein against its target, planned meals eaten, checks
 /// done, what the week so far means for the plan ("This week is on track for about −0.4 kg"),
-/// health notes (markers clearly out of range today and over 7 days) and one tip for tomorrow.
+/// health notes (markers clearly out of range today and over 7 days) and one tip for the next day
+/// ("today" on yesterday's card).
 ///
 /// Pure: built from `NutritionDay`s and markers. Plain English, short; numbers in the person's
 /// format (`DisplayNumber`). Raw values stay available for the app's own layout.

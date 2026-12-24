@@ -3,7 +3,7 @@ import SwiftUI
 // Chips and pills (round 6, §5.4). Pills on cards are solid tinted capsules – glass is only for
 // floating controls. Colour never stands alone: every state has a symbol and a word.
 //
-//     StatusPill(tone: .outside, text: "Slower than planned", symbol: "tortoise.fill")   // PaceSymbol(.slower).symbol
+//     StatusPill(tone: .outside, text: "Slower than planned", symbol: "tortoise.fill")   // PaceSymbol(PaceSymbol.State.slower).symbol
 //     StatusPill(tone: .outside, text: "Faster than planned", symbol: "hare.fill")
 //     Menu { … } label: { DayTypeChip(emoji: "🎾", title: "Tennis", quota: "2 of 2 this week", state: .manual) }
 //         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)

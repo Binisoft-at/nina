@@ -60,7 +60,7 @@ struct LogComposer<Destination: View>: View {
     let ninaChip: LogStripChip?
     /// False at the accessibility sizes and in a short sheet: the list carries the suggestions.
     let showsStrip: Bool
-    /// "Return adds Banana", "Nina adds “Zwetschkenfleck”" (one secondary line), nil when empty.
+    /// "Return adds Banana", "Nina logs “Zwetschkenfleck”" (one secondary line), nil when empty.
     let hint: String?
     /// Waiting for the food library's first build: a spinner on the send button.
     let isWaiting: Bool

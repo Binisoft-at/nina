@@ -5,8 +5,9 @@ import NinaCore
 
 // Today's evening "Your day" card (NinaCore `DaySummary`): the day's verdict, two or three short
 // lines – calories and protein, what the week so far means for the plan (or a health note), one tip
-// for tomorrow – and "More" for the detail (`DaySummaryDetailView`). It shows from 19:00 or 30
-// minutes after the last meal slot, once something is eaten, and on past days with food logged;
+// for the next day ("today" on yesterday's card) – and "More" for the detail
+// (`DaySummaryDetailView`). It shows from 19:00 or 30 minutes after the last meal slot, once
+// something is eaten, and on past days with food logged;
 // never on days ahead, on the tour's practice page, or (for today) in the demo, whose screenshots
 // must look the same at any hour. DayView lists it under the coach cards (one line per layout).
 // Today's and yesterday's card end with "Nina noticed a new pattern" when one showed up and the

@@ -417,7 +417,7 @@ struct InsightsView: View {
         let names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
         let weekdays = (1...7).map { WeekdayValue(name: names[$0 - 1], value: data.stats.byWeekday[$0] ?? 0) }
         return NinaCard("Rhythm", symbol: "clock.fill", footer: "Average calories per weekday – weekends often look different.") {
-            NinaFlow(spacing: NinaSpace.xxl, lineSpacing: NinaSpace.m) {
+            NinaFlow(spacing: NinaSpace.xxl, lineSpacing: NinaSpace.m, alignment: .top) {
                 if let first = data.stats.firstMealMinutes {
                     StatTile(title: "First meal, avg", value: Fmt.clock(first))
                 }

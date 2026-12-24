@@ -45,7 +45,7 @@ extension AIAssistant {
     summary of one day (today or up to 90 days back) – a verdict (on plan, close, off plan, not \
     enough logged), kcal and protein against that day's goals and day type, planned meals eaten, \
     daily checks done, what the week so far means for the plan in kg a week, health notes from the \
-    nutrient markers and one tip for tomorrow. Use get_days for the day's entries.
+    nutrient markers and one tip for the next day. Use get_days for the day's entries.
     """
 
     // MARK: Schemas
@@ -268,7 +268,7 @@ extension AIAssistant {
                 ])
             })))
         }
-        members.append(AIJSON.Member("tip_for_tomorrow", .string(summary.tip)))
+        members.append(AIJSON.Member("tip_for_next_day", .string(summary.tip)))
         return .object(members)
     }
 

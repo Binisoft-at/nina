@@ -261,8 +261,8 @@ struct AIPackageView: View {
         store.request.isActive ? store.request.range(today: app.today).days : 0
     }
 
-    /// "Your request for Thu 10 – Sat 12 Jan, 2 photos, about 2.4 MB – with a README for the AI." /
-    /// what to do first.
+    /// "Your request for Thu, Jan 10 – Sat, Jan 12 (3 days), 2 photos, about 2.4 MB – with a README for
+    /// the AI." / what to do first.
     private var downloadSummary: String {
         guard hasContent else { return "Ask for something or add a photo or a note first – then the package is one tap away." }
         let size = AIPackage.sizeText(bytes: AIPackage.estimatedBytes(photoBytes: store.photoBytes))

@@ -14,7 +14,7 @@ public enum QuickAddOutcome {
 
     /// The footer under the lines: how to change a line, and what Return does. `inComposer`: Log
     /// Food's field at the bottom (iPhone, iPad) – only how to change a line, in one sentence: the
-    /// hint under the meal already says what Return does ("Return adds all 2"), and the longer
+    /// hint under the meal already says what Return does ("Return adds both"), and the longer
     /// footer sat half under the field.
     public static func footer(resolved: Int, total: Int, isMac: Bool, inComposer: Bool = false) -> String {
         let tap = isMac ? "Click" : "Tap"
