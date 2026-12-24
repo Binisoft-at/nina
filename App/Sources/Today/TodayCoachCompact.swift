@@ -9,6 +9,18 @@ import NinaCore
 // the chat) and Body progress. The tour's practice page always shows it open (its steps point at the
 // checks).
 
+/// The coach card's header row: the chevron lines up with the day type's pill, the first row when
+/// the phase goes under it. Without a day type the header's centre, as any `.center` row.
+private enum CoachHeaderFirstRow: AlignmentID {
+    static func defaultValue(in context: ViewDimensions) -> CGFloat {
+        context[VerticalAlignment.center]
+    }
+}
+
+private extension VerticalAlignment {
+    static let coachHeaderFirstRow = VerticalAlignment(CoachHeaderFirstRow.self)
+}
+
 /// Today's compact coach card.
 struct TodayCoachCompactCard: View {
     let day: DayKey
@@ -83,11 +95,12 @@ struct TodayCoachCompactCard: View {
     // MARK: Header
 
     /// The day type, the phase and the chevron; the phase goes under the chip when they don't fit.
-    /// The chevron is centred on the pills (on a lone pill: the same air above and below it).
+    /// The chevron is centred on the first row of pills – the day type's (`coachHeaderFirstRow`), so
+    /// it never floats between two stacked pills; on a lone pill the same air above and below it.
     private func header(_ summary: CoachCardSummary) -> some View {
         // The phase's status words: open, without a chip, or when no line under it speaks.
         let showsStatus = isExpanded || chip == nil || summary.next.text == nil
-        return HStack(alignment: .center, spacing: NinaSpace.xs) {
+        return HStack(alignment: .coachHeaderFirstRow, spacing: NinaSpace.xs) {
             if typeSize.isAccessibilitySize {
                 stackedLead(showsStatus: showsStatus)
             } else {
@@ -114,6 +127,7 @@ struct TodayCoachCompactCard: View {
     private func lead(showsStatus: Bool) -> some View {
         if let chip {
             TodayCoachChip(chip: chip, day: day)
+                .alignmentGuide(.coachHeaderFirstRow) { $0[VerticalAlignment.center] }
         }
         if let phase = coach.phaseLine {
             TodayCoachPhaseStatus(line: phase, showsStatus: showsStatus)

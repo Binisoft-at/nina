@@ -153,11 +153,16 @@ struct FoodLibraryView: View {
                     filterChips
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+                        #if os(iOS)
+                        .listRowSeparator(.hidden)
+                        #endif
                 }
                 #if os(iOS)
                 // The chips' row spans the screen (a card's row is cut at the card's edge), so it
-                // runs out to the screen's edge as it scrolls.
+                // runs out to the screen's edge as it scrolls – without the section's lines, which
+                // would run edge to edge above and below the chips.
                 .listSectionMargins(.horizontal, 0)
+                .listSectionSeparator(.hidden)
                 #endif
             }
             ForEach(groups) { group in

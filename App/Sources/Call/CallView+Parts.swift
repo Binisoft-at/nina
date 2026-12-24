@@ -66,8 +66,8 @@ struct CallCaptions: View {
         }
     }
 
-    /// The review card right below lists the foods: the readback's caption is then only the sum
-    /// and the question (Nina still says it all).
+    /// The review card right below lists the foods with their exact total: the readback's caption
+    /// is then only the question (Nina still says it all, with the sums rounded).
     private func shownCaption(_ line: CallLine) -> String {
         guard model.flow.hasReview, model.review != nil, let short = line.shortCaption else { return line.caption }
         return short

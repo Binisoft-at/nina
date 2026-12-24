@@ -64,9 +64,12 @@ struct SpeakableTextTests {
         #expect(en("Fish & chips") == "Fish and chips")
         #expect(de("Kaffee & Kuchen") == "Kaffee und Kuchen")
         #expect(en("2×3 eggs") == "2 times 3 eggs")
-        // A count before a food (the review's "2 × Egg") keeps its number.
-        #expect(en("Breakfast: 2 \u{00D7} Egg and Toast.") == "Breakfast: 2 Egg and Toast.")
-        #expect(de("Frühstück: 2 \u{00D7} Ei und Toast.") == "Frühstück: 2 Ei und Toast.")
+        // A count before a food (the review's "2 × Egg") is read as servings: the name needs no plural.
+        #expect(en("Breakfast: 2 \u{00D7} Egg and Toast.") == "Breakfast: 2 servings of Egg and Toast.")
+        #expect(de("Frühstück: 2 \u{00D7} Ei und Toast.") == "Frühstück: 2 Portionen Ei und Toast.")
+        #expect(en("12 \u{00D7} Grape") == "12 servings of Grape")
+        #expect(en("1 \u{00D7} Apple") == "1 serving of Apple")
+        #expect(de("1 \u{00D7} Apfel") == "1 Portion Apfel")
         // No-break spaces between a number and its unit read like spaces.
         #expect(en("890\u{00A0}kcal and 29\u{00A0}g protein left.") == "890 calories and 29 grams protein left.")
         #expect(en("≈250 kcal") == "about 250 calories")

@@ -969,8 +969,11 @@ extension AIAssistant {
 
     // MARK: What the person did with it
 
-    /// "6 entries on Thu 24 Dec and Fri 25 Dec, 2 new foods, 500 ml water".
-    public static func summary(_ selection: AIProposal.Selection, calendar: Calendar = .current) -> String {
+    /// "6 entries, 2 new foods, 500 ml water on Thu 24 Dec and Fri 25 Dec". `dayName` names the
+    /// days on screen in the person's locale ("Fri, Dec 25"); nil: the fixed English form, the
+    /// one text for the assistant always uses (`confirmedText`).
+    public static func summary(_ selection: AIProposal.Selection, calendar: Calendar = .current,
+                               dayName: ((DayKey) -> String)? = nil) -> String {
         var parts: [String] = []
         if selection.entries > 0 {
             parts.append("\(selection.entries) \(selection.entries == 1 ? "entry" : "entries")")
@@ -980,21 +983,23 @@ extension AIAssistant {
         if selection.water > 0 { parts.append("\(NumberText.plain(selection.water, decimals: 0)) ml water") }
         var text = parts.isEmpty ? "nothing" : parts.joined(separator: ", ")
         if !selection.days.isEmpty, selection.entries > 0 || selection.water > 0 {
-            text += " on " + dayList(selection.days, calendar: calendar)
+            text += " on " + dayList(selection.days, calendar: calendar, dayName: dayName)
         }
         return text
     }
 
     /// "Thu 24 Dec", "Thu 24 Dec and Fri 25 Dec", "Mon 21 Dec, Tue 22 Dec and Wed 23 Dec",
-    /// "5 days (Mon 21 Dec – Fri 25 Dec)".
-    public static func dayList(_ days: [DayKey], calendar: Calendar = .current) -> String {
+    /// "5 days (Mon 21 Dec – Fri 25 Dec)"; each day named by `dayName` where given.
+    public static func dayList(_ days: [DayKey], calendar: Calendar = .current,
+                               dayName: ((DayKey) -> String)? = nil) -> String {
         let sorted = Array(Set(days)).sorted()
         guard let first = sorted.first, let last = sorted.last else { return "" }
-        let names = sorted.map { shortDay($0, calendar: calendar) }
+        let name: (DayKey) -> String = { day in dayName?(day) ?? shortDay(day, calendar: calendar) }
+        let names = sorted.map(name)
         switch names.count {
         case 1: return names[0]
         case 2, 3: return names.dropLast().joined(separator: ", ") + " and " + names[names.count - 1]
-        default: return "\(names.count) days (\(shortDay(first, calendar: calendar)) – \(shortDay(last, calendar: calendar)))"
+        default: return "\(names.count) days (\(name(first)) – \(name(last)))"
         }
     }
 

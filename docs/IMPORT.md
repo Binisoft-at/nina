@@ -40,7 +40,7 @@ an entry isn't in grams. Their files start with a byte order mark, so Excel show
 **Getting files in**: paste the AI's answer (on iPhone and iPad **Paste** pastes and previews in one
 tap), choose a file, or drop a CSV or text file on Import & Export (Mac and iPad). A loaded file
 shows as "name · 1,204 rows" with a button to clear it. **Getting files out**: each export has
-Save as File, Share and Copy.
+Save as File, Share and Copy (on the Mac side by side: Export … (CSV)…, the share button and Copy CSV).
 
 A file with several parts – an AI's answer with foods and meals & recipes – is read the same way
 whether you paste it, choose it or drop it: each part starts with its header line, and Nina finds

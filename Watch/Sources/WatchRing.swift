@@ -87,8 +87,9 @@ struct WatchRingHero: View {
 
     /// The emoji, the number and "kcal left" (and the bonus) inside the innermost ring, at every
     /// ring size (NinaCore `RingCentre`: the emoji goes first where there isn't room, then the
-    /// bonus, then the number and the words shrink). Each line keeps to the ring's inside at its
-    /// height; the sizes follow the ring, not the text size.
+    /// bonus, then the number and the words shrink; where "kcal left" would be too small to read
+    /// it says just "left" / "over"). Each line keeps to the ring's inside at its height; the sizes
+    /// follow the ring, not the text size.
     private func centre(inner: CGFloat) -> some View {
         let isOver = numbers.remaining < 0
         let number = Fmt.energy(abs(numbers.remaining), showUnit: false)
@@ -111,7 +112,7 @@ struct WatchRingHero: View {
                 .minimumScaleFactor(0.5)
                 .contentTransition(.numericText(value: abs(numbers.remaining)))
                 .frame(width: CGFloat(fit.number.width), height: CGFloat(fit.number.height))
-            Text(isOver ? "kcal over" : "kcal left")
+            Text(fit.shortWords ? (isOver ? "over" : "left") : (isOver ? "kcal over" : "kcal left"))
                 .font(.system(size: CGFloat(fit.words.size), weight: .semibold))
                 .foregroundStyle(isOver && !isDimmed ? NinaColor.outside : ForestStyle.secondary)
                 .lineLimit(1)

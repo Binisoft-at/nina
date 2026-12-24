@@ -46,8 +46,6 @@ final class TodayLogField {
     private(set) var isSending = false
     /// How many food rows fit above the keyboard (`LogFieldPanel.limit`; the bar sets it).
     var rowLimit = LogFieldPanel.defaultLimit
-    /// The bar's height from the window's bottom edge (the Mac's toasts float above it).
-    var barHeight: CGFloat = 0
 
     // What the text says, worked out by `update(app:)`.
     private(set) var reading: OmniText.Reading?

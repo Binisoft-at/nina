@@ -551,17 +551,18 @@ struct NinaPageBar<Page: Hashable & Identifiable>: ViewModifier {
     func body(content: Content) -> some View {
         // Only the tabs' fill slides; the page itself swaps at once, as before. An inset, not a
         // `safeAreaBar`: a bar's scroll edge effect reaches up over the large title and blurred
-        // "Progress" and "Foods" at rest. iPhone and iPad: the inset stands on the page colour,
-        // which reaches up under the navigation bar, so scrolled cards go cleanly out of sight
-        // behind the title and the tabs (the edge effect alone left a sharp line half-cut by the
-        // tabs); the bar still draws its title on top.
+        // "Progress" and "Foods" at rest. iPhone and iPad: the inset stands on the page colour in
+        // its own frame only, so scrolled cards go cleanly out of sight behind the tabs (the edge
+        // effect alone left a sharp line half-cut by the tabs). The closure form keeps the fill
+        // there: a fill that reached up under the navigation bar (`.ignoresSafeArea`, or the
+        // ShapeStyle `.background(_:)`) painted over the large title.
         content
             .animation(nil, value: selection)
             .safeAreaInset(edge: .top, spacing: 0) {
                 #if os(iOS)
                 switcher
                     .frame(maxWidth: .infinity)
-                    .background { NinaColor.screen.ignoresSafeArea(edges: .top) }
+                    .background { NinaColor.screen }
                 #else
                 switcher
                 #endif

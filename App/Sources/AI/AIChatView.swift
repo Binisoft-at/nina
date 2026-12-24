@@ -248,9 +248,13 @@ private struct AIChatInputPlacement: ViewModifier {
     func body(content: Content) -> some View {
         #if os(macOS)
         content.safeAreaInset(edge: .bottom, spacing: 0) {
-            bar
-                .frame(maxWidth: .infinity)
-                .background(.bar)
+            // A hairline on top, as Today's footer (`TodayLogBarHost`).
+            VStack(spacing: 0) {
+                Divider()
+                bar
+            }
+            .frame(maxWidth: .infinity)
+            .background(.bar)
         }
         #else
         content.safeAreaBar(edge: .bottom) { bar }

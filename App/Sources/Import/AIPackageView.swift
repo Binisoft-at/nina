@@ -338,8 +338,10 @@ struct AIPackageView: View {
                         .strokeBorder(Color.secondary.opacity(0.45), style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
                 }
             NinaFlow {
-                Button("Choose the CSV File…", systemImage: "doc") { pickFiles(.answer) }
-                    .ninaCardAction()
+                Button { pickFiles(.answer) } label: {
+                    NinaButtonLabel("Choose the CSV File…", symbol: "doc")
+                }
+                .ninaCardAction()
                 ImportPasteButton { strings in pasted(strings) }
             }
             Text(AIPackageText.importFooter)

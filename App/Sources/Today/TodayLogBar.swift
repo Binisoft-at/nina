@@ -54,12 +54,6 @@ struct TodayLogBar: View {
         .padding(.horizontal, NinaSpace.l)
         .padding(.bottom, NinaSpace.xs)
         .frame(maxWidth: .infinity)
-        .onGeometryChange(for: CGFloat.self) { proxy in
-            proxy.size.height
-        } action: { height in
-            field.barHeight = height
-        }
-        .onDisappear { field.barHeight = 0 }
         .onChange(of: rowLimit, initial: true) { _, limit in
             field.rowLimit = limit
         }
@@ -283,10 +277,13 @@ struct TodayLogBar: View {
                         .font(NinaFont.row.weight(.semibold))
                         .foregroundStyle(isNina ? NinaColor.accentInk : Color.primary)
                     if let detail, !detail.isEmpty {
+                        // At the accessibility sizes a little smaller before it is cut ("2 × Egg,
+                        // raw + White toast bread · 210 kcal" was a few letters too long for two lines).
                         Text(detail)
                             .font(NinaFont.note)
                             .foregroundStyle(.secondary)
                             .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+                            .minimumScaleFactor(typeSize.isAccessibilitySize ? 0.82 : 1)
                             .truncationMode(.middle)
                     }
                 }
@@ -592,12 +589,16 @@ extension TodayLogBar {
 }
 
 /// Puts Today's log field under the day: a `safeAreaBar` on iOS (it rides on the keyboard), a
-/// `safeAreaInset` on the Mac – a footer with the bar's own background across the day, as the
-/// Mac chat's field has (no half-hidden row or lone "Stop" beside the field), with Today's toasts
-/// over it, centred in the detail column (the window's host centred them on the whole window,
-/// sidebar included; `AppChrome` stays silent meanwhile).
+/// `safeAreaInset` on the Mac – a footer with the bar's own background and a hairline on top across
+/// the day, as the Mac's other footers have (no half-hidden row or lone "Stop" beside the field),
+/// with Today's toasts right above it, centred in the detail column (the window's host centred them
+/// on the whole window, sidebar included; `AppChrome` stays silent meanwhile).
 struct TodayLogBarHost: ViewModifier {
     @Environment(AppModel.self) private var app
+    #if os(macOS)
+    /// The footer's height, measured where it is drawn (the toasts sit above it).
+    @State private var footerHeight: CGFloat = 0
+    #endif
 
     func body(content: Content) -> some View {
         #if os(iOS)
@@ -611,10 +612,19 @@ struct TodayLogBarHost: ViewModifier {
         content
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if TodayLogBar.isShown(app) {
-                    TodayLogBar()
-                        .padding(.top, TodayLogBarHost.macTopGap)
-                        .frame(maxWidth: .infinity)
-                        .background(.bar)
+                    VStack(spacing: 0) {
+                        // The footer's edge: scrolled rows end at a line, not cut through their text.
+                        Divider()
+                        TodayLogBar()
+                            .padding(.top, TodayLogBarHost.macTopGap)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .background(.bar)
+                    .onGeometryChange(for: CGFloat.self) { proxy in
+                        proxy.size.height
+                    } action: { height in
+                        footerHeight = height
+                    }
                 }
             }
             .toasts(macToasts, bottomPadding: macToastInset)
@@ -631,9 +641,10 @@ struct TodayLogBarHost: ViewModifier {
         return app.toasts
     }
 
-    /// Just above the footer (and the field's suggestions while they show).
+    /// 8 pt above the footer (it grows with the field's suggestions); the window's own inset at least.
+    /// While the footer isn't there the toasts are another host's (`macToasts`).
     private var macToastInset: CGFloat {
-        max(NinaToastInset.window, TodayLogField.current(app).barHeight + TodayLogBarHost.macTopGap + NinaSpace.s)
+        max(NinaToastInset.window, footerHeight + NinaSpace.s)
     }
     #endif
 }

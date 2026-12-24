@@ -7,7 +7,9 @@ import Foundation
 // emoji (the Coach page and the complications show the day type), then without the bonus too –
 // and the first that fits at `keptShare` of its usual sizes or more is taken; else the number and
 // the words shrink together until they fit. Each line gets the ring's inside at its far edge as
-// its widest, so a long number shrinks within the ring rather than over it.
+// its widest, so a long number shrinks within the ring rather than over it. Where "kcal left"
+// would be drawn below `smallestWords` (a small ring, Up next under it, larger text), the middle
+// says just "left" / "over" – the ring is the kcal ring – and the number gets the room.
 
 /// The layout of the middle of a ring, in points.
 public struct RingCentre: Equatable, Sendable {
@@ -30,10 +32,13 @@ public struct RingCentre: Equatable, Sendable {
     public var emoji: Line?
     /// "890".
     public var number: Line
-    /// "kcal left" / "kcal over".
+    /// "kcal left" / "kcal over" – or "left" / "over" with `shortWords`.
     public var words: Line
     /// "+310 🔥" from activity (nil: no room, or none).
     public var bonus: Line?
+    /// "left" / "over" instead of "kcal left" / "kcal over": the long words would be drawn below
+    /// `smallestWords`.
+    public var shortWords = false
 
     /// The lines from the top.
     public var lines: [Line] {
@@ -50,35 +55,57 @@ public struct RingCentre: Equatable, Sendable {
         lines.map(\.height).reduce(0, +)
     }
 
+    /// The size the words are drawn at: their font size, or less where their line is narrower
+    /// than they are at that size (the text shrinks to its line).
+    public var wordsDrawnSize: Double {
+        min(words.size, words.width / (shortWords ? Self.shortWordsEms : Self.longWordsEms))
+    }
+
     /// A line's height per point of font size.
     public static let lineHeight = 1.2
     /// The usual size of "kcal left" and the bonus (the watch's caption).
     public static let wordsSize = 15.0
     /// A look with the emoji (or the bonus) is kept while it fits at this share of its sizes.
     public static let keptShare = 0.85
+    /// How many ems "kcal left" / "kcal over" take in the watch's semibold – a little more than
+    /// they do, so the text never has to shrink further than its line allows.
+    public static let longWordsEms = 4.2
+    /// The same for "left" / "over".
+    public static let shortWordsEms = 2.3
+    /// "kcal left" is never drawn smaller than this (pt); below it the middle says "left".
+    public static let smallestWords = 10.0
 
     /// The middle for a ring whose innermost ring leaves `inner` points inside; `number` is the
-    /// number as shown, `bonus` the bonus line's text ("+310"), nil without one.
+    /// number as shown, `bonus` the bonus line's text ("+310"), nil without one. "kcal left" where
+    /// it is drawn at `smallestWords` or more, else "left" (`shortWords`).
     public static func fit(inner: Double, number: String, bonus: String? = nil, hasEmoji: Bool) -> RingCentre {
         let inner = max(inner, 1)
         let emojiPart = Spec(part: .emoji, size: max(12, inner * 0.16), ems: 1.25, ink: 1, shrink: 1)
         let numberPart = Spec(part: .number, size: max(20, inner * 0.3), ems: ems(number), ink: 0.8, shrink: 0.75)
-        let wordsPart = Spec(part: .words, size: wordsSize, ems: 3.7, ink: 0.8, shrink: 0.75)
         let bonusPart = bonus.map { (text: String) -> Spec in
             Spec(part: .bonus, size: wordsSize, ems: ems(text) + 1.4, ink: 0.8, shrink: 0.75)
         }
-        var looks: [[Spec]] = []
-        if hasEmoji { looks.append([emojiPart, numberPart, wordsPart] + (bonusPart.map { [$0] } ?? [])) }
-        if let bonusPart { looks.append([numberPart, wordsPart, bonusPart]) }
-        looks.append([numberPart, wordsPart])
-        for (index, look) in looks.enumerated() {
-            let scale = largestScale(look, inner: inner)
-            if scale >= keptShare || index == looks.count - 1 {
-                return centre(layout(look, inner: inner, scale: scale).lines, number: numberPart, words: wordsPart)
+        /// The first look that fits at `keptShare` or more, with words `wordsEms` wide.
+        func pick(wordsEms: Double) -> RingCentre {
+            let wordsPart = Spec(part: .words, size: wordsSize, ems: wordsEms, ink: 0.8, shrink: 0.75)
+            var looks: [[Spec]] = []
+            if hasEmoji { looks.append([emojiPart, numberPart, wordsPart] + (bonusPart.map { [$0] } ?? [])) }
+            if let bonusPart { looks.append([numberPart, wordsPart, bonusPart]) }
+            looks.append([numberPart, wordsPart])
+            for (index, look) in looks.enumerated() {
+                let scale = largestScale(look, inner: inner)
+                if scale >= keptShare || index == looks.count - 1 {
+                    return centre(layout(look, inner: inner, scale: scale).lines, number: numberPart, words: wordsPart)
+                }
             }
+            // Not reached: the last look is always taken.
+            return centre(layout([numberPart, wordsPart], inner: inner, scale: 1).lines, number: numberPart, words: wordsPart)
         }
-        // Not reached: the last look is always taken.
-        return centre(layout([numberPart, wordsPart], inner: inner, scale: 1).lines, number: numberPart, words: wordsPart)
+        let long = pick(wordsEms: longWordsEms)
+        if long.wordsDrawnSize >= smallestWords { return long }
+        var short = pick(wordsEms: shortWordsEms)
+        short.shortWords = true
+        return short
     }
 
     /// Roughly how many ems `text` takes: digits and signs 0.62, separators 0.32.

@@ -396,17 +396,12 @@ struct PhotoMealBar: View {
         Button {
             add(slot.id)
         } label: {
-            NinaButtonLabel(primaryTitle(slot), symbol: "plus", isWorking: isWorking)
+            // "Add to Lunch · 95 kcal"; at large text "Add to Lunch" / "95 kcal" (`AddToMealLabel`).
+            AddToMealLabel(lead: "Add to \(slot.name)", energy: energy, isWorking: isWorking)
                 .frame(maxWidth: .infinity)
         }
         .disabled(isWorking || energy.isNaN)
         .keyboardShortcut(.defaultAction)
-    }
-
-    /// "Add to Lunch · 95 kcal": at large text it wraps before the dot, never inside the kcal.
-    private func primaryTitle(_ slot: MealSlot) -> String {
-        let kcal = Fmt.energy(energy).replacingOccurrences(of: " ", with: "\u{00A0}")
-        return "Add to \(slot.name) \u{00B7}\u{00A0}\(kcal)"
     }
 
     #if !os(macOS)

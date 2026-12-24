@@ -101,6 +101,11 @@ enum Fmt {
         day.date(calendar: calendar).formatted(.dateTime.day().month(.abbreviated))
     }
 
+    /// "Fri, Dec 25" (or "Fri 25 Dec", as the locale writes it): a day with its weekday.
+    static func weekdayDay(_ day: DayKey, calendar: Calendar = .current) -> String {
+        day.date(calendar: calendar).formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+    }
+
     static func weekdayLetter(_ day: DayKey, calendar: Calendar = .current) -> String {
         day.date(calendar: calendar).formatted(.dateTime.weekday(.narrow))
     }

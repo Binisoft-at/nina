@@ -448,10 +448,14 @@ struct ImportView: View {
         ImportPasteButton { strings in pasted(strings) }
     }
 
+    /// Its label is a plain icon-and-title stack, like the dimmed Paste beside it (a `Label` in a
+    /// list row takes a wider gap).
     private var chooseFileButton: some View {
-        Button("Choose File…", systemImage: "doc") {
+        Button {
             picker = .csv
             showFilePicker = true
+        } label: {
+            NinaButtonLabel("Choose File…", symbol: "doc")
         }
         .ninaCardAction()
     }
@@ -995,7 +999,9 @@ enum ImportPrompts {
     }
 }
 
-/// One format's export: save as a file, share or copy.
+/// One format's export: save as a file, share or copy. iPhone and iPad: one menu. The Mac: the
+/// three as bordered buttons in a row, like Copy Prompt and Share above it (a Menu as a row of the
+/// grouped form drew as a plain pull-down, in black next to the green buttons, whatever its style).
 private struct ImportExportMenu: View {
     @Environment(AppModel.self) private var app
     let kind: ImportKind
@@ -1003,6 +1009,26 @@ private struct ImportExportMenu: View {
     let onCopy: () -> Void
 
     var body: some View {
+        #if os(macOS)
+        HStack(spacing: NinaSpace.s) {
+            Button(action: onSave) {
+                NinaButtonLabel("Export \(kind.title) (CSV)…", symbol: ImportExports.symbol(kind))
+            }
+            .ninaCardAction()
+            ShareLink(item: ImportShareFile(kind: kind, app: app), preview: SharePreview("\(kind.title) (CSV)")) {
+                Image(systemName: "square.and.arrow.up")
+                    .frame(minWidth: 20, minHeight: 20)
+            }
+            .buttonStyle(.bordered)
+            .tint(NinaColor.accentInk)
+            .accessibilityLabel("Share \(kind.title) (CSV)")
+            Button(action: onCopy) {
+                NinaButtonLabel("Copy CSV", symbol: "doc.on.doc")
+            }
+            .ninaCardAction()
+            Spacer(minLength: 0)
+        }
+        #else
         Menu {
             Button("Save as File…", systemImage: "doc", action: onSave)
             ShareLink(item: ImportShareFile(kind: kind, app: app), preview: SharePreview("\(kind.title) (CSV)")) {
@@ -1010,7 +1036,6 @@ private struct ImportExportMenu: View {
             }
             Button("Copy", systemImage: "doc.on.doc", action: onCopy)
         } label: {
-            #if os(iOS)
             // Icon and title side by side, the title wrapping in its own column at large text (a
             // Label's second line went back under the icon).
             HStack(alignment: .firstTextBaseline, spacing: NinaSpace.s) {
@@ -1020,16 +1045,7 @@ private struct ImportExportMenu: View {
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            #else
-            Label("Export \(kind.title) (CSV)", systemImage: ImportExports.symbol(kind))
-            #endif
         }
-        #if os(macOS)
-        // The Mac: a bordered button in line with Copy Prompt above it (a plain menu sat indented,
-        // in black next to the green buttons).
-        .menuStyle(.button)
-        .ninaCardAction()
-        .fixedSize()
         #endif
     }
 }
@@ -1401,9 +1417,13 @@ struct ImportPasteButton: View {
             if canPaste {
                 systemButton
             } else {
-                Button("Paste", systemImage: "doc.on.clipboard") {}
-                    .ninaCardAction()
-                    .disabled(true)
+                // A plain icon-and-title label: a list row tints a `Label`'s icon with the
+                // accent, so the dimmed Paste had a green icon beside a grey title.
+                Button {} label: {
+                    NinaButtonLabel("Paste", symbol: "doc.on.clipboard")
+                }
+                .ninaCardAction()
+                .disabled(true)
             }
         }
         .onAppear(perform: refresh)

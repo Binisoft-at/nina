@@ -130,14 +130,15 @@ struct CallScriptTests {
         #expect(english.caption == "Breakfast: 2 eggs and toast. Lunch: Wiener schnitzel with potato salad. Dinner: Pizza margherita. "
             + "Snack: Apple. That's 2,140\u{00A0}kcal – 260\u{00A0}kcal left after this. Shall I add it?")
         #expect(english.spoken.contains("That's 2140 calories, 260 calories left after this."))
-        // While the review card lists the foods, the caption is only the sum and the question.
-        #expect(english.shortCaption == "That's 2,140\u{00A0}kcal – 260\u{00A0}kcal left after this. Shall I add it?")
+        // While the review card lists the foods (with their exact total), the caption is only the
+        // question: the rounded sum the voice says isn't shown next to the card's numbers.
+        #expect(english.shortCaption == "Shall I add it?")
         #expect(CallScript.opening(input(today: breakfastOnly)).shortCaption == nil)
         let german = CallScript.readback(readback, meals: MealSlot.defaults, language: .german)
         #expect(german.caption.hasPrefix("Frühstück: 2 eggs und toast. Mittagessen:"))
         #expect(german.caption.hasSuffix("Das sind 2.140\u{00A0}kcal – danach sind noch 260\u{00A0}kcal offen. Soll ich das eintragen?"))
         #expect(german.spoken.hasSuffix("Das sind 2140 Kalorien, danach sind noch 260 Kalorien offen. Soll ich das eintragen?"))
-        #expect(german.shortCaption == "Das sind 2.140\u{00A0}kcal – danach sind noch 260\u{00A0}kcal offen. Soll ich das eintragen?")
+        #expect(german.shortCaption == "Soll ich das eintragen?")
         #expect(CallScript.grouped(2_140, .english) == "2,140")
         #expect(CallScript.grouped(2_140, .german) == "2.140")
         #expect(CallScript.grouped(1_234_567, .german) == "1.234.567")
@@ -152,7 +153,7 @@ struct CallScriptTests {
         ], energy: 800)
         let line = CallScript.readback(other, meals: MealSlot.defaults, language: .english)
         #expect(line.caption == "Yesterday's dinner: Soup. Snack: A, B, C and 2 more. That's 800\u{00A0}kcal. Shall I add it?")
-        #expect(line.shortCaption == "That's 800\u{00A0}kcal. Shall I add it?")
+        #expect(line.shortCaption == "Shall I add it?")
         let german = CallScript.readback(other, meals: MealSlot.defaults, language: .german)
         #expect(german.caption.hasPrefix("Gestern, Abendessen: Soup. Snack: A, B, C und 2 weitere."))
     }

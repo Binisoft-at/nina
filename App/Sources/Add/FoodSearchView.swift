@@ -332,9 +332,7 @@ struct FoodSearchView: View {
                 }
             }
             #if os(macOS)
-            // What Return does with the words ("Nina logs “Kürbiskernstangerl”"), as under the
-            // iPhone's field.
-            if mode.isLogging, !query.isEmpty, let hint = route.hint(topName: hintName(route)) {
+            if let hint = macReturnHint {
                 Text(hint)
                     .font(NinaFont.rowDetail)
                     .foregroundStyle(.secondary)
@@ -343,6 +341,19 @@ struct FoodSearchView: View {
             #endif
             proteinHintText
         }
+    }
+
+    /// The Mac: what Return does with the words ("Return adds all 3"), as under the iPhone's field.
+    /// Not while they go to Nina – her row ("Nina logs “Kürbiskernstangerl”") or the ✦ lines'
+    /// footer says it already. nil on iPhone and iPad (the composer's field has its own).
+    private var macReturnHint: String? {
+        #if os(macOS)
+        let route = self.route
+        guard mode.isLogging, !query.isEmpty, !Self.goesToNina(route) else { return nil }
+        return route.hint(topName: hintName(route))
+        #else
+        return nil
+        #endif
     }
 
     private func destinationRow(showsDay: Bool) -> some View {
@@ -1155,7 +1166,9 @@ struct FoodSearchView: View {
     }
 
     /// How to change a line, and what Return does – also with lines not found. In the composer
-    /// only how to change a line: its hint under the meal says what Return does.
+    /// only how to change a line: its hint under the meal says what Return does. The Mac likewise
+    /// while its hint says "Return adds all 3" (with lines not found the footer still says they stay
+    /// in the search field).
     private var quickFooter: String {
         #if os(macOS)
         let isMac = true
@@ -1166,7 +1179,10 @@ struct FoodSearchView: View {
             return QuickAddOutcome.ninaFooter(isMac: isMac, reviewsFirst: QuickLog.reviewsFirst(app), inComposer: usesComposer)
         }
         let resolved = matches.filter(\.isResolved).count
-        return QuickAddOutcome.footer(resolved: resolved, total: matches.count, isMac: isMac, inComposer: usesComposer)
+        var hintSaysReturn = false
+        if macReturnHint != nil, case .logAll = route { hintSaysReturn = resolved >= matches.count }
+        return QuickAddOutcome.footer(resolved: resolved, total: matches.count, isMac: isMac,
+                                      inComposer: usesComposer || hintSaysReturn)
     }
 
     // MARK: Can't find it?

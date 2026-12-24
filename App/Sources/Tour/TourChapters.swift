@@ -183,6 +183,8 @@ struct TourChapterCard: View {
     /// Compact in an iPhone held sideways: the card is a fixed inset with little height to spare.
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     #endif
+    /// The fade under instructions that scroll: about one line of the text (as `TourStepCard`).
+    @ScaledMetric(relativeTo: .subheadline) private var fadeHeight: CGFloat = NinaSpace.l
 
     var body: some View {
         VStack(alignment: .leading, spacing: NinaSpace.s) {
@@ -191,9 +193,7 @@ struct TourChapterCard: View {
             } else {
                 header
             }
-            Text(step.instructions)
-                .font(.subheadline)
-                .fixedSize(horizontal: false, vertical: true)
+            instructions
             choices
                 .padding(.top, NinaSpace.xs)
         }
@@ -203,6 +203,41 @@ struct TourChapterCard: View {
         .padding(.horizontal, NinaSpace.m)
         .padding(.top, 6)
         .padding(.bottom, NinaSpace.xs)
+    }
+
+    /// The instructions in full where they fit; where the card is short of height (the
+    /// accessibility sizes over the practice page's two-row log bar) they scroll inside the card,
+    /// so the buttons below keep their two lines (a chapter over its step count) instead of being
+    /// cut. Where they fit nothing changes.
+    private var instructions: some View {
+        ViewThatFits(in: .vertical) {
+            instructionsText
+            ScrollView {
+                instructionsText
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicators(.visible)
+            // The last line fades out, so a cut sentence looks unfinished; at the end the text
+            // scrolls clear of the fade.
+            .contentMargins(.bottom, fadeHeight, for: .scrollContent)
+            .mask {
+                VStack(spacing: 0) {
+                    Rectangle()
+                    LinearGradient(colors: [Color.black, Color.black.opacity(0)], startPoint: .top,
+                                   endPoint: .bottom)
+                        .frame(height: fadeHeight)
+                }
+            }
+            .scrollIndicatorsFlash(onAppear: true)
+            .id(index)
+        }
+    }
+
+    private var instructionsText: some View {
+        Text(step.instructions)
+            .font(.subheadline)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private var header: some View {
@@ -277,10 +312,13 @@ struct TourChapterCard: View {
 
     // MARK: The welcome step
 
+    /// The labels keep their full height (two lines at the accessibility sizes): a card short of
+    /// room takes it from the instructions, which scroll, never from a label ("The Coach…").
     private var startChoices: some View {
         VStack(alignment: .leading, spacing: NinaSpace.s) {
             Button(action: onContinue) {
                 NinaButtonLabel(withSteps("Start with \(NinaTour.basics.title)", NinaTour.basics.id), symbol: "play.fill")
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.glassProminent)
@@ -304,6 +342,7 @@ struct TourChapterCard: View {
             onChapter(id)
         } label: {
             NinaButtonLabel(withSteps(title, id), symbol: symbol)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity)
         }
         .buttonStyle(.bordered)
@@ -319,6 +358,7 @@ struct TourChapterCard: View {
                 onChapter(chapter.id)
             } label: {
                 NinaButtonLabel("Continue with \(chapter.title)", symbol: chapter.symbol)
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.glassProminent)

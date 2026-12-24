@@ -248,12 +248,11 @@ struct LogReviewSheet: View {
         return ids.map { app.settings.meal($0) }
     }
 
-    /// "Add to Lunch · 412 kcal", or "Add · 1,240 kcal" when the items keep their own meals. At
-    /// large text it wraps before the dot ("Add to Lunch" / "· 412 kcal"), never inside the kcal.
-    private func primaryTitle(_ review: LogReview) -> String {
-        let energy = Fmt.energy(review.totals.energy).replacingOccurrences(of: " ", with: "\u{00A0}")
-        guard !review.keepsOwnMeals else { return "Add \u{00B7}\u{00A0}\(energy)" }
-        return "Add to \(app.settings.meal(review.suggestedMeal).name) \u{00B7}\u{00A0}\(energy)"
+    /// The primary's "Add to Lunch · 412 kcal" (`AddToMealLabel`), or "Add · 1,240 kcal" when the
+    /// items keep their own meals.
+    private func primaryLabel(_ review: LogReview) -> AddToMealLabel {
+        let lead = review.keepsOwnMeals ? "Add" : "Add to \(app.settings.meal(review.suggestedMeal).name)"
+        return AddToMealLabel(lead: lead, energy: review.totals.energy)
     }
 
     private func addPrimary() {
@@ -325,7 +324,7 @@ struct LogReviewSheet: View {
                         }
                     }
                     Button(action: addPrimary) {
-                        NinaButtonLabel(primaryTitle(review), symbol: "plus")
+                        primaryLabel(review)
                             .frame(maxWidth: .infinity)
                     }
                     .ninaPrimaryAction()
@@ -405,7 +404,7 @@ struct LogReviewSheet: View {
                         }
                     }
                     Button(action: addPrimary) {
-                        NinaButtonLabel(primaryTitle(review), symbol: "plus")
+                        primaryLabel(review)
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(NinaColor.actionFill)
@@ -430,6 +429,41 @@ struct LogReviewSheet: View {
         .accessibilityLabel(spoken)
     }
     #endif
+}
+
+/// A primary "Add to Lunch · 412 kcal" (`NinaButtonLabel` with ＋; the review and the food camera's
+/// cards). On one line where it fits; at the accessibility sizes, where it doesn't, it breaks after
+/// the meal and drops the dot ("Add to Lunch" / "412 kcal" – no line starts with "·"), and a meal
+/// name too long even for that wraps as one title. The kcal never splits. The Mac: always one title.
+struct AddToMealLabel: View {
+    /// "Add to Lunch", or "Add".
+    let lead: String
+    let energy: Double
+    var isWorking = false
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let kcal = Fmt.energy(energy).replacingOccurrences(of: " ", with: "\u{00A0}")
+        let title = "\(lead) \u{00B7}\u{00A0}\(kcal)"
+        if breaksAfterMeal {
+            ViewThatFits(in: .horizontal) {
+                NinaButtonLabel(title, symbol: "plus", isWorking: isWorking)
+                NinaButtonLabel("\(lead)\n\(kcal)", symbol: "plus", isWorking: isWorking)
+                NinaButtonLabel(title, symbol: "plus", isWorking: isWorking)
+            }
+        } else {
+            NinaButtonLabel(title, symbol: "plus", isWorking: isWorking)
+        }
+    }
+
+    private var breaksAfterMeal: Bool {
+        #if os(macOS)
+        return false
+        #else
+        return typeSize.isAccessibilitySize
+        #endif
+    }
 }
 
 /// The review's items by day and meal, in day order and the person's meal order.

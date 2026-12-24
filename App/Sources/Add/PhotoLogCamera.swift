@@ -148,6 +148,9 @@ struct PhotoLogCameraView: View {
                         .tint(.black)
                 }
             }
+            // A soft dark edge, so the white shutter still shows on a bright scene (a white plate,
+            // a label, white packaging).
+            .shadow(color: Color.black.opacity(0.3), radius: 3, y: 1)
             .contentShape(Circle())
         }
         .buttonStyle(NinaPressStyle(.icon))

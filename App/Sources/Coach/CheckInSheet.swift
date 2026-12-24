@@ -917,6 +917,9 @@ private struct CheckInNextWeek: View {
     var body: some View {
         Section {
             verdictRow
+                // The row's line starts at the row's edge, under the pill (it followed the pill's
+                // text, past its icon, and looked indented).
+                .alignmentGuide(.listRowSeparatorLeading) { (_: ViewDimensions) -> CGFloat in 0 }
             reasonRow
             ForEach(result.notes, id: \.self) { (line: String) in
                 Text(line)

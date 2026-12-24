@@ -519,7 +519,7 @@ extension BodyPageData {
         } else if let checkpoint = summary.checkpoint {
             if WeightSignal.reachesCheckpointAfterEnd(weeks: summary.weeksToCheckpoint, from: summary.day, phase: phase,
                                                       calendar: calendar) {
-                checkpointLine = "Review at \(Fmt.kilograms(checkpoint)) – not reached by the planned end at this pace"
+                checkpointLine = "Review at \(Fmt.kilograms(checkpoint)) – not reached in time at this pace"
             } else if let weeks = summary.weeksToCheckpoint, weeks >= 0.5 {
                 let rounded = Int(weeks.rounded())
                 checkpointLine = "Review at \(Fmt.kilograms(checkpoint)) in about \(rounded) \(rounded == 1 ? "week" : "weeks")"

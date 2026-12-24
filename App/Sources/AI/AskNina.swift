@@ -414,7 +414,7 @@ final class AskNina {
         guard !isDemo else {
             // The demo's foods are made up: the card shows what Confirm does, nothing is saved.
             proposal.state = .confirmed
-            proposal.outcome = "Saved " + AIAssistant.summary(selection) + "."
+            proposal.outcome = "Saved " + AIAssistant.summary(selection, dayName: { Fmt.weekdayDay($0) }) + "."
             chat.store(proposal)
             confirmations += 1
             revision += 1
@@ -431,7 +431,8 @@ final class AskNina {
         }
         let text = AIAssistant.confirmedText(selection, skipped: applied.skipped)
         proposal.state = .confirmed
-        proposal.outcome = "Saved " + AIAssistant.summary(selection) + "."
+        // The card's line names the days in the locale; `text` (for the assistant) keeps the fixed form.
+        proposal.outcome = "Saved " + AIAssistant.summary(selection, dayName: { Fmt.weekdayDay($0) }) + "."
         chat.store(proposal)
         chat.pendingNotes.append(text)
         confirmations += 1

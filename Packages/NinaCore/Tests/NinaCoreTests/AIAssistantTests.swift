@@ -580,6 +580,9 @@ struct AIProposalTests {
         #expect(AIAssistant.dayList([today], calendar: calendar) == "Thu 14 Mar")
         #expect(AIAssistant.dayList(Array(days.prefix(3)), calendar: calendar) == "Thu 14 Mar, Fri 15 Mar and Sat 16 Mar")
         #expect(AIAssistant.dayList(days, calendar: calendar) == "5 days (Thu 14 Mar – Mon 18 Mar)")
+        // On screen the app passes the locale's day names; every name goes through it, the range's ends too.
+        #expect(AIAssistant.dayList(Array(days.prefix(2)), calendar: calendar, dayName: { $0.rawValue }) == "2030-03-14 and 2030-03-15")
+        #expect(AIAssistant.dayList(days, calendar: calendar, dayName: { $0.rawValue }) == "5 days (2030-03-14 – 2030-03-18)")
     }
 
     @Test func proposalsSurviveSaving() throws {

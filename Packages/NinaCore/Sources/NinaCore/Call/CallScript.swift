@@ -23,8 +23,9 @@ public struct CallLine: Equatable, Hashable, Sendable {
     /// `caption` as a voice reads it (`SpeakableText`).
     public var spoken: String
     public var language: CallLanguage
-    /// The caption while the review card lists the foods: only the sum and the question, so the
-    /// card and its Add fit on the screen (the voice still says the whole line). Nil: `caption`.
+    /// The caption while the review card lists the foods: only the question – the card shows the
+    /// exact total, what is left and the Add, so the rounded sum the voice says isn't repeated next
+    /// to them (the voice still says the whole line). Nil: `caption`.
     public var shortCaption: String?
 
     public init(_ kind: Kind, _ caption: String, language: CallLanguage) {
@@ -180,7 +181,7 @@ public enum CallScript {
             public var meal: String
             /// Days from today (0 today, −1 yesterday).
             public var dayOffset: Int
-            /// The foods as the review names them ("2 eggs", "Schnitzel").
+            /// The foods as the review names them ("2 × Egg", "Schnitzel").
             public var items: [String]
             public var energy: Double
 
@@ -210,6 +211,7 @@ public enum CallScript {
     public static let itemsPerMeal = 3
 
     /// "Breakfast: 2 eggs and toast. Lunch: schnitzel. That's 2,140 kcal – 160 kcal left. Shall I add it?"
+    /// The sums are rounded to ten for the voice; the short caption is only the question.
     public static func readback(_ readback: Readback, meals: [MealSlot], language: CallLanguage) -> CallLine {
         let german = language == .german
         let slots = meals.isEmpty ? MealSlot.defaults : meals
@@ -240,7 +242,7 @@ public enum CallScript {
         sentences.append(sum)
         sentences.append(ask)
         var line = CallLine(.readback, sentences.joined(separator: " "), language: language)
-        line.shortCaption = sum + " " + ask
+        line.shortCaption = ask
         return line
     }
 

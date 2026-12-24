@@ -126,13 +126,20 @@ struct AIProposalCard: View {
 
     // MARK: Confirm
 
+    /// "Saves 6 entries on Fri, Dec 25 and Sat, Dec 26." – the days as the rest of the app writes
+    /// them; the assistant hears the fixed form (`AIAssistant.confirmedText`).
+    private func savesText(_ selection: AIProposal.Selection) -> String {
+        guard !selection.isEmpty else { return "Nothing ticked." }
+        return "Saves " + AIAssistant.summary(selection, dayName: { Fmt.weekdayDay($0) }) + "."
+    }
+
     @ViewBuilder
     private var footer: some View {
         switch proposal.state {
         case .pending:
             let selection = proposal.selection()
             VStack(alignment: .leading, spacing: NinaSpace.m) {
-                Text(selection.isEmpty ? "Nothing ticked." : "Saves " + AIAssistant.summary(selection) + ".")
+                Text(savesText(selection))
                     .font(NinaFont.note)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -321,19 +328,28 @@ private struct AIProposalTotals: View {
     }
 }
 
+/// A preview line: the name and its amount and macros, the kcal on the right – under them at the
+/// accessibility sizes, so the name gets the card's full width (beside it, the kcal squeezed the
+/// name's column and pushed the chat past the screen's edges).
 private struct AIProposalItemRow: View {
     let item: AIProposal.Item
     let isApplied: Bool
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: NinaSpace.s) {
+        let stacked = typeSize.isAccessibilitySize
+        let layout: AnyLayout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: NinaSpace.xxs))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: NinaSpace.s))
+        layout {
             VStack(alignment: .leading, spacing: NinaSpace.xxs) {
                 AIProposalName(name: item.name, isEstimate: item.isEstimate)
                 Text(detail)
                     .font(NinaFont.note)
                     .foregroundStyle(.secondary)
             }
-            Spacer(minLength: NinaSpace.s)
+            if !stacked { Spacer(minLength: NinaSpace.s) }
             Text(Fmt.energy(item.nutrients[.energy] ?? 0))
                 .font(NinaFont.metricXS)
                 .foregroundStyle(isApplied ? .primary : .secondary)
