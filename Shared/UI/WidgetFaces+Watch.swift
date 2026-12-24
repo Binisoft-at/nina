@@ -33,7 +33,9 @@ struct WatchLogFace: View {
     }
 }
 
-/// The Water complication, circular: the day's water as a capacity gauge, the amount in the middle.
+/// The Water complication, circular: the day's water as an open gauge, the amount in the middle and
+/// the drop under it (as Protein and Fiber carry their letters) – the closed capacity ring drew no
+/// label, so "1.2" stood there without a unit.
 struct WatchWaterFace: View {
     let snapshot: TodaySnapshot
     var mode: WidgetFaceMode = .fullColor
@@ -68,7 +70,7 @@ struct WatchWaterFace: View {
             Text(amount)
                 .minimumScaleFactor(0.5)
         }
-        .gaugeStyle(.accessoryCircularCapacity)
+        .gaugeStyle(.accessoryCircular)
         if mode.isFullColor {
             base.tint(isDimmed ? NinaColor.water.opacity(0.6) : NinaColor.water)
         } else {

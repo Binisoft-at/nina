@@ -40,6 +40,8 @@ struct TourView: View {
             let model = AppModel(container: Persistence.practiceStore(), mode: .demo, isSandbox: true)
             // The screenshots' fixed time of day (nil outside the demo: the clock).
             model.demoMinutes = host.demoMinutes
+            // The practice field starts empty each time (it is never the person's own field).
+            TodayLogField.current(model).clear()
             sandbox = model
             host.tourModel = model
         }
@@ -105,20 +107,19 @@ private struct PracticePage: View {
 }
 
 #if os(iOS)
-/// The log bar at the bottom of the practice page, as Today has it above the tab bar: the tour's
-/// steps point at it ("Tell Nina what you ate", the compact band, Undo), but the practice page has
-/// no tab bar to carry it (RootView's `tabViewBottomAccessory`). The same `TodayAccessory` on a
-/// glass capsule of the system bar's height; the practice model is a sandbox, so it stays the way
-/// in (the kit's toast shows the Undo there) and a tap opens the practice Log Food.
+/// Today's log field at the bottom of the practice page, as Today has it (`TodayLogBar`: "What
+/// did you eat?" with 📷, 🎙 and 💧, the toast with Undo right above it): the tour's steps point at
+/// it. The practice page is a `DayView` without Today's `TodayLogBarHost`, so it puts the field
+/// there itself. The sandbox's field has its own model (`TodayLogField.current`), what is typed
+/// lands on the practice day, and Nina, 📷 and 🎙 never send from here.
 private struct PracticeLogBar: ViewModifier {
+    @Environment(AppModel.self) private var app
+
     func body(content: Content) -> some View {
         content.safeAreaBar(edge: .bottom) {
-            TodayAccessory()
-                .frame(height: NinaSpace.hitTarget + NinaSpace.xs)
-                .ninaGlass(in: Capsule(), interactive: true)
-                .frame(maxWidth: NinaSpace.formWidth)
-                .padding(.horizontal, NinaSpace.l)
-                .padding(.bottom, NinaSpace.xs)
+            if TodayLogBar.isShown(app) {
+                TodayLogBar()
+            }
         }
     }
 }

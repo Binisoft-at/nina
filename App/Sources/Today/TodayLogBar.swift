@@ -74,8 +74,9 @@ struct TodayLogBar: View {
             field.update(app)
         }
         .task {
-            // A fresh start: "Start with the log field" (once per launch).
-            if !TodayLogBar.launchChecked {
+            // A fresh start: "Start with the log field" (once per launch; the practice page's field
+            // never takes it).
+            if !TodayLogBar.launchChecked, !app.isSandbox {
                 TodayLogBar.launchChecked = true
                 app.startLogFieldIfAsked(.launch)
             }
@@ -566,11 +567,11 @@ extension TodayLogBar {
     /// the app's iOS minimum since 1.9.0), where this field takes its place; the Mac has no tab bar.
     static var replacesAccessory: Bool { true }
 
-    /// The field belongs under Today: not on the tour's practice page (its own bar), not while
-    /// Today is selecting entries (iPhone: the toolbar takes the bottom).
+    /// The field belongs under Today – and the tour's practice page (`PracticeLogBar`, iPhone and
+    /// iPad) – but not while the day is selecting entries (iPhone: the toolbar takes the bottom).
     @MainActor
     static func isShown(_ app: AppModel) -> Bool {
-        replacesAccessory && !app.isSandbox && !app.todaySelecting
+        replacesAccessory && !app.todaySelecting
     }
 
     /// The field is on screen in front: Today is the tab (the Mac: the sidebar's Today), no sheet,

@@ -390,6 +390,8 @@ struct TourStepCard: View {
 
     @State private var isFolded = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The fade under instructions that scroll: about one line of the text.
+    @ScaledMetric(relativeTo: .subheadline) private var fadeHeight: CGFloat = NinaSpace.l
 
     var body: some View {
         VStack(alignment: .leading, spacing: NinaSpace.s) {
@@ -404,6 +406,17 @@ struct TourStepCard: View {
                         }
                         .scrollBounceBehavior(.basedOnSize)
                         .scrollIndicators(.visible)
+                        // The last line fades out, so a cut sentence looks unfinished; at the end
+                        // the text scrolls clear of the fade.
+                        .contentMargins(.bottom, fadeHeight, for: .scrollContent)
+                        .mask {
+                            VStack(spacing: 0) {
+                                Rectangle()
+                                LinearGradient(colors: [Color.black, Color.black.opacity(0)], startPoint: .top,
+                                               endPoint: .bottom)
+                                    .frame(height: fadeHeight)
+                            }
+                        }
                         // Shows that the text goes on; each step starts at the top.
                         .scrollIndicatorsFlash(onAppear: true)
                         .id(index)

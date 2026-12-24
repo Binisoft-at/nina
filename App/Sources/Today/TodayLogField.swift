@@ -18,9 +18,12 @@ final class TodayLogField {
     static let live = TodayLogField()
     /// The screenshots'.
     static let demo = TodayLogField()
+    /// The tour's practice page's: what is typed there never shows on the real Today.
+    static let practice = TodayLogField()
 
     static func current(_ app: AppModel) -> TodayLogField {
-        app.launch.isDemo ? demo : live
+        if app.isSandbox { return practice }
+        return app.launch.isDemo ? demo : live
     }
 
     /// What is typed.

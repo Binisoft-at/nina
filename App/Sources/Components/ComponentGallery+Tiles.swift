@@ -92,13 +92,16 @@ struct GalleryTiles: View {
                 GalleryCaption(recipeDetail.joined(separator: "\n"))
             }
         } else {
+            // The log sheet shows a row only for its one saved meal: each variant on a card of its own.
             GalleryCard("SavedMealRow · one saved meal, large text", spacing: NinaSpace.s) {
                 rows {
                     SavedMealRow(name: "Usual breakfast", symbol: "🥣", detail: mealDetail, log: {}, adjust: {})
-                    Divider()
+                }
+                rows {
                     SavedMealRow(name: "Haferflocken mit Topfen und Beeren", symbol: "🍱", badges: oatBadges,
                                  detail: mealDetail, log: {}, adjust: {})
                 }
+                GalleryCaption("A meal's own symbol, or its foods' badges")
             }
             GalleryCard("The strip · no emoji of its own (the foods' badges), the next tile peeking", spacing: NinaSpace.s) {
                 strip {

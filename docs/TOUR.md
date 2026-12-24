@@ -95,7 +95,7 @@ instead of tap and touch and hold); the iPhone texts have at most two sentences.
 | meetNina | 11 | Meet Nina: the pear with the bowl of berries greets in Ask Nina, sits beside its evening note and invites on an empty day; Settings → Nina on screen: Full, Compact or Quiet (no figure, no unasked hints) | – (Continue) |
 | askNina | 11 | Ask Nina: Nina at the top of Today (✦ with Settings → Nina on screen → Quiet; Mac: the sidebar, ⌘J) asks about the week, protein or the plan, or plans tomorrow; in the chat, what it suggests is a preview, nothing is saved before Confirm | – (Continue) |
 | aiSummaries | 11 | Settings → AI → Evening summary with AI: a few sentences from Ask Nina on the Your day card; Ask Nina about this day, Explain with Nina on Patterns | – (Continue) |
-| omniLog | 12 | the field at the bottom of Today names the day and meal ("Yesterday's Breakfast – what did you eat?"); type what you ate ("2 eggs and a toast", "gestern Abend Pizza") and Send: what Nina knows is logged at once with Undo; with Ask Nina set up, Nina works out the rest for you to check (Mac: the same field or ⌘N, Return – a whole meal is logged at once, a single food opens its portion first) | – (Continue) |
+| omniLog | 12 | type what you ate in the field at the bottom of Today ("2 eggs and a toast", "gestern Abend Pizza") and Send: words like yesterday or dinner pick the day and meal; what Nina knows is logged at once with Undo; with Ask Nina set up, Nina works out the rest for you to check (Mac: the same field or ⌘N, Return). The field itself (its look, ⊕, 📷, 🎙) is logField's | – (Continue) |
 | logField | 13 | the field at the bottom of Today: matches above it (⊕ adds one at its usual amount, Send takes the one marked ↵), the rest goes to Nina; 📷 and 🎙 next to it (Mac: ↑ ↓ pick, Return, Esc) | – (Continue) |
 | reviewBeforeAdding | 13 | Nina's suggestion – typed, from a photo or a check-in – shows first: amounts, kcal, ✦ Estimate; change or remove, then Add to the meal; Undo (Mac: Return adds; Settings → AI → Review before adding turns it off) | – (Continue) |
 | photoLog | 13 | 📷 in Today's field, Photo of a Meal in Log Food or a meal's ⊕ menu: barcodes and labels need no AI ("No AI needed – here's the data"), a plate goes to Nina for review (Mac: Log Food → Photo of a Meal, or drop a picture) | – (Continue) |
@@ -114,9 +114,10 @@ The chapters add four steps of their own, outside the catalog (never in "What's 
 ends with finish.
 
 People who finished version 12 (1.8.0) get "What's new" with the nine version 13 steps of round 10,
-in the order of the table (logField … heraScore), all read-only (Continue): the practice page has no
-log field, camera, check-in or score. In the chapters, leanCoach opens The Coach and nutritionScore
-follows yourDay; logField, startInField, reviewBeforeAdding, photoLog, talkToNina and eveningCheckIn
+in the order of the table (logField … heraScore), all read-only (Continue): on iPhone and iPad the
+practice page has Today's log field with 📷 and 🎙, as Today has it (nothing is sent from there), but
+no check-in or score. In the chapters, leanCoach opens The Coach and nutritionScore follows yourDay;
+logField, startInField, reviewBeforeAdding, photoLog, talkToNina and eveningCheckIn
 follow omniLog in Everywhere, and heraScore follows thaliaChecks. The texts of daytype, checks,
 allChecked, weigh-in and measure name the coach card under the summary now; heroBand, omniLog and
 undoBar name the field at the bottom (Undo shows right above it on iPhone and iPad).

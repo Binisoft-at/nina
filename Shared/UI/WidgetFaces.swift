@@ -521,10 +521,11 @@ private struct TodayRectangularFace: View {
                 rings
                 // An ideal width of its own: ViewThatFits measures the ideal size, and the lines'
                 // full text would never leave room for the rings (they shrink to fit instead).
-                lines
+                // The rings carry the day type's symbol, so the headline has no emoji here.
+                lines(prefixed: false)
                     .frame(minWidth: 100, idealWidth: 100, maxWidth: .infinity, alignment: .leading)
             }
-            lines
+            lines(prefixed: mode.isFullColor)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([text.spoken, text.focusLine, text.snapshot.nextPlanned].compactMap { $0 }.joined(separator: ". "))
@@ -549,9 +550,10 @@ private struct TodayRectangularFace: View {
         .frame(width: 40, height: 40)
     }
 
-    private var lines: some View {
+    /// `prefixed`: the day type's emoji before "890 kcal left" – only where no rings show it.
+    private func lines(prefixed: Bool) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            headline
+            Text(prefixed ? text.prefixedLeftLine : text.leftLine)
                 .font(.headline)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
@@ -569,15 +571,6 @@ private struct TodayRectangularFace: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    @ViewBuilder
-    private var headline: some View {
-        if mode.isFullColor {
-            Text(text.prefixedLeftLine)
-        } else {
-            Text(text.leftLine)
-        }
     }
 }
 

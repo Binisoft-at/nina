@@ -318,7 +318,7 @@ struct CoachTourTests {
         let byID = Dictionary(uniqueKeysWithValues: NinaTour.catalog.allSteps.map { ($0.id, $0) })
         for id in Self.versionThirteenSteps {
             let step = try #require(byID[id])
-            #expect(step.goal.isManual, "\(id) is read-only: the practice page has no log field, camera or score")
+            #expect(step.goal.isManual, "\(id) is read-only: the practice page can't tell a photo, a call or a score was tried")
             #expect(step.macBody != step.body, "\(id) needs its own Mac text")
         }
         #expect(NinaTour.chapter(containing: "leanCoach")?.id == "coach")
@@ -344,6 +344,13 @@ struct CoachTourTests {
         }
         for id in ["heroBand", "omniLog"] {
             #expect(byID[id]?.body.contains("bar at the bottom") == false, "\(id) still names the old bar")
+        }
+        // The field reads "What did you eat?" now: omniLog no longer quotes the round-9 prompt (its
+        // look and buttons are logField's, right after it), and says the words pick the day and meal.
+        let omniLog = try #require(byID["omniLog"])
+        for text in [omniLog.body, omniLog.macBody] {
+            #expect(!text.contains("Yesterday's Breakfast"), "omniLog still quotes the old prompt")
+            #expect(text.contains("pick the day and meal"))
         }
     }
 

@@ -427,12 +427,13 @@ public enum NinaTour {
                 macBody: "Turn on Settings (⌘,) → AI → Evening summary with AI, and after 7 pm the Your day card has a few sentences from Ask Nina on your plan and your health – Update writes it again after you log more. Ask Nina about this day on the card, and Explain with Nina on Progress → Nutrition → Patterns, open the chat with the question ready.",
                 goal: .none
             ),
-            // Version 12 (round 9): Log Food's field names the day and meal, reads them from the
-            // text, and Nina adds what the library doesn't know.
+            // Version 12 (round 9): day and meal words in what is typed pick where it goes, and Nina
+            // adds what the library doesn't know. Round 10: the field's look and its buttons are
+            // logField's (right after it), so this text no longer quotes the old prompt.
             TourStep(
                 id: "omniLog", since: 12, symbol: "text.cursor", title: "Tell Nina what you ate",
-                body: "The field at the bottom of Today names the day and meal, like \u{201C}Yesterday's Breakfast – what did you eat?\u{201D}. Type \u{201C}2 eggs and a toast\u{201D} or \u{201C}gestern Abend Pizza\u{201D} and tap Send: what Nina knows is logged at once with Undo, and with Ask Nina set up, Nina works out the rest for you to check.",
-                macBody: "Type what you ate in the field at the bottom of Today, or press ⌘N – \u{201C}2 eggs and a toast\u{201D} or \u{201C}gestern Abend Pizza\u{201D} – then press Return. A whole meal is logged at once, with Undo; a single food opens its portion first. With Ask Nina set up (Settings → AI), Nina works out the foods it doesn't know yet and shows you what it thinks before anything is added.",
+                body: "Type \u{201C}2 eggs and a toast\u{201D} or \u{201C}gestern Abend Pizza\u{201D} in the field at the bottom of Today and tap Send – words like yesterday or dinner pick the day and meal. What Nina knows is logged at once with Undo; with Ask Nina set up, Nina works out the rest for you to check.",
+                macBody: "Type what you ate in the field at the bottom of Today, or press ⌘N – \u{201C}2 eggs and a toast\u{201D} or \u{201C}gestern Abend Pizza\u{201D} – then press Return. Words like yesterday or dinner pick the day and meal, and what Nina knows is logged at once, with Undo. With Ask Nina set up (Settings → AI), Nina works out the foods it doesn't know yet and shows you what it thinks before anything is added.",
                 goal: .none
             ),
             TourStep(

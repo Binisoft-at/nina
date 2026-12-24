@@ -6,8 +6,9 @@ import NinaCore
 // other priority, else water) when there is room – with what's left in the middle. The same ring
 // language as the iPhone, the widgets and the complications (`ConcentricRings`, NinaCore `RingSet`).
 
-/// The rings with the day type's emoji, the number left (or over), "kcal left" and the activity
-/// bonus. A tap picks the day type (with a set-up plan). Dimmed (Always On): bare arcs, the number
+/// The rings with the day type's emoji (where the ring has room for it), the number left (or over),
+/// "kcal left" and the activity bonus – all inside the innermost ring. A tap picks the day type
+/// (with a set-up plan). Dimmed (Always On): bare arcs, the number
 /// in a quieter weight. A goal reached gets one short celebration (not with Reduce Motion).
 struct WatchRingHero: View {
     let numbers: WatchDayNumbers
@@ -69,51 +70,64 @@ struct WatchRingHero: View {
                     // The one-time glow; no shadow at rest.
                     .shadow(color: NinaColor.lime.opacity(0.55 * glow), radius: 10 * glow)
             }
-            centre(diameter: diameter, inset: inset(rings: rings, line: line))
+            centre(inner: diameter - 2 * inset(rings: rings, line: line, diameter: diameter))
         }
         .frame(width: diameter, height: diameter)
     }
 
-    /// The rings' width from the edge to the inside of the innermost one.
-    private func inset(rings: RingSet, line: CGFloat) -> CGFloat {
-        CGFloat(rings.rings.count) * line + CGFloat(max(0, rings.rings.count - 1)) * 2
+    /// The rings' width from the edge to the inside of the innermost one, as they are drawn:
+    /// dimmed `line` wide and 2 pt apart; bright, `ConcentricRings` draws 7.5 % of the side with
+    /// 2/`line` of that between them (less than `line` on a small ring).
+    private func inset(rings: RingSet, line: CGFloat, diameter: CGFloat) -> CGFloat {
+        let count = CGFloat(rings.rings.count)
+        let drawn = isDimmed ? line : max(2, diameter * 0.075)
+        let spacing = isDimmed ? 2 : drawn * 2 / line
+        return count * drawn + max(0, count - 1) * spacing
     }
 
-    private func centre(diameter: CGFloat, inset: CGFloat) -> some View {
+    /// The emoji, the number and "kcal left" (and the bonus) inside the innermost ring, at every
+    /// ring size (NinaCore `RingCentre`: the emoji goes first where there isn't room, then the
+    /// bonus, then the number and the words shrink). Each line keeps to the ring's inside at its
+    /// height; the sizes follow the ring, not the text size.
+    private func centre(inner: CGFloat) -> some View {
         let isOver = numbers.remaining < 0
-        let inner = max(40, diameter - 2 * inset)
+        let number = Fmt.energy(abs(numbers.remaining), showUnit: false)
+        let dayEmoji = chip?.emoji ?? ""
+        let emoji: String? = isDimmed || dayEmoji.isEmpty ? nil : dayEmoji
+        let bonus: String? = numbers.bonus >= 1 && !isDimmed ? "+\(Fmt.number(numbers.bonus))" : nil
+        let fit = RingCentre.fit(inner: Double(inner), number: number, bonus: bonus, hasEmoji: emoji != nil)
         return VStack(spacing: 0) {
-            if let emoji = chip?.emoji, !emoji.isEmpty, !isDimmed {
+            if let emoji, let line = fit.emoji {
                 Text(emoji)
-                    .font(.system(size: max(12, inner * 0.16)))
+                    .font(.system(size: CGFloat(line.size)))
+                    .frame(width: CGFloat(line.width), height: CGFloat(line.height))
                     .accessibilityHidden(true)
             }
-            Text(Fmt.energy(abs(numbers.remaining), showUnit: false))
-                .font(isDimmed ? Font.system(size: max(20, inner * 0.3), weight: .medium, design: .rounded).monospacedDigit()
-                      : NinaFont.hero(max(20, inner * 0.3)))
+            Text(number)
+                .font(isDimmed ? Font.system(size: CGFloat(fit.number.size), weight: .medium, design: .rounded).monospacedDigit()
+                      : NinaFont.hero(CGFloat(fit.number.size)))
                 .foregroundStyle(isDimmed ? Color.white.opacity(0.85) : ForestStyle.primary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .contentTransition(.numericText(value: abs(numbers.remaining)))
+                .frame(width: CGFloat(fit.number.width), height: CGFloat(fit.number.height))
             Text(isOver ? "kcal over" : "kcal left")
-                .font(.caption2.weight(.semibold))
+                .font(.system(size: CGFloat(fit.words.size), weight: .semibold))
                 .foregroundStyle(isOver && !isDimmed ? NinaColor.outside : ForestStyle.secondary)
                 .lineLimit(1)
                 .allowsTightening(true)
-                .minimumScaleFactor(0.5) // the 41 mm ring cut it to "kcal l…" at 0.7
-            if numbers.bonus >= 1, !isDimmed {
-                Label("+\(Fmt.number(numbers.bonus))", systemImage: "flame.fill")
-                    .font(.system(.caption2, design: .rounded).monospacedDigit())
+                .minimumScaleFactor(0.5)
+                .frame(width: CGFloat(fit.words.width), height: CGFloat(fit.words.height))
+            if let bonus, let line = fit.bonus {
+                Label(bonus, systemImage: "flame.fill")
+                    .font(.system(size: CGFloat(line.size), design: .rounded).monospacedDigit())
                     .foregroundStyle(ForestStyle.secondary)
                     .labelStyle(.titleAndIcon)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
+                    .frame(width: CGFloat(line.width), height: CGFloat(line.height))
             }
         }
-        .frame(width: inner * 0.82)
-        // The number grows with the rings; the words under it stop at xLarge – at the
-        // accessibility sizes "kcal left" didn't fit a small ring even at half size ("kcal l…").
-        .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 
     /// One short celebration of the rings: a lime glow and a slight swell that fade over a second.

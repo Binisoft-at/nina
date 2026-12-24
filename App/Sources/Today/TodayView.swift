@@ -600,9 +600,10 @@ struct DayView: View {
     }
 
     /// Selection mode's toolbar takes the bottom bar's place on iPhone, so the window shows the
-    /// toasts meanwhile (`AppChrome.accessoryShowsToasts`).
+    /// toasts meanwhile (`AppChrome.accessoryShowsToasts`). The practice page too: its log field
+    /// steps aside the same way (`TodayLogBar.isShown`; the sandbox has its own model).
     private func reportSelecting(_ editing: Bool) {
-        guard !app.isSandbox, app.todaySelecting != editing else { return }
+        guard app.todaySelecting != editing else { return }
         app.todaySelecting = editing
     }
 

@@ -454,7 +454,8 @@ struct GalleryButtons: View {
                 Button("Skip") {}.ninaSecondaryAction()
                 Button("Measure") {}.ninaCardAction()
                 Button("Same as Last Time") {}.ninaLink()
-                Button("Delete", role: .destructive) {}.buttonStyle(.bordered)
+                // The app's accent tint would override the role: the alert's ink, as text on its own tint.
+                Button("Delete", role: .destructive) {}.buttonStyle(.bordered).tint(NinaColor.alertInk)
             }
         }
         GalleryCard("Icon · row add · − / +") {
