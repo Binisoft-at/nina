@@ -157,6 +157,22 @@ struct HeraScoreFileTests {
         #expect(NutritionScoreCopy.heraTip(NutritionScoreEngine.score(scoreDay(isTraining: true)), day: heraToday) == nil)
     }
 
+    @Test func theTipIsNeverAboutADayAboveOrBelowTheRange() {
+        // 2,900 kcal on 2,000 is 45 % off: calories leave all their points, the most room – but a day
+        // above the range has no next step, so Hera gets the fiber tip.
+        let over = NutritionScoreEngine.score(scoreDay(energy: 2_900, fibre: 25))
+        #expect(over.mostRoom?.id == .energy)
+        let fibre = over.part(.fibre)
+        #expect((fibre?.quality ?? 100) < 85)
+        #expect(NutritionScoreCopy.heraTip(over, day: heraToday)?.en == NutritionScoreCopy.room("fibre"))
+        // Only calories with room: no tip at all.
+        let onlyEnergy = NutritionScoreEngine.score(scoreDay(energy: 2_900, fibre: 40, sugar: 60, saturated: 16, sodium: 2_500,
+                                                             isTraining: true))
+        #expect(onlyEnergy.mostRoom?.id == .energy)
+        #expect(onlyEnergy.mostRoom(where: { $0.id != .energy }) == nil)
+        #expect(NutritionScoreCopy.heraTip(onlyEnergy, day: heraToday) == nil)
+    }
+
     @Test func timesCarryTheirOffset() {
         let utcZone = TimeZone(identifier: "UTC") ?? .current
         #expect(HeraScoreFile.timestamp(heraWritten, timeZone: utcZone) == "2030-03-14T07:00:00+00:00")

@@ -41,4 +41,23 @@ struct NutritionScoreLinkTests {
         #expect(SyncedSettings.decoded(hera.encoded).nutritionScore)
         #expect(SyncedSettings.decoded(hera.encoded).deliversScoreToHera == false)
     }
+
+    @Test func aNewerNinasKeysStayWhenTheSwitchesChange() {
+        // Text from a newer Nina with a key this one doesn't know: switching the score off keeps it.
+        var settings = SyncedSettings(encoded: #"{"futureSwitch":true,"thaliaDeliver":false,"v":9}"#)
+        settings.nutritionScore = false
+        let text = settings.encoded
+        #expect(text.contains(#""futureSwitch":true"#))
+        #expect(text.contains(#""nutritionScore":false"#))
+        #expect(text.contains(#""v":9"#))
+        let back = SyncedSettings(encoded: text)
+        #expect(back.thaliaDeliver == false)
+        #expect(back.nutritionScore == false)
+        #expect(back.heraDeliver)
+        #expect(back.has(.nutritionScore))
+        #expect(!back.has(.heraDeliver))
+        // A broken value reads as the default (on).
+        #expect(SyncedSettings(encoded: #"{"nutritionScore":"maybe","heraDeliver":0}"#).nutritionScore)
+        #expect(SyncedSettings(encoded: #"{"nutritionScore":"maybe","heraDeliver":0}"#).heraDeliver == false)
+    }
 }

@@ -22,6 +22,31 @@ struct NutritionScoreCopyTests {
         #expect(NutritionScoreCopy.detail(NutritionScore(state: .final, value: 80)) == nil)
     }
 
+    @Test func theDetailSaysWhatWouldLetMorePartsCount() {
+        // No goals and only 2 logged days: the nutrients alone (34 points) aren't enough – the
+        // foods list everything, so the line must not blame them.
+        let noGoals = NutritionScoreEngine.score(scoreDay(hasGoals: false, pattern: FoodPattern(loggedDays: 2, tellingShare: 1)))
+        #expect(noGoals.state == .notScored(.fewFacts))
+        #expect(NutritionScoreCopy.headline(noGoals) == "Not scored – too few parts can be judged yet")
+        #expect(NutritionScoreCopy.detail(noGoals) == "With your goals set, the plan parts count too.")
+        // Paused, first days: the food groups are what's missing.
+        let firstDays = NutritionScoreEngine.score(scoreDay(isPaused: true, pattern: nil))
+        #expect(firstDays.state == .notScored(.fewFacts))
+        #expect(NutritionScoreCopy.detail(firstDays) == "This week's foods count from 3 logged days.")
+        // Paused, mostly quick kcal entries: the nutrition facts are what's missing.
+        let quick = NutritionScoreEngine.score(scoreDay(share: 0.5, isPaused: true, pattern: .balanced))
+        #expect(quick.state == .notScored(.fewFacts))
+        #expect(NutritionScoreCopy.detail(quick) == "Foods with full nutrition facts help – a quick kcal entry lists nothing else.")
+        // "So far": the plan line only when the plan parts are waiting for the evening.
+        let running = NutritionScoreEngine.score(scoreDay(.running, energy: 900))
+        #expect(NutritionScoreCopy.detail(running) == "The plan parts count once the day is over.")
+        let runningNoGoals = NutritionScoreEngine.score(scoreDay(.running, energy: 900, hasGoals: false))
+        #expect(runningNoGoals.state == .soFar)
+        #expect(NutritionScoreCopy.detail(runningNoGoals) == nil)
+        let runningPaused = NutritionScoreEngine.score(scoreDay(.running, energy: 900, isPaused: true))
+        #expect(NutritionScoreCopy.detail(runningPaused) == nil)
+    }
+
     @Test func theLeftLineUsesThePlanOnly() {
         #expect(NutritionScoreCopy.leftLine(NutritionScore.Left(energy: 820, protein: 45)) == "820 kcal and 45 g protein left")
         #expect(NutritionScoreCopy.leftLine(NutritionScore.Left(energy: 820, protein: 0)) == "820 kcal left · protein reached")
@@ -48,6 +73,8 @@ struct NutritionScoreCopyTests {
         if let energy = score.part(.energy) { #expect(NutritionScoreCopy.value(energy) == "2,000 of 2,000 kcal") }
         if let salt = score.part(.sodium) { #expect(NutritionScoreCopy.value(salt) == "7.3 g salt") }
         if let meals = score.part(.proteinMeals) { #expect(NutritionScoreCopy.value(meals) == "4 of 4 meals") }
+        let one = NutritionScoreEngine.score(scoreDay(meals: .init(reached: 0, count: 1))).part(.proteinMeals)
+        #expect(one.map(NutritionScoreCopy.value) == "0 of 1 meal")
         for part in NutritionScoreEngine.score(scoreDay(isTraining: true)).parts {
             #expect(!NutritionScoreCopy.value(part).isEmpty, "\(part.id)")
         }

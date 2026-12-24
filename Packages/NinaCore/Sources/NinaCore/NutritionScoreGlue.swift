@@ -84,7 +84,9 @@ public enum NutritionScoreGlue {
     }
 
     /// One day's score (`days` and `entries` as for `scores`). A day that isn't in `days` has
-    /// nothing logged.
+    /// nothing logged and the standard targets – pass the store's `nutritionDays` (every day of
+    /// the range, unlogged ones included, with the plan's targets), or today's "left" line reads
+    /// the standard targets instead of the person's.
     public static func score(for day: DayKey, days: [NutritionDay], entries: [NutritionDay.Entry], context: Context,
                              weights: NutritionWeights = .nina) -> NutritionScore {
         let list = days.contains { $0.day == day } ? days : days + [NutritionDay(day: day)]

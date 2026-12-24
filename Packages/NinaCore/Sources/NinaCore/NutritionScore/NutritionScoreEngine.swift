@@ -9,7 +9,8 @@ import Foundation
 ///   and show as "left". Needs 22 judged points (about 40 % of what a running day can judge).
 /// - A past day ("final"): DaySummary's rule – logged, not marked incomplete, at least half the
 ///   kcal target – and 40 judged points.
-/// - Anything else has no score ("not scored"), never 0.
+/// - A day marked "Log Is Incomplete" (today included) and anything else has no score ("not
+///   scored"), never 0.
 ///
 /// The plan parts need goals and no pause. Pure and deterministic: the same input gives the same
 /// number on every device.
@@ -49,6 +50,12 @@ public enum NutritionScoreEngine {
             return result
         case .running:
             result.left = left(input, energy: energy)
+            // Marked "Log Is Incomplete" today too: the person says the log isn't the day, so
+            // there is no score so far either (as Your day and Hera read such a day).
+            guard !input.isMarkedIncomplete else {
+                result.state = .notScored(.markedIncomplete)
+                return result
+            }
             guard energy > 0, energy >= target * startShare else {
                 result.state = .notYet
                 result.needed = (target * startShare).rounded(.up)
@@ -131,9 +138,11 @@ public enum NutritionScoreEngine {
             return value / min(1, share)
         }
         /// The plain eaten amount when enough foods list it (the plan parts compare it unscaled,
-        /// as Today's rings and Adherence do).
-        func eaten(_ nutrient: NutritionScoreInput.Nutrient) -> Double? {
-            known(nutrient) == nil ? nil : usable(input.nutrients[nutrient]?.value)
+        /// as Today's rings and Adherence do) – or when it already reaches `target`: the foods that
+        /// don't list it can only add to it, so the part is reached either way.
+        func eaten(_ nutrient: NutritionScoreInput.Nutrient, target: Double) -> Double? {
+            guard let value = usable(input.nutrients[nutrient]?.value) else { return nil }
+            return known(nutrient) != nil || value + 1e-9 >= target ? value : nil
         }
 
         // Your plan.
@@ -154,7 +163,7 @@ public enum NutritionScoreEngine {
                 skip(.energy, .noGoals)
             }
             if let target = positive(targets.protein) {
-                if let protein = eaten(.protein) {
+                if let protein = eaten(.protein, target: target) {
                     let ratio = protein / target
                     add(.protein, ScoreCurve.protein(ratio), measured: ratio, amount: protein, goal: target)
                 } else {
@@ -173,7 +182,7 @@ public enum NutritionScoreEngine {
             if !input.isTrainingDay {
                 skip(.trainingFuel, .restDay)
             } else if let target = positive(targets.carbs) {
-                if let carbs = eaten(.carbs) {
+                if let carbs = eaten(.carbs, target: target) {
                     let ratio = carbs / target
                     add(.trainingFuel, ScoreCurve.trainingFuel(ratio), measured: ratio, amount: carbs, goal: target)
                 } else {

@@ -135,6 +135,18 @@ struct NutritionScoreEngineTests {
         #expect(NutritionScoreEngine.score(scoreDay(.running, energy: 0)).state == .notYet)
     }
 
+    @Test func todayMarkedIncompleteHasNoScoreSoFar() {
+        // "Log Is Incomplete" on today: the person says the log isn't the day – no "so far" either.
+        let score = NutritionScoreEngine.score(scoreDay(.running, energy: 1_500, incomplete: true))
+        #expect(score.state == .notScored(.markedIncomplete))
+        #expect(score.value == nil)
+        #expect(score.parts.isEmpty)
+        // What is left of the plan still shows.
+        #expect(score.left == NutritionScore.Left(energy: 500, protein: 0))
+        #expect(NutritionScoreCopy.headline(score) == "Not scored – the day is marked as incomplete")
+        #expect(HeraScoreFile.entry(day: DayKey(year: 2030, month: 3, day: 14), score) == nil)
+    }
+
     @Test func todayFromAThirdOnIsSoFarWithThePlanAsLeft() {
         let score = NutritionScoreEngine.score(scoreDay(.running, energy: 700, protein: 60))
         #expect(score.state == .soFar)
@@ -234,6 +246,16 @@ struct NutritionScoreEngineTests {
         let protein = NutritionScoreEngine.score(scoreDay(protein: 135, share: 0.9)).part(.protein)
         #expect(protein?.amount == 135)
         #expect(abs((protein?.quality ?? 0) - 90) < 1e-9)
+        // Under 80 %, protein that already reaches the target is reached anyway (a quick "500 kcal"
+        // entry can only add to it); short of it, the part can't be told.
+        let reached = NutritionScoreEngine.score(scoreDay(protein: 160, share: 0.6, pattern: .balanced))
+        #expect(reached.part(.protein)?.quality == 100)
+        #expect(reached.part(.fibre) == nil)
+        let short = NutritionScoreEngine.score(scoreDay(protein: 120, share: 0.6, pattern: .balanced))
+        #expect(short.part(.protein) == nil)
+        #expect(short.skip(.protein) == .fewFacts)
+        let fuel = NutritionScoreEngine.score(scoreDay(carbs: 260, share: 0.6, isTraining: true, pattern: .balanced))
+        #expect(fuel.part(.trainingFuel)?.quality == 100)
     }
 
     @Test func freeSugarCountsDoubleWhenKnown() {

@@ -42,7 +42,8 @@ as 0.
   way as the pills on Today.
 - **Training fuel** only counts on training days with a carbs target.
 - **A nutrient** counts when the foods that list it make up at least 80 % of the day's calories
-  (quick "350 kcal" entries list nothing).
+  (quick "350 kcal" entries list nothing). Protein and training carbs that already reach their
+  target count anyway – a quick entry can only add to them.
 - **This week's foods** look at the day and the 6 days before (today: the 7 days before). They need
   3 logged days, and at least 60 % of the calories must come from foods with a food group and a
   weight – dishes, recipes and quick entries don't tell what is in them. Days marked "Log Is
@@ -53,9 +54,12 @@ as 0.
 - **Today** shows "68 so far" once you have logged a third of your calorie target. Until then: "Log
   a bit more to see today's score". The plan parts count once the day is over; today shows what is
   left instead ("820 kcal and 45 g protein left", from your plan, without the activity bonus).
+  Today marked "Log Is Incomplete" has no score so far either.
 - **A past day** gets its score when at least half of its target is logged and it isn't marked
-  incomplete – the same rule as "Not enough logged" on Your day. Otherwise it says why it has no
-  score, and offers to add what's missing.
+  incomplete – the same rule as "Not enough logged" on Your day – and enough parts can be judged
+  (40 of the 100 points). Otherwise it says why it has no score: it offers to add what's missing,
+  or says what would let more parts count (your goals, 3 logged days for this week's foods, foods
+  with full nutrition facts).
 - **Bands**: 80 and up Excellent, 65 Good, 50 Fair, below that "Room to grow".
 - **A week** (Monday to Sunday) is the average of its scored days, once 4 days have a score.
 

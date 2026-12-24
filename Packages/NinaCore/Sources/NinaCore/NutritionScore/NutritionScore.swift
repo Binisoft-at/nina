@@ -69,7 +69,8 @@ public struct NutritionScore: Equatable, Sendable {
         case tooLittleLogged
         /// Marked "Log Is Incomplete".
         case markedIncomplete
-        /// The logged food carries too few nutrition facts (fewer judged points than needed).
+        /// Fewer judged points than needed: the foods list too few nutrition facts, or no goals
+        /// and fewer than 3 logged days leave too little to judge (`notJudged` says which).
         case fewFacts
         /// A day still ahead.
         case dayAhead
@@ -249,8 +250,13 @@ public struct NutritionScore: Equatable, Sendable {
     public func skip(_ id: PartID) -> Skip? { notJudged.first { $0.id == id }?.reason }
 
     /// The part with the most points left on the table, if it has a tip (quality under 85).
-    public var mostRoom: Part? {
-        parts.filter { $0.roomKey != nil && $0.room > 0 }.max { $0.room < $1.room || ($0.room == $1.room && $0.id.order > $1.id.order) }
+    public var mostRoom: Part? { mostRoom { _ in true } }
+
+    /// The same among the parts `include` lets in (Hera's tip leaves calories out: a day above or
+    /// below the range has no next step to offer).
+    public func mostRoom(where include: (Part) -> Bool) -> Part? {
+        parts.filter { $0.roomKey != nil && $0.room > 0 && include($0) }
+            .max { $0.room < $1.room || ($0.room == $1.room && $0.id.order > $1.id.order) }
     }
 
     /// As Hera rates it: low while the day runs or under 50 judged points, medium under 75.

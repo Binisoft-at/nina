@@ -109,6 +109,11 @@ struct NutritionScoreGlueTests {
         // Without goals there is nothing left to show.
         let noGoals = NutritionScoreGlue.Context(today: glueToday, hasGoals: false, calendar: utc)
         #expect(NutritionScoreGlue.score(for: glueToday, days: [day], entries: [], context: noGoals).left == nil)
+        // Today marked "Log Is Incomplete": no score so far, as Your day reads it.
+        let marked = glueDay(glueToday, [glueEntry(glueToday, meal: "breakfast", kcal: 450, protein: 30),
+                                         glueEntry(glueToday, meal: "lunch", kcal: 500, protein: 35)], incomplete: true)
+        #expect(NutritionScoreGlue.score(for: glueToday, days: [marked], entries: [], context: context).state
+            == .notScored(.markedIncomplete))
         // A day ahead has no score.
         let tomorrow = glueToday.adding(days: 1, calendar: utc)
         #expect(NutritionScoreGlue.score(for: tomorrow, days: [], entries: [], context: context).state == .notScored(.dayAhead))

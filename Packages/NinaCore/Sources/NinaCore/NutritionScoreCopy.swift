@@ -76,13 +76,13 @@ public enum NutritionScoreCopy {
         case .nothingLogged: "nothing logged"
         case .tooLittleLogged: "less than half of the day's target is logged"
         case .markedIncomplete: "the day is marked as incomplete"
-        case .fewFacts: "your foods list too few nutrition facts"
+        case .fewFacts: "too few parts can be judged yet"
         case .dayAhead: "this day is still ahead"
         }
     }
 
-    /// The second line, when there is one: from how many kcal there is a score, or the offer to
-    /// add what's missing.
+    /// The second line, when there is one: from how many kcal there is a score, the offer to add
+    /// what's missing, or what would let more parts be judged.
     public static func detail(_ score: NutritionScore) -> String? {
         switch score.state {
         case .notYet:
@@ -90,7 +90,14 @@ public enum NutritionScoreCopy {
             return "Today's score starts at \(kcal(needed)) – \(kcal(score.energy)) so far."
         case .notScored(.tooLittleLogged), .notScored(.nothingLogged):
             return "Add what's missing?"
+        case .notScored(.fewFacts):
+            let reasons = Set(score.notJudged.map(\.reason))
+            if reasons.contains(.noGoals) { return "With your goals set, the plan parts count too." }
+            if reasons.contains(.fewDays) { return "This week's foods count from 3 logged days." }
+            return "Foods with full nutrition facts help – a quick kcal entry lists nothing else."
         case .soFar:
+            // Only when the plan parts are waiting for the evening (not without goals or in a pause).
+            guard score.notJudged.contains(where: { $0.reason == .dayRunning }) else { return nil }
             return "The plan parts count once the day is over."
         default:
             return nil
@@ -143,7 +150,8 @@ public enum NutritionScoreCopy {
             guard let goal = part.goal else { return DisplayNumber.grouped(part.amount) + unit }
             return "\(DisplayNumber.grouped(part.amount)) of \(DisplayNumber.grouped(goal))\(unit)"
         case .proteinMeals:
-            return "\(Int(part.amount.rounded())) of \(Int((part.goal ?? 0).rounded())) meals"
+            let goal = Int((part.goal ?? 0).rounded())
+            return "\(Int(part.amount.rounded())) of \(goal) " + (goal == 1 ? "meal" : "meals")
         case .fibre:
             return grams(part.amount)
         case .sugar, .saturatedFat:
@@ -284,8 +292,9 @@ public enum NutritionScoreCopy {
     // MARK: Hera
 
     /// The one next step for Hera's file (newest day only): today the protein still to go when it
-    /// is 10 g or more, else the tip of the part with the most room; nil when nothing has room.
-    /// Plain numbers (no locale), at most 90 characters, with the score's link.
+    /// is 10 g or more, else the tip of the part with the most room – calories left out, since a
+    /// day above or below the range has no next step (and none to make up for it); nil when
+    /// nothing else has room. Plain numbers (no locale), at most 90 characters, with the score's link.
     public static func heraTip(_ score: NutritionScore, day: DayKey) -> HeraScoreFile.Tip? {
         let url = NinaLink.score(day: day).string
         if score.state == .soFar, let protein = score.left?.protein, protein >= 10 {
@@ -293,7 +302,7 @@ public enum NutritionScoreCopy {
             return HeraScoreFile.Tip(en: "\(grams) g protein to go today – eggs, yogurt, fish or tofu fit well.",
                                      de: "Heute noch \(grams) g Eiweiß – Eier, Topfen, Fisch oder Tofu passen gut.", url: url)
         }
-        guard let key = score.mostRoom?.roomKey else { return nil }
+        guard let key = score.mostRoom(where: { $0.id != .energy })?.roomKey else { return nil }
         return HeraScoreFile.Tip(en: room(key), de: room(key, .german), url: url)
     }
 
