@@ -47,6 +47,8 @@ public enum AIAssistant {
         case getMarkers = "get_markers"
         case getPatterns = "get_patterns"
         case getDaySummary = "get_day_summary"
+        /// Round 10: one day's nutrition score with its parts (`AIAssistant+Score.swift`).
+        case getNutritionScore = "get_nutrition_score"
         case proposeChanges = "propose_changes"
     }
 
@@ -138,7 +140,8 @@ public enum AIAssistant {
     is logged on given days), get_history_summary (weekly averages, adherence, weight and \
     measurements), search_foods (Nina's food library with exact values). Never guess what is logged. \
     Nina's own analyses: get_day_summary (one day against its plan, what the week so far means in kg, \
-    health notes, a tip), get_markers (fiber, salt, saturated fat, vitamins, minerals, protein and \
+    health notes, a tip), get_nutrition_score (one day's nutrition score from 0 to 100 with every part \
+    and where the most room is), get_markers (fiber, salt, saturated fat, vitamins, minerals, protein and \
     water over 7 or 28 days against reference values) and get_patterns (what repeats in the last 8 \
     weeks, good and worth a look). Build on their numbers instead of working them out again.
 

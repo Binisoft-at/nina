@@ -235,7 +235,8 @@ struct DayView: View {
                         case "today-protein":
                             try? await Task.sleep(for: .milliseconds(600))
                             proxy.scrollTo(DayView.mealID(MealSlot.lunch.id), anchor: .top)
-                        case "daysummary:ai":
+                        case "daysummary:ai", "today-score":
+                            // (`today-score`, round 10: the card with its nutrition score row.)
                             // The card fills itself in (its note, the pattern) only once its row is
                             // in the list: bring it in, let the rows between be laid out (the
                             // footer), then scroll to it again once it has its full height.

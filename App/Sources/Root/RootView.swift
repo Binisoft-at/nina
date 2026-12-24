@@ -518,6 +518,9 @@ private struct SheetContent: View {
                 .sheetFrame(minWidth: 520, minHeight: 540)
         case .logReview(let id):
             LogReviewSheet(jobID: id)
+        case .nutritionScore(let day):
+            NutritionScoreSheet(day: day)
+                .sheetFrame(minWidth: 540, minHeight: 600)
         }
     }
 }

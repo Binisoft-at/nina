@@ -1433,9 +1433,16 @@ final class AppModel {
         case .ask(let text):
             askNina(text) // AppModel+AskNina.swift
         case .score(let linkDay):
-            // The nutrition score's detail (round 10, wave 2) opens from here; until then the day.
+            // The day's nutrition score sheet (NutritionScoreSheet.swift); Today when the score is
+            // switched off (Settings → Show nutrition score) or the day is still ahead.
+            let day = linkDay ?? today
+            guard settings.synced.nutritionScore, day <= today else {
+                show(day: today)
+                return
+            }
             if linkDay != nil { dayChosenAt = Date() }
-            show(day: linkDay.map { min($0, today) } ?? today)
+            show(day: day)
+            present(.nutritionScore(day: day))
         case .call:
             // Round 10: the check-in's Start screen (`startCall(reason:)`, App/Sources/Call/) comes with
             // the screens; until then a check-in link opens Today. A link never starts the microphone.

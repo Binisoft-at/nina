@@ -88,7 +88,7 @@ struct MacSettingsTabs: View {
     }
 }
 
-/// General: the diary (food names, day start, water glass), the look (Appearance, Nina on screen),
+/// General: the diary (food names, day start, water glass), Show nutrition score, the look (Appearance, Nina on screen),
 /// the menu bar and help.
 struct MacGeneralSettings: View {
     @Environment(AppModel.self) private var app
@@ -97,6 +97,8 @@ struct MacGeneralSettings: View {
     var body: some View {
         Form {
             SettingsDiarySection()
+            // Round 10: Show nutrition score (SettingsScore.swift).
+            SettingsScoreSection()
             // Appearance and Nina on screen (SettingsBuddy.swift).
             SettingsLookSection()
             NinaMenuBarSettingsSection()

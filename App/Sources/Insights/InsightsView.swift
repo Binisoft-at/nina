@@ -241,23 +241,31 @@ struct InsightsView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: NinaSpace.m) {
-                rangeChips
-                if let data {
-                    cards(data)
-                } else {
-                    ProgressView().padding(NinaSpace.huge)
+        ScrollViewReader { scroll in
+            ScrollView {
+                VStack(spacing: NinaSpace.m) {
+                    rangeChips
+                    if let data {
+                        cards(data)
+                    } else {
+                        ProgressView().padding(NinaSpace.huge)
+                    }
                 }
+                .onGeometryChange(for: Bool.self) { proxy in
+                    proxy.size.width >= 700
+                } action: { newValue in
+                    isWide = newValue
+                }
+                .padding(.horizontal, NinaSpace.l)
+                .padding(.vertical, NinaSpace.m)
+                .readableWidth(920)
             }
-            .onGeometryChange(for: Bool.self) { proxy in
-                proxy.size.width >= 700
-            } action: { newValue in
-                isWide = newValue
+            .task {
+                // `-DemoScreen score-week`: the nutrition score card at the top (round 10).
+                guard app.launch.screen == "score-week" else { return }
+                try? await Task.sleep(for: .milliseconds(1200))
+                scroll.scrollTo(NutritionScoreCard.cardID, anchor: .top)
             }
-            .padding(.horizontal, NinaSpace.l)
-            .padding(.vertical, NinaSpace.m)
-            .readableWidth(920)
         }
         .background(NinaColor.screen)
         .navigationTitle(title)
@@ -348,6 +356,11 @@ struct InsightsView: View {
     @ViewBuilder
     private func restCards(_ data: InsightData) -> some View {
         if data.loggedDays > 0 {
+            if NutritionScoreData.isOn(app) {
+                // Round 10: this week's nutrition score and the last 8 weeks (NutritionScoreCard.swift).
+                NutritionScoreCard()
+                    .id(NutritionScoreCard.cardID)
+            }
             if !data.typeAverages.isEmpty {
                 ProgressTypeAveragesCard(rows: data.typeAverages)
             }

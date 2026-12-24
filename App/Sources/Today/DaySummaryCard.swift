@@ -238,6 +238,8 @@ struct YourDayCardContent: View {
                 }
                 YourDayNoteStatus(day: day, loaded: loaded, display: display)
             }
+            // Round 10: the day's nutrition score (YourDayScore.swift; off in Settings hides it).
+            YourDayScoreRow(day: day)
             YourDayActions(day: day)
         }
     }

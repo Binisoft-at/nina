@@ -24,7 +24,7 @@ extension EnvironmentValues {
 }
 
 /// Settings on iPhone and iPad (on the Mac only as a sheet), round 6: a summary row on top
-/// ("Lean gain · 2,400 kcal · Gym day" → Goals & Plan) and Meals; Diary; Apple Health and
+/// ("Lean gain · 2,400 kcal · Gym day" → Goals & Plan) and Meals; Show nutrition score; Diary; Apple Health and
 /// Reminders; Thalia (German, the owner's choice); appearance and Nina on screen; the menu bar (Mac);
 /// Data (iCloud with its status, Import & Export, Back Up Everything, Recently Deleted, Hidden
 /// Foods); Help (the tour by chapter, hints); the app log; About (Nina, "Your Nutrition Buddy" and the
@@ -38,6 +38,8 @@ struct SettingsView: View {
     var body: some View {
         Form {
             goalsSection
+            // Round 10: Show nutrition score (SettingsScore.swift).
+            SettingsScoreSection()
             SettingsDiarySection()
             healthSection
             ThaliaSettingsSection()
