@@ -25,6 +25,10 @@ struct HeraSettingsSection: View {
         .ninaRowSurface()
         // Switched on another device: shows (and writes or removes) right away.
         .onAppear { hera.checkSwitch() }
+        // "Show nutrition score" switched here (or either switch arrived from iCloud): the row follows
+        // at once instead of after the next pass.
+        .onChange(of: app.settings.synced.nutritionScore) { hera.checkSwitch() }
+        .onChange(of: app.settings.synced.heraDeliver) { hera.checkSwitch() }
     }
 
     static let footer = "Each day's nutrition score with its parts goes into a folder on this device that Binisoft's apps share, where Hera reads it. While An Thalia liefern is on, Hera also reads the day values there. Nothing from Apple Health."

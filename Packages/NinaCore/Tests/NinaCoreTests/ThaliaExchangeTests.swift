@@ -150,7 +150,8 @@ struct ThaliaExchangeTests {
                ("on_plan", "Nach Plan"), ("water_target", "Wasser-Ziel erreicht")]
             .map { #"{"id":"\#($0.0)","kind":"habit","title":"\#($0.1)"}"# }
             // Nina 1.9.0: the metrics beyond the v1 table (the score for Thalia, the rest for Hera).
-            + [("nutrition_score", "Ernährungswert"), ("fiber_g", "Ballaststoffe"), ("sugar_g", "Zucker"),
+            + [("nutrition_score", "Ernährungswert"), ("nutrition_final", "Ernährungswert endgültig"),
+               ("fiber_g", "Ballaststoffe"), ("sugar_g", "Zucker"),
                ("saturated_fat_g", "Gesättigte Fette"), ("sodium_mg", "Natrium"), ("caffeine_mg", "Koffein"),
                ("alcohol_g", "Alkohol"), ("first_meal", "Erste Mahlzeit"), ("last_meal", "Letzte Mahlzeit"),
                ("kcal_target", "Kalorien-Ziel"), ("protein_target_g", "Protein-Ziel")]
@@ -226,8 +227,8 @@ struct ThaliaExchangeTests {
 
     @Test func sourceRefsAreTheSixMetricsThenTheFiveChecks() {
         #expect(ThaliaFeed.source == "nina")
-        // Six metrics, five checks, then (Nina 1.9.0) the eleven metrics beyond the table.
-        #expect(ThaliaFeed.refs.count == 22)
+        // Six metrics, five checks, then (Nina 1.9.0) the twelve metrics beyond the table.
+        #expect(ThaliaFeed.refs.count == 23)
         let metrics = Array(ThaliaFeed.refs.prefix(6))
         #expect(metrics.map(\.id) == ["kcal", "protein_g", "carbs_g", "fat_g", "water_ml", "body_weight_kg"])
         #expect(metrics.map(\.title) == ["Kalorien", "Protein", "Kohlenhydrate", "Fett", "Wasser", "Gewicht"])
@@ -547,11 +548,11 @@ struct ThaliaExchangeTests {
         coffee.fiber = 6
         coffee.caffeine = 80
         let facts = ThaliaFeed.facts(food: [coffee] + Self.meals.dropFirst(), water: Self.drinks, days: [Self.today: Self.targets],
-                                     scores: [Self.today: 71], today: Self.today, timeZone: Self.vienna)
+                                     scores: [Self.today: 71], finalScores: [Self.today], today: Self.today, timeZone: Self.vienna)
         let values = (facts[Self.today] ?? []).filter { $0.kind == "value" }
         let beyond = values.filter { !ThaliaFeed.metricIDs.contains($0.metric ?? "") }
         #expect(Set(beyond.compactMap(\.metric)) == ["fiber_g", "caffeine_mg", "first_meal", "last_meal", "kcal_target",
-                                                     "protein_target_g", "nutrition_score"])
+                                                     "protein_target_g", "nutrition_score", "nutrition_final"])
         for fact in beyond {
             #expect(!fact.isKnown, "\(fact.id)")
             #expect(ExchangeMetric.named(fact.metric ?? "") == nil)

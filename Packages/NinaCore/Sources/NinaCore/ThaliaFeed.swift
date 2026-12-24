@@ -236,7 +236,8 @@ public enum ThaliaFeed {
     /// - beyond the v1 table (Nina 1.9.0, `Extra`, ThaliaFeed+DayFacts.swift): fiber, sugar and
     ///   saturated fat (0.1 g) and sodium (whole mg) like kcal; caffeine and alcohol once per entry
     ///   above 0; the first and last meal of at least 50 kcal; the day's kcal and protein targets on
-    ///   logged days (`days`); the nutrition score of each day in `scores` (diary day → 0–100).
+    ///   logged days (`days`); the nutrition score of each day in `scores` (diary day → 0–100), with
+    ///   `nutrition_final` on the days in `finalScores` (a final score; today's so far has none).
     ///
     /// Planned, skipped, deleted and Health records never count; days after `today` and before the
     /// window are left out. `at` of a sum is the time of the day's latest record with a value for
@@ -244,7 +245,7 @@ public enum ThaliaFeed {
     /// give the same facts.
     public static func facts(food: [FoodRecord], water: [WaterRecord], weights: [WeightRecord] = [],
                              rule: WeighInRule = WeighInRule(), days: [String: DayRule] = [:],
-                             scores: [String: Int] = [:], today: String,
+                             scores: [String: Int] = [:], finalScores: Set<String> = [], today: String,
                              timeZone: TimeZone = .current) -> [String: [ExchangeFact]] {
         guard BinisoftExchange.isDay(today), let first = BinisoftExchange.day(today, adding: -BinisoftExchange.keepDays) else { return [:] }
         func day(_ raw: String, _ time: Date) -> String? {
@@ -308,7 +309,8 @@ public enum ThaliaFeed {
             result[key, default: []].append(contentsOf: list)
         }
         for (key, value) in scores where BinisoftExchange.isDay(key) && key >= first && key <= today {
-            result[key, default: []].append(scoreFact(day: key, value: value, at: eaten[key], timeZone: timeZone))
+            result[key, default: []].append(contentsOf: scoreFacts(day: key, value: value, isFinal: finalScores.contains(key),
+                                                                   at: eaten[key], timeZone: timeZone))
         }
         return result.mapValues { $0.sorted { ($0.at ?? "", $0.id) < ($1.at ?? "", $1.id) } }
     }
@@ -400,7 +402,7 @@ public enum ThaliaFeed {
     // MARK: source.json and the catalog
 
     /// `source.json` as Nina writes it: source "nina", app "Nina", the version, the refs (six metrics,
-    /// five checks, the metrics beyond the table – `nutrition_score` only while the score is shown).
+    /// five checks, the metrics beyond the table – the score's two only while the score is shown).
     public static func sourceInfo(appVersion: String, now: Date, timeZone: TimeZone = .current,
                                   score: Bool = true) -> ExchangeSourceInfo {
         ExchangeSourceInfo(source: source, app: folderName, appVersion: appVersion,

@@ -15,9 +15,10 @@ struct ThaliaDayFactsTests {
     static func time(_ text: String) -> Date { ThaliaExchangeTests.time(text) }
 
     static func facts(_ food: [Food], water: [ThaliaFeed.WaterRecord] = [], weights: [ThaliaFeed.WeightRecord] = [],
-                      days: [String: ThaliaFeed.DayRule] = [:], scores: [String: Int] = [:],
+                      days: [String: ThaliaFeed.DayRule] = [:], scores: [String: Int] = [:], finalScores: Set<String> = [],
                       today: String = today) -> [String: [ExchangeFact]] {
-        ThaliaFeed.facts(food: food, water: water, weights: weights, days: days, scores: scores, today: today, timeZone: vienna)
+        ThaliaFeed.facts(food: food, water: water, weights: weights, days: days, scores: scores, finalScores: finalScores,
+                         today: today, timeZone: vienna)
     }
 
     static func metric(_ facts: [ExchangeFact]?, _ metric: String) -> [ExchangeFact] {
@@ -270,6 +271,43 @@ struct ThaliaDayFactsTests {
         #expect(Self.value(Self.facts([], scores: [Self.today: 140])[Self.today], "nutrition_score") == 100)
     }
 
+    @Test func aFinalScoreCarriesTheFinalFlag() throws {
+        // Yesterday is over (final), today runs (so far): only yesterday gets `nutrition_final` 1.
+        let yesterday = "2026-11-21"
+        var dinner = Self.day[4]
+        dinner.id = "5D2E0000-0000-4000-8000-000000000020"
+        dinner.day = yesterday
+        dinner.time = Self.time("2026-11-21T19:30:00+01:00")
+        let facts = Self.facts(Self.day + [dinner], scores: [Self.today: 74, yesterday: 81], finalScores: [yesterday])
+        let flag = try #require(Self.metric(facts[yesterday], "nutrition_final").first)
+        #expect(flag.id == "nutrition_final-2026-11-21")
+        #expect(flag.value == 1)
+        #expect(flag.unit == nil)
+        #expect(flag.refTitle == "Ernährungswert endgültig")
+        #expect(flag.kind == "value" && flag.origin == "app")
+        // At the same time as the score: the day's latest eaten entry.
+        #expect(flag.at == "2026-11-21T19:30:00+01:00")
+        #expect(Self.metric(facts[yesterday], "nutrition_score").first?.at == flag.at)
+        // Today's running score has no flag.
+        #expect(Self.metric(facts[Self.today], "nutrition_final").isEmpty)
+        #expect(Self.value(facts[Self.today], "nutrition_score") == 74)
+        // A final day without a score (not scored) gets neither.
+        let none = Self.facts(Self.day, scores: [:], finalScores: [Self.today])[Self.today]
+        #expect(Self.metric(none, "nutrition_final").isEmpty)
+        #expect(Self.metric(none, "nutrition_score").isEmpty)
+    }
+
+    @Test func finalScoreDaysAreTheFinalOnes() {
+        let scores: [DayKey: NutritionScore] = [
+            DayKey(year: 2026, month: 11, day: 22): NutritionScore(state: .soFar, value: 67.6),
+            DayKey(year: 2026, month: 11, day: 21): NutritionScore(state: .final, value: 81.4),
+            DayKey(year: 2026, month: 11, day: 20): NutritionScore(state: .notScored(.tooLittleLogged)),
+            DayKey(year: 2026, month: 11, day: 18): NutritionScore(state: .notScored(.markedIncomplete), value: 70),
+        ]
+        #expect(ThaliaFeed.finalScoreDays(scores) == ["2026-11-21"])
+        #expect(ThaliaFeed.finalScoreDays(scores).isSubset(of: Set(ThaliaFeed.scoreValues(scores).keys)))
+    }
+
     @Test func onlySoFarAndFinalDaysHaveAScoreValue() {
         let scores: [DayKey: NutritionScore] = [
             DayKey(year: 2026, month: 11, day: 22): NutritionScore(state: .soFar, value: 67.6),
@@ -393,13 +431,14 @@ struct ThaliaDayFactsTests {
         let shown = ThaliaFeed.sourceRefs(score: true)
         #expect(shown == ThaliaFeed.refs)
         let extra = Array(shown.dropFirst(11))
-        #expect(extra.map(\.id) == ["nutrition_score", "fiber_g", "sugar_g", "saturated_fat_g", "sodium_mg", "caffeine_mg",
-                                    "alcohol_g", "first_meal", "last_meal", "kcal_target", "protein_target_g"])
+        #expect(extra.map(\.id) == ["nutrition_score", "nutrition_final", "fiber_g", "sugar_g", "saturated_fat_g", "sodium_mg",
+                                    "caffeine_mg", "alcohol_g", "first_meal", "last_meal", "kcal_target", "protein_target_g"])
         #expect(extra.allSatisfy { $0.kind == "metric" })
         #expect(extra.map(\.title) == ThaliaFeed.Extra.all.map(\.title))
         let hidden = ThaliaFeed.sourceRefs(score: false)
-        #expect(hidden.count == shown.count - 1)
-        #expect(!hidden.contains { $0.id == "nutrition_score" })
+        #expect(hidden.count == shown.count - 2)
+        #expect(!hidden.contains { $0.id == "nutrition_score" || $0.id == "nutrition_final" })
+        #expect(hidden.map(\.id) == shown.map(\.id).filter { $0 != "nutrition_score" && $0 != "nutrition_final" })
         #expect(Array(hidden.prefix(11)) == Array(shown.prefix(11)))
 
         // Hiding the score rewrites source.json at once (the refs changed), on the same day.
@@ -417,6 +456,9 @@ struct ThaliaDayFactsTests {
         let metrics = Dictionary(uniqueKeysWithValues: ThaliaFeed.Extra.all.map { ($0.id, $0) })
         #expect(metrics["nutrition_score"]?.agg == .last)
         #expect(metrics["nutrition_score"]?.unit == "")
+        #expect(metrics["nutrition_final"]?.agg == .last)
+        #expect(metrics["nutrition_final"]?.unit == "")
+        #expect(ThaliaFeed.Extra.scoreIDs == ["nutrition_score", "nutrition_final"])
         for id in ["fiber_g", "sugar_g", "saturated_fat_g", "alcohol_g"] { #expect(metrics[id]?.unit == "g", "\(id)") }
         for id in ["sodium_mg", "caffeine_mg"] { #expect(metrics[id]?.unit == "mg", "\(id)") }
         for id in ["fiber_g", "sugar_g", "saturated_fat_g", "sodium_mg", "caffeine_mg", "alcohol_g"] {

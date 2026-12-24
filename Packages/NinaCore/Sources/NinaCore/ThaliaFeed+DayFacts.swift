@@ -3,7 +3,8 @@ import Foundation
 // Nina 1.9.0: the facts beyond ExchangeFormat's v1 table, in the same day files.
 //
 // - For Thalia: `nutrition_score`, the day's nutrition score (0–100) – today's so far, the days
-//   before final – only while "Show nutrition score" is on.
+//   before final – with `nutrition_final` (1) on the days whose score is final (the owner's choice:
+//   the running score with a final flag), only while "Show nutrition score" is on.
 // - For Hera (Binisoft's health app reads the same files; its order in hera/docs/SISTER-APPS.md):
 //   fiber, sugar, saturated fat and sodium per day, caffeine and alcohol per entry with its time,
 //   the first and the last meal, and the day's kcal and protein targets.
@@ -20,6 +21,9 @@ extension ThaliaFeed {
         /// The day's nutrition score, 0–100 (`NutritionScore.rounded`): today so far, the days before
         /// final; a day without a score has none (never 0). The latest counts.
         public static let nutritionScore = ExchangeMetric(id: "nutrition_score", agg: .last, unit: "", title: "Ernährungswert")
+        /// 1 on a day whose `nutrition_score` is final (the day is over); none while it runs (today's
+        /// "so far") – the final flag, so a reader can tell a running score from a final one.
+        public static let nutritionFinal = ExchangeMetric(id: "nutrition_final", agg: .last, unit: "", title: "Ernährungswert endgültig")
         /// Day sums of the eaten entries with a value, like `kcal`.
         public static let fiber = ExchangeMetric(id: "fiber_g", agg: .sum, unit: "g", title: "Ballaststoffe")
         public static let sugar = ExchangeMetric(id: "sugar_g", agg: .sum, unit: "g", title: "Zucker")
@@ -37,10 +41,12 @@ extension ThaliaFeed {
         public static let proteinTarget = ExchangeMetric(id: "protein_target_g", agg: .last, unit: "g", title: "Protein-Ziel")
 
         /// In this order in `source.json` (after the six metrics and the five checks).
-        public static let all: [ExchangeMetric] = [nutritionScore, fiber, sugar, saturatedFat, sodium, caffeine, alcohol,
-                                                   firstMeal, lastMeal, kcalTarget, proteinTarget]
+        public static let all: [ExchangeMetric] = [nutritionScore, nutritionFinal, fiber, sugar, saturatedFat, sodium, caffeine,
+                                                   alcohol, firstMeal, lastMeal, kcalTarget, proteinTarget]
         /// The ids of `all`.
         public static var ids: [String] { all.map(\.id) }
+        /// The score's two metrics: they go only while "Show nutrition score" is on.
+        public static let scoreIDs: Set<String> = [nutritionScore.id, nutritionFinal.id]
         /// The metrics summed per day like the table's.
         static let daySums: [ExchangeMetric] = [fiber, sugar, saturatedFat, sodium]
         /// The unit of a clock time, as Thalia writes `bedtime`.
@@ -51,12 +57,12 @@ extension ThaliaFeed {
     }
 
     /// `source.json` → `refs`: the six metrics (kind "metric"), the five daily checks (kind
-    /// "habit"), then `Extra.all` (kind "metric") – without `nutrition_score` while the score is
-    /// hidden (`score` false), so Thalia doesn't offer it.
+    /// "habit"), then `Extra.all` (kind "metric") – without `nutrition_score` and `nutrition_final`
+    /// while the score is hidden (`score` false), so Thalia doesn't offer it.
     public static func sourceRefs(score: Bool) -> [ExchangeRef] {
         metrics.map { ExchangeRef(id: $0.id, title: $0.title, kind: "metric") }
             + Check.allCases.map { ExchangeRef(id: $0.rawValue, title: $0.title, kind: "habit") }
-            + Extra.all.filter { score || $0.id != Extra.nutritionScore.id }
+            + Extra.all.filter { score || !Extra.scoreIDs.contains($0.id) }
                 .map { ExchangeRef(id: $0.id, title: $0.title, kind: "metric") }
     }
 
@@ -68,6 +74,12 @@ extension ThaliaFeed {
             if let value = score.rounded { values[day.rawValue] = value }
         }
         return values
+    }
+
+    /// The days of `scoreValues` whose score is final (the day is over): what `facts(…, finalScores:)`
+    /// takes for `nutrition_final`.
+    public static func finalScoreDays(_ scores: [DayKey: NutritionScore]) -> Set<String> {
+        Set(scores.compactMap { day, score in score.state == .final && score.rounded != nil ? day.rawValue : nil })
     }
 
     // MARK: The facts
@@ -126,10 +138,15 @@ extension ThaliaFeed {
         return facts
     }
 
-    /// The day's `nutrition_score` (0–100), `at` = the day's latest eaten entry, like the checks.
-    static func scoreFact(day key: String, value: Int, at: Date?, timeZone: TimeZone) -> ExchangeFact {
-        valueFact(Extra.nutritionScore, id: "\(Extra.nutritionScore.id)-\(key)", value: Double(min(100, max(0, value))),
-                  at: at, timeZone: timeZone)
+    /// The day's `nutrition_score` (0–100), `at` = the day's latest eaten entry, like the checks;
+    /// with `isFinal` also `nutrition_final` 1 at the same time.
+    static func scoreFacts(day key: String, value: Int, isFinal: Bool, at: Date?, timeZone: TimeZone) -> [ExchangeFact] {
+        var facts = [valueFact(Extra.nutritionScore, id: "\(Extra.nutritionScore.id)-\(key)", value: Double(min(100, max(0, value))),
+                               at: at, timeZone: timeZone)]
+        if isFinal {
+            facts.append(valueFact(Extra.nutritionFinal, id: "\(Extra.nutritionFinal.id)-\(key)", value: 1, at: at, timeZone: timeZone))
+        }
+        return facts
     }
 
     /// A `value` fact of `metric` with its own id; `at` cut to the whole second, none without a time;

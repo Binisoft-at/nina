@@ -465,6 +465,10 @@ final class AppModel {
         if selectedDay == old { selectedDay = newToday }
         AppLog.info("New day: \(newToday.rawValue)", category: "app")
         guard !isSandbox, !launch.isDemo else { return true }
+        // Yesterday's nutrition score is final now: Thalia's and Hera's files follow (with a late day
+        // start no midnight trigger falls at this moment).
+        thalia.becameActive()
+        hera.becameActive()
         if launchPlansDone { store.materializePlans(today: newToday) }
         if launchPurgeDone { sweepTrashIfDue() }
         return true

@@ -328,10 +328,11 @@ final class ThaliaDelivery {
         let container = self.container
         Task { @MainActor [weak self] in
             var pass = records
-            // "Show nutrition score" off: no score facts, and no `nutrition_score` ref.
+            // "Show nutrition score" off: no score facts, and no refs for them.
             if deliver, pass.scoreShown, let window = ExchangeScores.window(now: now, timeZone: timeZone) {
                 let scores = await ExchangeScores.scores(container: container, from: window.first, through: window.last)
                 pass.scores = ThaliaFeed.scoreValues(scores)
+                pass.finalScores = ThaliaFeed.finalScoreDays(scores)
             }
             let result = await Task.detached(priority: .utility) { [pass] in
                 ThaliaDelivery.write(pass, deliver: deliver, appVersion: appVersion, today: today, now: now, timeZone: timeZone)
@@ -430,7 +431,8 @@ final class ThaliaDelivery {
         guard let folder = ThaliaExchange.appFolder() else { return .noFolder }
         let facts = deliver
             ? ThaliaFeed.facts(food: records.food, water: records.water, weights: records.weights, rule: records.rule,
-                               days: records.days, scores: records.scores, today: today, timeZone: timeZone)
+                               days: records.days, scores: records.scores, finalScores: records.finalScores, today: today,
+                               timeZone: timeZone)
             : [:]
         var changed = false
         var failed = false
@@ -469,9 +471,11 @@ struct ThaliaPassRecords: Sendable {
     var rule = ThaliaFeed.WeighInRule()
     /// Diary day → what decides its daily checks.
     var days: [String: ThaliaFeed.DayRule] = [:]
-    /// "Show nutrition score" (synced): only then the score facts and the `nutrition_score` ref.
+    /// "Show nutrition score" (synced): only then the score facts and the score's refs.
     var scoreShown = true
     /// Diary day → its nutrition score, so far or final (`ThaliaFeed.scoreValues`).
     var scores: [String: Int] = [:]
+    /// The diary days whose score is final (`ThaliaFeed.finalScoreDays`): `nutrition_final`.
+    var finalScores: Set<String> = []
 }
 #endif

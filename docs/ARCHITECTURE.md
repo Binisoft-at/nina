@@ -90,8 +90,9 @@ Packages/NinaCore      logic without Apple UI frameworks (Swift Testing, runs on
                        and day from plain records (a metric without values that day left out; the
                        morning weigh-in as body_weight_kg), source.json, the German status line,
                        Thalia's catalog (read only)
-  ThaliaFeed+DayFacts  the metrics beyond the table (1.9.0, ThaliaFeed.Extra): nutrition_score,
-                       fiber/sugar/saturated fat/sodium per day, caffeine and alcohol per entry,
+  ThaliaFeed+DayFacts  the metrics beyond the table (1.9.0, ThaliaFeed.Extra): nutrition_score with
+                       nutrition_final (the final flag), fiber/sugar/saturated fat/sodium per day,
+                       caffeine and alcohol per entry,
                        first_meal/last_meal (clock minutes), kcal_target/protein_target_g
   ThaliaExchangeWriter the day files of the last 62 days (only changed ones, atomically, old ones
                        deleted) and source.json (on changes, else once a day)
@@ -332,7 +333,8 @@ them when it opens there.
   targets out; the day rules come from `NinaStore.settings` (with the day-type marks). The scores
   (`ExchangeScores`: `NutritionScoreRead` for the window, shared with Hera's pass for one minute
   and one store generation) are read after the records and only while "Show nutrition score" is on;
-  `source.json` lists `nutrition_score` only then (`ThaliaFeed.sourceRefs(score:)`).
+  `source.json` lists `nutrition_score` and `nutrition_final` only then (`ThaliaFeed.sourceRefs(score:)`).
+  A new diary day (also at a late day start) starts a pass of both deliveries (`AppModel.rollDay`).
 
 ### The score file for Hera
 

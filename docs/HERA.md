@@ -57,8 +57,8 @@ it): `Packages/NinaCore/Tests/NinaCoreTests/Fixtures/hera-score.json`. Shortened
   it at its first start). Otherwise a file Nina wrote earlier is removed, with its then empty
   `hera/` folder.
 - After the same triggers as Thalia's files: a few seconds after every change in Nina, right after
-  changes from your other devices arrive through iCloud, when Nina comes to the front, and at
-  midnight.
+  changes from your other devices arrive through iCloud, when Nina comes to the front, at
+  midnight and when a new diary day starts (Settings → Day starts at).
 - Only when a score changed – or once a day, so Hera sees a fresh `writtenAt` every day.
 - Atomically (a temporary file, then renamed). On iPhone and iPad readable from the first unlock
   after the device starts (`completeUntilFirstUserAuthentication`). Kept out of iCloud and computer
@@ -88,6 +88,7 @@ doesn't have in the exchange format's table as `extra["nina.<metric>"]`; for the
 | `kcal_target` | kcal | logged day | last |
 | `protein_target_g` | g | logged day | last |
 | `nutrition_score` | – | scored day (also for Thalia) | last |
+| `nutrition_final` | – (1) | a day whose score is final (none while today's runs) | last |
 
 Example (made up) – a day with two coffees, a beer and a snack after midnight:
 
