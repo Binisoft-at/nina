@@ -7,7 +7,8 @@ import Foundation
 extension CallFlow {
     /// How the check-in was opened.
     public enum Origin: String, Sendable, CaseIterable {
-        /// nina://call from Shortcuts, a widget or another app: the Start screen waits for a tap.
+        /// nina://call from Shortcuts, a widget, another app or a tap on the check-in notification
+        /// itself: the Start screen waits for a tap.
         case link
         /// The check-in notification's Talk to Nina.
         case notification
@@ -55,9 +56,14 @@ extension CallFlow {
             }
         }
 
-        /// Typing works instead (every problem but a missing AI, which typing needs too – Log Food
-        /// then logs what the library finds).
-        public var offersKeyboard: Bool { true }
+        /// Typing works instead. Not without AI or with a rejected key: typed words need Nina too
+        /// (the screen offers Settings → AI, and Log Food logs what the library finds).
+        public var offersKeyboard: Bool {
+            switch self {
+            case .aiNotReady, .keyRejected: false
+            default: true
+            }
+        }
     }
 
     /// What the microphone is listening for.

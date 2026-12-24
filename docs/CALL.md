@@ -11,8 +11,9 @@ iPad). It needs Ask Nina set up (docs/AI.md), because the AI turns your words in
 ## Where it is
 
 - **Talk to Nina** on Today starts a check-in right away.
-- **The evening check-in**: a notification at the evening time (Settings → Talk to Nina, off until
-  you switch it on). **Talk to Nina** in it starts the check-in.
+- **The evening check-in**: a notification at the evening time (Settings → Check-ins with Nina, off
+  until you switch it on). **Talk to Nina** in it starts the check-in; tapping the notification
+  itself opens the Start screen.
 - **`nina://call`** (Shortcuts, a widget, another app) opens the check-in's **Start** screen. A link
   alone never starts the microphone – only your tap on **Start** does.
 
@@ -25,8 +26,10 @@ One notification a day, at the evening time (20:30 unless you change it), and on
 
 - a main meal (breakfast, lunch, dinner or your own meals – snacks don't count) has nothing
   logged by then, **or**
-- less than half of the day's calorie target is logged – "is anything missing?". A day over its
-  target never rings.
+- less than half of the day's calorie target is logged – "is anything missing?" (switch this
+  reason off with **When little is logged**; then only open meals ring).
+
+Being over your target is never a reason: Nina only asks about what may be missing.
 
 It does not come in the quiet hours (22:00–07:00 unless you change them), during a coach pause, or
 when Ask Nina isn't set up. It follows your diary's day start: with the day starting at 3:00, a
@@ -35,7 +38,8 @@ by itself – also from the Notification Center. When it comes, it takes the pla
 "Dinner logged?" reminder, so you get one notification, not two.
 
 Its buttons: **Talk to Nina**, **In 30 min** (it comes once more, 30 minutes later) and **Not
-today**. If you open it after logging everything elsewhere, Nina just says it's all done.
+today**. If you open it after logging everything elsewhere, Nina just says it's all done – also
+when you tap the notification itself.
 
 The switch is a setting of **this device only**: switching it on on the iPhone doesn't make the
 iPad ring too.
@@ -57,9 +61,9 @@ iPad ring too.
 
 **Keyboard** types instead of talking, any time. **End** stops at once; nothing is added.
 
-Language: Nina speaks and listens in your food-name language (Settings → Food names). German food
-names: a German check-in, with Austrian words like Paradeiser, Semmel or Topfen. Buttons and labels
-stay English.
+Language: Nina speaks and listens in your food-name language (Settings → Food names) unless you
+pick one under **Spoken language**. German food names: a German check-in, with Austrian words like
+Paradeiser, Semmel or Topfen. Buttons and labels stay English.
 
 ## Nina's voice
 
@@ -69,7 +73,7 @@ Nina speaks with the iPhone's own voice. If you like, she can speak with a voice
 1. Create a key at [elevenlabs.io → API Keys](https://elevenlabs.io/app/settings/api-keys) with
    *Text to Speech*, *Voices*, *Models* and *User* access (or use the one you already have).
 2. If you pasted it into Hera or Maria already, Nina finds it (the shared Binisoft Keychain item).
-   Otherwise paste it in Nina: Settings → Talk to Nina → Nina's voice.
+   Otherwise paste it in Nina: Settings → Check-ins with Nina → Nina's voice.
 3. Switch on **Nina's voice from ElevenLabs** and read what is sent (below). It is off until you
    switch it on, even when another app already has the key.
 4. Pick a voice from your ElevenLabs account. Nina picks the speech model from the ones your account
@@ -101,10 +105,10 @@ language, so the first check-in doesn't wait for it.
 | --- | --- |
 | Nina can't use the microphone | iPhone Settings → Nina → Microphone on – or use the keyboard |
 | Speech recognition isn't available | iPhone Settings → Nina → Speech Recognition on – or use the keyboard |
-| Set up AI to talk to Nina | Settings → AI (docs/AI.md) |
+| Set up AI to talk to Nina | Settings → AI (docs/AI.md) – typing needs it too |
 | Nina didn't hear anything | Try Again, closer to the iPhone – or use the keyboard |
 | Nina took too long / No connection | Try Again: your words are sent once more, no need to repeat them |
-| Nina's key was rejected or has no credit left | Settings → AI |
+| Nina's key was rejected or has no credit left | Settings → AI – typing needs it too |
 | Couldn't save – nothing was added | Try Again |
 
 ## Not in this version

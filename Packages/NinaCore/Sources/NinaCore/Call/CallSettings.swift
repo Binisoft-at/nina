@@ -68,8 +68,14 @@ public struct CallSettings: Equatable, Sendable {
         /// The on-device speech model was downloaded for this language (String, "de"/"en"), so the
         /// first check-in doesn't wait for it.
         public static let speechReady = "nina.call.speechReady"
+        /// "When little is logged" (Bool, on): the evening check-in also comes when every main meal
+        /// has food but less than half of the day's kcal target is logged. Off: only open meals ring.
+        public static let littleLogged = "nina.call.littleLogged"
+        /// "Spoken language" (String: "" follows the food-name language, "en", "de").
+        public static let language = "nina.call.language"
 
-        public static let all = [ring, minutes, quietStart, quietEnd, elevenLabs, voiceID, modelID, snoozedUntil, skippedDay, speechReady]
+        public static let all = [ring, minutes, quietStart, quietEnd, elevenLabs, voiceID, modelID, snoozedUntil, skippedDay, speechReady,
+                                 littleLogged, language]
     }
 
     public static let defaultMinutes = 20 * 60 + 30
@@ -87,10 +93,15 @@ public struct CallSettings: Equatable, Sendable {
     public var skippedDay: DayKey?
     /// The language the speech model was downloaded for, nil before.
     public var speechReady: CallLanguage?
+    /// The evening check-in also rings when little is logged (not only for open meals).
+    public var ringsWhenLittleLogged: Bool
+    /// The language picked in Settings; nil follows the food-name language (`language(food:)`).
+    public var spokenLanguage: CallLanguage?
 
     public init(ring: Bool = false, minutes: Int = CallSettings.defaultMinutes, quietStart: Int = CallSettings.defaultQuietStart,
                 quietEnd: Int = CallSettings.defaultQuietEnd, usesElevenLabs: Bool = false, voiceID: String = "",
-                modelID: String = "", snoozedUntil: Date? = nil, skippedDay: DayKey? = nil, speechReady: CallLanguage? = nil) {
+                modelID: String = "", snoozedUntil: Date? = nil, skippedDay: DayKey? = nil, speechReady: CallLanguage? = nil,
+                ringsWhenLittleLogged: Bool = true, spokenLanguage: CallLanguage? = nil) {
         self.ring = ring
         self.minutes = CallSettings.clampedMinutes(minutes)
         self.quietStart = CallSettings.clampedMinutes(quietStart)
@@ -101,6 +112,8 @@ public struct CallSettings: Equatable, Sendable {
         self.snoozedUntil = snoozedUntil
         self.skippedDay = skippedDay
         self.speechReady = speechReady
+        self.ringsWhenLittleLogged = ringsWhenLittleLogged
+        self.spokenLanguage = spokenLanguage
     }
 
     /// Reads the stored values (`value(key)`: UserDefaults' `object(forKey:)`); anything missing
@@ -114,7 +127,8 @@ public struct CallSettings: Equatable, Sendable {
                   quietStart: int(Key.quietStart, CallSettings.defaultQuietStart), quietEnd: int(Key.quietEnd, CallSettings.defaultQuietEnd),
                   usesElevenLabs: bool(Key.elevenLabs, false), voiceID: text(Key.voiceID), modelID: text(Key.modelID),
                   snoozedUntil: snooze.flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0) : nil },
-                  skippedDay: DayKey(text(Key.skippedDay)), speechReady: CallLanguage(rawValue: text(Key.speechReady)))
+                  skippedDay: DayKey(text(Key.skippedDay)), speechReady: CallLanguage(rawValue: text(Key.speechReady)),
+                  ringsWhenLittleLogged: bool(Key.littleLogged, true), spokenLanguage: CallLanguage(rawValue: text(Key.language)))
     }
 
     /// Every value to store, by key (a nil value: remove the key).
@@ -123,8 +137,14 @@ public struct CallSettings: Equatable, Sendable {
             (Key.ring, ring), (Key.minutes, minutes), (Key.quietStart, quietStart), (Key.quietEnd, quietEnd),
             (Key.elevenLabs, usesElevenLabs), (Key.voiceID, voiceID), (Key.modelID, modelID),
             (Key.snoozedUntil, snoozedUntil?.timeIntervalSince1970), (Key.skippedDay, skippedDay?.rawValue),
-            (Key.speechReady, speechReady?.rawValue),
+            (Key.speechReady, speechReady?.rawValue), (Key.littleLogged, ringsWhenLittleLogged),
+            (Key.language, spokenLanguage?.rawValue),
         ]
+    }
+
+    /// The language Nina speaks and listens in: the one picked in Settings, else the food-name language.
+    public func language(food: FoodLanguage) -> CallLanguage {
+        spokenLanguage ?? CallLanguage(food)
     }
 
     /// The evening check-in can ring on this device: switched on here, and a device that can talk.

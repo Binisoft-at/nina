@@ -38,11 +38,15 @@ public enum CallWords {
                   "fertig", "nichts mehr", "sonst nichts", "mehr nicht"],
     ]
 
-    /// Words that alone say nothing.
+    /// Words that alone say nothing – filler, greetings and the polite ways of saying "that's
+    /// it" ("no, nothing", "I'm good", "passt schon, danke"), which are no food and no change.
     static let fillers: Set<String> = [
         "um", "uh", "uhm", "hm", "hmm", "mhm", "er", "erm", "ah", "oh", "so", "well", "and", "the", "a", "okay", "ok",
-        "äh", "ähm", "öhm", "hmm", "also", "na", "ja", "und", "naja", "gut", "so", "dann", "noch", "nina", "hi", "hallo",
-        "hello", "hey", "servus", "sorry", "danke", "thanks",
+        "äh", "ähm", "öhm", "also", "na", "ja", "und", "naja", "gut", "dann", "noch", "nina", "hi", "hallo",
+        "hello", "hey", "servus", "sorry", "danke", "thanks", "thank", "you", "nothing", "nichts", "good", "fine", "i'm",
+        "im", "am", "all", "alles", "schon", "really", "wirklich", "more", "mehr", "else", "sonst", "that's", "that", "it",
+        "is", "das", "ist", "es", "for", "now", "today", "heute", "jetzt", "eh", "of", "add", "log", "everything", "just",
+        "it's", "trag", "ein", "einfach",
     ]
 
     /// Before a correction sent with the first words: "Correction:" – the AI reads both as one.
@@ -94,28 +98,59 @@ public enum CallWords {
         return all.contains { !fillers.contains($0) && !answerWords.contains($0) && !($0.count == 1 && $0.first?.isLetter == true) }
     }
 
-    /// "Yes", "no", a change ("yes, and a coffee", "no, the pizza was half") or neither: the first
-    /// answer word near the start decides.
+    /// Yes words that are mostly politeness: a yes only when no other answer word is said.
+    static let politeWords: Set<String> = ["please", "bitte", "gern", "gerne"]
+
+    /// The answer words count only among the first words: one deeper inside a food sentence ("a
+    /// burger with no cheese") is no answer.
+    static let answerReach = 2
+
+    /// "Yes", "no", a change ("yes, and a coffee", "no, the pizza was half") or neither. The answer
+    /// words among the first few decide ("stimmt nicht ganz" is one "no", not "stimmt" and "nicht");
+    /// yes and no together ("yes – not quite", "ja, nein, warte") is unclear, never a yes: nothing
+    /// is added on a mixed answer.
     public static func answer(_ text: String, language: CallLanguage) -> Answer {
         let said = words(text)
         guard !said.isEmpty else { return .unclear }
-        let joined = said.joined(separator: " ")
-        // The earliest phrase wins ("no, yes the pizza" → no; "ja, passt" → yes).
-        var best: (position: Int, answer: Answer)?
+        // Every answer phrase found, as word ranges; one inside a longer one doesn't count.
+        var found: [(range: Range<Int>, answer: Answer)] = []
         for (list, answer) in [(noWords, Answer.no), (yesWords, Answer.yes)] {
             for phrase in phrases(list, language) {
-                guard let position = position(of: phrase, in: joined) else { continue }
-                if best == nil || position < best!.position || (position == best!.position && answer == .no) {
-                    best = (position, answer)
+                let parts = phrase.split(separator: " ").map(String.init)
+                guard !parts.isEmpty, parts.count <= said.count else { continue }
+                for start in 0...(said.count - parts.count) where Array(said[start..<(start + parts.count)]) == parts {
+                    found.append((start..<(start + parts.count), answer))
                 }
             }
         }
-        guard let best else { return .unclear }
-        // An answer word deep inside a food sentence ("a burger with no cheese") is no answer.
-        guard best.position <= 2 else { return .unclear }
+        let standing = found.filter { item in
+            !found.contains { other in
+                other.range != item.range && other.range.count > item.range.count
+                    && other.range.lowerBound <= item.range.lowerBound && other.range.upperBound >= item.range.upperBound
+            }
+        }
+        var leading = standing.filter { $0.range.lowerBound <= answerReach }
+        // "Please" / "bitte" is a yes only on its own: "no, please don't" is a no.
+        let strong = leading.filter { !politeWords.contains(said[$0.range].joined(separator: " ")) }
+        if !strong.isEmpty { leading = strong }
+        let early = Set(leading.map(\.answer))
+        guard let first = early.first else { return .unclear }
         // More than yes or no: a change to the readback.
         if hasContent(withoutAnswerWords(text, language: language), language: language) { return .change }
-        return best.answer
+        return early.count == 1 ? first : .unclear
+    }
+
+    /// The plain yes words: after "Anything else?" only these mean "yes, there's more" – "fine",
+    /// "great" or "passt" there mean "all good, nothing more".
+    static let plainYes: [CallLanguage: Set<String>] = [
+        .english: ["yes", "yeah", "yep", "yup", "sure"],
+        .german: ["ja", "jo", "jawohl", "freilich", "yes"],
+    ]
+
+    /// A plain "yes" among the first words ("Yes", "Ja, schon").
+    public static func saysPlainYes(_ text: String, language: CallLanguage) -> Bool {
+        let yes = plainYes[language] ?? []
+        return words(text).prefix(answerReach + 1).contains { yes.contains($0) }
     }
 
     /// `text` without its leading yes/no words ("No, the pizza was half" → "the pizza was half").
@@ -169,13 +204,6 @@ public enum CallWords {
         // English yes/no words work in a German check-in too ("okay", "yes") – but not the other way round.
         let own = table[language] ?? []
         return language == .german ? own + (table[.english] ?? []).filter { ["okay", "ok", "yes", "no"].contains($0) } : own
-    }
-
-    /// The word position (0-based) where `phrase` starts in `joined` (whole words only).
-    static func position(of phrase: String, in joined: String) -> Int? {
-        let padded = " " + joined + " "
-        guard let range = padded.range(of: " " + phrase + " ") else { return nil }
-        return padded[padded.startIndex..<range.lowerBound].split(separator: " ").count
     }
 
     /// A phrase as a pattern that allows any spaces or punctuation between its words and either apostrophe.

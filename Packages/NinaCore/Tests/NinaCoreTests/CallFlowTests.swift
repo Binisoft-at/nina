@@ -20,6 +20,10 @@ struct CallFlowTests {
             flow = CallFlow(origin: origin, language: language)
         }
 
+        init(flow: CallFlow) {
+            self.flow = flow
+        }
+
         @discardableResult
         mutating func send(_ event: CallFlow.Event, after seconds: Double = 0) -> [CallFlow.Effect] {
             now = now.addingTimeInterval(seconds)
@@ -119,6 +123,40 @@ struct CallFlowTests {
         // Asked for by hand, Nina talks anyway ("Anything to add?").
         var button = Driver(.button)
         #expect(button.send(.appeared(opening: opening, stillNeeded: false, problem: nil)) == [.keepAwake(true), .speak(opening)])
+    }
+
+    /// The check-in notification tapped (not its Talk button) opens a link that carries the
+    /// ring's reason: still needed, it waits for Start; stale, Nina says "all done" at once and the
+    /// microphone never starts.
+    @Test func theRingsOwnNotificationTappedAfterEverythingWasLogged() {
+        var stale = Driver(flow: CallFlow(origin: .link, language: .english, reason: .evening))
+        #expect(stale.flow.answersARing)
+        #expect(stale.send(.appeared(opening: opening, stillNeeded: false, problem: nil))
+            == [.keepAwake(true), .speak(CallScript.line(.allDone, language: .english))])
+        #expect(stale.spoken() == [.keepAwake(false), .end(.allDone)])
+        #expect(!stale.log.contains { if case .listen = $0 { true } else { false } })
+        var needed = Driver(flow: CallFlow(origin: .link, language: .english, reason: .evening))
+        #expect(needed.send(.appeared(opening: opening, stillNeeded: true, problem: nil)).isEmpty)
+        #expect(needed.flow.waitsForStart)
+        // A plain link (Shortcuts) isn't about a ring: Start, then Nina talks anyway.
+        var plain = Driver(.link)
+        #expect(!plain.flow.answersARing)
+        #expect(plain.send(.appeared(opening: opening, stillNeeded: false, problem: nil)).isEmpty)
+        #expect(plain.send(.startTapped) == [.keepAwake(true), .speak(opening)])
+        // A stale ring says "all done" even when the microphone is missing too.
+        var noMic = Driver(.notification)
+        noMic.send(.appeared(opening: opening, stillNeeded: false, problem: .noMicrophone))
+        #expect(noMic.speaking == CallScript.line(.allDone, language: .english))
+        #expect(noMic.spoken() == [.keepAwake(false), .end(.allDone)])
+    }
+
+    @Test func theKeyboardWaitsForStartToo() {
+        var driver = Driver(.link)
+        driver.send(.appeared(opening: opening, stillNeeded: true, problem: nil))
+        #expect(driver.send(.keyboardTapped).isEmpty)
+        #expect(driver.send(.typed("a pizza")).isEmpty)
+        #expect(driver.sent.isEmpty)
+        #expect(driver.flow.phase == .ready)
     }
 
     // MARK: A whole check-in
@@ -271,6 +309,24 @@ struct CallFlowTests {
         #expect(driver.log.contains(.discardReview))
     }
 
+    /// Silence after a "no": Nina asks once more what to change, then the review waits for a tap –
+    /// it is neither dropped nor replaced by a new, empty request.
+    @Test func silenceAfterANoKeepsTheReview() {
+        var driver = confirmingDriver()
+        driver.send(.heard("No", isFinal: true), after: 1)
+        #expect(driver.spoken() == [.listen(.correction)])
+        driver.wait(CallFlow.Timing.silenceBeforeSpeech)
+        #expect(driver.speaking == CallScript.line(.askChange, language: .english))
+        #expect(driver.spoken() == [.listen(.correction)])
+        driver.wait(CallFlow.Timing.silenceBeforeSpeech)
+        #expect(driver.flow.phase == .review(confirming: false))
+        #expect(driver.flow.hasReview && !driver.listening && !driver.added)
+        #expect(!driver.log.contains(.discardReview))
+        #expect(driver.sent.count == 1)
+        driver.send(.addTapped)
+        #expect(driver.added)
+    }
+
     @Test func cancelAndEditAndEnd() {
         var driver = confirmingDriver()
         driver.send(.editTapped)
@@ -390,6 +446,32 @@ struct CallFlowTests {
         #expect(offline.sent == ["a pizza", "a pizza"])
     }
 
+    /// Without AI (or with a rejected key) typed words can't reach Nina either: no keyboard, no
+    /// talking, nothing sent – the screen points to Settings → AI.
+    @Test func noAINeitherTalkingNorTyping() {
+        #expect(!CallFlow.Problem.aiNotReady.offersKeyboard && !CallFlow.Problem.keyRejected.offersKeyboard)
+        #expect(CallFlow.Problem.allCases.filter { !$0.offersKeyboard } == [.aiNotReady, .keyRejected])
+        var driver = Driver(.button)
+        driver.send(.appeared(opening: opening, stillNeeded: true, problem: .aiNotReady))
+        driver.spoken()
+        #expect(driver.send(.keyboardTapped).isEmpty)
+        #expect(driver.send(.typed("a pizza")).isEmpty)
+        #expect(driver.send(.talkTapped).isEmpty)
+        #expect(driver.send(.retryTapped).isEmpty)
+        #expect(driver.sent.isEmpty && !driver.listening)
+        // A rejected key mid-way: the same.
+        var rejected = listeningDriver()
+        rejected.send(.heard("a pizza", isFinal: true), after: 1)
+        rejected.wait(CallFlow.Timing.endOfTurn)
+        rejected.send(.ninaFailed(.keyRejected), after: 2)
+        rejected.spoken()
+        #expect(rejected.send(.typed("a soup")).isEmpty)
+        #expect(rejected.send(.talkTapped).isEmpty)
+        #expect(rejected.sent == ["a pizza"])
+        // End still ends.
+        #expect(rejected.send(.endTapped).suffix(2) == [.keepAwake(false), .end(.byPerson)])
+    }
+
     @Test func noFoodHeardListensAgain() {
         var driver = listeningDriver()
         driver.send(.heard("What's the weather like", isFinal: true), after: 1)
@@ -428,6 +510,38 @@ struct CallFlowTests {
         done.send(.heard("No thanks", isFinal: true), after: 1)
         done.wait(CallFlow.Timing.endOfAnswer)
         #expect(done.speaking == CallScript.line(.goodbye, language: .english))
+        // The polite ways of saying "that's it" are no food: goodbye, nothing sent.
+        for (words, language) in [("No, nothing", CallLanguage.english), ("Nope, I'm good", .english), ("I'm fine, thanks", .english),
+                                  ("Nein, nichts", .german), ("Nein danke, passt schon", .german), ("Great, thanks", .english),
+                                  ("Perfekt", .german)] {
+            var polite = Driver(.button, language)
+            let line = CallLine(.opening, "Hi", language: language)
+            polite.send(.appeared(opening: line, stillNeeded: true, problem: nil))
+            polite.spoken()
+            polite.send(.heard("a pizza", isFinal: true), after: 1)
+            polite.wait(CallFlow.Timing.endOfTurn)
+            polite.spoken()
+            polite.send(.ninaAnswered(readback: readback), after: 2)
+            polite.spoken()
+            polite.send(.heard(language == .german ? "ja" : "yes", isFinal: true), after: 1)
+            polite.send(.added)
+            polite.spoken()
+            polite.send(.heard(words, isFinal: true), after: 1)
+            polite.wait(CallFlow.Timing.endOfAnswer)
+            #expect(polite.speaking == CallScript.line(.goodbye, language: language), "\(words)")
+            #expect(polite.sent == ["a pizza"], "\(words)")
+        }
+        // A plain "yes": Nina listens for what else.
+        var more = confirmingDriver()
+        more.send(.heard("yes", isFinal: true), after: 1)
+        more.send(.added)
+        more.spoken()
+        more.send(.heard("Yes", isFinal: true), after: 1)
+        more.wait(CallFlow.Timing.endOfAnswer)
+        #expect(more.speaking == CallScript.line(.listen, language: .english))
+        #expect(more.spoken() == [.listen(.meals)])
+        #expect(CallWords.saysPlainYes("Ja, schon", language: .german))
+        #expect(!CallWords.saysPlainYes("Passt", language: .german))
     }
 
     @Test func germanCheckIn() {
@@ -463,6 +577,21 @@ struct CallFlowTests {
         #expect(CallWords.answer("okay", language: de) == .yes)
         #expect(CallWords.answer("Das passt nicht", language: de) == .no)
         #expect(CallWords.answer("Stimmt nicht ganz", language: de) == .no)
+        // Yes and no together is never a yes; "please" alone is one, next to a "no" it is politeness.
+        #expect(CallWords.answer("Yes – not quite", language: en) == .unclear)
+        #expect(CallWords.answer("Yes, no, wait", language: en) == .unclear)
+        #expect(CallWords.answer("Ja, nicht ganz", language: de) == .unclear)
+        #expect(CallWords.answer("No, please don't", language: en) == .no)
+        #expect(CallWords.answer("Nein, bitte nicht", language: de) == .no)
+        #expect(CallWords.answer("Please", language: en) == .yes)
+        #expect(CallWords.answer("Bitte", language: de) == .yes)
+        #expect(CallWords.answer("Yes please, add everything", language: en) == .yes)
+        #expect(CallWords.answer("Sure, but the pizza was half", language: en) == .change)
+        // Polite closings are no change.
+        #expect(CallWords.answer("No, nothing", language: en) == .no)
+        #expect(CallWords.answer("Nope, I'm good", language: en) == .no)
+        #expect(CallWords.answer("Nein, nichts", language: de) == .no)
+        #expect(CallWords.answer("Nein danke", language: de) == .no)
         #expect(CallWords.withoutAnswerWords("No, but the pizza was half", language: en) == "the pizza was half")
         #expect(CallWords.withoutAnswerWords("Nein, aber die Pizza war halb", language: de) == "die Pizza war halb")
     }

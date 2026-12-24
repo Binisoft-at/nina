@@ -17,6 +17,9 @@ public struct CallFlow: Equatable, Sendable {
 
     public let origin: Origin
     public let language: CallLanguage
+    /// Why it rang (`nina://call?reason=evening`): the check-in is about a ring, so a stale one says
+    /// "all done" – also when the notification itself was tapped (a link, not Talk to Nina).
+    public let reason: CallPlan.Reason?
     public private(set) var phase: Phase = .ready
     /// The line Nina is saying right now.
     public private(set) var speaking: CallLine?
@@ -34,6 +37,8 @@ public struct CallFlow: Equatable, Sendable {
     private var micOn = false
     /// No microphone or speech recognition: the check-in goes on with the keyboard.
     private var micProblem: Problem?
+    /// No AI or a rejected key: neither talking nor typing can reach Nina (Settings → AI helps).
+    private var aiBlocked = false
     /// The keyboard was chosen: Nina doesn't open the microphone after she speaks.
     private var keyboardChosen = false
     private var afterSpeech: Purpose?
@@ -44,18 +49,24 @@ public struct CallFlow: Equatable, Sendable {
     private var retries = 0
     private var confirmRetries = 0
 
-    public init(origin: Origin, language: CallLanguage, usesSystemVoice: Bool = false) {
+    public init(origin: Origin, language: CallLanguage, usesSystemVoice: Bool = false, reason: CallPlan.Reason? = nil) {
         self.origin = origin
         self.language = language
         self.usesSystemVoice = usesSystemVoice
+        self.reason = reason
     }
 
     public static func == (lhs: CallFlow, rhs: CallFlow) -> Bool {
-        lhs.origin == rhs.origin && lhs.language == rhs.language && lhs.phase == rhs.phase && lhs.speaking == rhs.speaking
+        lhs.origin == rhs.origin && lhs.language == rhs.language && lhs.reason == rhs.reason && lhs.phase == rhs.phase
+            && lhs.speaking == rhs.speaking
             && lhs.usesSystemVoice == rhs.usesSystemVoice && lhs.transcript == rhs.transcript && lhs.lastSent == rhs.lastSent
             && lhs.hasReview == rhs.hasReview && lhs.micOn == rhs.micOn && lhs.micProblem == rhs.micProblem
-            && lhs.keyboardChosen == rhs.keyboardChosen
+            && lhs.keyboardChosen == rhs.keyboardChosen && lhs.aiBlocked == rhs.aiBlocked
     }
+
+    /// The check-in answers a ring (its notification, or a link that carries the ring's reason):
+    /// when everything was logged meanwhile, Nina only says "all done".
+    public var answersARing: Bool { origin == .notification || reason != nil }
 
     /// Waiting for the Start button (a link opened it).
     public var waitsForStart: Bool { phase == .ready && prepared != nil && !origin.startsAtOnce }
@@ -84,7 +95,9 @@ public struct CallFlow: Equatable, Sendable {
             return started.addingTimeInterval(purpose == .more ? Timing.moreWait : Timing.silenceBeforeSpeech)
         case .review(true):
             guard micOn, let started = listenStarted else { return nil }
-            if let heard = lastHeard, !transcript.isEmpty { return heard.addingTimeInterval(Timing.endOfAnswer) }
+            if let heard = lastHeard, !transcript.isEmpty {
+                return min(heard.addingTimeInterval(Timing.endOfAnswer), started.addingTimeInterval(Timing.longestTurn))
+            }
             return started.addingTimeInterval(Timing.confirmWait)
         case .working:
             return workingSince?.addingTimeInterval(Timing.ninaFailsafe)
@@ -102,7 +115,11 @@ public struct CallFlow: Equatable, Sendable {
         case .appeared(let opening, let stillNeeded, let problem):
             guard phase == .ready, prepared == nil else { return [] }
             prepared = (opening, stillNeeded, problem)
-            return origin.startsAtOnce ? begin(now: now) : []
+            if origin.startsAtOnce { return begin(now: now) }
+            // The ring's own notification tapped after everything was logged elsewhere: "all done"
+            // at once, no Start needed – the microphone stays off.
+            if answersARing, !stillNeeded { return begin(now: now) }
+            return []
         case .startTapped:
             guard waitsForStart else { return [] }
             return begin(now: now)
@@ -119,7 +136,7 @@ public struct CallFlow: Equatable, Sendable {
         case .keyboardTapped:
             return toKeyboard()
         case .talkTapped:
-            guard micProblem == nil else { return [] }
+            guard micProblem == nil, !aiBlocked else { return [] }
             switch phase {
             case .ended, .adding, .working, .editing: return []
             default: break
@@ -136,7 +153,7 @@ public struct CallFlow: Equatable, Sendable {
             return fail(problem)
         case .typed(let text):
             let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !words.isEmpty else { return [] }
+            guard !words.isEmpty, !aiBlocked else { return [] }
             switch phase {
             case .typing, .listening, .problem, .done, .greeting, .review:
                 // Typed while a review waits: a change to it, asked again as one text.
@@ -221,14 +238,15 @@ public struct CallFlow: Equatable, Sendable {
     private mutating func begin(now: Date) -> [Effect] {
         guard let prepared else { return [] }
         var effects: [Effect] = [.keepAwake(true)]
+        // A stale ring first: with everything logged, nothing else matters (not even a missing microphone).
+        if !prepared.stillNeeded, answersARing {
+            phase = .greeting
+            effects += say(CallScript.line(.allDone, language: language), ending: .allDone)
+            return effects
+        }
         if let problem = prepared.problem {
             if problem == .noMicrophone || problem == .noSpeechRecognition { micProblem = problem }
             effects += fail(problem)
-            return effects
-        }
-        if !prepared.stillNeeded, origin == .notification {
-            phase = .greeting
-            effects += say(CallScript.line(.allDone, language: language), ending: .allDone)
             return effects
         }
         phase = .greeting
@@ -337,10 +355,16 @@ public struct CallFlow: Equatable, Sendable {
         switch purpose {
         case .meals, .correction:
             guard CallWords.hasContent(said, language: language) else {
-                if purpose == .correction || retries == 0 {
+                if retries == 0 {
+                    // Once more: "tell me what you ate" – or, after a "no", "what should I change?".
                     retries += 1
-                    phase = .listening(.meals)
-                    return say(CallScript.line(.retry, language: language), then: .meals)
+                    phase = .listening(purpose)
+                    return say(CallScript.line(purpose == .correction ? .askChange : .retry, language: language), then: purpose)
+                }
+                if purpose == .correction, hasReview {
+                    // Still nothing after a "no": the microphone goes, the review waits for a tap.
+                    phase = .review(confirming: false)
+                    return stopMic()
                 }
                 return fail(.nothingHeard)
             }
@@ -378,7 +402,8 @@ public struct CallFlow: Equatable, Sendable {
             case .no:
                 break
             case .yes:
-                // "Yes" and nothing else: Nina listens for it.
+                // "Yes" and nothing else: Nina listens for it. "Fine" or "great" here is all good: goodbye.
+                guard CallWords.saysPlainYes(said, language: language) else { break }
                 phase = .listening(.meals)
                 return say(CallScript.line(.listen, language: language), then: .meals)
             case .change:
@@ -423,6 +448,7 @@ public struct CallFlow: Equatable, Sendable {
 
     private mutating func fail(_ problem: Problem) -> [Effect] {
         var effects = silence()
+        if !problem.offersKeyboard { aiBlocked = true }
         phase = .problem(problem)
         effects += say(CallScript.problem(problem, language: language))
         return effects
@@ -430,9 +456,11 @@ public struct CallFlow: Equatable, Sendable {
 
     private mutating func toKeyboard() -> [Effect] {
         switch phase {
-        case .ended, .adding, .working, .editing: return []
+        // Not before Start (a link's Start screen) and not while Nina can't be reached at all.
+        case .ready, .ended, .adding, .working, .editing: return []
         default: break
         }
+        guard !aiBlocked else { return [] }
         var effects = silence()
         keyboardChosen = true
         // A review stays on screen (typed words change it); otherwise the keyboard takes the turn.

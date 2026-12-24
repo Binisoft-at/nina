@@ -54,6 +54,8 @@ enum ElevenLabsKeychain {
                 return .shared
             }
             AppLog.notice("ElevenLabs key: shared keychain group unavailable (\(status)) – saving for Nina only", category: "call")
+        } else {
+            AppLog.notice("ElevenLabs key: no shared keychain group in Info.plist – saving for Nina only", category: "call")
         }
         let status = add(data, group: nil)
         guard status == errSecSuccess else {

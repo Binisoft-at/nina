@@ -85,25 +85,25 @@ public enum SpeakableText {
 
     // MARK: Units and signs
 
-    /// Unit words after a number: (symbol, English one, English many, German).
-    static let units: [(String, String, String, String)] = [
-        ("kcal", "calorie", "calories", "Kalorien"),
-        ("kJ", "kilojoule", "kilojoules", "Kilojoule"),
-        ("mg", "milligram", "milligrams", "Milligramm"),
-        ("kg", "kilo", "kilos", "Kilo"),
-        ("dag", "decagram", "decagrams", "Dekagramm"),
-        ("ml", "milliliter", "milliliters", "Milliliter"),
-        ("cl", "centiliter", "centiliters", "Zentiliter"),
-        ("g", "gram", "grams", "Gramm"),
-        ("l", "liter", "liters", "Liter"),
-        ("EL", "tablespoon", "tablespoons", "Esslöffel"),
-        ("TL", "teaspoon", "teaspoons", "Teelöffel"),
-        ("min", "minute", "minutes", "Minuten"),
+    /// Unit words after a number: (symbol, English one, English many, German one, German many).
+    static let units: [(String, String, String, String, String)] = [
+        ("kcal", "calorie", "calories", "Kalorie", "Kalorien"),
+        ("kJ", "kilojoule", "kilojoules", "Kilojoule", "Kilojoule"),
+        ("mg", "milligram", "milligrams", "Milligramm", "Milligramm"),
+        ("kg", "kilo", "kilos", "Kilo", "Kilo"),
+        ("dag", "decagram", "decagrams", "Dekagramm", "Dekagramm"),
+        ("ml", "milliliter", "milliliters", "Milliliter", "Milliliter"),
+        ("cl", "centiliter", "centiliters", "Zentiliter", "Zentiliter"),
+        ("g", "gram", "grams", "Gramm", "Gramm"),
+        ("l", "liter", "liters", "Liter", "Liter"),
+        ("EL", "tablespoon", "tablespoons", "Esslöffel", "Esslöffel"),
+        ("TL", "teaspoon", "teaspoons", "Teelöffel", "Teelöffel"),
+        ("min", "minute", "minutes", "Minute", "Minuten"),
     ]
 
     static func replacingUnits(_ text: String, language: CallLanguage) -> String {
         var result = text
-        for (symbol, one, many, german) in units {
+        for (symbol, one, many, germanOne, germanMany) in units {
             let escaped = NSRegularExpression.escapedPattern(for: symbol)
             // A whole word right after a number ("200 g", "200g", "1,5 l"), never inside a word ("glass").
             let pattern = #"(?<![\p{L}\d])(\d+(?:[.,]\d+)?)[\s\x{00A0}\x{202F}]?"# + escaped + #"(?![\p{L}\d])"#
@@ -114,12 +114,8 @@ public enum SpeakableText {
             for match in regex.matches(in: result, range: range) {
                 guard let whole = Range(match.range, in: result), let numberRange = Range(match.range(at: 1), in: result) else { continue }
                 let number = String(result[numberRange])
-                let word: String
-                if language == .german {
-                    word = german
-                } else {
-                    word = number == "1" ? one : many
-                }
+                let single = number == "1"
+                let word = language == .german ? (single ? germanOne : germanMany) : (single ? one : many)
                 output += result[last..<whole.lowerBound]
                 output += number + " " + word
                 last = whole.upperBound

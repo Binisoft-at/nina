@@ -32,6 +32,7 @@ struct NinaLinkTests {
         .savedMeal(id: "6A1E2F7B-7A2C-4D0B-9C1D-2B9C3E4F5A6B", meal: "breakfast"),
         .foods, .settings,
         .ask(text: nil), .ask(text: "How did my week go?"), .ask(text: "Plan Thu & Fri: 2400 kcal, 160 g protein?"),
+        .call(reason: nil), .call(reason: "evening"),
     ]
 
     @Test(arguments: all)

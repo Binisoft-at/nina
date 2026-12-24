@@ -36,6 +36,11 @@ struct SpeakableTextTests {
         #expect(de("10 dag Schinken") == "10 Dekagramm Schinken")
         #expect(de("2 EL Öl") == "2 Esslöffel Öl")
         #expect(de("820 kcal") == "820 Kalorien")
+        // One is singular in both languages.
+        #expect(de("1 min") == "1 Minute")
+        #expect(de("10 min") == "10 Minuten")
+        #expect(de("1 kcal") == "1 Kalorie")
+        #expect(de("1,5 kcal") == "1,5 Kalorien")
         // Never inside a word.
         #expect(en("1 glass of milk") == "1 glass of milk")
         #expect(en("2 large eggs") == "2 large eggs")

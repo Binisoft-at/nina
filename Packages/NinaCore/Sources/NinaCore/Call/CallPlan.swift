@@ -3,9 +3,10 @@ import Foundation
 // Round 10 ("Nina calls you"): when the evening check-in rings. One local notification a day at
 // the evening time (20:30 unless changed), planned for today and the two days after (the app's
 // notification window) – only while that day's main meals are empty or less than half of its kcal
-// target is logged. "Little logged" means "maybe something is missing", never "too much": a day
-// over its target never rings. Like "Lunch logged?", it is planned again on every change, so food
-// logged on any device takes it away (and out of the Notification Center).
+// target is logged. "Little logged" means "maybe something is missing", never "too much": being
+// over the target is never a reason to ring (only an open meal can still ring on such a day). Like
+// "Lunch logged?", it is planned again on every change, so food logged on any device takes it away
+// (and out of the Notification Center: `standing`).
 //
 // Rules: off until switched on on this device (`CallSettings.ring`), iPhone and iPad only; nothing
 // in the quiet hours (22:00–07:00 unless changed) or during a coach pause; the diary's day start is
@@ -152,7 +153,7 @@ public enum CallPlan {
             guard date > input.now, !settings.isQuiet(minutes) else { continue }
             let facts = input.days[day] ?? Day(day: day)
             let open = openMeals(facts, at: minutes, meals: slots, dayStartHour: input.dayStartHour)
-            guard needsCall(facts, open: open) else { continue }
+            guard needsCall(facts, open: open, littleLogged: settings.ringsWhenLittleLogged) else { continue }
             let replaced = replacedReminders(open: open, at: minutes, meals: slots, delay: input.reminderDelay,
                                              dayStartHour: input.dayStartHour)
             rings.append(Ring(id: idPrefix + day.rawValue, day: day, date: date, reason: .evening, open: open.map(\.id),
@@ -179,16 +180,23 @@ public enum CallPlan {
         }
     }
 
-    /// Rings when a main meal is open, or less than half of the day's kcal target is logged.
-    public static func needsCall(_ day: Day, open: [MealSlot]) -> Bool {
+    /// Rings when a main meal is open, or (`littleLogged`: Settings → "When little is logged", on by
+    /// default) less than half of the day's kcal target is logged. Never because of too much.
+    public static func needsCall(_ day: Day, open: [MealSlot], littleLogged: Bool = true) -> Bool {
         if !open.isEmpty { return true }
-        return day.goal > 0 && day.eaten < day.goal * littleLoggedShare
+        return littleLogged && isLittleLogged(day)
+    }
+
+    /// Less than half of the day's kcal target logged (false without a target).
+    public static func isLittleLogged(_ day: Day) -> Bool {
+        day.goal > 0 && day.eaten < day.goal * littleLoggedShare
     }
 
     /// The same, at `minutes` (the check-in screen asks this first: a ring whose meals were logged
     /// meanwhile, on any device, says "all done" instead).
-    public static func stillNeeded(_ day: Day, at minutes: Int, meals: [MealSlot], dayStartHour: Int = 0) -> Bool {
-        needsCall(day, open: openMeals(day, at: minutes, meals: meals, dayStartHour: dayStartHour))
+    public static func stillNeeded(_ day: Day, at minutes: Int, meals: [MealSlot], dayStartHour: Int = 0,
+                                   littleLogged: Bool = true) -> Bool {
+        needsCall(day, open: openMeals(day, at: minutes, meals: meals, dayStartHour: dayStartHour), littleLogged: littleLogged)
     }
 
     /// The open meals whose "… logged?" reminder comes within `replaceWindow` minutes before the
@@ -212,10 +220,22 @@ public enum CallPlan {
         Set(rings.flatMap { ring in ring.replaces.map { "\(prefix)\($0).\(ring.day.rawValue)" } })
     }
 
-    /// The check-in of a day that still stands (a delivered one stays in the Notification Center
-    /// only while it does).
-    public static func standing(_ rings: [Ring], today: DayKey) -> Set<String> {
-        Set(rings.filter { $0.day == today }.map(\.id))
+    /// The check-in ids that still stand now: today's, while the check-in is on here and still
+    /// needed at this moment. A delivered one stays in the Notification Center only while it does
+    /// (the scheduler's `removeDelivered` keeps these and takes away every other `idPrefix` id).
+    /// Not from `plan`: a check-in whose time has passed – one already delivered – isn't planned
+    /// any more, yet it stands until its meals are logged.
+    public static func standing(_ input: Input, calendar: Calendar = .current) -> Set<String> {
+        let settings = input.settings
+        let day = input.today
+        guard settings.rings(on: input.device), input.canWorkOutMeals, settings.skippedDay != day,
+              !input.paused.contains(day) else { return [] }
+        let facts = input.days[day] ?? Day(day: day)
+        let minutes = ClockTime.minutes(of: input.now, calendar: calendar)
+        let slots = input.meals.isEmpty ? MealSlot.defaults : input.meals
+        guard stillNeeded(facts, at: minutes, meals: slots, dayStartHour: input.dayStartHour,
+                          littleLogged: settings.ringsWhenLittleLogged) else { return [] }
+        return [idPrefix + day.rawValue]
     }
 
     /// The day of a check-in id; nil for another id.
