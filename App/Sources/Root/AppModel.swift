@@ -1454,10 +1454,10 @@ final class AppModel {
             if linkDay != nil { dayChosenAt = Date() }
             show(day: day)
             present(.nutritionScore(day: day))
-        case .call:
-            // Round 10: the check-in's Start screen (`startCall(reason:)`, App/Sources/Call/) comes with
-            // the screens; until then a check-in link opens Today. A link never starts the microphone.
-            show(day: today)
+        case .call(let reason):
+            // Round 10: a check-in (AppModel+Call.swift; the Mac opens Log Food). A plain link shows
+            // Start – the microphone waits for a tap; right after Talk to Nina it starts at once.
+            startCall(reason: reason, origin: CallLaunch.linkOrigin())
         }
     }
 

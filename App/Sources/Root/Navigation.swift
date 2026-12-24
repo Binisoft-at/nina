@@ -198,6 +198,11 @@ enum AppSheet: Identifiable {
     case nutritionScore(day: DayKey)
     /// Round 10: the food camera for a day and meal (`PhotoLogSheet`; nil meal: the meal of the hour).
     case photoLog(day: DayKey, meal: String?)
+    /// Round 10: a check-in with Nina (`CallSheet`; iPhone and iPad – the Mac opens Log Food instead).
+    /// `reason`: why it rang (`nina://call?reason=evening`), nil from the app's own buttons.
+    case call(reason: String?)
+    /// Settings → Check-ins with Nina on its own (`-DemoScreen call-settings`; iPhone and iPad).
+    case callSettings
 
     var id: String {
         switch self {
@@ -245,6 +250,8 @@ enum AppSheet: Identifiable {
         case .logReview(let id): "log-review-" + id.uuidString
         case .nutritionScore(let day): "nutrition-score-" + day.rawValue
         case .photoLog(let day, let meal): "photo-log-\(day.rawValue)-\(meal ?? "")"
+        case .call: "call"
+        case .callSettings: "call-settings"
         }
     }
 }

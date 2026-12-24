@@ -112,6 +112,14 @@ struct SettingsView: View {
             } label: {
                 SettingsTileRow("AI", symbol: "sparkles", hue: .app, value: AskNina.isOn(app) ? "On" : "Off")
             }
+            #if os(iOS)
+            // Round 10: the evening check-in, Nina's voice (CallSettings.swift; this device only).
+            NavigationLink {
+                CallSettingsView()
+            } label: {
+                CallSettingsRow()
+            }
+            #endif
         }
         .ninaRowSurface()
     }

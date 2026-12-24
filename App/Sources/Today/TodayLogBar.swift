@@ -14,8 +14,8 @@ import NinaCore
 
 /// Today's log field (`TodayLogBarHost` puts it under the day).
 struct TodayLogBar: View {
-    /// C2 ("Nina calls you") sets this to true with `AppModel.startCall(reason:)`.
-    static let showsCall = false
+    /// 🎙 "Talk to Nina" (C2, `AppModel.startCall(reason:)`; iPhone and iPad only).
+    static let showsCall = true
     /// P2's photo log (until then the stand-in scans a barcode); never on the Mac.
     static let showsCamera = true
 

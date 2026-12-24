@@ -523,6 +523,10 @@ private struct SheetContent: View {
                 .sheetFrame(minWidth: 540, minHeight: 600)
         case .photoLog(let day, let meal):
             PhotoLogSheet(day: day, meal: meal)
+        case .call(let reason):
+            CallSheet(reason: reason)
+        case .callSettings:
+            CallSettingsSheet()
         }
     }
 }

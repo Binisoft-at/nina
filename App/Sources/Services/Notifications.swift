@@ -190,6 +190,10 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
             }
         }
 
+        // Round 10: the evening check-in (Notifications+Call.swift) – the meal reminders it replaces
+        // are left out below.
+        let calls = callSchedule(store: store, settings: settings, now: now, today: today)
+
         // "Lunch logged?" while a meal is empty: something eaten, or a planned prompt of its own,
         // takes it away.
         let meals = reminderMeals
@@ -204,6 +208,7 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
                     guard MealPromptRules.remindsAbout(meal: slot.id, eaten: eaten, prompted: promptedToday) else { continue }
                     let id = "\(Self.reminderPrefix)\(slot.id).\(day.rawValue)"
                     if offset == 0 { open.insert(id) }
+                    guard !calls.replaced.contains(id) else { continue }
                     let date = day.date(minutes: slot.minutes + reminderDelay)
                     guard date > now else { continue }
                     requests.append(reminderRequest(id, slot: slot, day: day, at: date, usual: usuals[slot.id]?.first))
@@ -226,9 +231,12 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
         open.formUnion(workouts)
         // One waiting for 7:00 is part of the planned set, or the line below would drop it.
         requests += waitingWorkoutRequests(standing: workouts, now: now)
+        requests += calls.requests
+        open.formUnion(calls.standing)
 
         replacePending(with: requests)
-        removeDelivered(prefixes: [CoachReminders.idPrefix, Self.plannedPrefix, Self.reminderPrefix, WorkoutNudge.idPrefix],
+        removeDelivered(prefixes: [CoachReminders.idPrefix, Self.plannedPrefix, Self.reminderPrefix, WorkoutNudge.idPrefix,
+                                   CallPlan.idPrefix],
                         keeping: coach.ids.union(open))
         removeDeliveredWater(store: store, today: today)
     }
@@ -254,15 +262,20 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
         var coachKinds: Set<CoachReminders.Kind>
         var coachHere: Bool
         var health: [WeightSignal.Reading]
+        /// Round 10: this device's check-in settings and whether Nina can work out meals here.
+        var call: CallSettings
+        var callAI: Bool
     }
 
     /// False when the inputs are the same as at the last reschedule (it then stands as it is).
     private func rescheduleNeeded(context: ModelContext, settings: NinaSettings, now: Date, today: DayKey) -> Bool {
+        let call = CallDiaryReads.settings()
         let inputs = RescheduleInputs(generation: StoreReads.generation, context: ObjectIdentifier(context), today: today,
                                       quarterHour: Int(now.timeIntervalSince1970 / 900), settings: settings,
                                       planned: plannedEnabled, meals: reminderMeals, delay: reminderDelay,
                                       coachKinds: coachKinds, coachHere: coachOnThisDevice,
-                                      health: CoachContext.latestHealthReadings)
+                                      health: CoachContext.latestHealthReadings, call: call,
+                                      callAI: call.ring && callCanWorkOutMeals(settings))
         guard inputs != lastInputs else { return false }
         lastInputs = inputs
         return true
@@ -322,7 +335,10 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
             let fire = parts.map { (part: Int?) -> String in part.map { String($0) } ?? "-" }.joined(separator: ".")
             let info = content.userInfo.map { (pair: (key: AnyHashable, value: Any)) -> String in "\(pair.key)=\(pair.value)" }
                 .sorted().joined(separator: "&")
-            return [request.identifier, fire, content.title, content.body, content.categoryIdentifier, content.threadIdentifier, info]
+            // Round 10: the sound and the interruption level too (the check-in's are its own).
+            let sound = content.sound == nil ? "silent" : "sound"
+            return [request.identifier, fire, content.title, content.body, content.categoryIdentifier, content.threadIdentifier, info,
+                    sound, String(content.interruptionLevel.rawValue)]
                 .joined(separator: "\u{1F}")
         }
         .sorted()
@@ -407,6 +423,7 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
             UNNotificationCategory(identifier: Self.reminderCategory, actions: reminderActions(log: log), intentIdentifiers: []),
         ]
         categories.formUnion(systemCategories(extras))
+        categories.insert(callCategory())
         for category in coach {
             let actions = category.actions.map { notificationAction($0) }
             categories.insert(UNNotificationCategory(identifier: category.id, actions: actions, intentIdentifiers: []))
