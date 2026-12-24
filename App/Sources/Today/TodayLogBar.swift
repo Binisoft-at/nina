@@ -513,16 +513,9 @@ struct TodayLogBar: View {
 // MARK: - Where it sits
 
 extension TodayLogBar {
-    /// iOS 26.1 lets the tab bar leave its accessory out on Today (`tabViewBottomAccessory(isEnabled:)`),
-    /// where this field takes its place; on 26.0 Today keeps the round-9 bar (it opens Log Food).
-    static var replacesAccessory: Bool {
-        #if os(iOS)
-        if #available(iOS 26.1, *) { return true }
-        return false
-        #else
-        return true
-        #endif
-    }
+    /// The tab bar leaves its accessory out on Today (`tabViewBottomAccessory(isEnabled:)`, iOS 26.1 –
+    /// the app's iOS minimum since 1.9.0), where this field takes its place; the Mac has no tab bar.
+    static var replacesAccessory: Bool { true }
 
     /// The field belongs under Today: not on the tour's practice page (its own bar), not while
     /// Today is selecting entries (iPhone: the toolbar takes the bottom).
@@ -570,22 +563,15 @@ struct TodayLogBarHost: ViewModifier {
 
 #if os(iOS)
 /// The tab bar's accessory (the round-9 bar, `TodayAccessory`) on every tab but Today, where the
-/// log field takes its place (iOS 26.1; on 26.0 it stays on Today too).
+/// log field takes its place.
 struct TodayAccessoryHost: ViewModifier {
     let app: AppModel
 
     func body(content: Content) -> some View {
-        if #available(iOS 26.1, *) {
-            content
-                .tabViewBottomAccessory(isEnabled: app.tab != .today) {
-                    TodayAccessory()
-                }
-        } else {
-            content
-                .tabViewBottomAccessory {
-                    TodayAccessory()
-                }
-        }
+        content
+            .tabViewBottomAccessory(isEnabled: app.tab != .today) {
+                TodayAccessory()
+            }
     }
 }
 

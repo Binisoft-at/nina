@@ -173,10 +173,12 @@ click below and the occasional account step you ask for.
   - Review first: NinaCore `LogReview` (+Edits; `typedValue`), `AIAssistant+Category`, `SyncedSettings.aiReview`;
     app `AI/QuickLog+Review.swift` (reviews wait 24 h in `nina.quicklog.jobs`, device-only; `offer` for photos and
     check-ins), `Add/LogReviewSheet.swift`, `LogReviewRows.swift`, `Root/AppModel+LogReview.swift`, `AppSheet.logReview`,
-    `QuickLogApply.reviewed` (a plan eaten from a review takes its amount); Today's bar shows a waiting one as "Review".
+    `QuickLogApply.reviewed` (a plan eaten from a review takes its amount; entry writes in `Shared/Store/NinaStore+Review.swift`);
+    Today's bar shows a waiting one as "Review" for 2 minutes; a check-in's words are never kept in `nina.quicklog.jobs`.
   - Lean Today: NinaCore `CoachCardSummary`, `TodayLayout`, `LogFieldPanel`, `LogFieldStart` (`nina.log.startInField`);
     app `Today/TodayCoachCompact.swift` (`nina.today.coachExpanded`), `TodayLogField.swift`, `TodayLogBar.swift`
-    (`TodayLogBarHost`, `TodayAccessoryHost`: iOS 26.1 `tabViewBottomAccessory(isEnabled:)`), `TodayDemo+Lean.swift`.
+    (`TodayLogBarHost`, `TodayAccessoryHost`: `tabViewBottomAccessory(isEnabled:)` – why the iOS minimum is 26.1),
+    `TodayDemo+Lean.swift`.
   - Nutrition score (docs/NUTRITION.md): NinaCore `NutritionScore/` (+Weights, ScoreCurve, Input, FoodPattern, Engine,
     NutritionWeek), `NutritionFoodGroups`, `FoodPatternBuilder`, `NutritionScoreGlue`, `NutritionScoreCopy(+Screens)`,
     `NutritionScoreDisplay`, `NutritionScoreTrend`, `AIAssistant+Score` (get_nutrition_score); one read for every place in
@@ -197,7 +199,7 @@ click below and the occasional account step you ask for.
     device-only, CallPlan, CallScript, CallFlow, CallWords, CallReview, CallTranscript, ElevenLabsVoice),
     `AIQuickLog+Call`; app `App/Sources/Call/` (`CallView`, `CallModel`, `CallAudio`, `CallListener`: SFSpeechRecognizer
     on device only, `CallVoice`: ElevenLabs only with its own consent and key, else the device voice, `CallRequest`,
-    `CallTranscriptFile`, `AppModel+Call`), `Services/ElevenLabsKeychain.swift`, `Services/Notifications+Call.swift`,
+    `CallTranscriptFile`, `AppModel+Call`; ElevenLabs sound in Caches/NinaVoice, swept after a day), `Services/ElevenLabsKeychain.swift`, `Services/Notifications+Call.swift`,
     `Settings/CallSettings.swift`, `AppSheet.call(reason:)`/`.callSettings`, `nina://call`; the Mac opens Log Food.
   - Screens: `quicklog-review(-meals)`, `today-coach-open`, `today-typing`, `today-score`, `score-detail`, `score-week`,
     `score-notscored`, `photo-camera/-code/-label/-review`, `call-ready/-listening/-review/-error/-settings`.

@@ -5,7 +5,8 @@ import NinaCore
 
 // Round 10, "Nina calls you" (docs/CALL.md): the last check-in's words on this device only –
 // Application Support/Nina/last-check-in.json, left out of iCloud and device backups, replaced by
-// the next check-in. Nothing else keeps them: not iCloud, not the App Log (counts only).
+// the next check-in. Nothing else keeps them: not iCloud, not the App Log (counts only). (The sound
+// of Nina's ElevenLabs sentences stays a day in Caches/NinaVoice – CallVoice.sweepCache.)
 
 enum CallTranscriptFile {
     static var url: URL? {

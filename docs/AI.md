@@ -169,8 +169,9 @@ nothing is added until you tap **Add**:
   to different meals (a check-in), **Add** keeps each food's meal. Everything is saved in one go,
   with one Undo – Undo brings the suggestion back.
 - **Cancel** adds nothing (Undo in the message brings it back). Swipe the sheet away and the
-  suggestion waits: the meal shows **Nina's suggestion for "…"** with **Review** and **Add**, and
-  the bar offers it too. It waits on this device for a day, also when you close the app; when you
+  suggestion waits: the meal shows **Nina's suggestion for "…"** with **Review** and **Add**. When
+  it can't open by itself, the bar at the bottom says **Nina's suggestion for …** · **Review** for
+  2 minutes. It waits on this device for a day, also when you close the app; when you
   open it again, **left after this** counts what you logged meanwhile. Nina never shows an empty
   suggestion – when nothing is left to add, the meal says **Nothing to log** and why.
 - It opens by itself when you are still where you sent it from (Today, or the page you were on)
@@ -218,7 +219,7 @@ photo, or drop a picture onto Log Food or onto the camera's page.
 - **Nina looks at the meal** ("Nina is looking at your meal…"): the foods, the amounts and their
   values come back as **Nina's suggestion** with your photo's thumbnail – always shown first, never
   added straight away (see Review before adding). You can close the camera: the suggestion then
-  waits on the meal and the bar. When Nina sees no food on the photo, she says what she sees
+  waits on the meal (and for 2 minutes the bar says **Review**). When Nina sees no food on the photo, she says what she sees
   instead – take another photo or search.
 - **Without Ask Nina set up** (the switch, a key, a model, your **Allow** on this device): "To read a
   meal photo, set up Ask Nina" with **Open Settings → AI** and **Search Instead**. Barcodes and

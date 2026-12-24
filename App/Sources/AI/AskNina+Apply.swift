@@ -85,12 +85,8 @@ enum AskNinaApply {
         let amount: AmountText
         let nutrients: String
 
-        func restore() {
-            entry.quantity = amount.quantity
-            entry.unitLabel = amount.unitLabel
-            entry.unitAmount = amount.unitAmount
-            entry.baseUnit = amount.baseUnit.rawValue
-            entry.nutrients = nutrients
+        @MainActor func restore(in store: NinaStore) {
+            store.restoreReviewAmount(entry, amount: amount, nutrients: nutrients)
         }
     }
 
@@ -213,7 +209,7 @@ enum AskNinaApply {
                         } else {
                             let entry = store.log(record, amount: item.amount.text, day: day.day, meal: group.meal, time: time,
                                                   status: status, source: source, language: language, saveNow: false)
-                            if let custom = item.customNutrients { entry.nutrients = custom.encoded }
+                            if let custom = item.customNutrients { store.setReviewNutrients(entry, custom) }
                             applied.entries.append(entry)
                         }
                         continue
@@ -237,7 +233,7 @@ enum AskNinaApply {
                        }) {
                         toConfirm.append(plan)
                         // A review's amount is the person's own: the plan takes it.
-                        if quick?.reviewed == true, let before = resize(plan, to: item.amount.text) {
+                        if quick?.reviewed == true, let before = resize(plan, to: item.amount.text, store: store) {
                             applied.resized.append(before)
                         }
                         applied.logged.append(row(plan.displayName, energy: plan.energy, amount: plan.amountDescription ?? "",
@@ -270,7 +266,7 @@ enum AskNinaApply {
                     let entry = store.log(record, amount: item.amount.text, day: day.day, meal: group.meal, time: time,
                                           status: status, source: source, language: language, saveNow: false)
                     // Values typed in the review for this one entry (the food stays as it is).
-                    if let custom = item.customNutrients { entry.nutrients = custom.encoded }
+                    if let custom = item.customNutrients { store.setReviewNutrients(entry, custom) }
                     applied.entries.append(entry)
                     applied.logged.append(row(entry.displayName, energy: entry.energy, amount: entry.amountDescription ?? "",
                                               entryID: entry.uuid.uuidString, isRepeat: isRepeat))
@@ -304,16 +300,9 @@ enum AskNinaApply {
     /// A planned entry eaten with the amount set in a review: its values scale with the amount (as
     /// `NinaStore.update(_:amount:)` does, saved with the batch). Nil – nothing changed – when the
     /// amount is the same or can't be compared (another base unit, a quick entry).
-    static func resize(_ entry: LogEntry, to amount: AmountText) -> Resized? {
-        let total = entry.totalAmount
-        guard amount.total > 0, total > 0, amount.baseUnit == entry.base, abs(amount.total - total) > 1e-6 else { return nil }
-        let before = Resized(entry: entry, amount: entry.amount, nutrients: entry.nutrients)
-        entry.nutrients = entry.values.scaled(by: amount.total / total).encoded
-        entry.quantity = amount.quantity
-        entry.unitLabel = amount.unitLabel
-        entry.unitAmount = amount.unitAmount
-        entry.baseUnit = amount.baseUnit.rawValue
-        return before
+    static func resize(_ entry: LogEntry, to amount: AmountText, store: NinaStore) -> Resized? {
+        guard let before = store.resizeForReview(entry, to: amount) else { return nil }
+        return Resized(entry: entry, amount: before.amount, nutrients: before.nutrients)
     }
 
     /// Quick log: a food Nina made that the library has by now – the same name (or German name)
@@ -361,7 +350,7 @@ enum AskNinaApply {
         let store = app.store
         for plan in applied.plans.reversed() { store.undo(plan) }
         // The review's amounts first; the status Undo below saves them with the rest.
-        for change in applied.resized.reversed() { change.restore() }
+        for change in applied.resized.reversed() { change.restore(in: store) }
         if let states = applied.confirmedStates { store.undo(states) } else if !applied.resized.isEmpty { store.save() }
         store.purge(applied.entries)
         store.purge(applied.water)

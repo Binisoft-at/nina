@@ -67,6 +67,7 @@ final class CallModel {
         transcript = CallTranscript(started: Date(), language: language)
         hearing = isDemo ? SilentHearing() : SpeechHearing()
         voice.configure(choice, key: key)
+        if !isDemo { Task.detached(priority: .utility) { CallVoice.sweepCache() } }
         voice.onFinished = { [weak self] in self?.send(.finishedSpeaking) }
         voice.onVoiceFailed = { [weak self] in self?.send(.voiceFailed) }
         hearing.onHeard = { [weak self] text, isFinal in self?.send(.heard(text, isFinal: isFinal)) }

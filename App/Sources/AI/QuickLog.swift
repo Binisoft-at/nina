@@ -775,13 +775,17 @@ final class QuickLog {
     }
 
     /// A job ended: the bar's "Show" unless its day is on screen, then the next waiting one starts.
+    /// A review stays unseen even then – it needs a tap, and the bar offers it as "Review" until it
+    /// opens (`AppModel.openLogReview` marks it seen) or 2 minutes have passed.
     func complete(_ id: UUID, state: QuickLogJob.State) {
         guard let index = index(of: id) else { return }
         let day = jobs[index].request.target.day
         let shown = app.map { Self.showsDay(day, app: $0) } ?? false
+        let waitsForAdd: Bool
+        if case .review = state { waitsForAdd = true } else { waitsForAdd = false }
         jobs[index].state = state
         jobs[index].finishedAt = Date()
-        jobs[index].seen = shown
+        jobs[index].seen = waitsForAdd ? false : shown
         persist()
         scheduleExpiry(id, state: state)
         startNext()
@@ -885,10 +889,19 @@ final class QuickLog {
         var finishedAt: Date? = nil
     }
 
+    /// What `persist` keeps of a request's words: none for a check-in (docs/CALL.md – the words
+    /// live only in the device-only transcript file).
+    static func keptText(_ request: QuickLogRequest) -> String {
+        if case .call = request.entry { return "" }
+        return request.text
+    }
+
     func persist() {
         guard !isDemo else { return }
         let pending = jobs.filter { $0.isActive || ($0.isReview && reviews[$0.id] != nil) }.map { job in
-            Pending(id: job.id, text: job.request.text, day: job.request.target.day.rawValue, meal: job.request.target.meal,
+            // A check-in's spoken words stay out of UserDefaults (which goes into device backups):
+            // its waiting review needs only the foods, and its row never shows the words.
+            Pending(id: job.id, text: Self.keptText(job.request), day: job.request.target.day.rawValue, meal: job.request.target.meal,
                     status: job.request.status.rawValue, startedAt: job.startedAt,
                     review: job.isReview ? reviews[job.id] : nil, finishedAt: job.isReview ? job.finishedAt : nil)
         }

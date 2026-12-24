@@ -42,7 +42,8 @@ itself stays in your training app.
   ([docs/HERA.md](docs/HERA.md), [docs/THALIA.md](docs/THALIA.md)).
 
 **Ask Nina asks for your OK once more on each device**, because meal photos and check-ins now go to
-it too. The tour's "What's new" shows it all in nine steps ([docs/TOUR.md](docs/TOUR.md)).
+it too. The tour's "What's new" shows it all in nine steps ([docs/TOUR.md](docs/TOUR.md)). On
+iPhone and iPad, 1.9.0 needs iOS/iPadOS 26.1 or later (the field at the bottom of Today needs it).
 
 ## What's new in 1.8.0
 

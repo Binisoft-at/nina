@@ -9,7 +9,8 @@ import NinaCore
 //
 // - Opens by itself where it was sent from: the same tab (the Mac: the same page), no sheet or tour
 //   over it, the app in front (`LogReview.opensAtOnce`). Otherwise the meal's row says "Nina's
-//   suggestion" with Review and Add, and the bar offers it (`waitingReview`).
+//   suggestion" with Review and Add, and for its first 2 minutes the bar offers it as "Review"
+//   (`TodayAccessory`, from `unseen` – a review stays unseen until it opens).
 // - Add: one add-only batch (`AskNinaApply` `.quickLog`), one Undo (the toast and Today's ⋯) –
 //   Undo takes it all back and the suggestion waits again. Cancel: nothing is added, with Undo.
 // - Kept on this device only (`nina.quicklog.jobs`, with the edits); a photo's thumbnail stays in
@@ -29,16 +30,6 @@ extension QuickLog {
         #else
         return "tab:" + String(describing: app.tab)
         #endif
-    }
-
-    /// The latest review that waits for Add (the bar's "Review") – less than a day old.
-    var waitingReview: QuickLogJob? {
-        let now = Date()
-        return jobs.last { job in
-            guard job.isReview, reviews[job.id] != nil else { return false }
-            guard let finished = job.finishedAt else { return true }
-            return now.timeIntervalSince(finished) < LogReview.keptFor
-        }
     }
 
     func review(for id: UUID) -> LogReview? {

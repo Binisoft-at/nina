@@ -140,6 +140,26 @@ final class CallVoice: NSObject {
         return folder
     }
 
+    /// The sentences of earlier check-ins (they name meals, foods and kcal) go after a day: swept
+    /// when a check-in starts. Nina's fixed lines are fetched again then – a few characters.
+    nonisolated static let cacheKeptFor: TimeInterval = 24 * 60 * 60
+
+    nonisolated static func sweepCache(now: Date = Date()) {
+        guard let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else { return }
+        let folder = caches.appendingPathComponent("NinaVoice", isDirectory: true)
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        for file in files {
+            let changed = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
+            if now.timeIntervalSince(changed) > cacheKeptFor { try? FileManager.default.removeItem(at: file) }
+        }
+    }
+
+    /// Every cached sentence: when the ElevenLabs key is removed or its consent switched off.
+    nonisolated static func clearCache() {
+        guard let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else { return }
+        try? FileManager.default.removeItem(at: caches.appendingPathComponent("NinaVoice", isDirectory: true))
+    }
+
     nonisolated static func cached(_ speech: ElevenLabsVoice.Speech) -> URL? {
         guard let file = cacheFolder?.appendingPathComponent(speech.fileName),
               FileManager.default.fileExists(atPath: file.path) else { return nil }

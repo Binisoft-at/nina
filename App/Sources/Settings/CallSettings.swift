@@ -185,7 +185,7 @@ struct CallSettingsView: View {
             Toggle("Send Nina's sentences to ElevenLabs", isOn: Binding(get: { consented }, set: { on in
                 consented = on
                 defaults.set(on, forKey: CallVoiceChoice.consentKey)
-                if on { refreshAccount() }
+                if on { refreshAccount() } else if !isDemo { CallVoice.clearCache() }
             }))
             if hasKey {
                 LabeledContent("Key", value: "Saved")
@@ -314,6 +314,7 @@ struct CallSettingsView: View {
         guard !isDemo else { return }
         let old = ElevenLabsKeychain.read()
         ElevenLabsKeychain.delete()
+        CallVoice.clearCache()
         hasKey = false
         account = CallVoiceAccount()
         app.toasts.show("ElevenLabs key removed", symbol: "key") {
