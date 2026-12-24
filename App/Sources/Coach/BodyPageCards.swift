@@ -205,12 +205,13 @@ struct BodyPagePhaseCard: View {
     /// "Your rate +0.11 kg a week, so about 68.3 kg at the planned end. Review at 68.6 kg – not
     /// reached by the planned end at this pace." The rate names the gauge's unit (its numbers
     /// carry none); the end weight says it comes from the current pace (the phase sheet's comes
-    /// from the planned rate). The goal range only when there is no gauge to show it.
+    /// from the planned rate). The goal range ("… kg a week") when the gauge shows no rate: no
+    /// gauge, or one still gathering or paused, whose band numbers alone carry no unit either.
     private var sentence: String? {
         var parts: [String] = []
-        if header.pace == nil, let rate = header.rate { parts.append("Goal " + rate) }
         var paceRate: Double?
         if let pace = header.pace { paceRate = pace.rate }
+        if paceRate == nil, let rate = header.rate { parts.append("Goal " + rate) }
         let rateText: String? = paceRate.map { (value: Double) -> String in
             "Your rate " + BodyPageText.signed(value, decimals: 2) + " kg a week"
         }
