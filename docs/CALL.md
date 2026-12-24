@@ -10,15 +10,16 @@ iPad). It needs Ask Nina set up (docs/AI.md), because the AI turns your words in
 
 ## Where it is
 
-- **Talk to Nina** on Today starts a check-in right away.
+- **Talk to Nina** (🎙 in Today's bar at the bottom) starts a check-in right away.
 - **The evening check-in**: a notification at the evening time (Settings → Check-ins with Nina, off
   until you switch it on). **Talk to Nina** in it starts the check-in; tapping the notification
   itself opens the Start screen.
 - **`nina://call`** (Shortcuts, a widget, another app) opens the check-in's **Start** screen. A link
   alone never starts the microphone – only your tap on **Start** does.
 
-Not on the Mac or the Apple Watch in this version. A check-in notification that shows on the watch
-opens Nina's Today there; answer it on the iPhone.
+Not on the Mac or the Apple Watch in this version: on the Mac a check-in link opens **Log Food**,
+where you can type the same words. A check-in notification that shows on the watch opens Nina's
+Today there; answer it on the iPhone.
 
 ## The evening check-in
 
@@ -43,6 +44,22 @@ when you tap the notification itself.
 
 The switch is a setting of **this device only**: switching it on on the iPhone doesn't make the
 iPad ring too.
+
+### Settings → Check-ins with Nina
+
+- **Evening check-in** – on or off (off until you switch it on). Switching it on asks for
+  notifications, the microphone and speech recognition, and checks that this iPhone can understand
+  your language by itself. **Listening: Ready on this device** means it can; otherwise turn on
+  Dictation for the language (iPhone Settings → General → Keyboard → Dictation) and tap **Set Up
+  Listening**. You can always type instead.
+- **Time** – when the evening check-in comes (20:30).
+- **When little is logged** – also ring when less than half of the day's target is logged.
+- **Quiet hours** – no check-in in between (22:00–07:00). If the time falls into them, Settings
+  says so.
+- **Spoken language** – like your food names, English or German.
+- **Nina's voice** – this device's voice or ElevenLabs (below), and **Hear Nina** to try it.
+
+There is no switch for "ask before adding": Nina always asks, every time.
 
 ## A check-in, step by step
 
@@ -72,16 +89,19 @@ Nina speaks with the iPhone's own voice. If you like, she can speak with a voice
 
 1. Create a key at [elevenlabs.io → API Keys](https://elevenlabs.io/app/settings/api-keys) with
    *Text to Speech*, *Voices*, *Models* and *User* access (or use the one you already have).
-2. If you pasted it into Hera or Maria already, Nina finds it (the shared Binisoft Keychain item).
-   Otherwise paste it in Nina: Settings → Check-ins with Nina → Nina's voice.
-3. Switch on **Nina's voice from ElevenLabs** and read what is sent (below). It is off until you
-   switch it on, even when another app already has the key.
-4. Pick a voice from your ElevenLabs account. Nina picks the speech model from the ones your account
-   offers for the language; nothing is fixed in the app.
+2. Settings → Check-ins with Nina → **Voice: ElevenLabs**.
+3. Switch on **Send Nina's sentences to ElevenLabs** and read what is sent (it is listed right
+   there, and below). It is off until you switch it on, even when another app already has the key.
+4. If you pasted the key into Hera or Maria already, Nina finds it (the shared Binisoft Keychain
+   item: **Key: Saved**). Otherwise paste it and tap **Save Key**.
+5. Pick a **Voice** and a **Speech model** from your ElevenLabs account – the lists come from your
+   account, nothing is fixed in the app. Nina picks the first fitting ones for you; change them
+   any time and tap **Hear Nina**.
 
 Each sentence is fetched once and kept on the device, so lines Nina says often ("Done – it's in
 your diary") cost nothing the second time. If ElevenLabs is slow, busy or used up for the month,
-the iPhone's voice takes over at once. Deleting the key removes it from every Binisoft app.
+the iPhone's voice takes over at once. **Remove Key** removes it from every Binisoft app (with Undo
+right after).
 
 ## What is sent where
 
@@ -93,11 +113,13 @@ the iPhone's voice takes over at once. Deleting the key removes it from every Bi
 - **To ElevenLabs** (only with Nina's voice switched on): the sentences Nina says – including the
   meal names, foods and kcal she reads back – and the voice you picked. Never your voice, Apple
   Health values or photos.
-- **Nothing else.** What you said in a check-in is kept on this device only (not in iCloud, not
-  in device backups) and never in the app log.
+- **Nothing else.** The words of your last check-in (what you and Nina said) are kept on this
+  device only – not in iCloud, not in device backups, and never in the app log, which only counts
+  lines. The next check-in replaces them.
 
-The first time you switch on the check-in, the iPhone may download its speech model for the
-language, so the first check-in doesn't wait for it.
+Switching on the check-in checks that this iPhone can understand your language by itself (Apple's
+on-device speech recognition). Nina never falls back to Apple's servers: without it, she offers the
+keyboard.
 
 ## When something goes wrong
 
