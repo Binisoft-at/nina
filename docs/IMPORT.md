@@ -89,9 +89,10 @@ Export). One screen, three steps:
      their dates. ⓧ clears the request (with Undo). A request alone is enough: photos and notes are
      optional.
    - **Photos and notes.** **Take Photos** (iPhone and iPad: the camera stays open, one photo
-     after the other, ✕ when you're done), **Choose Photos** (several at once), on the Mac also
-     **Choose Images…** or drag image files onto the list; **Add a Note** for things without a
-     photo, e.g. "every weekday: 50 g oats, 150 g Greek yoghurt, 1 banana, 10 g chia seeds". Each
+     after the other, ✕ when you're done), **Choose Photos** (several at once; on the Mac **From
+     Photos**), on the Mac also **From Files…** or drag image files onto the list; **Add a Note**
+     for things without a photo, e.g. "every weekday: 50 g oats, 150 g Greek yoghurt, 1 banana,
+     10 g chia seeds". Each
      photo or note has a kind – **Package label** (the default for photos), **Food**, **Recipe** or
      **Usual meal** (the default for notes) – and a note field for what it is and the amounts. Swipe
      left (Mac: the − button or right-click) to remove one; Undo brings it back. Photos keep their

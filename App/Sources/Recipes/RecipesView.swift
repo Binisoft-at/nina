@@ -303,19 +303,27 @@ private struct SavedMealCard: View {
         return 3 * (side + 4) - 2 * side / 3
     }
 
+    /// The name, the foods and the energy; at the accessibility sizes the energy comes right
+    /// under the name and the foods take three lines at most, so one card never fills the screen.
+    /// The foods are joined with " · ": catalog names have commas of their own ("Onion, raw").
     private var texts: some View {
         VStack(alignment: .leading, spacing: NinaSpace.xxs) {
             title
+            if typeSize.isAccessibilitySize { energyText }
             if !recipe.sortedItems.isEmpty {
-                Text(recipe.sortedItems.map(\.name).joined(separator: ", "))
+                Text(recipe.sortedItems.map(\.name).joined(separator: " · "))
                     .font(NinaFont.rowDetail)
                     .foregroundStyle(.secondary)
-                    .lineLimit(typeSize.isAccessibilitySize ? 6 : 2)
+                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
             }
-            Text(energyLine)
-                .font(NinaFont.metricXS)
-                .foregroundStyle(.secondary)
+            if !typeSize.isAccessibilitySize { energyText }
         }
+    }
+
+    private var energyText: some View {
+        Text(energyLine)
+            .font(NinaFont.metricXS)
+            .foregroundStyle(.secondary)
     }
 
     /// The name, with ★ after its last word when it is a favorite: one text, so at the large sizes

@@ -154,6 +154,11 @@ struct FoodLibraryView: View {
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                 }
+                #if os(iOS)
+                // The chips' row spans the screen (a card's row is cut at the card's edge), so it
+                // runs out to the screen's edge as it scrolls.
+                .listSectionMargins(.horizontal, 0)
+                #endif
             }
             ForEach(groups) { group in
                 Section {
@@ -193,36 +198,47 @@ struct FoodLibraryView: View {
     private static let quickHighlights: [FoodHighlight] = [.highProtein, .highFiber, .light, .lowSugar]
 
     /// Under the search field: the scope and categories that are on (tap to remove), the quick
-    /// highlights, your tags, and Filters for the rest. Scrolls sideways; scales with the text.
+    /// highlights, your tags, and Filters for the rest; scales with the text. iPhone and iPad: one
+    /// row that scrolls sideways, the first chip in line with the search field and the row running
+    /// out to the screen's edges. The Mac: the chips wrap (a mouse can't scroll a row sideways, and
+    /// Filters at its end was cut at the window's edge).
     private var filterChips: some View {
+        #if os(macOS)
+        NinaFlow(spacing: NinaSpace.s) {
+            chipItems
+        }
+        .padding(.horizontal, NinaSpace.l)
+        .padding(.vertical, NinaSpace.xs)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        #else
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: NinaSpace.s) {
-                if scope != .all {
-                    FilterChip(scope.title, symbol: "xmark", isOn: true) { scope = .all }
-                        .accessibilityHint("Shows all foods again")
-                }
-                ForEach(shownCategories, id: \.self) { (category: FoodCategory) in
-                    FilterChip("\(category.emoji) \(category.title)", symbol: "xmark", isOn: true) { categories.remove(category) }
-                        .accessibilityHint("Removes this filter")
-                }
-                ForEach(shownHighlights, id: \.self) { (highlight: FoodHighlight) in
-                    FilterChip(highlight.title, isOn: highlights.contains(highlight)) { toggle(highlight) }
-                }
-                ForEach(shownTags, id: \.self) { (tag: String) in
-                    FilterChip("#" + tag, isOn: tags.contains(tag)) { toggle(tag) }
-                }
-                FilterChip("Filters", count: activeFilterCount > 0 ? activeFilterCount : nil,
-                           symbol: "line.3.horizontal.decrease", isOn: false) { showFilters = true }
+                chipItems
             }
             .padding(.vertical, NinaSpace.xs)
         }
         .contentMargins(.horizontal, NinaSpace.l, for: .scrollContent)
-        #if os(iOS)
-        // iPhone and iPad: the row (zero insets) starts at the card's edge, in line with the
-        // search field – the first chip sits there and the row reaches out to the screen's edges
-        // as it scrolls. Its own padding indented it twice and cut it at the card's edge.
-        .padding(.horizontal, -NinaSpace.l)
         #endif
+    }
+
+    @ViewBuilder
+    private var chipItems: some View {
+        if scope != .all {
+            FilterChip(scope.title, symbol: "xmark", isOn: true) { scope = .all }
+                .accessibilityHint("Shows all foods again")
+        }
+        ForEach(shownCategories, id: \.self) { (category: FoodCategory) in
+            FilterChip("\(category.emoji) \(category.title)", symbol: "xmark", isOn: true) { categories.remove(category) }
+                .accessibilityHint("Removes this filter")
+        }
+        ForEach(shownHighlights, id: \.self) { (highlight: FoodHighlight) in
+            FilterChip(highlight.title, isOn: highlights.contains(highlight)) { toggle(highlight) }
+        }
+        ForEach(shownTags, id: \.self) { (tag: String) in
+            FilterChip("#" + tag, isOn: tags.contains(tag)) { toggle(tag) }
+        }
+        FilterChip("Filters", count: activeFilterCount > 0 ? activeFilterCount : nil,
+                   symbol: "line.3.horizontal.decrease", isOn: false) { showFilters = true }
     }
 
     /// The categories that are on, in the list's order.

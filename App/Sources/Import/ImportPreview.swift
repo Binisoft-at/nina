@@ -260,7 +260,7 @@ struct ImportPreview {
                 already = "Already there: " + names.prefix(12).joined(separator: ", ")
                 if names.count > 12 { already += " and \(names.count - 12) more" }
             }
-            let title = AIPackageRequest.rangeText(AIPackageRequest.DayRange(start: group.day, days: 1), today: today)
+            let title = AIPackageDates.day(group.day, today: today)
             days.append(DiaryDay(day: group.day, title: title, detail: DiaryImportMerge.dayDetail(rows),
                                  lines: shown.map { line($0, withDate: false) }, already: already))
         }

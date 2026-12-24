@@ -3,6 +3,9 @@ import SwiftData
 import UniformTypeIdentifiers
 import BinisoftKit
 import NinaCore
+#if os(iOS)
+import UIKit
+#endif
 
 /// Import & Export, a hub of cards (round 6): the AI Package; one setup prompt for another AI that
 /// writes goals & settings, foods, meals & recipes and the weight & body history at once; a drop
@@ -442,12 +445,7 @@ struct ImportView: View {
     }
 
     private var pasteButton: some View {
-        PasteButton(payloadType: String.self) { strings in
-            Task { @MainActor in pasted(strings) }
-        }
-        .labelStyle(.titleAndIcon)
-        .buttonBorderShape(.capsule)
-        .tint(NinaColor.actionFill)
+        ImportPasteButton { strings in pasted(strings) }
     }
 
     private var chooseFileButton: some View {
@@ -1026,6 +1024,13 @@ private struct ImportExportMenu: View {
             Label("Export \(kind.title) (CSV)", systemImage: ImportExports.symbol(kind))
             #endif
         }
+        #if os(macOS)
+        // The Mac: a bordered button in line with Copy Prompt above it (a plain menu sat indented,
+        // in black next to the green buttons).
+        .menuStyle(.button)
+        .ninaCardAction()
+        .fixedSize()
+        #endif
     }
 }
 
@@ -1376,4 +1381,53 @@ private struct ImportSettingsLine: View {
         if change.old.isEmpty || change.old == "–" { return change.new }
         return "\(change.old) → \(change.new)"
     }
+}
+
+/// Paste for the AI's answer or a file's text. iPhone and iPad: the system's Paste button while
+/// the clipboard holds text (it pastes without asking "Allow Paste?"); with nothing to paste a
+/// dimmed Paste like Choose File… beside it – the system button's own disabled look (white on
+/// pale green) is hard to read. Only the kind of content is looked at, which never asks to paste.
+struct ImportPasteButton: View {
+    let onPaste: @MainActor ([String]) -> Void
+
+    #if os(iOS)
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var canPaste = false
+    #endif
+
+    var body: some View {
+        #if os(iOS)
+        Group {
+            if canPaste {
+                systemButton
+            } else {
+                Button("Paste", systemImage: "doc.on.clipboard") {}
+                    .ninaCardAction()
+                    .disabled(true)
+            }
+        }
+        .onAppear(perform: refresh)
+        .onReceive(NotificationCenter.default.publisher(for: UIPasteboard.changedNotification)) { _ in refresh() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { refresh() }
+        }
+        #else
+        systemButton
+        #endif
+    }
+
+    private var systemButton: some View {
+        PasteButton(payloadType: String.self) { strings in
+            Task { @MainActor in onPaste(strings) }
+        }
+        .labelStyle(.titleAndIcon)
+        .buttonBorderShape(.capsule)
+        .tint(NinaColor.actionFill)
+    }
+
+    #if os(iOS)
+    private func refresh() {
+        canPaste = UIPasteboard.general.hasStrings
+    }
+    #endif
 }

@@ -477,7 +477,10 @@ struct NutritionLabel: View {
     private var table: some View {
         Grid(alignment: .leading, horizontalSpacing: NinaSpace.m, verticalSpacing: NinaSpace.xs + 2) {
             GridRow {
+                // The name column takes the free width, so the values sit at the card's trailing
+                // edge on a wide sheet (Mac, iPad) instead of mid-card.
                 Text("")
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Text(per100Title)
                     .font(NinaFont.label)
                     .gridColumnAlignment(.trailing)
@@ -508,6 +511,7 @@ struct NutritionLabel: View {
             Text(item.title)
                 .foregroundStyle(item.indent ? .secondary : .primary)
                 .padding(.leading, item.indent ? NinaSpace.m : 0)
+                .frame(maxWidth: .infinity, alignment: .leading)
             Text(item.per100).monospacedDigit()
             if let portion = item.portion {
                 Text(portion).monospacedDigit()

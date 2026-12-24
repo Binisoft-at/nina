@@ -17,6 +17,7 @@ import NinaCore
 struct AIPackageView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var pickerItems: [PhotosPickerItem] = []
     @State private var showsCamera = false
     /// Photos taken since the camera opened (its title counts them).
@@ -172,16 +173,23 @@ struct AIPackageView: View {
         // `.current`: the photo as it is in the library (no conversion on the way), at full quality.
         PhotosPicker(selection: $pickerItems, maxSelectionCount: 30, selectionBehavior: .ordered, matching: .images,
                      preferredItemEncoding: .current) {
-            Label("Choose Photos", systemImage: "photo.on.rectangle.angled")
+            Label(Self.photosTitle, systemImage: "photo.on.rectangle.angled")
         }
         .ninaCardAction()
         #if os(macOS)
-        Button("Choose Images…", systemImage: "folder") { pickFiles(.images) }
+        Button("From Files…", systemImage: "folder") { pickFiles(.images) }
             .ninaCardAction()
         #endif
         Button("Add a Note", systemImage: "note.text.badge.plus") { editing = AIPackageEdit(id: store.addNote()) }
             .ninaCardAction()
     }
+
+    /// The Mac has two pickers side by side, so each says where it picks from (Photos, Files…).
+    #if os(macOS)
+    private static let photosTitle = "From Photos"
+    #else
+    private static let photosTitle = "Choose Photos"
+    #endif
 
     /// Three square tiles a row (four on the Mac); touch and hold (right-click) for Edit and Remove.
     private var grid: some View {
@@ -261,7 +269,7 @@ struct AIPackageView: View {
         var parts: [String] = []
         if store.request.isActive {
             let range = store.request.range(today: app.today)
-            parts.append("Your request for \(AIPackageRequest.rangeText(range, today: app.today)) (\(AIPackageRequest.daysText(range.days)))")
+            parts.append("Your request for \(AIPackageDates.range(range, today: app.today)) (\(AIPackageRequest.daysText(range.days)))")
         }
         if !store.items.isEmpty { parts.append(AIPackage.countText(photos: store.photoCount, notes: store.noteCount)) }
         return parts.joined(separator: ", ") + ", about \(size) – with a README for the AI."
@@ -288,10 +296,11 @@ struct AIPackageView: View {
         .padding(.bottom, NinaSpace.xs)
     }
 
-    /// "Download AI Package" with "12 photos · 2.4 MB" under it.
+    /// "Download AI Package" with "12 photos · 2.4 MB" under it; at the accessibility sizes just
+    /// "Download" (the sheet is the AI Package), one line centred over the detail.
     private var downloadLabel: some View {
         VStack(spacing: 1) {
-            Label("Download AI Package", systemImage: "arrow.down.circle")
+            Label(typeSize.isAccessibilitySize ? "Download" : "Download AI Package", systemImage: "arrow.down.circle")
                 .font(.headline)
             if hasContent {
                 Text(AIPackage.downloadDetail(days: requestDays, photos: store.photoCount, notes: store.noteCount,
@@ -331,12 +340,7 @@ struct AIPackageView: View {
             NinaFlow {
                 Button("Choose the CSV File…", systemImage: "doc") { pickFiles(.answer) }
                     .ninaCardAction()
-                PasteButton(payloadType: String.self) { strings in
-                    Task { @MainActor in pasted(strings) }
-                }
-                .labelStyle(.titleAndIcon)
-                .buttonBorderShape(.capsule)
-                .tint(NinaColor.actionFill)
+                ImportPasteButton { strings in pasted(strings) }
             }
             Text(AIPackageText.importFooter)
                 .font(NinaFont.note)

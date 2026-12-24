@@ -65,18 +65,19 @@ struct AIPackageRequestBlock: View {
             .accessibilityLabel("What should the AI do?")
     }
 
-    /// "Thu 10 – Sat 12 Jan", the first day and how many days.
+    /// "Thu, Jan 10 – Sat, Jan 12" (in the system's date order, as the From picker under it), the
+    /// first day and how many days.
     private var days: some View {
         VStack(alignment: .leading, spacing: NinaSpace.s) {
             Label {
-                Text(AIPackageRequest.rangeText(range, today: today))
+                Text(AIPackageDates.range(range, today: today))
                     .font(NinaFont.row)
                     .monospacedDigit()
             } icon: {
                 Image(systemName: "calendar")
                     .foregroundStyle(NinaColor.accent)
             }
-            .accessibilityLabel("Days: \(AIPackageRequest.rangeText(range, today: today)), \(AIPackageRequest.daysText(range.days))")
+            .accessibilityLabel("Days: \(AIPackageDates.range(range, today: today)), \(AIPackageRequest.daysText(range.days))")
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: NinaSpace.l) {
                     startPicker
@@ -131,5 +132,37 @@ struct AIPackageRequestBlock: View {
     private func clear() {
         focused = false
         onClear()
+    }
+}
+
+/// The request's days as the app shows dates: in the system's order ("Fri, Dec 25 – Sun, Dec 27"
+/// in the US, "Fri 25 Dec – Sun 27 Dec" in Austria), like the From picker and Today. NinaCore's
+/// `AIPackageRequest.rangeText` stays for the message to the AI (plain English, day first).
+enum AIPackageDates {
+    /// "Fri, Dec 25 – Sun, Dec 27"; one day as `day`; with the years when a day isn't this year.
+    static func range(_ range: AIPackageRequest.DayRange, today: DayKey, calendar: Calendar = .current) -> String {
+        if range.days == 1 { return day(range.start, today: today, calendar: calendar) }
+        let withYears = range.start.year != range.end.year || range.start.year != today.year
+        return dateText(range.start, withYear: withYears, calendar: calendar) + " – "
+            + dateText(range.end, withYear: withYears, calendar: calendar)
+    }
+
+    /// "Today · Thu, Dec 24", "Yesterday · Wed, Dec 23", "Tomorrow · Fri, Dec 25", "Sat, Dec 26".
+    static func day(_ day: DayKey, today: DayKey, calendar: Calendar = .current) -> String {
+        let text = dateText(day, withYear: day.year != today.year, calendar: calendar)
+        switch today.days(to: day, calendar: calendar) {
+        case 0: return "Today · " + text
+        case 1: return "Tomorrow · " + text
+        case -1: return "Yesterday · " + text
+        default: return text
+        }
+    }
+
+    private static func dateText(_ day: DayKey, withYear: Bool, calendar: Calendar) -> String {
+        let date = day.date(calendar: calendar)
+        if withYear {
+            return date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).year())
+        }
+        return date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
     }
 }

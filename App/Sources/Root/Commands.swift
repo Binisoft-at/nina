@@ -310,7 +310,7 @@ struct NinaCreateSheet: View {
         let day = app.selectedDay
         let meal = app.suggestedMeal().id
         var options: [CreateOption] = [
-            CreateOption(id: "log", title: "Log Food", subtitle: "Search, scan, or type \u{201C}2 eggs and a toast\u{201D}",
+            CreateOption(id: "log", title: "Log Food", subtitle: "Search, scan, or type \u{201C}2\u{00A0}eggs and a toast\u{201D}",
                          symbol: "fork.knife", tint: NinaColor.accent) { app.sheet = .addFood(day: day, meal: meal) },
             CreateOption(id: "quick", title: "Quick Calories", subtitle: "Just a number when you're in a hurry",
                          symbol: "bolt.fill", tint: NinaColor.accent) { app.sheet = .quickCalories(day: day, meal: meal) },
