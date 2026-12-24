@@ -16,6 +16,9 @@ public enum LogEntryPoint: Equatable, Hashable, Sendable {
     case link(day: DayKey?, meal: String?)
     /// The bar on another tab, the Search tab, a quick action, Control Center, the Action button, Siri, a cold launch.
     case elsewhere
+    /// Round 10: a spoken check-in with Nina ("Talk to Nina", the evening check-in) about `day`. The
+    /// text is speech recognition: it may be misheard, and each part may name its own meal.
+    case call(day: DayKey)
 
     /// The AI's "Came in:" line: "the bar on Today, showing yesterday".
     public func spoken(today: DayKey, calendar: Calendar = .current) -> String {
@@ -31,13 +34,17 @@ public enum LogEntryPoint: Equatable, Hashable, Sendable {
             return parts.isEmpty ? "a reminder or link" : "a reminder or link (\(parts.joined(separator: ", ")))"
         case .elsewhere:
             return "outside Today (another tab, a shortcut, Siri or a fresh start), so today"
+        case .call(let day):
+            return "a spoken check-in with Nina about \(LogTarget.spokenDay(day, today: today, calendar: calendar)). "
+                + "The text is speech recognition and may be misheard: read words by how they sound (an Austrian "
+                + "food word can come out as an English one), and log each part to the meal or day it names"
         }
     }
 }
 
 /// The day and meal Log Food logs to, and where each came from.
 public struct LogTarget: Equatable, Hashable, Sendable {
-    public enum DaySource: String, Sendable { case screen, mealCard, link, today, words, picked }
+    public enum DaySource: String, Sendable { case screen, mealCard, link, today, words, picked, call }
     public enum MealSource: String, Sendable { case mealCard, link, clock, firstEmpty, firstUnplanned, words, time, picked }
 
     public var day: DayKey
@@ -94,6 +101,10 @@ public struct LogTarget: Equatable, Hashable, Sendable {
         case .elsewhere:
             day = today
             daySource = .today
+        case .call(let called):
+            // A check-in is about today or a day before it, never one ahead.
+            day = max(min(called, today), first)
+            daySource = .call
         }
         if let named, slots.contains(where: { $0.id == named }) {
             return LogTarget(day: day, meal: named, daySource: daySource, mealSource: namedSource)
@@ -320,6 +331,7 @@ public struct LogTarget: Equatable, Hashable, Sendable {
         case .today: "today, the default"
         case .words: "the words in the text"
         case .picked: "the day picked by hand"
+        case .call: "the check-in with Nina"
         }
     }
 

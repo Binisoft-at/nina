@@ -1422,6 +1422,10 @@ final class AppModel {
             logRecipe(recipe, day: today, meal: knownMeal(meal) ?? suggestedMeal().id)
         case .ask(let text):
             askNina(text) // AppModel+AskNina.swift
+        case .call:
+            // Round 10: the check-in's Start screen (`startCall(reason:)`, App/Sources/Call/) comes with
+            // the screens; until then a check-in link opens Today. A link never starts the microphone.
+            show(day: today)
         }
     }
 

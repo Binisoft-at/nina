@@ -18,9 +18,10 @@ import BinisoftKitCore
 public enum AIAssistant {
     /// The app name the kit shows ("Use AI in Nina?").
     public static let appName = "Nina"
-    /// What Nina sends, version 2 (round 9: what you type in Log Food when Nina can't find a food).
+    /// What Nina sends, version 3 (round 10: what you say in a check-in, as text, and meal photos you
+    /// choose to send; version 2, round 9: what you type in Log Food when Nina can't find a food).
     /// Raise it whenever Nina starts sending something new: everyone is asked again.
-    public static let consentVersion = 2
+    public static let consentVersion = 3
 
     // MARK: Limits
 
@@ -59,11 +60,14 @@ public enum AIAssistant {
         "Body data you typed into Nina: weigh-ins, measurements, check-ins and phase decisions",
         "What you write in Ask Nina",
         "What you type in Log Food when Nina can't find a food, with the closest foods from your library",
+        "What you say in a check-in with Nina, as text (never the audio)",
+        "Meal photos you choose to send (without location or other photo data)",
     ]
 
     /// "Never sent" on the consent sheet.
     public static let notSent: [String] = [
-        "Photos",
+        "Your voice – speech becomes text on this device",
+        "Other photos – progress photos, and any photo you don't choose to send",
         "Apple Health values – unless you turn on \u{201C}Share Apple Health values\u{201D}",
         "Your Apple ID, contacts or location",
     ]

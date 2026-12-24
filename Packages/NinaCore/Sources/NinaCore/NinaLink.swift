@@ -60,6 +60,10 @@ public enum NinaLink: Hashable, Sendable {
     /// Ask Nina, the AI chat, with `text` ready in the question field (sent only when the person
     /// taps Send). `nina://ask[?text=…]`
     case ask(text: String?)
+    /// Round 10: a check-in with Nina ("Talk to Nina"). Opens the Start screen; the microphone starts
+    /// only with a tap there – a link alone never starts listening, whatever it carries. `reason`:
+    /// why it opened ("evening": the evening check-in's notification). `nina://call[?reason=evening]`
+    case call(reason: String?)
 
     /// The app's URL scheme (`AppInfo.urlScheme`).
     public static let scheme = "nina"
@@ -115,6 +119,7 @@ public enum NinaLink: Hashable, Sendable {
         case .search: return ("search", nil, [])
         case .savedMeal(let id, let meal): return ("savedmeal", nil, [("id", id), ("meal", meal)])
         case .ask(let text): return ("ask", nil, [("text", text)])
+        case .call(let reason): return ("call", nil, [("reason", reason)])
         }
     }
 
@@ -163,6 +168,7 @@ public enum NinaLink: Hashable, Sendable {
             guard let id = query("id"), !id.isEmpty else { return .add(meal: query("meal"), day: nil, text: nil) }
             return .savedMeal(id: id, meal: query("meal"))
         case "ask": return .ask(text: query("text"))
+        case "call": return .call(reason: query("reason").flatMap { $0.isEmpty ? nil : $0 })
         default: return nil
         }
     }
