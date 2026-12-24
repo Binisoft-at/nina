@@ -14,6 +14,36 @@ once a week, body fat every few weeks, and a two-minute check-in every week that
 calorie change only when your numbers call for it. Nothing changes without your tap. Training
 itself stays in your training app.
 
+## What's new in 1.9.0
+
+- **A lean Today** – the summary, one small coach card (your day type and what's next; the arrow
+  opens all your checks, the week average, Ask Nina and Body Progress in place), then your meals.
+- **Type right on Today** – the field at the bottom of Today takes "banana", "2 eggs and toast" or
+  "yesterday pizza": matches show above it (⊕ adds one, Send takes the one marked ↵), anything Nina
+  doesn't know goes to her. Settings → Diary → Start with the log field puts the keyboard up as
+  soon as Today opens.
+- **Check before it's added** – what Nina works out (typed, from a photo, in a check-in) shows first
+  as an editable list: amounts, units, kcal and macros, the meal; nothing is added before you tap
+  Add, and one Undo takes it back. Settings → AI → Review before adding.
+- **Photograph your meal** – 📷 in Today's field, Photo of a Meal in Log Food or a meal's ⊕ menu.
+  A barcode or a nutrition label is read on the device – "No AI needed – here's the data" (with the
+  Nutri-Score from Open Food Facts as information); a plate goes to Nina, who suggests the foods and
+  amounts for you to check ([docs/AI.md](docs/AI.md#meal-photos)).
+- **Talk to Nina** – 🎙 on Today (iPhone and iPad): say all your meals at once, Nina reads them back
+  meal by meal and adds them only after your yes or a tap. Settings → Check-ins with Nina: an
+  evening check-in at 20:30 when a main meal is still empty, in the device voice or an ElevenLabs
+  voice with your own key ([docs/CALL.md](docs/CALL.md)).
+- **Nutrition score** – 0 to 100 for each day on the Your day card, from how the day fits your plan
+  and what the food brought (fiber, fats, salt, vegetables, whole grains …); tap it for every part
+  and where the most room is, Progress → Nutrition (Mac: Nutrition, ⌘5) shows your weeks. Settings → Show nutrition
+  score ([docs/NUTRITION.md](docs/NUTRITION.md)).
+- **Hera and Thalia** – Hera gets each day's score on this device (Settings → Hera); Thalia gets the
+  score and more day values (fiber, caffeine, meal times, targets) – nothing from Apple Health
+  ([docs/HERA.md](docs/HERA.md), [docs/THALIA.md](docs/THALIA.md)).
+
+**Ask Nina asks for your OK once more on each device**, because meal photos and check-ins now go to
+it too. The tour's "What's new" shows it all in nine steps ([docs/TOUR.md](docs/TOUR.md)).
+
 ## What's new in 1.8.0
 
 - **Tell Nina what you ate** – the bar at the bottom says where your food goes: "Yesterday's

@@ -52,10 +52,11 @@ struct TodayAccessory: View {
     private var quickLog: QuickLog { QuickLog.current(app) }
 
     /// A finished Nina job the bar offers to show: not seen yet, and its day isn't the one Today
-    /// shows right now (there the meal's own row has the report).
+    /// shows right now (there the meal's own row has the report). Round 10: a suggestion that waits
+    /// for Add (package A's review) shows on Today too – it needs a tap, a report doesn't.
     private var finishedJob: QuickLogJob? {
         guard let job = quickLog.unseen else { return nil }
-        if app.tab == .today, app.selectedDay == job.request.target.day { return nil }
+        if !job.isReview, app.tab == .today, app.selectedDay == job.request.target.day { return nil }
         return job
     }
 
@@ -316,7 +317,7 @@ struct TodayAccessory: View {
                         lastLine(line.compact)
                     }
                     Spacer(minLength: NinaSpace.xs)
-                    Text("Show")
+                    Text(job.isReview ? "Review" : "Show")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(NinaColor.accent)
                 }
@@ -326,7 +327,7 @@ struct TodayAccessory: View {
             .buttonStyle(.plain)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(line.text)
-            .accessibilityHint("Shows it on Today")
+            .accessibilityHint(job.isReview ? "Opens Nina\u{2019}s suggestion – nothing is added before you tap Add" : "Shows it on Today")
             .accessibilityAddTraits(.isButton)
             Button {
                 quickLog.markSeen(job.id)
@@ -355,6 +356,10 @@ struct TodayAccessory: View {
         case .failed(let problem):
             let phrase = app.mealPhrase(target.day, target.meal)
             return ("exclamationmark.triangle.fill", "\(problem.text) · \(phrase)", problem.text, true)
+        case .review:
+            // Round 10: "✦ Nina's suggestion for yesterday's Dinner · Review" (LogReviewSheet).
+            let phrase = app.mealPhrase(target.day, target.meal)
+            return ("sparkles", "Nina\u{2019}s suggestion for \(phrase)", "Nina\u{2019}s suggestion", false)
         default:
             return ("sparkles", "Nina is done · \(app.mealPhrase(target.day, target.meal))", "Nina is done", false)
         }

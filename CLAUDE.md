@@ -140,7 +140,7 @@ click below and the occasional account step you ask for.
   `NinaToolbox` (+Insights), `AIChatView`, `AIProposalCard`, `AIDayNotes` (the evening summary,
   device-only), `Settings/AISettings.swift`; `nina://ask`, `AppSheet.aiChat`, Mac sidebar `.ask` (⌘J).
   No model names or ids in the repo – the owner picks one in Settings → AI. Health values go to the AI
-  only with the device switch on; photos never. Never on the watch.
+  only with the device switch on; progress photos never (a meal photo only when you send one, without its metadata). Never on the watch.
 - Unison Buddy (1.7.0, the suite design; README → Design): the app icon is the approved Nina render
   (`design/export.sh` only makes NinaMark now); `NinaBuddy` image (app targets only) with
   `Components/NinaBuddy.swift` (`NinaBuddyAvatar`, states, `BuddyPresence.isOnTodayToolbar` /
@@ -169,6 +169,38 @@ click below and the occasional account step you ask for.
   `add-omni`, `add-words`, `add-ask`, `add-nina`, `add-meals`, `quicklog`, `quicklog-error`,
   `quicklog-working`, `gallery:tiles`, `gallery:tileRows`; demo screens run at a fixed time of day
   (`AppModel.now`, `demoMinutes`), so the shots don't change with the CI Mac's clock.
+- Round 10 (1.9.0, tour version 13):
+  - Review first: NinaCore `LogReview` (+Edits; `typedValue`), `AIAssistant+Category`, `SyncedSettings.aiReview`;
+    app `AI/QuickLog+Review.swift` (reviews wait 24 h in `nina.quicklog.jobs`, device-only; `offer` for photos and
+    check-ins), `Add/LogReviewSheet.swift`, `LogReviewRows.swift`, `Root/AppModel+LogReview.swift`, `AppSheet.logReview`,
+    `QuickLogApply.reviewed` (a plan eaten from a review takes its amount); Today's bar shows a waiting one as "Review".
+  - Lean Today: NinaCore `CoachCardSummary`, `TodayLayout`, `LogFieldPanel`, `LogFieldStart` (`nina.log.startInField`);
+    app `Today/TodayCoachCompact.swift` (`nina.today.coachExpanded`), `TodayLogField.swift`, `TodayLogBar.swift`
+    (`TodayLogBarHost`, `TodayAccessoryHost`: iOS 26.1 `tabViewBottomAccessory(isEnabled:)`), `TodayDemo+Lean.swift`.
+  - Nutrition score (docs/NUTRITION.md): NinaCore `NutritionScore/` (+Weights, ScoreCurve, Input, FoodPattern, Engine,
+    NutritionWeek), `NutritionFoodGroups`, `FoodPatternBuilder`, `NutritionScoreGlue`, `NutritionScoreCopy(+Screens)`,
+    `NutritionScoreDisplay`, `NutritionScoreTrend`, `AIAssistant+Score` (get_nutrition_score); one read for every place in
+    `Shared/Store/NinaStore+NutritionScore.swift` (`NutritionScoreRead`); `Shared/UI/NinaGauges+Score.swift` (`ScoreRing`);
+    app `Insights/NutritionScoreSheet(+Parts)`, `NutritionScoreCard`, `Today/YourDayScore.swift`,
+    `Settings/SettingsScore.swift` (`SyncedSettings.nutritionScore`), `AppSheet.nutritionScore(day:)`, `nina://score`.
+  - Hera and Thalia (docs/HERA.md, docs/THALIA.md): NinaCore `HeraScoreFile`, `HeraScoreWriter`, `ThaliaFeed+DayFacts`
+    (`ThaliaFeed.Extra`: nutrition_score/nutrition_final, fiber_g … kcal_target); app `Services/HeraDelivery.swift`
+    (`<group>/Nina/hera/score.json` only with `<group>/Hera/`, Darwin `at.binisoft.nina.hera.changed`),
+    `Services/ExchangeScores.swift`, `Settings/HeraSettingsSection.swift` (`SyncedSettings.heraDeliver`). Hera's own
+    values (`<group>/Hera/sisters/scores.json`) are Health values: not read yet, never in iCloud or the score.
+  - Meal photos (docs/AI.md → Meal photos): NinaCore `BarcodeScan+FoodCode`, `NutritionLabelText`, `PhotoRoute`,
+    `PhotoFoodCard` (+`NutriScore`, information only), `PhotoLogFlow`, `AIPhotoLog` (v2), `AIPhotoPrep`; app
+    `Add/PhotoLogSheet/Camera/Pages/Still/Sample.swift` (`PhotoLogFiles`: Caches/PhotoLog, device-only, out of
+    backups), `Add/FoodCodeCard.swift`, `AI/PhotoLog.swift`, `Root/AppModel+PhotoLog.swift`, `BarcodeCapture(takesPhotos:)`,
+    `AppSheet.photoLog`, `nina://photo`.
+  - Talk to Nina and the evening check-in (docs/CALL.md, iPhone/iPad): NinaCore `Call/` (CallSettings `nina.call.*`
+    device-only, CallPlan, CallScript, CallFlow, CallWords, CallReview, CallTranscript, ElevenLabsVoice),
+    `AIQuickLog+Call`; app `App/Sources/Call/` (`CallView`, `CallModel`, `CallAudio`, `CallListener`: SFSpeechRecognizer
+    on device only, `CallVoice`: ElevenLabs only with its own consent and key, else the device voice, `CallRequest`,
+    `CallTranscriptFile`, `AppModel+Call`), `Services/ElevenLabsKeychain.swift`, `Services/Notifications+Call.swift`,
+    `Settings/CallSettings.swift`, `AppSheet.call(reason:)`/`.callSettings`, `nina://call`; the Mac opens Log Food.
+  - Screens: `quicklog-review(-meals)`, `today-coach-open`, `today-typing`, `today-score`, `score-detail`, `score-week`,
+    `score-notscored`, `photo-camera/-code/-label/-review`, `call-ready/-listening/-review/-error/-settings`.
 - `project.yml` (XcodeGen) generates the Xcode project; never committed. All identifiers live in
   `Config/Base.xcconfig`; entitlements use its variables.
 - `cloudkit/schema.ckdb` is generated from the models: `python3 tools/cloudkit-schema.py`
@@ -179,7 +211,8 @@ click below and the occasional account step you ask for.
   `.github/workflows`. Change them in the handbook and run its `tools/sync.sh`.
 - Owner docs: `README.md`, `docs/SETUP.md`, `docs/IMPORT.md` (CSV formats and the AI prompts),
   `docs/BODY.md` (measuring, the check-in, phases, coach reminders), `docs/HEALTH.md`,
-  `docs/TOUR.md`, `docs/ARCHITECTURE.md`, `docs/SIRI.md`, `docs/THALIA.md`.
+  `docs/TOUR.md`, `docs/ARCHITECTURE.md`, `docs/SIRI.md`, `docs/THALIA.md`, `docs/AI.md`, `docs/NUTRITION.md`,
+  `docs/HERA.md`, `docs/CALL.md`.
 
 ## The loop (no Mac in the session)
 

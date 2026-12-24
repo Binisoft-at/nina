@@ -77,7 +77,7 @@ as 0.
   reason, it says so once ("These count once the day is over."). Alcohol shows what it took off.
   ‹ › go to the day before or after (up to 90 days back). A day with too little logged has "Add
   What's Missing" (up to 30 days back, as far as Log Food goes).
-- **Insights → Nutrition**: the "Nutrition score" card – this week's average (last week's until
+- **Progress → Nutrition** (Mac: Nutrition, ⌘5): the "Nutrition score" card – this week's average (last week's until
   this week has 4 scored days), the last 8 weeks as bars and the newest day.
 - **Ask Nina**: "Why was yesterday's score only 64?" reads the same numbers.
 - **Links**: `nina://score` opens today's score, `nina://score?day=2030-03-14` that day's.

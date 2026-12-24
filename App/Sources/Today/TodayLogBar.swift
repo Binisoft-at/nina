@@ -323,9 +323,12 @@ struct TodayLogBar: View {
     }
 
     /// "Nina adds “Kürbiskernstangerl” – you see it first".
+    /// Round 10: with Settings → AI → Review before adding off, Nina's foods go in at once (with Undo).
     private var ninaDetail: String {
         let text = field.query
-        return text.isEmpty ? "You see it before it\u{2019}s added" : "\u{201C}\(text)\u{201D} \u{00B7} you see it before it\u{2019}s added"
+        let how = app.settings.synced.aiReview ? "you see it before it\u{2019}s added" : "added at once, with Undo"
+        guard !text.isEmpty else { return how.prefix(1).uppercased() + how.dropFirst() }
+        return "\u{201C}\(text)\u{201D} \u{00B7} \(how)"
     }
 
     private var openDetail: String {

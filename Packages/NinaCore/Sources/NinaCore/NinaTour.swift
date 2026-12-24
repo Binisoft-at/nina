@@ -33,7 +33,7 @@ public struct NinaTourSnapshot: Equatable, Sendable {
 /// The iPhone texts have at most two sentences; the Mac texts may say more (menus and shortcuts).
 /// `swift test` checks the catalog and the chapters.
 public enum NinaTour {
-    public static let version = 12
+    public static let version = 13
 
     public static let catalog = TourCatalog<NinaTourSnapshot>.standard(
         appName: "Nina",
@@ -97,8 +97,8 @@ public enum NinaTour {
             ),
             TourStep(
                 id: "daytype", since: 3, symbol: "figure.strengthtraining.traditional", title: "Your day type",
-                body: "With a plan, the chip on the summary card says what kind of day today is – Gym, Tennis or Rest – and today's targets follow it. Tap the chip and pick Tennis.",
-                macBody: "With a plan, the chip on the summary card says what kind of day today is – Gym, Tennis or Rest – and today's targets follow it. Click the chip and choose Tennis, or use Day → Day Type (⌃⌘1 to ⌃⌘4).",
+                body: "With a plan, the coach card under the summary says what kind of day today is – Gym, Tennis or Rest – and today's targets follow it. Tap the day type and pick Tennis.",
+                macBody: "With a plan, the coach card under the summary says what kind of day today is – Gym, Tennis or Rest – and today's targets follow it. Click the day type and choose Tennis, or use Day → Day Type (⌃⌘1 to ⌃⌘4).",
                 goal: .changed(\.dayType)
             ),
             TourStep(
@@ -115,8 +115,8 @@ public enum NinaTour {
             ),
             TourStep(
                 id: "checks", since: 3, symbol: "pills", title: "Daily checks",
-                body: "Your plan's daily checks – creatine, say – sit at the foot of the summary card. Tap Creatine to tick it off, or touch and hold it for Not Today.",
-                macBody: "What your plan asks for every day – creatine, say – sits at the foot of the summary card. Click Creatine to tick it off. Right-click it for Not Today.",
+                body: "Your plan's daily checks – creatine, say – sit in the coach card under the summary: the next one shows, the arrow shows them all. Tap Creatine to tick it off, or touch and hold it for Not Today.",
+                macBody: "What your plan asks for every day – creatine, say – sits in the coach card under the summary: the next one shows, and the arrow opens them all. Click Creatine to tick it off. Right-click it for Not Today.",
                 goal: .increased(\.checksDone)
             ),
             TourStep(
@@ -127,14 +127,14 @@ public enum NinaTour {
             ),
             TourStep(
                 id: "weigh-in", since: 3, symbol: "scalemass", title: "Weigh in",
-                body: "Each morning, tap Weigh in on the summary card (or ⋯ → Create… → Weight), adjust your last weight and tap Save. After a salty dinner or a late meal, pick it under More so that morning won't count for your pace.",
-                macBody: "Each morning, click Weigh in on the summary card, or choose Log Weight… in the File menu. Your last weight is already there: adjust it and click Save. A salty dinner or a late meal? Pick it under More, and that morning won't count for your pace.",
+                body: "Each morning, tap Weigh in in the coach card under the summary (or ⋯ → Create… → Weight), adjust your last weight and tap Save. After a salty dinner or a late meal, pick it under More so that morning won't count for your pace.",
+                macBody: "Each morning, click Weigh in in the coach card under the summary, or choose Log Weight… in the File menu. Your last weight is already there: adjust it and click Save. A salty dinner or a late meal? Pick it under More, and that morning won't count for your pace.",
                 goal: .increased(\.weighIns)
             ),
             TourStep(
                 id: "measure", since: 3, symbol: "ruler", title: "Measure in seconds",
-                body: "Tap ⋯ → Create… → Measurements: one site per page, last time's value already there – type your waist or nudge it with − and +, then tap Done. The summary card tells you when the next one is due.",
-                macBody: "Choose File → Log Measurements… (⇧⌘M). One site per page, with last time's value already there: type your waist and click Done. The summary card tells you when the next measurement is due.",
+                body: "Tap ⋯ → Create… → Measurements: one site per page, last time's value already there – type your waist or nudge it with − and +, then tap Done. The coach card under the summary tells you when the next one is due.",
+                macBody: "Choose File → Log Measurements… (⇧⌘M). One site per page, with last time's value already there: type your waist and click Done. The coach card under the summary tells you when the next measurement is due.",
                 goal: .increased(\.measureCount)
             ),
             TourStep(
@@ -250,14 +250,14 @@ public enum NinaTour {
             // version 11 with new texts.
             TourStep(
                 id: "undoBar", since: 9, symbol: "arrow.uturn.backward.circle", title: "Undo, right where you look",
-                body: "On iPhone, Undo now shows in the bar at the bottom of the screen for a few seconds after you log, delete or tick something. Shaking your iPhone still undoes too.",
+                body: "On iPhone and iPad, Undo now shows right above the field at the bottom for a few seconds after you log, delete or tick something. Shaking your iPhone still undoes too.",
                 macBody: "Every change still shows a message with Undo at the bottom of the window, and ⌘Z undoes it. Sheets now end in one row of buttons: Cancel on the left, the main button on the right – Return presses it, Esc cancels.",
                 goal: .none
             ),
             TourStep(
                 id: "allChecked", since: 9, symbol: "checkmark.seal", title: "Everything checked",
-                body: "Your daily checks now sit at the foot of the summary card. Tick the last one and the row folds into \u{201C}All done today\u{201D}.",
-                macBody: "Your daily checks now sit at the foot of the summary card in the day column. Click the last one and the row folds into \u{201C}All done today\u{201D}.",
+                body: "Tick the last daily check in the coach card under the summary and the row folds into \u{201C}All done today\u{201D}.",
+                macBody: "Your daily checks sit in the coach card under the summary in the day column. Click the last one and the row folds into \u{201C}All done today\u{201D}.",
                 goal: .none
             ),
             TourStep(
@@ -297,7 +297,7 @@ public enum NinaTour {
             // picks the day); the rest are read-only.
             TourStep(
                 id: "heroBand", since: 11, symbol: "rectangle.compress.vertical", title: "A calmer summary",
-                body: "Today's summary is one compact band – tap the ring for the full card, or double-tap it for all of the day's nutrients. The bar at the bottom is where you log, and it stays put while you scroll.",
+                body: "Today's summary is one compact band – tap the ring for the full card, or double-tap it for all of the day's nutrients. The field at the bottom is where you log, and it stays put while you scroll.",
                 macBody: "In a narrow window, Today's summary is a compact band – click the ring for the full card, or double-click it for all of the day's nutrients. A wide window's day column always shows the full card.",
                 goal: .none
             ),
@@ -431,8 +431,62 @@ public enum NinaTour {
             // text, and Nina adds what the library doesn't know.
             TourStep(
                 id: "omniLog", since: 12, symbol: "text.cursor", title: "Tell Nina what you ate",
-                body: "The bar at the bottom names the day and meal, like \u{201C}Yesterday's Breakfast – what did you eat?\u{201D}. Tap it, type \u{201C}2 eggs and a toast\u{201D} or \u{201C}gestern Abend Pizza\u{201D} and tap Send: what Nina knows is logged at once with Undo, and with Ask Nina set up, Nina adds the foods it doesn't know yet with estimated values and tells you what it added.",
-                macBody: "Press ⌘N and type what you ate – \u{201C}2 eggs and a toast\u{201D} or \u{201C}gestern Abend Pizza\u{201D} – then press Return. A whole meal is logged at once, with Undo; a single food opens its portion first. With Ask Nina set up (Settings → AI), Nina adds the foods it doesn't know yet with estimated values and tells you what it added.",
+                body: "The field at the bottom of Today names the day and meal, like \u{201C}Yesterday's Breakfast – what did you eat?\u{201D}. Type \u{201C}2 eggs and a toast\u{201D} or \u{201C}gestern Abend Pizza\u{201D} and tap Send: what Nina knows is logged at once with Undo, and with Ask Nina set up, Nina works out the rest for you to check.",
+                macBody: "Type what you ate in the field at the bottom of Today, or press ⌘N – \u{201C}2 eggs and a toast\u{201D} or \u{201C}gestern Abend Pizza\u{201D} – then press Return. A whole meal is logged at once, with Undo; a single food opens its portion first. With Ask Nina set up (Settings → AI), Nina works out the foods it doesn't know yet and shows you what it thinks before anything is added.",
+                goal: .none
+            ),
+            TourStep(
+                id: "logField", since: 13, symbol: "character.cursor.ibeam", title: "Type what you ate, right on Today",
+                body: "The field at the bottom of Today takes \u{201C}banana\u{201D}, \u{201C}2 eggs and toast\u{201D} or \u{201C}yesterday pizza\u{201D} – tap ⊕ on a match to add it, or Send for the one marked ↵. Anything Nina doesn't know goes to her, and 📷 and 🎙 sit right next to it.",
+                macBody: "The field at the bottom of Today takes \u{201C}banana\u{201D}, \u{201C}2 eggs and toast\u{201D} or \u{201C}yesterday pizza\u{201D}. Above it, Nina shows what she knows – click ⊕ to add one at its usual amount, or press Return for the one marked ↵ (↑ and ↓ pick another, Esc closes). Anything she doesn't know goes to Nina, and you check it before it's added.",
+                goal: .none
+            ),
+            TourStep(
+                id: "reviewBeforeAdding", since: 13, symbol: "checklist", title: "Check before it's added",
+                body: "When Nina works out what you ate – typed, from a photo or in a check-in – you see every food first, with its amount, kcal and ✦ Estimate where she guessed. Change or remove anything, then tap Add to Lunch (or another meal): nothing goes in before that, and Undo takes it back.",
+                macBody: "When Nina works out what you ate – from Log Food (⌘N), a meal photo or a check-in – you see it first: every food with its amount, kcal and macros, ✦ Estimate where Nina guessed. Change anything, remove what's wrong, then press Return to add it to the meal, or click another meal. Nothing is added until you do, and Undo takes it back. Settings (⌘,) → AI → Review before adding turns it off.",
+                goal: .none
+            ),
+            TourStep(
+                id: "photoLog", since: 13, symbol: "camera.viewfinder", title: "Photograph your meal",
+                body: "Tap 📷 in the field on Today, or Photo of a Meal in Log Food, and point it at a barcode, a nutrition label or your plate. Codes and labels need no AI – \u{201C}No AI needed – here's the data\u{201D} – and a plate goes to Nina, whose suggestion you check before it's added.",
+                macBody: "In Log Food (⌘N), choose Photo of a Meal, or drop a picture onto Log Food. A barcode or nutrition label is read on your Mac: \u{201C}No AI needed – here's the data\u{201D}. A meal goes to Nina (with Ask Nina set up in Settings → AI), who suggests the foods and amounts for you to check before you add them.",
+                goal: .none
+            ),
+            TourStep(
+                id: "talkToNina", since: 13, symbol: "waveform", title: "Talk to Nina",
+                body: "Tap 🎙 on Today and tell Nina everything at once: \u{201C}Breakfast two eggs and a toast, lunch a schnitzel.\u{201D} She reads it back meal by meal, and nothing is added until you say yes or tap Add – with Ask Nina set up in Settings → AI.",
+                macBody: "Talking to Nina works on your iPhone and iPad: tap 🎙 on Today and tell her what you ate. On the Mac, type it in the field at the bottom of Today or press ⌘N – Nina handles typed words the same way.",
+                goal: .none
+            ),
+            TourStep(
+                id: "eveningCheckIn", since: 13, symbol: "bell.badge", title: "An evening check-in",
+                body: "Switch it on in Settings → Check-ins with Nina: at 20:30, if a main meal is still empty, Nina asks once – Talk to Nina, In 30 min or Not today. Never in your quiet hours or a coach pause, and it goes away once your meals are logged.",
+                macBody: "The evening check-in comes on your iPhone or iPad. Switch it on there: Settings → Check-ins with Nina. At 20:30, if a main meal is still empty, Nina asks once – never in your quiet hours or during a coach pause.",
+                goal: .none
+            ),
+            TourStep(
+                id: "startInField", since: 13, symbol: "keyboard", title: "Start typing right away",
+                body: "Settings → Diary → Start with the log field: when Nina opens on Today, or you come back after 10 minutes, the keyboard is already up. Just type what you ate.",
+                macBody: "Settings (⌘,) → General → Start with the log field: when Nina opens on Today, the field at the bottom is ready – just type what you ate.",
+                goal: .none
+            ),
+            TourStep(
+                id: "leanCoach", since: 13, symbol: "rectangle.compress.vertical", title: "Your coach in one card",
+                body: "Under the summary, one small card holds your coach: the day type and what's next – Creatine, \u{201C}Check-in due\u{201D} or On track. Tap the arrow to open it in place, and your meals come right after it.",
+                macBody: "Under the summary, one small card holds the coach: your day type, then what's next – a check like Creatine, \u{201C}Check-in due · Open\u{201D}, or On track. Click the arrow to open it in place: all your checks, your week average, Ask Nina and Body Progress. Your meals come right after it.",
+                goal: .none
+            ),
+            TourStep(
+                id: "nutritionScore", since: 13, symbol: "gauge.with.needle", title: "Your nutrition score",
+                body: "Your day card now shows a nutrition score from 0 to 100 – how the day fits your plan and what the food brought, like fiber, salt and vegetables. Tap it for every part and where the most room is; Progress → Nutrition shows your weeks.",
+                macBody: "The Your day card in the day column now shows a nutrition score from 0 to 100: how the day fits your plan, and what the food brought – fiber, fats, salt, vegetables, whole grains and more. Click it to see every part, where the most room is and where each line comes from; Nutrition (⌘5) shows your weeks. A part your log can't tell is simply left out. Don't want it? Settings (⌘,) → General → Show nutrition score.",
+                goal: .none
+            ),
+            TourStep(
+                id: "heraScore", since: 13, symbol: "heart.text.square", title: "Your score in Hera",
+                body: "Hera, Binisoft's health app, can now show your nutrition score: Nina leaves each day's score on this device for it, never anything from Apple Health. Settings → Hera → Deliver to Hera turns it off.",
+                macBody: "Hera, Binisoft's health app, can now show your nutrition score. Nina leaves each day's score on this Mac for it, and Thalia's day files now also carry fiber, caffeine, your meal times and your targets. Nothing from Apple Health. Settings (⌘,) → Data → Hera → Deliver to Hera turns it off.",
                 goal: .none
             ),
             TourStep(

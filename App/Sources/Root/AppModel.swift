@@ -1667,8 +1667,16 @@ final class AppModel {
             prepareTodayDemo(launch.screen ?? "")
             QuickLog.demo.seedDemo(app: self, failed: launch.screen == "quicklog-error")
         default:
-            // "gallery", "gallery:<section>", "widgets" (ComponentGallery.swift).
-            if let screen = launch.screen, let page = DemoPage.demo(screen) { sheet = .demo(page) }
+            // Round 10: each package's own screens (they return false for any other name) – the
+            // review, the lean Today, the score, the food camera and the check-in (which moves
+            // `demoMinutes` to 20:30, so it runs after the line above). Then "gallery",
+            // "gallery:<section>", "widgets" (ComponentGallery.swift).
+            guard let screen = launch.screen else { break }
+            if demoScreenReview(screen) || demoScreenToday(screen) || demoScreenScore(screen)
+                || demoScreenPhoto(screen) || demoScreenCall(screen) {
+                break
+            }
+            if let page = DemoPage.demo(screen) { sheet = .demo(page) }
         }
         if launch.startTour { startTour() }
     }
