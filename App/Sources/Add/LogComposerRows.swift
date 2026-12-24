@@ -174,6 +174,9 @@ private struct LogSuggestionRow: View {
 struct LogNinaRow: View {
     /// The food words ("Zwetschkenfleck vom Bäcker").
     let text: String
+    /// Settings → AI → "Review before adding" (round 10, on by default): Nina's suggestion is
+    /// shown before anything is added; off, it goes in at once, with Undo.
+    let reviewsFirst: Bool
     let send: () -> Void
     /// The ✦ tile is as big as the food badges in the rows below ("Other foods"), so the titles line up.
     @ScaledMetric(relativeTo: .body) private var scaledBadge: CGFloat = NinaBadge.row
@@ -195,13 +198,15 @@ struct LogNinaRow: View {
                         .foregroundStyle(.primary)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text("New foods get estimated values, and Nina tells you what it added.")
+                    Text(detail)
                         .font(NinaFont.rowDetail)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Spacer(minLength: NinaSpace.s)
+                // All the width between the tile and the arrow: beside a Spacer the texts were
+                // offered only part of it and wrapped into short lines.
+                .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "arrow.up.circle.fill")
                     .symbolRenderingMode(.palette)
                     .foregroundStyle(Color.white, NinaColor.actionFill)
@@ -213,7 +218,14 @@ struct LogNinaRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Let Nina log \u{201C}\(text)\u{201D}")
-        .accessibilityHint("New foods get estimated values")
+        .accessibilityHint(detail)
+    }
+
+    /// What happens to Nina's answer (Today's field says the same).
+    private var detail: String {
+        reviewsFirst
+            ? "New foods get estimated values, and you see it all before it\u{2019}s added."
+            : "New foods get estimated values, and Nina adds it all at once, with Undo."
     }
 }
 
@@ -223,6 +235,9 @@ struct LogNotFoundRow: View {
     let name: String
     /// False when picking an ingredient: only Create.
     let isLogging: Bool
+    /// False under the composer while it shows Create ↵, the barcode and ⚡ right below: the
+    /// buttons twice in one screen looked like a doubled layout. The words stay.
+    let showsActions: Bool
     let scanTitle: String
     let scanSymbol: String
     let create: () -> Void
@@ -244,31 +259,38 @@ struct LogNotFoundRow: View {
                 .font(NinaFont.rowDetail)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            // The titles are an HStack of symbol and text, never a Label: in an iPhone list row
-            // NinaFlow measured the Labels without their titles (a blank pill, narrow tall capsules).
-            NinaFlow(spacing: NinaSpace.s, lineSpacing: NinaSpace.s) {
-                // A long name shortens ("Create “Zwetschken…”") instead of running past the row.
-                Button(action: create) {
-                    actionTitle("Create \u{201C}\(name)\u{201D}", symbol: "square.and.pencil")
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(NinaColor.actionFill)
-                if isLogging {
-                    Button(action: scan) {
-                        actionTitle(scanTitle, symbol: scanSymbol)
-                            .fixedSize()
-                    }
-                    .buttonStyle(.bordered)
-                    Button(action: quickCalories) {
-                        actionTitle("Quick Calories", symbol: "bolt.fill")
-                            .fixedSize()
-                    }
-                    .buttonStyle(.bordered)
-                }
+            if showsActions {
+                actions
             }
-            .padding(.top, NinaSpace.xxs)
         }
         .padding(.vertical, NinaSpace.xs)
+    }
+
+    /// Create, Scan a Barcode and Quick Calories.
+    private var actions: some View {
+        // The titles are an HStack of symbol and text, never a Label: in an iPhone list row
+        // NinaFlow measured the Labels without their titles (a blank pill, narrow tall capsules).
+        NinaFlow(spacing: NinaSpace.s, lineSpacing: NinaSpace.s) {
+            // A long name shortens ("Create “Zwetschken…”") instead of running past the row.
+            Button(action: create) {
+                actionTitle("Create \u{201C}\(name)\u{201D}", symbol: "square.and.pencil")
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(NinaColor.actionFill)
+            if isLogging {
+                Button(action: scan) {
+                    actionTitle(scanTitle, symbol: scanSymbol)
+                        .fixedSize()
+                }
+                .buttonStyle(.bordered)
+                Button(action: quickCalories) {
+                    actionTitle("Quick Calories", symbol: "bolt.fill")
+                        .fixedSize()
+                }
+                .buttonStyle(.bordered)
+            }
+        }
+        .padding(.top, NinaSpace.xxs)
     }
 
     /// A button's symbol and title on one line (VoiceOver reads the title).

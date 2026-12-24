@@ -81,11 +81,7 @@ struct AIProposalCard: View {
                     ask.setIncluded(food.id, !food.isIncluded, in: proposal.id)
                 } content: {
                     VStack(alignment: .leading, spacing: NinaSpace.xxs) {
-                        HStack(spacing: NinaSpace.xs) {
-                            Text(food.name)
-                            if food.isEstimate { AIEstimateTag() }
-                        }
-                        .font(NinaFont.row)
+                        AIProposalName(name: food.name, isEstimate: food.isEstimate)
                         Text("Per 100 \(food.unit.symbol): " + AIProposalText.macros(food.per100))
                             .font(NinaFont.note)
                             .foregroundStyle(.secondary)
@@ -332,11 +328,7 @@ private struct AIProposalItemRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: NinaSpace.s) {
             VStack(alignment: .leading, spacing: NinaSpace.xxs) {
-                HStack(spacing: NinaSpace.xs) {
-                    Text(item.name)
-                        .font(NinaFont.row)
-                    if item.isEstimate { AIEstimateTag() }
-                }
+                AIProposalName(name: item.name, isEstimate: item.isEstimate)
                 Text(detail)
                     .font(NinaFont.note)
                     .foregroundStyle(.secondary)
@@ -356,6 +348,29 @@ private struct AIProposalItemRow: View {
         // No-break spaces inside each part ("F 0 g") and before each dot: a wrapped line breaks only
         // after a "·", so no line starts with "·" and no letter is left without its number.
         return parts.joined(separator: "\u{00A0}· ")
+    }
+}
+
+/// A preview line's name, with "✦ Estimate" on its first line when Nina estimated the values
+/// (centred beside a name on two lines, the tag floated between them). At the accessibility
+/// sizes the tag goes under the name: beside it, the tag's fixed width pushed the chat past the
+/// screen's edges.
+private struct AIProposalName: View {
+    let name: String
+    let isEstimate: Bool
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout: AnyLayout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: NinaSpace.xxs))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: NinaSpace.xs))
+        layout {
+            Text(name)
+                .font(NinaFont.row)
+                .layoutPriority(1)
+            if isEstimate { AIEstimateTag() }
+        }
     }
 }
 

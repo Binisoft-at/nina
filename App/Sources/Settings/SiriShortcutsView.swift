@@ -136,9 +136,9 @@ struct SiriShortcutsView: View {
     /// Where Spotlight is.
     static var spotlightText: String {
         #if os(macOS)
-        return "Press ⌘-Space and type a food (\u{201C}Skyr\u{201D}): Return opens it in Nina, ready to log. Settings → General → Show Foods in Spotlight."
+        return "Press ⌘-Space and type a food (\u{201C}Skyr\u{201D}): Return opens it in Nina, ready to log. Settings → General → Show foods in Spotlight."
         #else
-        return "Swipe down on the Home Screen and type a food (\u{201C}Skyr\u{201D}): a tap opens it in Nina, ready to log. Settings → Diary → Show Foods in Spotlight."
+        return "Swipe down on the Home Screen and type a food (\u{201C}Skyr\u{201D}): a tap opens it in Nina, ready to log. Settings → Diary → Show foods in Spotlight."
         #endif
     }
 }

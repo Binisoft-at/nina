@@ -409,13 +409,11 @@ struct FoodSearchView: View {
         mode.isLogging && logStatus == .planned
     }
 
-    /// The meal menu's first word: "To 🍝 Dinner"; planned: "Plan for 🍝 Dinner" (the Mac: "For").
+    /// The meal menu's first word: "To 🍝 Dinner"; planned: "For 🍝 Dinner · Tomorrow" – the sheet's
+    /// title already says "Plan Food", and "Plan for" pushed the composer's icons onto a line of
+    /// their own. VoiceOver still hears "Plan for Dinner, tomorrow" (`destinationSpoken`).
     private var menuWord: String {
-        #if os(iOS)
-        return plansAhead ? "Plan for" : "To"
-        #else
-        return plansAhead ? "For" : "To"
-        #endif
+        plansAhead ? "For" : "To"
     }
 
     @ViewBuilder
@@ -756,14 +754,15 @@ struct FoodSearchView: View {
     private func noStrongSection(_ route: OmniRoute) -> some View {
         if Self.goesToNina(route) {
             Section {
-                LogNinaRow(text: query) { send() }
+                LogNinaRow(text: query, reviewsFirst: QuickLog.reviewsFirst(app)) { send() }
                     .ninaRowSurface()
             }
         } else if route == .chat {
             EmptyView()
         } else {
             Section {
-                LogNotFoundRow(name: query, isLogging: true, scanTitle: scanTitle, scanSymbol: scanSymbol,
+                LogNotFoundRow(name: query, isLogging: true, showsActions: notFoundShowsActions,
+                               scanTitle: scanTitle, scanSymbol: scanSymbol,
                                create: { createFood(named: query) }, scan: scan, quickCalories: quickCalories)
                     .ninaRowSurface()
                 if !aiSetupHidden, QuickLog.setupNeeded(app) != nil {
@@ -772,6 +771,18 @@ struct FoodSearchView: View {
                 }
             }
         }
+    }
+
+    /// "No food called …" with its own Create, Scan and Quick Calories – but not above the composer
+    /// while its strip shows Create ↵ and the barcode and ⚡ sit beside the meal (the same three
+    /// right below looked like a doubled layout). With the strip given way (the accessibility
+    /// sizes, where the icons are in the meal menu; a short sheet) the row keeps them.
+    private var notFoundShowsActions: Bool {
+        #if os(iOS)
+        return !usesComposer || !showsStrip
+        #else
+        return true
+        #endif
     }
 
     private static func goesToNina(_ route: OmniRoute) -> Bool {
@@ -971,16 +982,26 @@ struct FoodSearchView: View {
                     // Room for the press (0.96) and the shadow-free card edges: nothing is clipped.
                     .padding(.vertical, NinaSpace.s)
                 }
-                // No side margin of its own: the row is already where the cards are (a margin
+                // No leading margin of its own: the row is already where the cards are (a margin
                 // doubled the inset and left the third card a 3 pt sliver).
                 #if os(iOS)
                 .scrollClipDisabled()
+                // The section reaches the screen's trailing edge (below), so the last card still
+                // ends in line with the cards below once the strip is scrolled to its end.
+                .contentMargins(.trailing, NinaSpace.l, for: .scrollContent)
                 #endif
                 .scrollTargetBehavior(.viewAligned)
                 .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
             }
+            #if os(iOS)
+            // The list's cell clips its row at the section's margin (`scrollClipDisabled` doesn't
+            // reach past it), which cut the third card with a hard edge short of the screen's.
+            // Without the trailing margin the next card peeks out to the screen's edge; the
+            // leading one stays, so "Your meals" and the first card keep their place.
+            .listSectionMargins(.trailing, 0)
+            #endif
         }
     }
 
@@ -1133,7 +1154,8 @@ struct FoodSearchView: View {
         }
     }
 
-    /// How to change a line, and what Return does – also with lines not found.
+    /// How to change a line, and what Return does – also with lines not found. In the composer
+    /// only how to change a line: its hint under the meal says what Return does.
     private var quickFooter: String {
         #if os(macOS)
         let isMac = true
@@ -1141,7 +1163,7 @@ struct FoodSearchView: View {
         let isMac = false
         #endif
         if mode.isLogging, matches.contains(where: { lineState($0) == .nina }) {
-            return QuickAddOutcome.ninaFooter(isMac: isMac)
+            return QuickAddOutcome.ninaFooter(isMac: isMac, reviewsFirst: QuickLog.reviewsFirst(app), inComposer: usesComposer)
         }
         let resolved = matches.filter(\.isResolved).count
         return QuickAddOutcome.footer(resolved: resolved, total: matches.count, isMac: isMac, inComposer: usesComposer)

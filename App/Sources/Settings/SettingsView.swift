@@ -197,7 +197,7 @@ struct SettingsView: View {
 /// glass, each with its ⓘ.
 struct SettingsDiarySection: View {
     @Environment(AppModel.self) private var app
-    /// Show Foods in Spotlight (this device; `NinaSpotlight`).
+    /// Show foods in Spotlight (this device; `NinaSpotlight`).
     @State private var spotlight = NinaSpotlight.isOn
     /// Round 10: Today's log field is ready to type when Nina opens (this device; `LogFieldStart`).
     @AppStorage(LogFieldStart.storageKey) private var startInField = false
@@ -232,7 +232,7 @@ struct SettingsDiarySection: View {
                         .labelsHidden()
                 }
             }
-            Toggle("Show Foods in Spotlight", isOn: $spotlight)
+            Toggle("Show foods in Spotlight", isOn: $spotlight)
                 .onChange(of: spotlight) { _, on in
                     NinaSpotlight.isOn = on
                     if on { NinaSpotlight.update(app: app) } else { NinaSpotlight.removeAll() }

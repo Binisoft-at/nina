@@ -22,7 +22,7 @@
 | What Nina wrote to Health | A device-only ledger file (entry id → version, the weigh-ins it wrote, and what still has to leave Health when a delete was refused) in Application Support | Nina on that device |
 | Whether background weigh-ins, active energy and workouts are switched on with HealthKit (they follow the Weight, Activity and Workouts switches; no Health values) | UserDefaults on that iPhone or iPad | Nina on that device |
 | Which workouts Nina already notified about (a day and a workout type, kept a week; no Health values) | UserDefaults on that iPhone or iPad | Nina on that device |
-| Show Foods in Spotlight, water reminders on or off, Siri tips seen | UserDefaults on that device | Nina on that device |
+| Show foods in Spotlight, water reminders on or off, Siri tips seen | UserDefaults on that device | Nina on that device |
 | Nina's foods in Spotlight (names, kcal per 100 g, category – the catalog and your own foods, never the diary or Health) | The device's Spotlight index, with a fingerprint file in Application Support → Nina → Device only | Spotlight on that device |
 | The Body switches (Settings → Apple Health → Body), the "Body fat from" labels, "Not now" on a workout hint | UserDefaults on that device | Nina on that device |
 | Coach settings of one device (coach reminders on or off, "Later" on a card, chart range, tips seen, the tape formula when sex isn't set, "Include Apple Health weights", "Lock Photos with Face ID", "Then add progress photos") | UserDefaults on that device | Nina on that device |

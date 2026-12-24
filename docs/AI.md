@@ -5,8 +5,9 @@ plan meals or fill in a day. It answers with your own numbers – it reads them 
 answers – and anything it wants to add in the chat shows up as a **preview** first. Nothing
 changes in Nina until you tap **Confirm**, and one **Undo** takes a confirmed preview back.
 
-It also helps in **Log Food**: food Nina's library doesn't know goes to Nina, which logs it right
-away and tells you what it added (see "Log Food: foods Nina doesn't know" below).
+It also helps in **Log Food**: food Nina's library doesn't know goes to Nina, which shows you its
+suggestion before anything is added (see "Log Food: foods Nina doesn't know" and "Review before
+adding" below).
 
 It uses your own Anthropic API key: you pay Anthropic directly for what you use, Binisoft sees
 nothing and there is no subscription.

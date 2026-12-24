@@ -13,20 +13,28 @@ public enum QuickAddOutcome {
     }
 
     /// The footer under the lines: how to change a line, and what Return does. `inComposer`: Log
-    /// Food's field at the bottom (iPhone, iPad), where the lines not found stay "in the field".
+    /// Food's field at the bottom (iPhone, iPad) – only how to change a line, in one sentence: the
+    /// hint under the meal already says what Return does ("Return adds all 2"), and the longer
+    /// footer sat half under the field.
     public static func footer(resolved: Int, total: Int, isMac: Bool, inComposer: Bool = false) -> String {
         let tap = isMac ? "Click" : "Tap"
+        if resolved == 0, total > 0 { return "\(tap) a line to search for it." }
+        if inComposer { return "\(tap) a line to pick another food." }
         if resolved >= total { return "\(tap) a line to pick another food. Press Return to add everything." }
-        if resolved == 0 { return "\(tap) a line to search for it." }
         let rest = total - resolved == 1 ? "the line not found stays" : "the lines not found stay"
-        let field = inComposer ? "the field" : "the search field"
-        return "\(tap) a line to pick another food. Return adds the \(resolved) found; \(rest) in \(field)."
+        return "\(tap) a line to pick another food. Return adds the \(resolved) found; \(rest) in the search field."
     }
 
     /// The footer while lines go to Nina (round 9, the log sheet): what Return does, and how to
-    /// change a line ("Click" on the Mac).
-    public static func ninaFooter(isMac: Bool) -> String {
+    /// change a line ("Click" on the Mac). `reviewsFirst` (round 10, Settings → AI → "Review before
+    /// adding", on by default): Nina's suggestion – the foods found too – waits for Add, so nothing
+    /// is "logged as shown". `inComposer`: as in `footer`, only how to change a line.
+    public static func ninaFooter(isMac: Bool, reviewsFirst: Bool, inComposer: Bool = false) -> String {
         let tap = isMac ? "Click" : "Tap"
+        if inComposer { return "\(tap) a line for other foods." }
+        if reviewsFirst {
+            return "Return sends it to Nina: she estimates the ones marked \u{2726}, and you see everything before it\u{2019}s added. \(tap) a line for other foods."
+        }
         return "Return sends it to Nina: the foods found are logged as shown, and Nina adds the ones marked \u{2726} with estimated values. \(tap) a line for other foods."
     }
 

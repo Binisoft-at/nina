@@ -138,7 +138,7 @@ extension AIAssistant {
             AIMessage(role: .assistant, content: [AIBlock.text("""
                 Here's a plan for **\(shortDay(first, calendar: calendar))** and the day after – both land close to \
                 2,400 kcal with about 160 g protein. The shake is new, so its values are an estimate. \
-                Untick anything you don't want, then tap **Confirm**.
+                Untick anything you don't want, then choose **Confirm**.
                 """)]),
         ]
         for message in messages { chat.append(message, now: now) }

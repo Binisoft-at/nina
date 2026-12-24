@@ -114,20 +114,41 @@ struct QuickAddOutcomeTests {
                 == "Click a line to pick another food. Return adds the 2 found; the line not found stays in the search field.")
         #expect(QuickAddOutcome.footer(resolved: 1, total: 3, isMac: false).hasSuffix("the lines not found stay in the search field."))
         #expect(QuickAddOutcome.footer(resolved: 0, total: 2, isMac: false) == "Tap a line to search for it.")
-        // Log Food's field at the bottom (iPhone, iPad): the lines stay "in the field".
+        // Log Food's field at the bottom (iPhone, iPad): one sentence – the hint under the meal
+        // says what Return does, and a longer footer sat half under the field.
         #expect(QuickAddOutcome.footer(resolved: 1, total: 2, isMac: false, inComposer: true)
-                == "Tap a line to pick another food. Return adds the 1 found; the line not found stays in the field.")
+                == "Tap a line to pick another food.")
+        #expect(QuickAddOutcome.footer(resolved: 2, total: 2, isMac: false, inComposer: true)
+                == "Tap a line to pick another food.")
+        #expect(QuickAddOutcome.footer(resolved: 0, total: 2, isMac: false, inComposer: true)
+                == "Tap a line to search for it.")
     }
 
     /// While lines go to Nina: what Return does, and "Click" a line on the Mac, "Tap" elsewhere.
     @Test func theNinaFooterSaysWhatReturnDoes() {
-        let mac = QuickAddOutcome.ninaFooter(isMac: true)
-        let phone = QuickAddOutcome.ninaFooter(isMac: false)
+        let mac = QuickAddOutcome.ninaFooter(isMac: true, reviewsFirst: false)
+        let phone = QuickAddOutcome.ninaFooter(isMac: false, reviewsFirst: false)
         #expect(mac.hasPrefix("Return sends it to Nina"))
         #expect(mac.contains("Click a line"))
         #expect(!mac.contains("Tap a line"))
         #expect(phone.contains("Tap a line"))
         #expect(phone.contains("\u{2726}"))
+        #expect(phone.contains("logged as shown"))
+    }
+
+    /// Round 10, Review before adding (on by default): nothing is "logged as shown" – the
+    /// suggestion, the foods found too, waits for Add.
+    @Test func theNinaFooterSaysTheSuggestionComesFirst() {
+        let mac = QuickAddOutcome.ninaFooter(isMac: true, reviewsFirst: true)
+        #expect(mac.hasPrefix("Return sends it to Nina"))
+        #expect(mac.contains("before it\u{2019}s added"))
+        #expect(mac.contains("\u{2726}"))
+        #expect(mac.contains("Click a line"))
+        #expect(!mac.contains("logged as shown"))
+        #expect(!mac.contains(" it added"))
+        // The field at the bottom: only how to change a line (its hint says what Return does).
+        #expect(QuickAddOutcome.ninaFooter(isMac: false, reviewsFirst: true, inComposer: true) == "Tap a line for other foods.")
+        #expect(QuickAddOutcome.ninaFooter(isMac: false, reviewsFirst: false, inComposer: true) == "Tap a line for other foods.")
     }
 
     @Test func whatIsLeftStaysInTheSearchField() {

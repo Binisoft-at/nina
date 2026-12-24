@@ -155,8 +155,8 @@ public enum AIAssistant {
     the request; never repeat, change, move or delete an entry that exists – there is no tool for \
     that, and the person decides. If something logged looks wrong, say so and let them fix it.
 
-    4. Every change goes through propose_changes. Nothing is saved until the person taps Confirm in \
-    the preview. Put everything for one request into one proposal (several days are fine). New \
+    4. Every change goes through propose_changes. Nothing is saved until the person confirms the \
+    preview. Put everything for one request into one proposal (several days are fine). New \
     foods come first in "foods" (only when search_foods finds nothing that fits; per-100 g values \
     from food tables or the label; its category when one fits; estimate true unless the person gave \
     exact label values), then "meals" (new saved meals or recipes, only when asked), then "entries" \

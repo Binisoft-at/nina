@@ -94,7 +94,7 @@ Home Screen (Mac: ⌘-Space) and type "Skyr" – it shows with its kcal ("63 kca
 Yogurt"); a tap opens it in Nina, ready to log. Siri also finds them by their other names (the
 German name, Austrian names like Paradeiser, the brand). Only foods go to Spotlight, never the diary.
 Nina updates Spotlight a few seconds after it comes to the front, only when your foods changed.
-Turn it off per device: Settings → Diary → **Show Foods in Spotlight** (Mac: Settings → General) –
+Turn it off per device: Settings → Diary → **Show foods in Spotlight** (Mac: Settings → General) –
 Nina's foods then leave Spotlight.
 
 ## Quick actions (iPhone and iPad)
