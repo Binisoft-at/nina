@@ -7,7 +7,7 @@ public enum OpenFoodFacts {
     public static func productURL(barcode: String) -> URL? {
         let digits = barcode.filter(\.isNumber)
         guard digits.count >= 6 else { return nil }
-        let fields = "code,product_name,product_name_en,product_name_de,generic_name,brands,quantity,serving_size,serving_quantity,nutriments,categories_tags,product_quantity_unit,nutrition_data_per"
+        let fields = "code,product_name,product_name_en,product_name_de,generic_name,brands,quantity,serving_size,serving_quantity,nutriments,categories_tags,product_quantity_unit,nutrition_data_per,nutriscore_grade"
         return URL(string: "https://world.openfoodfacts.org/api/v2/product/\(digits).json?fields=\(fields)")
     }
 
@@ -20,6 +20,14 @@ public enum OpenFoodFacts {
         case notFound
         case noNutrition(name: String)
         case unreadable
+    }
+
+    /// The product's Nutri-Score letter, when Open Food Facts gives one (round 10, the food
+    /// camera's card: information only). Nil for "unknown", "not-applicable" or none.
+    public static func nutriScore(_ data: Data) -> NutriScore? {
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let product = object["product"] as? [String: Any] else { return nil }
+        return NutriScore.grade(text(product["nutriscore_grade"]))
     }
 
     /// The product as a draft food (values per 100 g / 100 ml).
