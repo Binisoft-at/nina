@@ -156,7 +156,7 @@ struct CallSettingsView: View {
         Section {
             Picker("Voice", selection: Binding(get: { settings.usesElevenLabs }, set: { on in
                 change { $0.usesElevenLabs = on }
-                if on { refreshAccount() }
+                if on { refreshAccount() } else if !isDemo { CallVoice.clearCache() }
             })) {
                 Text("This device's voice").tag(false)
                 Text("ElevenLabs").tag(true)

@@ -35,6 +35,12 @@ extension AppModel {
             } else {
                 ask.focusRequest += 1
             }
+        } else if let note, !ask.isRunning {
+            // No words, only context (a check-in's report after a relaunch keeps no words): a fresh
+            // chat with the note waiting for whatever the person types first.
+            if newChat, !ask.chat.isEmpty || !ask.chat.pendingNotes.isEmpty { ask.newChat() }
+            ask.attach(note: note)
+            ask.focusRequest += 1
         }
         #if os(macOS)
         sheet = nil

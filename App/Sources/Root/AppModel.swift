@@ -348,6 +348,8 @@ final class AppModel {
         // Round 10: "Start with the log field" – back after a while, the field is ready to type.
         startLogFieldIfAsked(.returned(backgroundedAt: backgroundedAt, chosenAt: dayChosenAt, newDay: today != previousToday))
         backgroundedAt = nil
+        // Nina's ElevenLabs sentences of earlier check-ins go after a day, also without a new check-in.
+        Task.detached(priority: .utility) { CallVoice.sweepCache() }
         #endif
         if !newDay, launchPlansDone { store.materializePlans(today: today) }
         thalia.becameActive()

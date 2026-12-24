@@ -120,8 +120,8 @@ right after).
 - **Nothing else.** The words of your last check-in (what you and Nina said) are kept on this
   device only – not in iCloud, not in device backups, and never in the app log, which only counts
   lines. The next check-in replaces them. With Nina's ElevenLabs voice, the sound of her sentences
-  is kept on this device for a day (so a sentence isn't paid for twice) and goes when you remove the
-  key or switch Nina's voice off.
+  is kept on this device for a day (so a sentence isn't paid for twice) and goes at once when you
+  remove the key, switch off sending to ElevenLabs or pick the device's voice.
 
 Switching on the check-in checks that this iPhone can understand your language by itself (Apple's
 on-device speech recognition). Nina never falls back to Apple's servers: without it, she offers the
