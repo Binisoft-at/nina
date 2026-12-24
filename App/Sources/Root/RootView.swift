@@ -358,8 +358,9 @@ struct AppChrome: ViewModifier {
         #if os(macOS)
         if MacWindowState.shared.settingsIsKey { return ToastCenter.silent }
         // Round 10: while Today's log field is up, Today shows them over it, centred in the detail
-        // column (`TodayLogBarHost`); iPhone and iPad show them in the field's own bar.
-        if TodayLogBar.isUp(app) { return ToastCenter.silent }
+        // column (`TodayLogBarHost`); iPhone and iPad show them in the field's own bar. Not on the
+        // tour's practice page: that host is TodayView's, and the practice page has none.
+        if TodayLogBar.isUp(app), !app.isSandbox { return ToastCenter.silent }
         #endif
         if AppChrome.accessoryShowsToasts(app) { return ToastCenter.silent }
         return app.toasts

@@ -315,19 +315,26 @@ struct TodayLogBar: View {
     }
 
     /// "2 × Egg, raw + White toast bread · 210 kcal": the foods joined with "+" (a catalog name has
-    /// commas of its own), a count typed ("2 eggs", "2 slices") in front of its food.
+    /// commas of its own), a count of portions ("2 eggs", "2 slices") in front of its food.
     private var linesDetail: String {
         let field = self.field
         let names = field.resolvedLines.map { (match: QuickMatch) -> String in
             let name = match.food?.displayName(app.language) ?? match.item.original
-            // Not for "200 g" or "0.5 l" (the amount, not a count), nor a guessed amount.
-            guard match.food != nil, !match.amountIsGuess, let count = match.item.quantity, count > 0,
-                  count != 1 else { return name }
-            var isCount = match.item.unit == nil
-            if case .portion? = match.item.unit { isCount = true }
-            return isCount ? "\(DisplayNumber.plain(count, decimals: 1)) \u{00D7} \(name)" : name
+            guard let count = TodayLogBar.portionCount(match) else { return name }
+            return "\(DisplayNumber.plain(count, decimals: 1)) \u{00D7} \(name)"
         }
         return "\(names.joined(separator: " + ")) \u{00B7} \(Fmt.energy(field.foundEnergy))"
+    }
+
+    /// How many portions the line logs, when that is a count other than one: "2 eggs", "2 slices",
+    /// "2 Gulasch". Read from what is logged, not from the number typed – "chicken 200" is 200 g
+    /// and "0,5 Bier" or "1/4 Wein" a volume (no portion), and a guessed amount says so elsewhere.
+    private static func portionCount(_ match: QuickMatch) -> Double? {
+        guard let food = match.food, let amount = match.amount, !amount.isGuess else { return nil }
+        guard amount.serving != nil || food.unit == .serving else { return nil }
+        let count = amount.count
+        guard count.isFinite, count > 0, count != 1 else { return nil }
+        return count
     }
 
     /// "“Kürbiskernstangerl” · you see it before it’s added".
