@@ -10,7 +10,7 @@ import NinaCore
 ///   Lunch – kept both"), Check › (the first new food), Open in Ask Nina, ×;
 /// - failed: why, with Try Again, Settings → AI, Open in Ask Nina or Edit – the text is never lost;
 /// - review (round 10, "Review before adding"): "Nina's suggestion for “…”", what it holds, Review
-///   (`LogReviewSheet`) and Add (as suggested, with Undo); × cancels it (with Undo).
+///   (`LogReviewSheet`) and Add (as it is now, with Undo); × cancels it (with Undo).
 ///
 /// Each row sits on the card (`.ninaRowSurface()`); buttons are borderless, so a tap on one never
 /// counts as a tap on the row. A finished report plays the success haptic; `QuickLog` announces
@@ -136,7 +136,7 @@ private struct QuickLogRow: View {
                 action("Review", hint: "Shows Nina's suggestion to check and change before adding") {
                     app.openLogReview(job.id)
                 }
-                action("Add", hint: "Adds it as Nina suggested, with Undo") {
+                action("Add", hint: "Adds the suggestion as it is now – with your changes, if you made any. Undo takes it back") {
                     quickLog.add(job.id, app: app)
                 }
             }

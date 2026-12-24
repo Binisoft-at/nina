@@ -461,7 +461,7 @@ final class QuickLog {
         reviews[job.id] = review
         jobs.append(job)
         persist()
-        scheduleExpiry(job.id, state: .review)
+        scheduleExpiry(job.id, state: .review, finishedAt: job.finishedAt ?? Date())
     }
 
     /// A review's Add went through: the job becomes its report, on the meal it went to (`request`),
@@ -528,6 +528,7 @@ final class QuickLog {
                 reviews[item.id] = review
                 jobs.append(QuickLogJob(id: item.id, request: request, startedAt: item.startedAt, state: .review,
                                         seen: true, finishedAt: finished))
+                scheduleExpiry(item.id, state: .review, finishedAt: finished)
                 reviewsBack += 1
                 continue
             }
@@ -674,7 +675,13 @@ final class QuickLog {
         case .save(let outcome):
             // Round 10: shown first, saved with Add (QuickLog+Review.swift); off: saved at once.
             if Self.reviewsFirst(app) {
-                hold(id, review: Self.review(id: id, request: request, checked: outcome, app: app), app: app)
+                let review = Self.review(id: id, request: request, checked: outcome, app: app)
+                // Nothing in it to add (as round 9's "Nothing to log"): never an empty review.
+                guard !review.isEmpty else {
+                    fail(id, .nothingToLog(outcome.leftOut))
+                    return
+                }
+                hold(id, review: review, app: app)
             } else {
                 save(id, request: request, proposal: outcome.proposal, leftOut: outcome.leftOut, note: outcome.note, app: app)
             }
@@ -777,12 +784,16 @@ final class QuickLog {
         startNext()
     }
 
-    /// The bar's line goes after 2 minutes, the row after `kept(state)`.
-    func scheduleExpiry(_ id: UUID, state: QuickLogJob.State) {
+    /// The bar's line goes after 2 minutes, the row after `kept(state)` – counted from when the
+    /// job ended (`finishedAt`; a review waiting again after a relaunch has less of its day left).
+    func scheduleExpiry(_ id: UUID, state: QuickLogJob.State, finishedAt: Date = Date()) {
+        let kept = QuickLog.kept(state)
         Task { [weak self] in
-            try? await Task.sleep(for: .seconds(QuickLog.unseenFor))
+            let seenIn = QuickLog.unseenFor - Date().timeIntervalSince(finishedAt)
+            if seenIn > 0 { try? await Task.sleep(for: .seconds(seenIn)) }
             self?.markSeen(id)
-            try? await Task.sleep(for: .seconds(QuickLog.kept(state) - QuickLog.unseenFor))
+            let left = kept - Date().timeIntervalSince(finishedAt)
+            if left > 0 { try? await Task.sleep(for: .seconds(left)) }
             self?.expire(id)
         }
     }
@@ -929,7 +940,12 @@ final class QuickLog {
         case .save(let outcome):
             // Round 10: the demo shows the review too (its Add saves into the demo's own store).
             if Self.reviewsFirst(app) {
-                hold(id, review: Self.review(id: id, request: request, checked: outcome, app: app), app: app)
+                let review = Self.review(id: id, request: request, checked: outcome, app: app)
+                guard !review.isEmpty else {
+                    fail(id, .nothingToLog(outcome.leftOut))
+                    return
+                }
+                hold(id, review: review, app: app)
                 return
             }
             let logged = Self.demoLogged(outcome.proposal, request: request, app: app)

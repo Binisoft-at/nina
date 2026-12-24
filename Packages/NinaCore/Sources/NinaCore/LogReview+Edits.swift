@@ -63,17 +63,37 @@ extension LogReview {
     /// The nutrients the review lets the person type.
     public static let editableNutrients: [Nutrient] = [.energy, .protein, .carbs, .fat]
 
+    /// Closer than this to the value an item has is the same value (floating-point noise of
+    /// value ÷ amount × amount).
+    static let sameValue = 1e-6
+
+    /// The text a value field shows, at its decimals (kcal whole, macros to 0.1): what typing
+    /// compares with, so a field that is only tapped and left changes nothing.
+    public static func fieldDecimals(_ nutrient: Nutrient) -> Int {
+        nutrient == .energy ? 0 : 1
+    }
+
+    /// A value typed into a field: nil when it is what the field showed for `current` (the same
+    /// at the field's decimals) or not a value at all – nothing to change then.
+    public static func typedValue(_ typed: Double?, current: Double, nutrient: Nutrient) -> Double? {
+        guard let typed, typed.isFinite, typed >= 0 else { return nil }
+        let scale = pow(10, Double(fieldDecimals(nutrient)))
+        guard (typed * scale).rounded() != (current * scale).rounded() else { return nil }
+        return typed
+    }
+
     /// A typed kcal, protein, carbs or fat for the item's amount (0 or more). A food Nina made
     /// takes it as its own value – every item of that food follows, and it is no estimate any
     /// more; any other food keeps it for this one entry. The other nutrients stay as they were.
+    /// The value it has already (within a rounding hair) changes nothing – so it stays ✦ Estimate.
     @discardableResult
     public mutating func setValue(_ nutrient: Nutrient, _ value: Double?, of id: String) -> Bool {
         guard Self.editableNutrients.contains(nutrient), let index = index(of: id), items[index].canEditValues,
               let value, value.isFinite, value >= 0 else { return false }
         let factor = items[index].factor
         guard factor > 0 else { return false }
+        guard abs(items[index].nutrients.value(nutrient) - value) > Self.sameValue else { return false }
         let perBase = value / factor
-        guard items[index].perBase[nutrient] != perBase else { return false }
         if items[index].source == .new {
             let food = items[index].food
             for other in items.indices where items[other].food == food {

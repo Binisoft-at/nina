@@ -22,6 +22,7 @@ struct LogReviewSheet: View {
 
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// Add or Cancel went through: the sheet keeps showing what it had while it closes.
     @State private var closing = false
     @State private var last: LogReview?
@@ -47,9 +48,16 @@ struct LogReviewSheet: View {
                 #endif
         }
         .sheetFrame(minWidth: 560, minHeight: 620)
-        .onAppear { last = review }
+        .onAppear {
+            last = review
+            quickLog.refreshDays(jobID, app: app)
+        }
         .onChange(of: review) { _, newValue in
             if let newValue { last = newValue }
+        }
+        // Logged elsewhere meanwhile (another device, the watch): "left after this" follows.
+        .onChange(of: app.dataVersion) { _, _ in
+            quickLog.refreshDays(jobID, app: app)
         }
     }
 
@@ -303,9 +311,15 @@ struct LogReviewSheet: View {
             GlassEffectContainer(spacing: NinaSpace.s) {
                 VStack(spacing: NinaSpace.s) {
                     if !others.isEmpty {
-                        ViewThatFits(in: .horizontal) {
-                            HStack(spacing: NinaSpace.s) { mealChips(others, review: review) }
-                            VStack(spacing: NinaSpace.s) { mealChips(others, review: review) }
+                        // At the accessibility sizes the other meals go into one menu: three or four
+                        // stacked buttons would cover most of the list.
+                        if typeSize.isAccessibilitySize, others.count > 1 {
+                            otherMealsMenu(others, review: review)
+                        } else {
+                            ViewThatFits(in: .horizontal) {
+                                HStack(spacing: NinaSpace.s) { mealChips(others, review: review) }
+                                VStack(spacing: NinaSpace.s) { mealChips(others, review: review) }
+                            }
                         }
                     }
                     Button(action: addPrimary) {
@@ -320,6 +334,22 @@ struct LogReviewSheet: View {
             .padding(.top, NinaSpace.s)
             .padding(.bottom, NinaSpace.xs)
         }
+    }
+
+    /// "Add All To…" with the meals (the accessibility sizes).
+    private func otherMealsMenu(_ slots: [MealSlot], review: LogReview) -> some View {
+        Menu {
+            ForEach(slots) { slot in
+                Button("\(slot.emoji) \(slot.name)") { add(to: slot.id) }
+            }
+        } label: {
+            Text(review.keepsOwnMeals ? "Add All To\u{2026}" : "Add To Another Meal\u{2026}")
+                .font(NinaFont.pill)
+                .frame(maxWidth: .infinity)
+        }
+        .menuStyle(.button)
+        .ninaSecondaryAction()
+        .accessibilityLabel("Add everything to another meal")
     }
 
     /// "🥐 Breakfast", "🍝 Dinner": every item into that meal, added at once.
@@ -353,15 +383,26 @@ struct LogReviewSheet: View {
                     let slots = mealButtons(review)
                     let others = review.keepsOwnMeals ? slots : Array(slots.dropFirst())
                     if !others.isEmpty {
-                        Menu {
-                            ForEach(others) { slot in
-                                Button("\(slot.emoji) \(slot.name)") { add(to: slot.id) }
+                        // One click per meal where the buttons fit, else one menu.
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: NinaSpace.s) {
+                                ForEach(others) { slot in
+                                    Button("\(slot.emoji) \(slot.name)") { add(to: slot.id) }
+                                        .buttonStyle(.bordered)
+                                        .accessibilityLabel("Add everything to \(slot.name)")
+                                }
                             }
-                        } label: {
-                            Text(review.keepsOwnMeals ? "Add All To" : "Add To")
+                            .fixedSize()
+                            Menu {
+                                ForEach(others) { slot in
+                                    Button("\(slot.emoji) \(slot.name)") { add(to: slot.id) }
+                                }
+                            } label: {
+                                Text(review.keepsOwnMeals ? "Add All To" : "Add To")
+                            }
+                            .fixedSize()
+                            .accessibilityLabel("Add everything to another meal")
                         }
-                        .fixedSize()
-                        .accessibilityLabel("Add everything to another meal")
                     }
                     Button(action: addPrimary) {
                         NinaButtonLabel(primaryTitle(review), symbol: "plus")

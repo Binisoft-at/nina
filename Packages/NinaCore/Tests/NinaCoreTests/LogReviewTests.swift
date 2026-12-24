@@ -220,6 +220,67 @@ struct LogReviewTests {
         #expect(item.customNutrients?.energy == review.item("f1")?.nutrients.energy)
     }
 
+    @Test func theSameValueChangesNothing() throws {
+        var review = try review()
+        let roll = try #require(review.item("e2"))
+        // What the item shows already (232 kcal for 80 g, also after value ÷ amount × amount):
+        // no edit, still ✦ Estimate, nothing per entry.
+        let same = review.setValue(.energy, roll.nutrients.energy, of: "e2")
+        #expect(!same)
+        let hair = review.setValue(.protein, roll.nutrients.protein + 1e-9, of: "e2")
+        #expect(!hair)
+        #expect(review.item("e2")?.showsEstimate == true)
+        #expect(review.foods.first?.isEstimate == true)
+        #expect(review.item("e2")?.isChanged == false)
+        let skyr = try #require(review.item("f1"))
+        let sameSkyr = review.setValue(.energy, skyr.nutrients.energy, of: "f1")
+        #expect(!sameSkyr)
+        #expect(review.item("f1")?.valuesEdited == false)
+        #expect(review.proposal(meals: MealSlot.defaults).days.flatMap(\.groups).flatMap(\.items).allSatisfy { $0.customNutrients == nil })
+    }
+
+    @Test func aFieldOnlyTappedChangesNothing() {
+        // kcal whole, macros to 0.1, as the fields show them.
+        #expect(LogReview.fieldDecimals(.energy) == 0)
+        #expect(LogReview.fieldDecimals(.protein) == 1)
+        // 94.5 kcal shows as 94 or 95 – either typed back is no change; 96 is.
+        #expect(LogReview.typedValue(94, current: 94.4, nutrient: .energy) == nil)
+        #expect(LogReview.typedValue(96, current: 94.4, nutrient: .energy) == 96)
+        #expect(LogReview.typedValue(16.5, current: 16.53, nutrient: .protein) == nil)
+        #expect(LogReview.typedValue(16.7, current: 16.53, nutrient: .protein) == 16.7)
+        #expect(LogReview.typedValue(0, current: 3.2, nutrient: .fat) == 0)
+        #expect(LogReview.typedValue(nil, current: 3.2, nutrient: .fat) == nil)
+        #expect(LogReview.typedValue(-1, current: 3.2, nutrient: .fat) == nil)
+        #expect(LogReview.typedValue(Double.nan, current: 3.2, nutrient: .fat) == nil)
+    }
+
+    @Test func nothingFoundAndNoProposalIsEmpty() {
+        // The app never holds such a review: it says "Nothing to log" instead (as round 9).
+        let review = LogReview.build(id: "x", proposal: nil, records: [:], targetDay: today, targetMeal: "lunch")
+        #expect(review.isEmpty)
+        #expect(review.proposal(meals: MealSlot.defaults).days.isEmpty)
+        #expect(review.quickEntries.isEmpty)
+    }
+
+    @Test func foundLinesKeepTheTypedTimeAndStatus() throws {
+        let skyr = AITestData.skyr
+        let line = LogReview.Found(record: skyr, amount: AmountText(quantity: 150, unitLabel: "g", unitAmount: 1, baseUnit: .gram),
+                                   nutrients: skyr.nutrients(forAmount: 150))
+        let quick = LogReview.Found(record: nil, amount: nil, nutrients: NutrientValues([.energy: 120]), name: "  ")
+        let review = LogReview.build(id: "t", proposal: nil, found: [line, quick], records: [:], targetDay: AITestData.tomorrow,
+                                     targetMeal: "dinner", status: .planned, minutes: 19 * 60 + 30)
+        #expect(review.items.map(\.minutes) == [1170, 1170])
+        #expect(review.items.map(\.status) == [.planned, .planned])
+        #expect(review.items.last?.name == "Quick entry")
+        let item = try #require(review.proposal(meals: MealSlot.defaults).days.first?.groups.first?.items.first)
+        #expect(item.minutes == 1170)
+        #expect(item.requestedStatus == .planned)
+        #expect(item.food == skyr.ref.rawValue)
+        #expect(review.quickEntries.first?.minutes == 1170)
+        #expect(review.quickEntries.first?.status == .planned)
+        #expect(review.quickEntries.first?.day == AITestData.tomorrow)
+    }
+
     // MARK: Names and meals
 
     @Test func renamingAFoodNinaMade() throws {

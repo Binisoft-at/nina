@@ -18,6 +18,9 @@ struct QuickLogApply {
     /// Round 10: the new foods ("new:<key>") whose values the person typed in the review – saved as
     /// typed, never swapped for a library food of the same name.
     var editedFoods: Set<String> = []
+    /// Round 10: the amounts are the person's own (a review's Add): a planned entry of the same
+    /// food that is eaten instead of a copy takes the amount from the review (Undo puts it back).
+    var reviewed = false
 }
 
 /// Saving what Ask Nina wrote, through `NinaStore` in one go – new foods first, then new saved
@@ -55,6 +58,8 @@ enum AskNinaApply {
         var confirmed: [LogEntry] = []
         /// How the confirmed entries were before (status, time, change date).
         var confirmedStates: EntryStateUndo?
+        /// Round 10: confirmed entries that took the review's amount, as they were before.
+        var resized: [Resized] = []
         /// Quick log: one row per logged thing – the found lines first, then Nina's – for the report.
         var logged: [AIQuickLog.Logged] = []
         /// "Oats (Fri 15 Mar, Breakfast)": already there by then, or its food is gone.
@@ -71,6 +76,21 @@ enum AskNinaApply {
         /// Something was added and the save went through: the buddy may nod (`AskNina.nodDue`).
         var savedSomething: Bool {
             isSaved && !isEmpty
+        }
+    }
+
+    /// A planned entry as it was before it took a review's amount (Undo puts it back).
+    struct Resized {
+        let entry: LogEntry
+        let amount: AmountText
+        let nutrients: String
+
+        func restore() {
+            entry.quantity = amount.quantity
+            entry.unitLabel = amount.unitLabel
+            entry.unitAmount = amount.unitAmount
+            entry.baseUnit = amount.baseUnit.rawValue
+            entry.nutrients = nutrients
         }
     }
 
@@ -216,6 +236,10 @@ enum AskNinaApply {
                            entry.meal == group.meal && entry.foodRef == record.ref.rawValue && !toConfirm.contains { $0.uuid == entry.uuid }
                        }) {
                         toConfirm.append(plan)
+                        // A review's amount is the person's own: the plan takes it.
+                        if quick?.reviewed == true, let before = resize(plan, to: item.amount.text) {
+                            applied.resized.append(before)
+                        }
                         applied.logged.append(row(plan.displayName, energy: plan.energy, amount: plan.amountDescription ?? "",
                                                   entryID: plan.uuid.uuidString, isRepeat: false))
                         continue
@@ -277,6 +301,21 @@ enum AskNinaApply {
         return applied
     }
 
+    /// A planned entry eaten with the amount set in a review: its values scale with the amount (as
+    /// `NinaStore.update(_:amount:)` does, saved with the batch). Nil – nothing changed – when the
+    /// amount is the same or can't be compared (another base unit, a quick entry).
+    static func resize(_ entry: LogEntry, to amount: AmountText) -> Resized? {
+        let total = entry.totalAmount
+        guard amount.total > 0, total > 0, amount.baseUnit == entry.base, abs(amount.total - total) > 1e-6 else { return nil }
+        let before = Resized(entry: entry, amount: entry.amount, nutrients: entry.nutrients)
+        entry.nutrients = entry.values.scaled(by: amount.total / total).encoded
+        entry.quantity = amount.quantity
+        entry.unitLabel = amount.unitLabel
+        entry.unitAmount = amount.unitAmount
+        entry.baseUnit = amount.baseUnit.rawValue
+        return before
+    }
+
     /// Quick log: a food Nina made that the library has by now – the same name (or German name)
     /// and brand, counted the same way (never a saved meal) – is used instead of a second copy.
     static func reusable(_ food: AIProposal.NewFood, app: AppModel) -> FoodRecord? {
@@ -321,7 +360,9 @@ enum AskNinaApply {
         let waterIDs = applied.water.map(\.uuid.uuidString)
         let store = app.store
         for plan in applied.plans.reversed() { store.undo(plan) }
-        if let states = applied.confirmedStates { store.undo(states) }
+        // The review's amounts first; the status Undo below saves them with the rest.
+        for change in applied.resized.reversed() { change.restore() }
+        if let states = applied.confirmedStates { store.undo(states) } else if !applied.resized.isEmpty { store.save() }
         store.purge(applied.entries)
         store.purge(applied.water)
         store.purge(applied.recipes)

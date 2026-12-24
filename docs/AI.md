@@ -150,17 +150,24 @@ nothing is added until you tap **Add**:
   where the food has portions (⌃⌄), kcal and macros (tap the P · C · F line and type them), the
   name of a food Nina makes, the meal (each food, or **Move To** in its menu). Values you type for
   a food Nina makes become that food's own – it isn't an estimate any more; on any other food they
-  count for this one entry only. **×** or a swipe removes a food (with Undo); **Back to Nina's
-  Suggestion** in the food's menu undoes your changes to it.
+  count for this one entry only. What you type counts at once – no need to press Return before
+  **Add**; tapping a value and leaving it as it was changes nothing (it stays ✦ Estimate). **×** or
+  a swipe removes a food (with Undo); **Back to Nina's Suggestion** in the food's menu undoes your
+  changes to it.
+- A food you had planned at that meal is ticked off as eaten instead of added twice – with the
+  amount you set here (Undo puts the plan back as it was).
 - At the bottom: the total and **left after this** for the day – against your plan's targets
   (Apple Health's activity bonus doesn't count here, so the number is the same on every device).
 - **Add to Lunch** (the meal it was meant for, first) adds everything with one tap; the buttons
-  beside it put everything into **Breakfast**, **Dinner** or **Snack** instead. When the foods go
+  beside it put everything into **Breakfast**, **Dinner** or **Snack** instead (with very large
+  text they are in one **Add To Another Meal…** menu). When the foods go
   to different meals (a check-in), **Add** keeps each food's meal. Everything is saved in one go,
   with one Undo – Undo brings the suggestion back.
 - **Cancel** adds nothing (Undo in the message brings it back). Swipe the sheet away and the
   suggestion waits: the meal shows **Nina's suggestion for "…"** with **Review** and **Add**, and
-  the bar offers it too. It waits on this device for a day, also when you close the app.
+  the bar offers it too. It waits on this device for a day, also when you close the app; when you
+  open it again, **left after this** counts what you logged meanwhile. Nina never shows an empty
+  suggestion – when nothing is left to add, the meal says **Nothing to log** and why.
 - It opens by itself when you are still where you sent it from (Today, or the page you were on)
   and nothing else is open; otherwise it waits.
 

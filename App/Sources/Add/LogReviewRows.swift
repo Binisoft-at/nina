@@ -1,8 +1,8 @@
 import SwiftUI
 import NinaCore
-#if canImport(UIKit)
+#if os(iOS)
 import UIKit
-#elseif canImport(AppKit)
+#elseif os(macOS)
 import AppKit
 #endif
 
@@ -85,6 +85,11 @@ struct LogReviewRow: View {
         .onChange(of: item.name) { _, newValue in
             if !nameFocused { name = newValue }
         }
+        // The name counts as it is typed (Add right after typing keeps it); an empty field keeps
+        // the old name and shows it again when the field is left.
+        .onChange(of: name) { _, _ in
+            if nameFocused { commitName(resetsEmpty: false) }
+        }
         .onChange(of: nameFocused) { _, focused in
             if !focused { commitName() }
         }
@@ -104,7 +109,7 @@ struct LogReviewRow: View {
                 .textFieldStyle(.plain)
                 .focused($nameFocused)
                 .submitLabel(.done)
-                .onSubmit(commitName)
+                .onSubmit { commitName() }
                 .accessibilityLabel("Name of the new food")
                 .accessibilityValue(name)
         } else {
@@ -141,11 +146,11 @@ struct LogReviewRow: View {
             .fixedSize()
     }
 
-    private func commitName() {
+    private func commitName(resetsEmpty: Bool = true) {
         guard item.canRename else { return }
         let typed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !typed.isEmpty else {
-            name = item.name
+            if resetsEmpty { name = item.name }
             return
         }
         if typed != item.name { update { $0.rename(item.id, to: typed) } }
@@ -308,17 +313,20 @@ private struct LogReviewAmountControl: View {
     }
 }
 
-/// kcal, protein, carbs and fat for this amount, each typed (tap the value).
+/// kcal, protein, carbs and fat for this amount, each typed. A value counts as it is typed (no
+/// Return needed, so Add right after typing takes it); a field only tapped and left – or typed
+/// back to what it showed – changes nothing, so the food stays ✦ Estimate
+/// (`LogReview.typedValue`).
 private struct LogReviewValueFields: View {
     let item: LogReview.Item
     let set: (Nutrient, Double) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: NinaSpace.xs) {
-            field("Energy", .energy, unit: "kcal", step: 10, range: 0...9_999, decimals: 0)
-            field("Protein", .protein, unit: "g", step: 1, range: 0...999, decimals: 1)
-            field("Carbs", .carbs, unit: "g", step: 1, range: 0...999, decimals: 1)
-            field("Fat", .fat, unit: "g", step: 1, range: 0...999, decimals: 1)
+            LogReviewValueField(label: "Energy", nutrient: .energy, unit: "kcal", value: item.nutrients.energy, set: set)
+            LogReviewValueField(label: "Protein", nutrient: .protein, unit: "g", value: item.nutrients.protein, set: set)
+            LogReviewValueField(label: "Carbs", nutrient: .carbs, unit: "g", value: item.nutrients.carbs, set: set)
+            LogReviewValueField(label: "Fat", nutrient: .fat, unit: "g", value: item.nutrients.fat, set: set)
             Text(item.source == .new
                  ? "For this amount. Nina's food keeps them – it isn't an estimate any more."
                  : "For this amount, in this entry only – the food stays as it is.")
@@ -328,13 +336,62 @@ private struct LogReviewValueFields: View {
         }
         .padding(.leading, NinaSpace.xs)
     }
+}
 
-    private func field(_ label: String, _ nutrient: Nutrient, unit: String, step: Double, range: ClosedRange<Double>,
-                       decimals: Int) -> some View {
-        let shown = (item.nutrients.value(nutrient) * 10).rounded() / 10
-        return InlineNumberField(label: label, value: Binding(get: { shown }, set: { set(nutrient, $0) }), unit: unit,
-                                 step: step, range: range, decimals: decimals)
-            .font(NinaFont.rowDetail)
+/// "Protein  [16.5] g": the label, the typed value (the decimal pad on iPhone and iPad), the unit.
+private struct LogReviewValueField: View {
+    let label: String
+    let nutrient: Nutrient
+    let unit: String
+    /// The item's value for its amount now.
+    let value: Double
+    let set: (Nutrient, Double) -> Void
+
+    @State private var text = ""
+    @FocusState private var focused: Bool
+
+    private var shownText: String {
+        NumberEntryText.text(value, decimals: LogReview.fieldDecimals(nutrient))
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: NinaSpace.s) {
+            Text(label)
+                .font(NinaFont.rowDetail)
+            Spacer(minLength: NinaSpace.s)
+            TextField(label, text: Binding(get: { text }, set: typed), prompt: Text("0"))
+                .labelsHidden()
+                .textFieldStyle(.roundedBorder)
+                .font(NinaFont.metricS)
+                .multilineTextAlignment(.trailing)
+                .frame(minWidth: 72)
+                .fixedSize()
+                .focused($focused)
+                #if os(iOS)
+                .keyboardType(.decimalPad)
+                #endif
+                .accessibilityLabel("\(label) in \(unit)")
+            Text(unit)
+                .font(NinaFont.unit)
+                .foregroundStyle(.secondary)
+                .frame(minWidth: NinaSpace.xxl, alignment: .leading)
+                .accessibilityHidden(true)
+        }
+        .onAppear { text = shownText }
+        // The amount changed (or another item of Nina's food was typed): show the new value –
+        // never while the person is typing in this field.
+        .onChange(of: value) { _, _ in
+            if !focused { text = shownText }
+        }
+        .onChange(of: focused) { _, isFocused in
+            if !isFocused { text = shownText }
+        }
+    }
+
+    private func typed(_ newValue: String) {
+        text = newValue
+        guard let changed = LogReview.typedValue(NumberEntryText.parse(newValue), current: value, nutrient: nutrient) else { return }
+        set(nutrient, changed)
     }
 }
 
@@ -394,9 +451,9 @@ struct LogReviewThumbnail: View {
     }
 
     private var image: Image? {
-        #if canImport(UIKit)
+        #if os(iOS)
         return UIImage(data: data).map { Image(uiImage: $0) }
-        #elseif canImport(AppKit)
+        #elseif os(macOS)
         return NSImage(data: data).map { Image(nsImage: $0) }
         #else
         return nil

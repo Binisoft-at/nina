@@ -31,9 +31,14 @@ extension QuickLog {
         #endif
     }
 
-    /// The latest review that waits for Add (the bar's "Review").
+    /// The latest review that waits for Add (the bar's "Review") – less than a day old.
     var waitingReview: QuickLogJob? {
-        jobs.last { $0.isReview && reviews[$0.id] != nil }
+        let now = Date()
+        return jobs.last { job in
+            guard job.isReview, reviews[job.id] != nil else { return false }
+            guard let finished = job.finishedAt else { return true }
+            return now.timeIntervalSince(finished) < LogReview.keptFor
+        }
     }
 
     func review(for id: UUID) -> LogReview? {
@@ -56,6 +61,15 @@ extension QuickLog {
         guard review != reviews[id] else { return }
         reviews[id] = review
         persist()
+    }
+
+    /// What the review's days hold now: a review waits up to a day, and what was logged meanwhile
+    /// counts in "left after this" (the sheet calls it when it shows and when the diary changes).
+    func refreshDays(_ id: UUID, app: AppModel) {
+        guard let review = reviews[id] else { return }
+        let keys = Set(review.days.map(\.day)).union(review.reviewDays)
+        let days = keys.sorted().map { Self.reviewDay($0, app: app) }
+        update(id) { $0.days = days }
     }
 
     // MARK: Opening
@@ -82,7 +96,7 @@ extension QuickLog {
         }
         let edited = Set(review.items.filter { $0.source == .new && $0.valuesEdited }.map(\.food))
         let apply = QuickLogApply(found: [], day: review.targetDay, meal: review.targetMeal, status: job.request.status,
-                                  quick: review.quickEntries, editedFoods: edited)
+                                  quick: review.quickEntries, editedFoods: edited, reviewed: true)
         let result = AskNinaApply.apply(review.proposal(meals: app.settings.meals), app: app, mode: .quickLog(apply))
         guard result.isSaved, !result.logged.isEmpty else {
             // Nothing stays half-added.
