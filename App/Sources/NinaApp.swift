@@ -27,8 +27,9 @@ struct NinaApp: App {
         BinisoftSurfaces.page = NinaColor.screen
         BinisoftSurfaces.card = NinaColor.card
         #endif
-        // The kit's prominent buttons (the tour card's Continue, the AI consent's Continue, the key's
-        // Save) carry white labels: on Nina's fill, as Nina's own (white on the dark mint is 2.35 : 1).
+        // The kit's prominent buttons (the tour card's Continue, Next and Done; the AI setup's Show
+        // What Is Sent, Agree and Check and Save) carry white labels: on Nina's fill, as Nina's own
+        // (white on the dark mint accent is 2.35 : 1).
         BinisoftSurfaces.actionFill = NinaColor.actionFill
         NotificationScheduler.shared.activate()
         #if os(macOS)
