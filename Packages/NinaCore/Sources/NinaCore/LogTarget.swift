@@ -16,6 +16,9 @@ public enum LogEntryPoint: Equatable, Hashable, Sendable {
     case link(day: DayKey?, meal: String?)
     /// The bar on another tab, the Search tab, a quick action, Control Center, the Action button, Siri, a cold launch.
     case elsewhere
+    /// The food camera (round 10): a photo of a meal, opened on `day` – from the bar or the toolbar
+    /// (no meal: the meal of the hour, as the bar) or from a meal card (its meal).
+    case photo(day: DayKey, meal: String?)
 
     /// The AI's "Came in:" line: "the bar on Today, showing yesterday".
     public func spoken(today: DayKey, calendar: Calendar = .current) -> String {
@@ -31,6 +34,10 @@ public enum LogEntryPoint: Equatable, Hashable, Sendable {
             return parts.isEmpty ? "a reminder or link" : "a reminder or link (\(parts.joined(separator: ", ")))"
         case .elsewhere:
             return "outside Today (another tab, a shortcut, Siri or a fresh start), so today"
+        case .photo(let day, let meal):
+            let shown = LogTarget.spokenDay(day, today: today, calendar: calendar)
+            if let meal, !meal.isEmpty { return "a photo from the food camera for the \(meal) meal, showing \(shown)" }
+            return "a photo from the food camera on Today, showing \(shown)"
         }
     }
 }
@@ -94,6 +101,12 @@ public struct LogTarget: Equatable, Hashable, Sendable {
         case .elsewhere:
             day = today
             daySource = .today
+        case .photo(let shown, let meal):
+            // As the bar (the day on screen) – and a meal card's meal when it came from one.
+            day = min(max(shown, first), last)
+            daySource = .screen
+            named = meal
+            namedSource = .mealCard
         }
         if let named, slots.contains(where: { $0.id == named }) {
             return LogTarget(day: day, meal: named, daySource: daySource, mealSource: namedSource)
