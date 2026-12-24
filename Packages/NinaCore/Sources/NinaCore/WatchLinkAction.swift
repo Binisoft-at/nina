@@ -32,6 +32,9 @@ public enum WatchLinkAction: Equatable, Sendable {
         switch link {
         case .today, .importCSV, .settings, .foods, .search, .ask:
             return .today
+        case .score:
+            // The score's detail lives on the iPhone; the watch shows its Today page.
+            return .today
         case .savedMeal(_, let meal):
             // A saved meal is logged on the iPhone; the watch opens its Log page for that meal.
             return .log(meal: meal)

@@ -29,6 +29,12 @@ public struct SyncedSettings: Equatable, Sendable {
         /// Settings → AI → "Let Nina add foods it can't find" (Bool, default on): Log Food sends
         /// what the library doesn't know to Nina (round 9, `AIQuickLog`).
         case aiQuickLog
+        /// Settings → "Show nutrition score" (Bool, default on; round 10): off hides the score
+        /// everywhere and stops sending it to Hera and Thalia.
+        case nutritionScore
+        /// Settings → "Deliver to Hera" (Bool, default on; round 10): the nutrition score file for
+        /// Hera (`HeraScoreFile`), written only while Hera is installed.
+        case heraDeliver
     }
 
     /// Every key of the object but "v", as read (unknown ones included) and as set.
@@ -146,6 +152,23 @@ public struct SyncedSettings: Equatable, Sendable {
         get { bool(.aiQuickLog) ?? true }
         set { set(.aiQuickLog, newValue) }
     }
+
+    /// "Show nutrition score" on all devices (default on). Off hides the score and stops sending
+    /// it (Hera's file, Thalia's facts) – also when "Deliver to Hera" is on.
+    public var nutritionScore: Bool {
+        get { bool(.nutritionScore) ?? true }
+        set { set(.nutritionScore, newValue) }
+    }
+
+    /// "Deliver to Hera" on all devices (default on): Nina's nutrition score for Hera.
+    public var heraDeliver: Bool {
+        get { bool(.heraDeliver) ?? true }
+        set { set(.heraDeliver, newValue) }
+    }
+
+    /// The nutrition score goes to Hera: the score is shown and Hera's switch is on (Hera being
+    /// installed is the writer's business).
+    public var deliversScoreToHera: Bool { nutritionScore && heraDeliver }
 
     /// "Nina on screen" on all devices: full, compact or quiet (default compact – also for a
     /// text written before the setting existed, and for a value only a newer Nina knows, which

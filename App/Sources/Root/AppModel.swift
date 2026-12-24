@@ -1422,6 +1422,10 @@ final class AppModel {
             logRecipe(recipe, day: today, meal: knownMeal(meal) ?? suggestedMeal().id)
         case .ask(let text):
             askNina(text) // AppModel+AskNina.swift
+        case .score(let linkDay):
+            // The nutrition score's detail (round 10, wave 2) opens from here; until then the day.
+            if linkDay != nil { dayChosenAt = Date() }
+            show(day: linkDay.map { min($0, today) } ?? today)
         }
     }
 

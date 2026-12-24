@@ -51,7 +51,7 @@ extension LogEntry {
 
     var facts: EntryFacts {
         EntryFacts(day: dayKey, meal: meal, status: entryStatus, nutrients: values, foodRef: ref, name: displayName,
-                   category: foodCategory, time: time, amount: totalAmount)
+                   category: foodCategory, time: time, amount: totalAmount, unit: base)
     }
 
     var draft: DiaryDraft {
