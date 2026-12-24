@@ -1,0 +1,309 @@
+import Foundation
+
+/// The words of the nutrition score: part and group titles, bands, the state lines ("68 so far",
+/// "Not scored – …"), the "left" line, each part's points, value, tip and ⓘ (formula and source),
+/// and the German names and tips Hera's file needs. UI text is English; numbers follow the
+/// person's format (`DisplayNumber`). Never rates a food, never "too much", no advice to make up
+/// for a day: missing points are room ("Fiber 7 of 12 – beans, oats … lift it").
+public enum NutritionScoreCopy {
+    /// The score's name.
+    public static let scoreName = "Nutrition score"
+
+    // MARK: Names
+
+    /// A part's name, at most 24 characters in both languages (Hera shows them).
+    public static func title(_ id: NutritionScore.PartID, _ language: FoodLanguage = .english) -> String {
+        let names: (en: String, de: String)
+        switch id {
+        case .energy: names = ("Calories", "Kalorien")
+        case .protein: names = ("Protein", "Eiweiß")
+        case .proteinMeals: names = ("Protein per meal", "Eiweiß je Mahlzeit")
+        case .trainingFuel: names = ("Training fuel", "Trainingskohlenhydrate")
+        case .fibre: names = ("Fiber", "Ballaststoffe")
+        case .sugar: names = ("Sugar", "Zucker")
+        case .saturatedFat: names = ("Saturated fat", "Gesättigte Fette")
+        case .sodium: names = ("Salt", "Salz")
+        case .fatQuality: names = ("Healthy fats", "Gesunde Fette")
+        case .vegetables: names = ("Vegetables", "Gemüse")
+        case .fruit: names = ("Fruit", "Obst")
+        case .wholeGrains: names = ("Whole grains", "Vollkorn")
+        case .nutsLegumes: names = ("Nuts and beans", "Nüsse und Hülsenfrüchte")
+        case .redMeat: names = ("Red and processed meat", "Rotes Fleisch und Wurst")
+        case .diversity: names = ("Variety of plants", "Pflanzenvielfalt")
+        }
+        return language == .german ? names.de : names.en
+    }
+
+    public static func title(_ group: NutritionScore.Group) -> String {
+        switch group {
+        case .plan: "Your plan"
+        case .nutrients: "Food quality"
+        case .foods: "This week's foods"
+        }
+    }
+
+    public static func title(_ band: NutritionScore.Band, _ language: FoodLanguage = .english) -> String {
+        switch band {
+        case .excellent: language == .german ? "Ausgezeichnet" : "Excellent"
+        case .good: language == .german ? "Gut" : "Good"
+        case .fair: language == .german ? "Mittel" : "Fair"
+        case .roomToGrow: language == .german ? "Luft nach oben" : "Room to grow"
+        }
+    }
+
+    // MARK: State
+
+    /// The one line of Your day's row: "Nutrition score 74 · Good", "68 so far", "Log a bit more
+    /// to see today's score", "Not scored – nothing logged".
+    public static func headline(_ score: NutritionScore) -> String {
+        switch score.state {
+        case .final:
+            guard let value = score.rounded, let band = score.band else { return scoreName }
+            return "\(scoreName) \(value) · \(title(band))"
+        case .soFar:
+            guard let value = score.rounded else { return scoreName }
+            return "\(value) so far"
+        case .notYet:
+            return "Log a bit more to see today's score"
+        case .notScored(let reason):
+            return "Not scored – " + self.reason(reason)
+        }
+    }
+
+    /// Why a day has no score, as part of a sentence.
+    public static func reason(_ reason: NutritionScore.Reason) -> String {
+        switch reason {
+        case .nothingLogged: "nothing logged"
+        case .tooLittleLogged: "less than half of the day's target is logged"
+        case .markedIncomplete: "the day is marked as incomplete"
+        case .fewFacts: "your foods list too few nutrition facts"
+        case .dayAhead: "this day is still ahead"
+        }
+    }
+
+    /// The second line, when there is one: from how many kcal there is a score, or the offer to
+    /// add what's missing.
+    public static func detail(_ score: NutritionScore) -> String? {
+        switch score.state {
+        case .notYet:
+            guard let needed = score.needed else { return nil }
+            return "Today's score starts at \(kcal(needed)) – \(kcal(score.energy)) so far."
+        case .notScored(.tooLittleLogged), .notScored(.nothingLogged):
+            return "Add what's missing?"
+        case .soFar:
+            return "The plan parts count once the day is over."
+        default:
+            return nil
+        }
+    }
+
+    /// "820 kcal and 45 g protein left", "820 kcal left · protein reached", "Calories and protein
+    /// reached" – the plan's targets, never the activity bonus. nil without goals.
+    public static func leftLine(_ left: NutritionScore.Left?) -> String? {
+        guard let left else { return nil }
+        let energy = left.energy.map { $0.rounded() }
+        let protein = left.protein.map { $0.rounded() }
+        if let energy, let protein {
+            if energy > 0, protein > 0 { return "\(kcal(energy)) and \(grams(protein)) protein left" }
+            if energy > 0 { return "\(kcal(energy)) left · protein reached" }
+            if protein > 0 { return "\(grams(protein)) protein left · calories reached" }
+            return "Calories and protein reached"
+        }
+        if let energy { return energy > 0 ? "\(kcal(energy)) left" : "Calories reached" }
+        if let protein { return protein > 0 ? "\(grams(protein)) protein left" : "Protein reached" }
+        return nil
+    }
+
+    /// "Alcohol took off 6 points." nil when it took none.
+    public static func alcoholLine(_ score: NutritionScore) -> String? {
+        let points = score.alcoholPoints.rounded()
+        guard points >= 1 else { return nil }
+        return points == 1 ? "Alcohol took off 1 point." : "Alcohol took off \(Int(points)) points."
+    }
+
+    // MARK: Parts
+
+    /// "7 of 12": points earned of the part's points today (whole).
+    public static func points(_ part: NutritionScore.Part) -> String {
+        "\(Int(part.points.rounded())) of \(Int(part.maxPoints.rounded()))"
+    }
+
+    /// The part with the most room as one line: "Fiber 7 of 12 – beans, oats, wholegrain bread or
+    /// berries lift it". nil when nothing has room worth a tip.
+    public static func roomLine(_ score: NutritionScore) -> String? {
+        guard let part = score.mostRoom, let key = part.roomKey else { return nil }
+        return "\(title(part.id)) \(points(part)) – " + lowercasedFirst(room(key))
+    }
+
+    /// What was measured, in plain units: "1,850 of 2,000 kcal", "22 g", "11 % of calories".
+    public static func value(_ part: NutritionScore.Part) -> String {
+        switch part.id {
+        case .energy, .protein, .trainingFuel:
+            let unit = part.id == .energy ? " kcal" : part.id == .protein ? " g" : " g carbs"
+            guard let goal = part.goal else { return DisplayNumber.grouped(part.amount) + unit }
+            return "\(DisplayNumber.grouped(part.amount)) of \(DisplayNumber.grouped(goal))\(unit)"
+        case .proteinMeals:
+            return "\(Int(part.amount.rounded())) of \(Int((part.goal ?? 0).rounded())) meals"
+        case .fibre:
+            return grams(part.amount)
+        case .sugar, .saturatedFat:
+            return "\(grams(part.amount)) · \(DisplayNumber.plain(part.measured, decimals: 0)) % of calories"
+        case .sodium:
+            return DisplayNumber.fixed(part.amount * 2.5 / 1_000, decimals: 1) + " g salt"
+        case .fatQuality:
+            return DisplayNumber.fixed(part.measured, decimals: 1) + " × the saturated fat"
+        case .vegetables, .fruit, .wholeGrains:
+            return grams(part.amount) + " a day"
+        case .nutsLegumes, .redMeat:
+            let portions = DisplayNumber.fixed(part.amount, decimals: 1)
+            return portions + (portions == DisplayNumber.fixed(1, decimals: 1) ? " portion a day" : " portions a day")
+        case .diversity:
+            let count = Int(part.amount.rounded())
+            return count == 1 ? "1 plant" : "\(count) plants"
+        }
+    }
+
+    /// Why a part isn't in today's score: "Training fuel: rest day".
+    public static func notJudged(_ item: NutritionScore.NotJudged) -> String {
+        "\(title(item.id)): " + skip(item.reason)
+    }
+
+    public static func skip(_ reason: NutritionScore.Skip) -> String {
+        switch reason {
+        case .dayRunning: "counts once the day is over"
+        case .noGoals: "set your goals to include it"
+        case .paused: "coaching is paused"
+        case .restDay: "rest day"
+        case .noCarbTarget: "no carbs target for the day"
+        case .noProteinMealGoal: "set a minimum per meal in My Plan to include it"
+        case .fewFacts: "your foods don't list it"
+        case .fewDays: "no data yet – it needs 3 logged days in the week"
+        case .fewFoodGroups: "most of the week's foods don't say their food group or weight"
+        }
+    }
+
+    /// The tip of a room key (`NutritionScore.Part.roomKey`).
+    public static func room(_ key: String, _ language: FoodLanguage = .english) -> String {
+        let tips = roomTips[key] ?? roomTips[String(key.prefix { $0 != "." })] ?? ("", "")
+        return language == .german ? tips.de : tips.en
+    }
+
+    /// English and German, each at most 90 characters (Hera's tip).
+    static let roomTips: [String: (en: String, de: String)] = [
+        "energy.under": ("One day under your range changes little – your plan simply carries on.",
+                         "Ein Tag unter deinem Bereich ändert wenig – dein Plan geht einfach weiter."),
+        "energy.over": ("One day above your range changes little – your plan simply carries on.",
+                        "Ein Tag über deinem Bereich ändert wenig – dein Plan geht einfach weiter."),
+        "protein": ("Eggs, Greek yogurt, fish, beans or tofu bring a lot of protein.",
+                    "Eier, Topfen, Fisch, Bohnen oder Tofu bringen viel Eiweiß."),
+        "proteinMeals": ("A protein food at each meal gets you there – eggs, yogurt, fish or tofu.",
+                         "Etwas Eiweißreiches zu jeder Mahlzeit hilft – Eier, Joghurt, Fisch oder Tofu."),
+        "trainingFuel": ("On training days rice, oats, potatoes or bread fuel the session.",
+                         "An Trainingstagen geben Reis, Haferflocken, Erdäpfel oder Brot Energie."),
+        "fibre": ("Beans, oats, wholegrain bread or berries lift it.",
+                  "Bohnen, Haferflocken, Vollkornbrot oder Beeren bringen mehr davon."),
+        "sugar": ("Drinks are the easiest place to save some sugar.", "Bei Getränken lässt sich Zucker am leichtesten sparen."),
+        "saturatedFat": ("Olive or rapeseed oil instead of butter helps.", "Oliven- oder Rapsöl statt Butter hilft."),
+        "sodium": ("Most salt comes from bread, cheese, cold cuts and ready meals.",
+                   "Das meiste Salz steckt in Brot, Käse, Wurst und Fertiggerichten."),
+        "fatQuality": ("A handful of nuts or a spoon of olive oil helps.", "Eine Handvoll Nüsse oder ein Löffel Olivenöl hilft."),
+        "vegetables": ("One more handful of vegetables with a meal is a good start.",
+                       "Eine Handvoll Gemüse mehr zu einer Mahlzeit ist ein guter Anfang."),
+        "fruit": ("One more piece of fruit a day is a good start.", "Ein Stück Obst mehr am Tag ist ein guter Anfang."),
+        "wholeGrains": ("Oats or wholegrain bread in the morning is an easy start.",
+                        "Haferflocken oder Vollkornbrot am Morgen sind ein leichter Anfang."),
+        "nutsLegumes": ("A small handful of nuts is already one portion.", "Eine kleine Handvoll Nüsse ist schon eine Portion."),
+        "redMeat": ("Fish, poultry or beans are an easy swap now and then.",
+                    "Fisch, Geflügel oder Hülsenfrüchte sind ab und zu ein leichter Tausch."),
+        "diversity": ("Try one plant this week that you rarely eat.", "Probier diese Woche eine Pflanze, die du selten isst."),
+    ]
+
+    // MARK: ⓘ
+
+    /// What the score is, for its ⓘ.
+    public static let about = """
+        The nutrition score rates a day from 0 to 100: 40 points for how it fits your plan (calories, protein, protein \
+        per meal, training fuel) and 60 for the food itself (fiber, sugar, fats and salt, and over 7 days vegetables, \
+        fruit, whole grains, nuts and beans, red meat and the variety of plants). A part your log can't tell is left out \
+        and the others count more – missing data never counts as 0. Today shows a score so far from a third of your \
+        target; the plan parts count once the day is over. Only what you log in Nina counts, never Apple Health. It is \
+        built on HEI-2020, AHEI-2010, ISSN 2017, ACSM/AND/DC 2016, Schoenfeld & Aragon 2018, WHO 2023 and EFSA; how \
+        they are put together is Nina's own choice, and it is not a medical instrument.
+        """
+
+    /// A part's ⓘ: what it looks at, the line for all points and where it comes from.
+    public static func about(_ id: NutritionScore.PartID) -> String {
+        switch id {
+        case .energy:
+            "What you ate against the day's target from your plan (the day type in the active phase), without the activity bonus. Within your day band – 10 % or 150 kcal, whichever is more – gives all points, 40 % off gives none, above or below alike. Food logs are rarely more exact than that. Source: your plan."
+        case .protein:
+            "Protein against your target. 90 % counts as reached, the target gives all points, more costs nothing. Source: ISSN position stand 2017 (1.4–2.0 g per kg for active people)."
+        case .proteinMeals:
+            "Meals that reached your plan's minimum per meal, counted like the meal pills on Today. Source: Schoenfeld & Aragon 2018 (about 0.4 g per kg at four meals). The evidence is modest, so it weighs little."
+        case .trainingFuel:
+            "On training days: carbs against the day's carbs target. 90 % gives all points, half gives none – that line is Nina's own choice. Source: ACSM/AND/DC 2016 (\u{201C}fuel for the work required\u{201D})."
+        case .fibre:
+            "Fiber per 1,000 kcal: 12.5 g gives all points, 3 g none. Source: WHO 2023 and EFSA (at least 25 g a day, at 2,000 kcal)."
+        case .sugar:
+            "The share of your calories from sugar. Nina only knows total sugar, fruit and milk included, so up to 18 % (the EU label reference) gives all points and 36 % none. WHO's 10 % is for added sugar. Sources: WHO 2023, EU regulation 1169/2011."
+        case .saturatedFat:
+            "The share of your calories from saturated fat: up to 8 % gives all points, 16 % none. Sources: HEI-2020; WHO 2023 advises under 10 %."
+        case .sodium:
+            "Sodium per 1,000 kcal: up to 1.1 g gives all points, 2.0 g none. On training days 460 mg more are fine – about an hour of sweat. Source: HEI-2020."
+        case .fatQuality:
+            "Unsaturated against saturated fat: two and a half times as much gives all points, 1.2 times none. Source: HEI-2020."
+        case .vegetables:
+            "The daily average of 7 days: 240 g gives all points. Potatoes and juice don't count here. Source: WHO (400 g of vegetables and fruit a day)."
+        case .fruit:
+            "The daily average of 7 days: 160 g gives all points; dried fruit counts double. Source: WHO (400 g of vegetables and fruit a day)."
+        case .wholeGrains:
+            "Whole grain as dry grain, the daily average of 7 days: 90 g gives all points (75 g for women). Cooked grains count 0.4, wholemeal bread 0.5. Source: AHEI-2010."
+        case .nutsLegumes:
+            "One portion a day gives all points: 28 g of nuts or 100 g of cooked beans, lentils or tofu (dry ones count 2.5 times). Source: AHEI-2010."
+        case .redMeat:
+            "Red meat (113 g a portion) and sausages and cold cuts (43 g): none gives all points, 1.5 portions a day none. Source: AHEI-2010."
+        case .diversity:
+            "Different plants in 7 days – vegetables, fruit, beans, nuts and whole grains: 30 give all points, 5 none. Source: the American Gut Project's 30 plants a week."
+        }
+    }
+
+    /// The alcohol deduction's ⓘ.
+    public static let aboutAlcohol = "Alcohol takes 0.3 points off per gram, at most 15 – the same rule as Hera's. Source: WHO 2023 (no amount is safe for health)."
+
+    // MARK: Week
+
+    /// "Week 72 · Good · 5 of 7 days scored", or "3 of 7 days scored – a week's score needs 4".
+    public static func weekLine(_ week: NutritionWeek) -> String {
+        let scored = "\(week.scoredDays) of \(week.days) days scored"
+        guard let value = week.rounded, let band = week.band else {
+            return scored + " – a week's score needs \(NutritionWeek.minimumDays)"
+        }
+        return "Week \(value) · \(title(band)) · \(scored)"
+    }
+
+    // MARK: Hera
+
+    /// The one next step for Hera's file (newest day only): today the protein still to go when it
+    /// is 10 g or more, else the tip of the part with the most room; nil when nothing has room.
+    /// Plain numbers (no locale), at most 90 characters, with the score's link.
+    public static func heraTip(_ score: NutritionScore, day: DayKey) -> HeraScoreFile.Tip? {
+        let url = NinaLink.score(day: day).string
+        if score.state == .soFar, let protein = score.left?.protein, protein >= 10 {
+            let grams = NumberText.plain(protein.rounded(), decimals: 0)
+            return HeraScoreFile.Tip(en: "\(grams) g protein to go today – eggs, yogurt, fish or tofu fit well.",
+                                     de: "Heute noch \(grams) g Eiweiß – Eier, Topfen, Fisch oder Tofu passen gut.", url: url)
+        }
+        guard let key = score.mostRoom?.roomKey else { return nil }
+        return HeraScoreFile.Tip(en: room(key), de: room(key, .german), url: url)
+    }
+
+    // MARK: Numbers
+
+    static func kcal(_ value: Double) -> String { DisplayNumber.grouped(value) + " kcal" }
+    static func grams(_ value: Double) -> String { DisplayNumber.grouped(value) + " g" }
+
+    static func lowercasedFirst(_ text: String) -> String {
+        guard let first = text.first else { return text }
+        return first.lowercased() + text.dropFirst()
+    }
+}
