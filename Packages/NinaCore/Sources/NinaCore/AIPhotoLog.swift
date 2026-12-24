@@ -31,7 +31,7 @@ public enum AIPhotoLog {
     /// Most entries one photo may add (the rest become notes).
     public static let maxEntries = 12
     /// Bump with any change of `systemText` (and the fixture with it).
-    public static let version = 1
+    public static let version = 2
     /// The <candidates> block's line: there is no typed line to match, only the photo.
     public static let candidatesLine = "the photo"
 
@@ -58,9 +58,9 @@ public enum AIPhotoLog {
     Log only what you can see or what the dish is clearly made of; guess nothing hidden. <candidates> lists the \
     person's own foods, saved meals and what they often eat at this meal: when one is the same food (same kind; \
     brand and preparation fit), use its id. Only when none fits, add the food to foods: a short key, the name in \
-    the food-name language from <context> with name_de, typical values per 100 g or 100 ml as prepared (energy, \
-    protein, carbs and fat; fiber, sugar and salt when known; cooking fat and sauce in the dish's values), \
-    estimate true, and one natural portion in servings; then log it by its key. Amounts: your best estimate of \
+    the food-name language from <context> with name_de, its category when one fits, typical values per 100 g \
+    or 100 ml as prepared (energy, protein, carbs and fat; fiber, sugar and salt when known; cooking fat and \
+    sauce in the dish's values), estimate true, and one natural portion in servings; then log it by its key. Amounts: your best estimate of \
     what is in the photo, in g (ml for drinks) – judge the size by the plate, the cutlery, a hand or the \
     packaging; a candidate's portion name ("slice", "piece") only for whole ones you can count. A package with a \
     readable brand: name the brand. Day and meal: the target in <context>, unless <text> names another; meal is \
@@ -219,9 +219,9 @@ public enum AIPhotoLog {
         let dayText = AIJSON.string(day.rawValue).jsonString
         let mealText = AIJSON.string(meal).jsonString
         let foods = [
-            #"{"key":"f1","name":"Grilled salmon","name_de":"Lachs, gegrillt","per_100":{"energy_kcal":200,"protein_g":22,"carbs_g":0,"fat_g":12},"servings":[{"name":"fillet","amount":140}],"estimate":true}"#,
-            #"{"key":"f2","name":"Rice, cooked","name_de":"Reis, gekocht","per_100":{"energy_kcal":130,"protein_g":2.7,"carbs_g":28,"fat_g":0.3,"fiber_g":0.4},"servings":[{"name":"portion","amount":180}],"estimate":true}"#,
-            #"{"key":"f3","name":"Broccoli, steamed","name_de":"Brokkoli, gedünstet","per_100":{"energy_kcal":35,"protein_g":2.4,"carbs_g":7,"fat_g":0.4,"fiber_g":3.3},"servings":[{"name":"portion","amount":120}],"estimate":true}"#,
+            #"{"key":"f1","name":"Grilled salmon","name_de":"Lachs, gegrillt","category":"fish","per_100":{"energy_kcal":200,"protein_g":22,"carbs_g":0,"fat_g":12},"servings":[{"name":"fillet","amount":140}],"estimate":true}"#,
+            #"{"key":"f2","name":"Rice, cooked","name_de":"Reis, gekocht","category":"grains","per_100":{"energy_kcal":130,"protein_g":2.7,"carbs_g":28,"fat_g":0.3,"fiber_g":0.4},"servings":[{"name":"portion","amount":180}],"estimate":true}"#,
+            #"{"key":"f3","name":"Broccoli, steamed","name_de":"Brokkoli, gedünstet","category":"vegetables","per_100":{"energy_kcal":35,"protein_g":2.4,"carbs_g":7,"fat_g":0.4,"fiber_g":3.3},"servings":[{"name":"portion","amount":120}],"estimate":true}"#,
         ]
         let entries = [
             #"{"day":\#(dayText),"meal":\#(mealText),"food":"f1","amount":140,"unit":"g"}"#,

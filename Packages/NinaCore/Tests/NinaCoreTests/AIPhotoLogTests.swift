@@ -17,7 +17,7 @@ struct AIPhotoLogTests {
         let url = try #require(Bundle.module.url(forResource: "Fixtures", withExtension: nil))
         let fixture = try String(contentsOf: url.appendingPathComponent("ai-photo-system.txt"), encoding: .utf8)
         #expect(AIPhotoLog.template == fixture, "Bump AIPhotoLog.version and update Fixtures/ai-photo-system.txt with the prompt")
-        #expect(AIPhotoLog.version == 1)
+        #expect(AIPhotoLog.version == 2)
         #expect(AIPhotoLog.system == [AIPhotoLog.systemText])
         #expect(AIPhotoLog.systemText == fixture.replacingOccurrences(of: "{{schema}}", with: AIAssistant.proposalSchema.jsonString))
         #expect(!AIPhotoLog.systemText.contains("{{schema}}"))
@@ -32,6 +32,8 @@ struct AIPhotoLogTests {
         #expect(text.contains("one plate's worth"))
         #expect(text.contains("At most 12 entries"))
         #expect(text.contains("without any judgement about the food"))
+        // Version 2: a new food's category, as quick log asks for it.
+        #expect(text.contains("with name_de, its category when one fits, typical values"))
         // Nothing that changes with the day, and no model names.
         #expect(text.range(of: #"\d{4}-\d{2}-\d{2}"#, options: .regularExpression) == nil)
         let lower = text.lowercased()
@@ -230,6 +232,7 @@ struct AIPhotoLogTests {
         }
         #expect(notes.isEmpty)
         #expect(input.foods.map(\.nameDE) == ["Lachs, gegrillt", "Reis, gekocht", "Brokkoli, gedünstet"])
+        #expect(input.foods.map(\.category) == [.fish, .grains, .vegetables])
         #expect(input.entries.map(\.item.amount) == [140, 180, 120])
         #expect(input.note.hasPrefix("I see grilled salmon"))
         var world = AITestData.world()

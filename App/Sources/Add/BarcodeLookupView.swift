@@ -239,13 +239,40 @@ private enum BarcodeRoute: Hashable {
     case newFood(LogNewFoodRequest)
 }
 
-/// Open Food Facts requests (one product at a time, on request only).
+/// Open Food Facts requests (one product at a time, on request only) – the barcode sheet's and the
+/// food camera's (round 10: with the Nutri-Score letter, information only).
 enum BarcodeService {
+    /// What a lookup found.
+    enum Product: Equatable {
+        case found(FoodDraft, NutriScore?)
+        case notFound(String)
+        case problem(String)
+
+        /// For the App Log: the case only, never the product.
+        var logName: String {
+            switch self {
+            case .found: "found"
+            case .notFound: "not found"
+            case .problem: "problem"
+            }
+        }
+    }
+
     /// The product, also under its other forms (`BarcodeScan.variants`: a short UPC-E is known by
     /// its long form) when the code itself isn't known; the answer about the code itself otherwise.
     static func lookup(_ barcode: String) async -> BarcodeLookupView.LookupState {
+        switch await product(barcode) {
+        case .found(let draft, _): return .found(draft)
+        case .notFound(let text): return .notFound(text)
+        case .problem(let text): return .problem(text)
+        }
+    }
+
+    /// `lookup` with the Nutri-Score letter (the food camera's card).
+    static func product(_ barcode: String) async -> Product {
         let forms = BarcodeScan.variants(barcode)
-        let first = await lookupOne(forms[0])
+        guard let firstForm = forms.first else { return .notFound("That doesn't look like a barcode.") }
+        let first = await lookupOne(firstForm)
         guard case .notFound = first else { return first }
         for form in forms.dropFirst() {
             let other = await lookupOne(form)
@@ -254,7 +281,7 @@ enum BarcodeService {
         return first
     }
 
-    private static func lookupOne(_ barcode: String) async -> BarcodeLookupView.LookupState {
+    private static func lookupOne(_ barcode: String) async -> Product {
         guard let url = OpenFoodFacts.productURL(barcode: barcode) else { return .notFound("That doesn't look like a barcode.") }
         var request = URLRequest(url: url, timeoutInterval: 15)
         let version = AppVersion.main.marketing
@@ -270,7 +297,7 @@ enum BarcodeService {
                 return .notFound("Open Food Facts doesn't know \(barcode) yet.")
             }
             switch OpenFoodFacts.parse(data, barcode: barcode) {
-            case .success(let draft): return .found(draft)
+            case .success(let draft): return .found(draft, OpenFoodFacts.nutriScore(data))
             case .failure(.notFound): return .notFound("Open Food Facts doesn't know \(barcode) yet.")
             case .failure(.noNutrition(let name)): return .notFound("\u{201C}\(name)\u{201D} is known, but without nutrition values.")
             case .failure(.unreadable): return .problem("The answer from Open Food Facts couldn't be read.")

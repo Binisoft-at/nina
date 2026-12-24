@@ -521,6 +521,8 @@ private struct SheetContent: View {
         case .nutritionScore(let day):
             NutritionScoreSheet(day: day)
                 .sheetFrame(minWidth: 540, minHeight: 600)
+        case .photoLog(let day, let meal):
+            PhotoLogSheet(day: day, meal: meal)
         }
     }
 }

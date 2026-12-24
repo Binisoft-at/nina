@@ -196,6 +196,8 @@ enum AppSheet: Identifiable {
     case logReview(UUID)
     /// Round 10: one day's nutrition score (`NutritionScoreSheet`, `nina://score`).
     case nutritionScore(day: DayKey)
+    /// Round 10: the food camera for a day and meal (`PhotoLogSheet`; nil meal: the meal of the hour).
+    case photoLog(day: DayKey, meal: String?)
 
     var id: String {
         switch self {
@@ -242,6 +244,7 @@ enum AppSheet: Identifiable {
         case .daySummary(let day): "day-summary-" + day.rawValue
         case .logReview(let id): "log-review-" + id.uuidString
         case .nutritionScore(let day): "nutrition-score-" + day.rawValue
+        case .photoLog(let day, let meal): "photo-log-\(day.rawValue)-\(meal ?? "")"
         }
     }
 }
