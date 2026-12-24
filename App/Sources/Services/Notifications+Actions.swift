@@ -82,6 +82,8 @@ extension NotificationScheduler {
     /// before: meals, coach).
     func handleSystem(_ response: SystemNotificationResponse) async -> Bool {
         let category = response.category
+        // Round 10: the check-in's buttons (Notifications+Call.swift).
+        if handleCall(response) { return true }
         if category == Self.reminderCategory {
             switch response.action {
             case Self.typeAction:
