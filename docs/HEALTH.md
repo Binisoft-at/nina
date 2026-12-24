@@ -15,7 +15,8 @@
 | Widget and control taps waiting for Nina (`actions/`) and the last change made outside the app, for its Undo (`last-action.json`: what was added, e.g. "+250 ml water") – no Health values | `group.at.binisoft.shared/Nina/` on that iPhone or iPad, never synced | Nina and its widgets on that device |
 | The body weight for the first screen after a launch (worked out at the last refresh, so it may come from Health weigh-ins) | A device-only file on that device (Application Support → Nina → Device only), kept out of device backups | Nina on that device |
 | Today's active energy for the widget budget (when "Add to my budget" is on) | A device-only file on that iPhone (Application Support → Nina → Device only), with its day, kept out of device backups | Nina on that device |
-| The day values for Thalia (calories, protein, carbs, fat, water and the morning weight of the last 62 days – from Nina's own diary and weigh-ins, never from Health) | `group.at.binisoft.shared/Nina/exchange/` on each iPhone, iPad and Mac (not the watch), while Settings → Thalia → An Thalia liefern is on (one synced switch for all devices) | Thalia and Nina on that device |
+| The day values for Thalia (calories, protein, carbs, fat, water and the morning weight of the last 62 days, the daily checks, the nutrition score; for Hera also fiber, sugar, saturated fat, sodium, caffeine, alcohol, the first and last meal and the targets – from Nina's own diary and weigh-ins, never from Health) | `group.at.binisoft.shared/Nina/exchange/` on each iPhone, iPad and Mac (not the watch), while Settings → Thalia → An Thalia liefern is on (one synced switch for all devices) | Thalia, Hera and Nina on that device |
+| The nutrition scores for Hera (the last 62 days with their parts and today's tip – from Nina's own diary, never from Health) | `group.at.binisoft.shared/Nina/hera/score.json` on each iPhone, iPad and Mac where Hera is (not the watch), kept out of device backups, while Settings → Hera → Deliver to Hera and Show nutrition score are on (synced switches) | Hera and Nina on that device |
 | Apple Health values (weight, active energy) | Read live from HealthKit on each device, kept in memory only | Never stored or synced by Nina |
 | Apple Health body values (body fat, lean mass, waist, height) and today's workouts | Read live from HealthKit on iPhone and iPad, kept in memory only | Never stored or synced by Nina |
 | What Nina wrote to Health | A device-only ledger file (entry id → version, the weigh-ins it wrote, and what still has to leave Health when a delete was refused) in Application Support | Nina on that device |
@@ -32,10 +33,12 @@
 No servers, accounts or analytics. App Store guideline 5.1.3(ii) – no Health data in iCloud – is
 respected: Nina writes *its own* diary to Health, and reads Health values only live.
 
-## Thalia gets no Apple Health values
+## Thalia and Hera get no Apple Health values
 
-The day values Nina hands Thalia ([THALIA.md](THALIA.md)) come only from what you save in Nina:
+The day values Nina hands Thalia ([THALIA.md](THALIA.md)) – which Hera reads too – and the
+nutrition scores for Hera ([HERA.md](HERA.md)) come only from what you save in Nina:
 eaten entries, water logs and weigh-ins (typed, from the watch or a notification, or imported).
+The day's calorie target goes without the active-energy bonus from Health.
 Thalia keeps what it receives in its iCloud, so nothing from Health may go there: Nina doesn't
 import foods, water or weights from Health, the weight and active energy it reads from Health are
 never stored and never sent, and body measurements aren't sent at all. Should a record from Health

@@ -26,6 +26,9 @@ final class AppModel {
     /// Nina's day values for Thalia in the shared App Group (Settings → Thalia). Writes only for
     /// the real store – never the demo, the tour's practice page or an in-memory store.
     let thalia: ThaliaDelivery
+    /// Nina's nutrition scores for Hera in the shared App Group (Settings → Hera, HeraDelivery.swift);
+    /// the same rule as Thalia's.
+    let hera: HeraDelivery
 
     private(set) var settings: NinaSettings
     /// The diary day it is now (Settings → Day starts at). Moves on by itself at the day start,
@@ -163,6 +166,7 @@ final class AppModel {
         self.library = FoodLibrary()
         self.health = HealthService(enabled: !isSandbox && !launch.isDemo, storeIsSaved: AppModel.keepsData(mode))
         self.thalia = ThaliaDelivery(container: container, canWrite: !isSandbox && !launch.isDemo && AppModel.keepsData(mode))
+        self.hera = HeraDelivery(container: container, canWrite: !isSandbox && !launch.isDemo && AppModel.keepsData(mode))
         let store = NinaStore(context: container.mainContext)
         // The first frame without the whole weight signal: the body weight the last refresh
         // worked out (device only), corrected by the first refresh. The demo and the practice
@@ -200,6 +204,7 @@ final class AppModel {
         observeDayChanges()
         clock.start(clockInput()) // TodayClock.swift
         thalia.start()
+        hera.start()
         applyLaunchOptions()
         if !launch.isDemo {
             startLaunchWork()
@@ -344,6 +349,7 @@ final class AppModel {
         #endif
         if !newDay, launchPlansDone { store.materializePlans(today: today) }
         thalia.becameActive()
+        hera.becameActive()
         clock.fire()
         if launchSettled { ImportAutoBackup.shared.runIfDue(app: self) } // weekly backup, in the background
         checkClipboardForImport()
@@ -459,6 +465,10 @@ final class AppModel {
         if selectedDay == old { selectedDay = newToday }
         AppLog.info("New day: \(newToday.rawValue)", category: "app")
         guard !isSandbox, !launch.isDemo else { return true }
+        // Yesterday's nutrition score is final now: Thalia's and Hera's files follow (with a late day
+        // start no midnight trigger falls at this moment).
+        thalia.becameActive()
+        hera.becameActive()
         if launchPlansDone { store.materializePlans(today: newToday) }
         if launchPurgeDone { sweepTrashIfDue() }
         return true

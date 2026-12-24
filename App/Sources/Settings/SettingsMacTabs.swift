@@ -137,6 +137,7 @@ struct MacDataSettings: View {
                 row("Hidden Foods", symbol: "eye.slash.fill") { open(.hiddenFoods) }
             }
             ThaliaSettingsSection()
+            HeraSettingsSection()
             Section {
                 row("App Log", symbol: "doc.text.magnifyingglass") { open(.appLog) }
             } header: {

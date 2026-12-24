@@ -61,7 +61,7 @@ enum SettingsInfo {
     /// German, like the Thalia section (the owner's choice).
     static let thalia: Item = (
         title: "Thalia",
-        text: "Nina gibt Thalia, dem Planer von Binisoft, die Tageswerte: Kalorien, Protein, Kohlenhydrate, Fett, Wasser und das Morgengewicht – dazu die erfüllten Tages-Prüfungen: Tag erfasst, Kalorien im Zielbereich, Protein-Ziel erreicht, Nach Plan und Wasser-Ziel erreicht. Nie etwas aus Apple Health. Der Schalter gilt für alle Geräte."
+        text: "Nina gibt Thalia, dem Planer von Binisoft, die Tageswerte: Kalorien, Protein, Kohlenhydrate, Fett, Wasser und das Morgengewicht – dazu die erfüllten Tages-Prüfungen: Tag erfasst, Kalorien im Zielbereich, Protein-Ziel erreicht, Nach Plan und Wasser-Ziel erreicht – und den Ernährungswert, solange er angezeigt wird. Für Hera stehen in denselben Dateien auch Ballaststoffe, Zucker, gesättigte Fette, Natrium, Koffein, Alkohol, die erste und letzte Mahlzeit und die Tagesziele. Nie etwas aus Apple Health. Der Schalter gilt für alle Geräte."
     )
 }
 

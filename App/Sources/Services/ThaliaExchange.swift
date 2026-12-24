@@ -12,10 +12,14 @@ import Security
 // Nina → Thalia (Binisoft exchange, format v1; docs/THALIA.md). On each iPhone, iPad and Mac, Nina
 // writes the day's calories, protein, carbs, fat, water and morning weight from its synced store into
 // the shared App Group: `<group>/Nina/exchange/source.json` and `days/<YYYY-MM-DD>.json` (NinaCore:
-// `ThaliaFeed`, `ThaliaExchangeWriter`). Thalia reads them when it opens on the same device. The
+// `ThaliaFeed`, `ThaliaExchangeWriter`). Thalia reads them when it opens on the same device. Since
+// 1.9.0 the day files also carry the nutrition score (while it is shown) and, for Hera, which reads
+// the same files (docs/HERA.md), fiber, sugar, saturated fat, sodium, caffeine, alcohol, the first
+// and last meal and the day's targets (`ThaliaFeed.Extra`). The
 // switch "An Thalia liefern" syncs to every device (`SyncedSettings`). Never on the watch,
 // never from the demo, the tour's practice store, previews, tests or an in-memory store; on the Mac
 // only when the signed app really has the App Group. Never an error on screen – the app log only.
+// Hera's own score file is HeraDelivery's (HeraDelivery.swift).
 
 /// The App Group side of the exchange: Nina's folder, Thalia's catalog, the change notification.
 enum ThaliaExchange {
@@ -305,8 +309,8 @@ final class ThaliaDelivery {
         }
     }
 
-    /// Reads the window from the store now, then writes off the main thread. A trigger meanwhile
-    /// runs another pass afterwards.
+    /// Reads the window from the store now (the day scores off the main thread, `ExchangeScores`),
+    /// then writes off the main thread. A trigger meanwhile runs another pass afterwards.
     private func runPass() {
         guard canWrite, hasWork else { return }
         guard !running else {
@@ -321,10 +325,21 @@ final class ThaliaDelivery {
         let today = ExchangeDate.day(now, timeZone: timeZone)
         let records = deliver ? self.records(today: today) : ThaliaPassRecords()
         let appVersion = AppVersion.main.marketing
-        Task.detached(priority: .utility) { [weak self] in
-            let result = ThaliaDelivery.write(records, deliver: deliver, appVersion: appVersion, today: today, now: now,
-                                              timeZone: timeZone)
-            await self?.finish(result, deliver: deliver, now: now)
+        let container = self.container
+        Task { @MainActor [weak self] in
+            var pass = records
+            // "Show nutrition score" off: no score facts, and no refs for them.
+            if deliver, pass.scoreShown, let window = ExchangeScores.window(now: now, timeZone: timeZone) {
+                let scores = await ExchangeScores.scores(container: container, from: window.first, through: window.last)
+                pass.scores = ThaliaFeed.scoreValues(scores)
+                pass.finalScores = ThaliaFeed.finalScoreDays(scores)
+            }
+            let result = await Task.detached(priority: .utility) { [pass] in
+                ThaliaDelivery.write(pass, deliver: deliver, appVersion: appVersion, today: today, now: now, timeZone: timeZone)
+            }.value
+            if let self {
+                self.finish(result, deliver: deliver, now: now)
+            }
         }
     }
 
@@ -353,12 +368,16 @@ final class ThaliaDelivery {
               let first = DayKey(start) else { return ThaliaPassRecords() }
         let store = NinaStore(context: container.mainContext)
         // A nutrient an entry has no value for stays nil (not 0), so a day where no entry has one
-        // leaves that metric out.
+        // leaves that metric out. Fiber, sugar, saturated fat, sodium, caffeine and alcohol for Hera
+        // (numbers and times only – never a food's name).
         let food = store.entries(from: first, through: last).map { entry in
             let values = entry.values
             return ThaliaFeed.FoodRecord(id: entry.uuid.uuidString, day: entry.dayKey.rawValue, time: entry.time,
                                          energy: values[.energy], protein: values[.protein], carbs: values[.carbs],
-                                         fat: values[.fat], isEaten: entry.entryStatus == .eaten,
+                                         fat: values[.fat], fiber: values[.fiber], sugar: values[.sugar],
+                                         saturatedFat: values[.saturatedFat], sodium: values[.sodium],
+                                         caffeine: values[.caffeine], alcohol: values[.alcohol],
+                                         isEaten: entry.entryStatus == .eaten,
                                          isDeleted: entry.deletedAt != nil, isFromHealth: ThaliaFeed.isHealthSource(entry.source))
         }
         // Today's water card: the sum of the day's water logs.
@@ -378,20 +397,25 @@ final class ThaliaDelivery {
                                     isImported: HealthWeightSync.isImported(note: entry.note),
                                     utcOffset: WeighInZone.offset(in: entry.note))
         }
-        let settings = NinaSettings(store.profile())
+        // The profile's settings with the day-type marks (`NinaStore.settings`), so a day marked
+        // "Tennis" has the targets Today shows for it.
+        let settings = store.settings
         let rule = ThaliaFeed.WeighInRule(cutoffMinutes: settings.plan.routine.morningCutoffMinutes,
                                           dayStartHour: settings.dayStartHour)
-        // The daily checks (Thalia 1.12): each day's targets as Today shows them (day type, phase,
-        // profile), a coaching pause and the "Log Is Incomplete" mark.
+        // The daily checks (Thalia 1.12) and the day's targets for Hera (1.9.0): each day's targets as
+        // Today shows them (day type, phase, profile – never the activity bonus), a coaching pause and
+        // the "Log Is Incomplete" mark. Without goals the standard targets are nobody's: no targets go.
         let calendar = store.calendar
         let incomplete = store.incompleteDays(from: first, through: last)
+        let hasGoals = store.profile() != nil || settings.plan.isSetUp
         var days: [String: ThaliaFeed.DayRule] = [:]
         for day in DayKey.range(first, through: last, calendar: calendar) {
             days[day.rawValue] = ThaliaFeed.DayRule(targets: settings.targets(for: day, calendar: calendar),
                                                     isPaused: settings.plan.isPaused(on: day),
-                                                    isIncomplete: incomplete.contains(day))
+                                                    isIncomplete: incomplete.contains(day), hasGoals: hasGoals)
         }
-        return ThaliaPassRecords(food: food, water: water, weights: weights, rule: rule, days: days)
+        return ThaliaPassRecords(food: food, water: water, weights: weights, rule: rule, days: days,
+                                 scoreShown: settings.synced.nutritionScore)
     }
 
     enum WriteResult: Equatable, Sendable {
@@ -407,7 +431,8 @@ final class ThaliaDelivery {
         guard let folder = ThaliaExchange.appFolder() else { return .noFolder }
         let facts = deliver
             ? ThaliaFeed.facts(food: records.food, water: records.water, weights: records.weights, rule: records.rule,
-                               days: records.days, today: today, timeZone: timeZone)
+                               days: records.days, scores: records.scores, finalScores: records.finalScores, today: today,
+                               timeZone: timeZone)
             : [:]
         var changed = false
         var failed = false
@@ -422,8 +447,9 @@ final class ThaliaDelivery {
         }
         if deliver {
             do {
-                // Written at once when the refs changed (six metrics and five checks since 1.6.0), else once a day.
-                let info = ThaliaFeed.sourceInfo(appVersion: appVersion, now: now, timeZone: timeZone)
+                // Written at once when the refs changed (six metrics and five checks since 1.6.0, the
+                // metrics beyond the table since 1.9.0, the score's ref with its switch), else once a day.
+                let info = ThaliaFeed.sourceInfo(appVersion: appVersion, now: now, timeZone: timeZone, score: records.scoreShown)
                 if try ThaliaExchangeWriter.syncSource(info, appFolder: folder, today: today, timeZone: timeZone) { changed = true }
             } catch {
                 failed = true
@@ -445,5 +471,11 @@ struct ThaliaPassRecords: Sendable {
     var rule = ThaliaFeed.WeighInRule()
     /// Diary day → what decides its daily checks.
     var days: [String: ThaliaFeed.DayRule] = [:]
+    /// "Show nutrition score" (synced): only then the score facts and the score's refs.
+    var scoreShown = true
+    /// Diary day → its nutrition score, so far or final (`ThaliaFeed.scoreValues`).
+    var scores: [String: Int] = [:]
+    /// The diary days whose score is final (`ThaliaFeed.finalScoreDays`): `nutrition_final`.
+    var finalScores: Set<String> = []
 }
 #endif

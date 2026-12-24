@@ -90,8 +90,15 @@ Packages/NinaCore      logic without Apple UI frameworks (Swift Testing, runs on
                        and day from plain records (a metric without values that day left out; the
                        morning weigh-in as body_weight_kg), source.json, the German status line,
                        Thalia's catalog (read only)
+  ThaliaFeed+DayFacts  the metrics beyond the table (1.9.0, ThaliaFeed.Extra): nutrition_score with
+                       nutrition_final (the final flag), fiber/sugar/saturated fat/sodium per day,
+                       caffeine and alcohol per entry,
+                       first_meal/last_meal (clock minutes), kcal_target/protein_target_g
   ThaliaExchangeWriter the day files of the last 62 days (only changed ones, atomically, old ones
                        deleted) and source.json (on changes, else once a day)
+  HeraScoreFile,       Nina's score.json for Hera (the last 62 days, parts, tip; byte-exact
+  HeraScoreWriter      sample) and writing it: only with Hera's folder, only on change or once a
+                       day, removed when off
   SyncedSettings       settings for every device as lenient JSON in NinaProfile.syncedSettings
                        (unknown keys kept, versioned); Thalia's switch and the move of the old
                        device switch
@@ -164,7 +171,8 @@ App/Sources            iOS + macOS app (targets Nina and NinaMac, one source tre
                        with banner actions), App Intents (Intents: Siri, Shortcuts, the coach
                        intents; CoachWidgetFeed publishes the coach widget's summary),
                        ThaliaExchange (the App Group folder, the Mac entitlement check,
-                       ThaliaDelivery: the passes for Thalia), WatchLink (PhoneWatchLink: today's
+                       ThaliaDelivery: the passes for Thalia), HeraDelivery (score.json for Hera),
+                       ExchangeScores (one score read for both), WatchLink (PhoneWatchLink: today's
                        snapshot and the coach part to the watch, iPhone only)
   Tour                 the tour on the practice day + TipKit hints
 Watch/Sources          watch app: today, water, planned meals, dictation, Digital Crown amounts,
@@ -320,6 +328,25 @@ them when it opens there.
 - **No Apple Health values**: Nina doesn't import foods, water or weights from Health; a record from
   Health (`ThaliaFeed.isHealthSource`) would never count, the weight read live from Health is never
   sent, and active energy is never added.
+- **Beyond the table** (1.9.0, `ThaliaFeed.Extra`, for Hera and Thalia's score): the records carry
+  fiber, sugar, saturated fat, sodium, caffeine and alcohol; `DayRule.hasGoals` keeps the standard
+  targets out; the day rules come from `NinaStore.settings` (with the day-type marks). The scores
+  (`ExchangeScores`: `NutritionScoreRead` for the window, shared with Hera's pass for one minute
+  and one store generation) are read after the records and only while "Show nutrition score" is on;
+  `source.json` lists `nutrition_score` and `nutrition_final` only then (`ThaliaFeed.sourceRefs(score:)`).
+  A new diary day (also at a late day start) starts a pass of both deliveries (`AppModel.rollDay`).
+
+### The score file for Hera
+
+Owner doc: [HERA.md](HERA.md). `HeraDelivery` (App/Sources/Services/HeraDelivery.swift) runs after
+the same triggers as `ThaliaDelivery`: it looks for `<group>/Hera/` off the main thread, reads the
+scores only when it will write them, builds `HeraScoreFile.make` for the diary's today and lets
+`HeraScoreWriter.sync` write (atomically; on iOS `.completeFileProtectionUntilFirstUserAuthentication`)
+or remove the file; the file and its folder are excluded from backups, and every write or removal
+posts the Darwin notification `at.binisoft.nina.hera.changed`. The switches are synced
+(`SyncedSettings.heraDeliver`, `nutritionScore`); off, one pass removes the file, then nothing
+until it is on again. Per device: `nina.hera.lastWritten`. Never on the watch, in the demo, the
+tour, previews, tests or in-memory stores.
 
 ### Coach & body
 
