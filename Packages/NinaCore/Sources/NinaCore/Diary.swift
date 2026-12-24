@@ -131,9 +131,12 @@ public struct EntryFacts: Sendable {
     public var time: Date
     /// Base amount (g/ml/servings), 0 for quick entries.
     public var amount: Double
+    /// What `amount` counts: g, ml or servings (`LogEntry.baseUnit`) – the nutrition score's food
+    /// groups need grams.
+    public var unit: BaseUnit
 
     public init(day: DayKey, meal: String, status: EntryStatus = .eaten, nutrients: NutrientValues, foodRef: FoodRef = .none,
-                name: String, category: FoodCategory = .other, time: Date, amount: Double = 0) {
+                name: String, category: FoodCategory = .other, time: Date, amount: Double = 0, unit: BaseUnit = .gram) {
         self.day = day
         self.meal = meal
         self.status = status
@@ -143,6 +146,7 @@ public struct EntryFacts: Sendable {
         self.category = category
         self.time = time
         self.amount = amount
+        self.unit = unit
     }
 }
 

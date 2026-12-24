@@ -60,6 +60,9 @@ public enum NinaLink: Hashable, Sendable {
     /// Ask Nina, the AI chat, with `text` ready in the question field (sent only when the person
     /// taps Send). `nina://ask[?text=…]`
     case ask(text: String?)
+    /// The nutrition score of `day` (nil: today) – its detail with every part. A day ahead or
+    /// a score switched off shows Today. `nina://score[?day=2030-03-14]`
+    case score(day: DayKey?)
 
     /// The app's URL scheme (`AppInfo.urlScheme`).
     public static let scheme = "nina"
@@ -115,6 +118,7 @@ public enum NinaLink: Hashable, Sendable {
         case .search: return ("search", nil, [])
         case .savedMeal(let id, let meal): return ("savedmeal", nil, [("id", id), ("meal", meal)])
         case .ask(let text): return ("ask", nil, [("text", text)])
+        case .score(let day): return ("score", nil, [("day", day?.rawValue)])
         }
     }
 
@@ -163,6 +167,7 @@ public enum NinaLink: Hashable, Sendable {
             guard let id = query("id"), !id.isEmpty else { return .add(meal: query("meal"), day: nil, text: nil) }
             return .savedMeal(id: id, meal: query("meal"))
         case "ask": return .ask(text: query("text"))
+        case "score": return .score(day: query("day").flatMap(DayKey.init))
         default: return nil
         }
     }
