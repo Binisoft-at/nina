@@ -52,9 +52,13 @@ public struct AIProposal: Codable, Equatable, Sendable, Identifiable {
         public var servings: [Serving]
         public var isEstimate: Bool
         public var isIncluded: Bool
+        /// Its group in Nina (round 10): the category the assistant named, nil when it named none or
+        /// one Nina doesn't have (saved as "Other" then). Optional, so older stored chats still read.
+        public var category: FoodCategory?
 
         public init(id: String, name: String, nameDE: String = "", brand: String = "", unit: BaseUnit = .gram,
-                    per100: NutrientValues, servings: [Serving] = [], isEstimate: Bool = true, isIncluded: Bool = true) {
+                    per100: NutrientValues, servings: [Serving] = [], isEstimate: Bool = true, isIncluded: Bool = true,
+                    category: FoodCategory? = nil) {
             self.id = id
             self.name = name
             self.nameDE = nameDE
@@ -64,12 +68,13 @@ public struct AIProposal: Codable, Equatable, Sendable, Identifiable {
             self.servings = servings
             self.isEstimate = isEstimate
             self.isIncluded = isIncluded
+            self.category = category
         }
 
         /// As a food Nina can scale (its reference names the key: "new:f1").
         public var record: FoodRecord {
-            FoodRecord(ref: FoodRef(AIProposal.newPrefix + id), name: name, nameDE: nameDE, brand: brand, unit: unit,
-                       nutrients: per100, servings: servings, source: .custom)
+            FoodRecord(ref: FoodRef(AIProposal.newPrefix + id), name: name, nameDE: nameDE, brand: brand,
+                       category: category ?? .other, unit: unit, nutrients: per100, servings: servings, source: .custom)
         }
     }
 
@@ -145,10 +150,14 @@ public struct AIProposal: Codable, Equatable, Sendable, Identifiable {
         public var minutes: Int?
         public var isEstimate: Bool
         public var isIncluded: Bool
+        /// Values the person typed for this one entry in the review (round 10, `LogReview`): saved
+        /// as the entry's values instead of the food's × the amount. Nil for everything else (and in
+        /// chats stored before).
+        public var customNutrients: NutrientValues?
 
         public init(id: String, name: String, brand: String = "", food: String, category: String = FoodCategory.other.rawValue,
                     amount: Amount, nutrients: NutrientValues, requestedStatus: EntryStatus? = nil, status: EntryStatus,
-                    minutes: Int? = nil, isEstimate: Bool = false, isIncluded: Bool = true) {
+                    minutes: Int? = nil, isEstimate: Bool = false, isIncluded: Bool = true, customNutrients: NutrientValues? = nil) {
             self.id = id
             self.name = name
             self.brand = brand
@@ -161,6 +170,7 @@ public struct AIProposal: Codable, Equatable, Sendable, Identifiable {
             self.minutes = minutes
             self.isEstimate = isEstimate
             self.isIncluded = isIncluded
+            self.customNutrients = customNutrients
         }
 
         /// The key of the proposal's own food or meal it logs, if any.
@@ -368,9 +378,12 @@ extension AIAssistant {
             public var per100: NutrientValues
             public var servings: [Serving]
             public var isEstimate: Bool
+            /// "category" (round 10): one of `FoodCategory`'s raw values; nil when none was given or
+            /// it isn't one Nina has.
+            public var category: FoodCategory?
 
             public init(key: String, name: String, nameDE: String = "", brand: String = "", unit: BaseUnit = .gram,
-                        per100: NutrientValues, servings: [Serving] = [], isEstimate: Bool = true) {
+                        per100: NutrientValues, servings: [Serving] = [], isEstimate: Bool = true, category: FoodCategory? = nil) {
                 self.key = key
                 self.name = name
                 self.nameDE = nameDE
@@ -379,6 +392,7 @@ extension AIAssistant {
                 self.per100 = per100
                 self.servings = servings
                 self.isEstimate = isEstimate
+                self.category = category
             }
         }
 
@@ -472,7 +486,8 @@ extension AIAssistant {
                 }
                 return Food(key: text(value["key"]), name: text(value["name"]), nameDE: text(value["name_de"]),
                             brand: text(value["brand"]), unit: text(value["unit"]) == "ml" ? .milliliter : .gram,
-                            per100: per100, servings: servings, isEstimate: value["estimate"]?.boolValue ?? true)
+                            per100: per100, servings: servings, isEstimate: value["estimate"]?.boolValue ?? true,
+                            category: AIAssistant.category(text(value["category"])))
             }
             meals = (input["meals"]?.arrayValue ?? []).map { value in
                 Meal(key: text(value["key"]), name: text(value["name"]),
@@ -616,7 +631,7 @@ extension AIAssistant {
             if let warning = energyWarning(food.per100) { notes.append("\(label): \(warning)") }
             foods.append(AIProposal.NewFood(id: food.key, name: food.name, nameDE: food.nameDE, brand: food.brand,
                                             unit: food.unit, per100: food.per100, servings: food.servings,
-                                            isEstimate: food.isEstimate))
+                                            isEstimate: food.isEstimate, category: food.category))
         }
         let newFoods = Dictionary(foods.map { ($0.id, $0.record) }, uniquingKeysWith: { first, _ in first })
 

@@ -20,6 +20,11 @@ import NinaCore
 //   memory until dismissed or 2 hours old.
 // - The demo (`QuickLog.demo`, screenshots) never sends: a send shows `AIQuickLog.demoAnswer` as a
 //   report without saving it; `seedDemo` fills `-DemoScreen quicklog` / `quicklog-error`.
+// - Round 10, review before adding (`SyncedSettings.aiReview`, on by default; QuickLog+Review.swift):
+//   the checked answer isn't saved on arrival – it waits as `.review` (NinaCore `LogReview`, kept in
+//   `nina.quicklog.jobs` on this device) until Add, Cancel or a day later. The review opens by
+//   itself where it was sent from; else the meal's row and the bar offer Review. Off: saved at once
+//   (round 9).
 
 /// What Log Food hands to Nina: the text as typed, how it was read, where it goes, and the lines
 /// the app found itself (logged exactly as the Understood card showed them).
@@ -72,6 +77,9 @@ struct QuickLogJob: Identifiable, Equatable {
         case done(AIQuickLog.Report)
         case failed(QuickLogProblem)
         case undone
+        /// Round 10: Nina's checked suggestion waits for the person's Add (`QuickLog.review(for:)`,
+        /// `LogReviewSheet`); nothing is saved yet.
+        case review
     }
 
     let id: UUID
@@ -81,6 +89,9 @@ struct QuickLogJob: Identifiable, Equatable {
     var seen: Bool
     /// When it was done or failed: the bar's "Show" line lasts 2 minutes, the row 2 hours.
     var finishedAt: Date? = nil
+    /// Round 10: the tab or page it was sent from (`QuickLog.place`) – the review opens by itself
+    /// only there.
+    var sentFrom: String = ""
 
     /// Waiting or working.
     var isActive: Bool {
@@ -104,6 +115,9 @@ struct QuickLogJob: Identifiable, Equatable {
         if case .failed(let problem) = state { return problem }
         return nil
     }
+
+    /// Waiting for the person's Add (round 10).
+    var isReview: Bool { state == .review }
 }
 
 /// Why a quick log didn't log anything – the row's text and its buttons. The text the person
@@ -245,13 +259,17 @@ final class QuickLog {
     /// Report rows taken out with Remove (job id | row id): hidden from the report.
     private(set) var removed: Set<String> = []
 
-    @ObservationIgnored private weak var app: AppModel?
+    @ObservationIgnored weak var app: AppModel?
     @ObservationIgnored private var tasks: [UUID: Task<Void, Never>] = [:]
     @ObservationIgnored private var conversations: [UUID: AIConversation] = [:]
     /// What each done job saved (Remove, Check ›); its Undo holds its own copy.
     @ObservationIgnored private var saved: [UUID: AskNinaApply.Applied] = [:]
     /// The new foods each done job made, in order (Check › opens the first).
     @ObservationIgnored private var newFoods: [UUID: [String]] = [:]
+    /// Round 10: the reviews waiting for Add, by job (changed through QuickLog+Review.swift).
+    var reviews: [UUID: LogReview] = [:]
+    /// A photo's small picture for its review's header – in memory only, never kept.
+    var thumbnails: [UUID: Data] = [:]
     /// Jobs whose 25 s ran out (their cancel reads as "took too long").
     @ObservationIgnored private var gaveUp: Set<UUID> = []
     @ObservationIgnored private var restored = false
@@ -272,7 +290,7 @@ final class QuickLog {
         let now = Date()
         return jobs.last { job in
             guard !job.seen, let finished = job.finishedAt, now.timeIntervalSince(finished) < Self.unseenFor else { return false }
-            return job.report != nil || job.problem != nil
+            return job.report != nil || job.problem != nil || job.isReview
         }
     }
 
@@ -283,8 +301,14 @@ final class QuickLog {
             guard job.request.target.day == day, job.request.target.meal == meal else { return false }
             if job.state == .undone { return false }
             guard let finished = job.finishedAt else { return true }
-            return now.timeIntervalSince(finished) < Self.keptFor
+            return now.timeIntervalSince(finished) < Self.kept(job.state)
         }
+    }
+
+    /// How long a finished job's row stays: a waiting review a day (`LogReview.keptFor`), the
+    /// rest 2 hours.
+    static func kept(_ state: QuickLogJob.State) -> TimeInterval {
+        state == .review ? LogReview.keptFor : keptFor
     }
 
     func job(_ id: UUID) -> QuickLogJob? {
@@ -308,14 +332,15 @@ final class QuickLog {
         let key = request.sameKey
         if jobs.contains(where: { job in
             job.request.sameKey == key && now.timeIntervalSince(job.startedAt) < Self.duplicateWindow
-                && (job.isActive || job.report != nil)
+                && (job.isActive || job.report != nil || job.isReview)
         }) {
             return .duplicate
         }
         let isBusy = running != nil
         let waiting = jobs.filter { $0.state == .waiting }.count
         if isBusy, waiting >= Self.maxWaiting { return .busy }
-        let job = QuickLogJob(id: UUID(), request: request, startedAt: now, state: .waiting, seen: false)
+        var job = QuickLogJob(id: UUID(), request: request, startedAt: now, state: .waiting, seen: false)
+        job.sentFrom = Self.place(app)
         jobs.append(job)
         persist()
         if isBusy { return .queued(job.id) }
@@ -365,6 +390,8 @@ final class QuickLog {
         jobs.removeAll { $0.id == id }
         saved[id] = nil
         newFoods[id] = nil
+        reviews[id] = nil
+        thumbnails[id] = nil
         removed = removed.filter { !$0.hasPrefix(id.uuidString) }
         persist()
     }
@@ -416,6 +443,68 @@ final class QuickLog {
         return newFoods[id]?.contains(foodID) == true
     }
 
+    // MARK: Review (round 10, QuickLog+Review.swift)
+
+    /// A checked answer waits for the person's Add instead of being saved.
+    func hold(_ id: UUID, review: LogReview, app: AppModel) {
+        guard job(id)?.isWorking == true else { return }
+        reviews[id] = review
+        complete(id, state: .review)
+        AppLog.notice("Ask Nina: quick log waits for review (\(review.items.count) items)", category: "ai")
+        AccessibilityNotification.Announcement("Nina's suggestion is ready to check").post()
+        openIfStillThere(id, app: app)
+    }
+
+    /// A review from elsewhere (a meal photo, a check-in) as a job of its own, waiting for Add.
+    func insertReview(_ job: QuickLogJob, review: LogReview) {
+        jobs.removeAll { $0.id == job.id }
+        reviews[job.id] = review
+        jobs.append(job)
+        persist()
+        scheduleExpiry(job.id, state: .review, finishedAt: job.finishedAt ?? Date())
+    }
+
+    /// A review's Add went through: the job becomes its report, on the meal it went to (`request`),
+    /// with Remove, Check › and the Undo of a quick log.
+    func added(_ id: UUID, request: QuickLogRequest, result: AskNinaApply.Applied, report: AIQuickLog.Report) {
+        guard let index = index(of: id) else { return }
+        reviews[id] = nil
+        thumbnails[id] = nil
+        saved[id] = result
+        newFoods[id] = result.logged.filter { $0.kind == .new }.compactMap(\.foodID)
+        let old = jobs[index]
+        var job = QuickLogJob(id: id, request: request, startedAt: old.startedAt, state: .done(report), seen: true, finishedAt: Date())
+        job.sentFrom = old.sentFrom
+        jobs[index] = job
+        persist()
+        scheduleExpiry(id, state: job.state)
+    }
+
+    /// Takes a waiting review out (Cancel, an Undo of Add puts one back): the job and its review.
+    func dropReview(_ id: UUID) -> (job: QuickLogJob, review: LogReview)? {
+        guard let job = job(id), let review = reviews[id] else { return nil }
+        jobs.removeAll { $0.id == id }
+        reviews[id] = nil
+        saved[id] = nil
+        newFoods[id] = nil
+        persist()
+        return (job, review)
+    }
+
+    /// Puts a review back as it was (Cancel's Undo, Add's Undo): it waits again.
+    func putBack(_ job: QuickLogJob, review: LogReview) {
+        var waiting = job
+        waiting.state = .review
+        waiting.seen = true
+        if waiting.finishedAt == nil { waiting.finishedAt = Date() }
+        jobs.removeAll { $0.id == job.id }
+        saved[job.id] = nil
+        newFoods[job.id] = nil
+        reviews[job.id] = review
+        jobs.append(waiting)
+        persist()
+    }
+
     // MARK: Launch
 
     /// At launch, after the store loaded: jobs a closed app left behind come back as "Nina was
@@ -429,14 +518,31 @@ final class QuickLog {
         defaults.removeObject(forKey: Self.defaultsKey)
         guard let pending = try? JSONDecoder().decode([Pending].self, from: data) else { return }
         let now = Date()
-        for item in pending where now.timeIntervalSince(item.startedAt) < Self.restoreWithin && job(item.id) == nil {
+        var reviewsBack = 0
+        for item in pending where job(item.id) == nil {
             guard let day = DayKey(item.day) else { continue }
             let request = Self.request(text: item.text, day: day, meal: item.meal,
                                        status: EntryStatus(rawValue: item.status) ?? .eaten, app: app)
+            // Round 10: a review that was waiting for Add waits again (until a day after it came).
+            if let review = item.review, let finished = item.finishedAt, now.timeIntervalSince(finished) < LogReview.keptFor {
+                reviews[item.id] = review
+                jobs.append(QuickLogJob(id: item.id, request: request, startedAt: item.startedAt, state: .review,
+                                        seen: true, finishedAt: finished))
+                scheduleExpiry(item.id, state: .review, finishedAt: finished)
+                reviewsBack += 1
+                continue
+            }
+            guard item.review == nil, now.timeIntervalSince(item.startedAt) < Self.restoreWithin else { continue }
             jobs.append(QuickLogJob(id: item.id, request: request, startedAt: item.startedAt, state: .failed(.interrupted),
                                     seen: false, finishedAt: now))
         }
-        if !jobs.isEmpty { AppLog.notice("Ask Nina: \(jobs.count) quick log(s) were interrupted", category: "ai") }
+        if jobs.count > reviewsBack {
+            AppLog.notice("Ask Nina: \(jobs.count - reviewsBack) quick log(s) were interrupted", category: "ai")
+        }
+        if reviewsBack > 0 {
+            AppLog.notice("Ask Nina: \(reviewsBack) review(s) still waiting", category: "ai")
+            persist()
+        }
     }
 
     /// A request rebuilt from its text, day and meal (an interrupted job, the demo): everything in
@@ -567,7 +673,18 @@ final class QuickLog {
         case .problem(let problem):
             fail(id, problem)
         case .save(let outcome):
-            save(id, request: request, proposal: outcome.proposal, leftOut: outcome.leftOut, note: outcome.note, app: app)
+            // Round 10: shown first, saved with Add (QuickLog+Review.swift); off: saved at once.
+            if Self.reviewsFirst(app) {
+                let review = Self.review(id: id, request: request, checked: outcome, app: app)
+                // Nothing in it to add (as round 9's "Nothing to log"): never an empty review.
+                guard !review.isEmpty else {
+                    fail(id, .nothingToLog(outcome.leftOut))
+                    return
+                }
+                hold(id, review: review, app: app)
+            } else {
+                save(id, request: request, proposal: outcome.proposal, leftOut: outcome.leftOut, note: outcome.note, app: app)
+            }
         }
     }
 
@@ -655,7 +772,7 @@ final class QuickLog {
     }
 
     /// A job ended: the bar's "Show" unless its day is on screen, then the next waiting one starts.
-    private func complete(_ id: UUID, state: QuickLogJob.State) {
+    func complete(_ id: UUID, state: QuickLogJob.State) {
         guard let index = index(of: id) else { return }
         let day = jobs[index].request.target.day
         let shown = app.map { Self.showsDay(day, app: $0) } ?? false
@@ -663,21 +780,35 @@ final class QuickLog {
         jobs[index].finishedAt = Date()
         jobs[index].seen = shown
         persist()
+        scheduleExpiry(id, state: state)
+        startNext()
+    }
+
+    /// The bar's line goes after 2 minutes, the row after `kept(state)` – counted from when the
+    /// job ended (`finishedAt`; a review waiting again after a relaunch has less of its day left).
+    func scheduleExpiry(_ id: UUID, state: QuickLogJob.State, finishedAt: Date = Date()) {
+        let kept = QuickLog.kept(state)
         Task { [weak self] in
-            try? await Task.sleep(for: .seconds(QuickLog.unseenFor))
+            let seenIn = QuickLog.unseenFor - Date().timeIntervalSince(finishedAt)
+            if seenIn > 0 { try? await Task.sleep(for: .seconds(seenIn)) }
             self?.markSeen(id)
-            try? await Task.sleep(for: .seconds(QuickLog.keptFor - QuickLog.unseenFor))
+            let left = kept - Date().timeIntervalSince(finishedAt)
+            if left > 0 { try? await Task.sleep(for: .seconds(left)) }
             self?.expire(id)
         }
-        startNext()
     }
 
     /// A row 2 hours after its job ended goes (a report's Undo has long left ⋯ by then).
     private func expire(_ id: UUID) {
-        guard let job = job(id), let finished = job.finishedAt, Date().timeIntervalSince(finished) >= Self.keptFor - 1 else { return }
+        guard let job = job(id), let finished = job.finishedAt,
+              Date().timeIntervalSince(finished) >= Self.kept(job.state) - 1 else { return }
         jobs.removeAll { $0.id == id }
         saved[id] = nil
         newFoods[id] = nil
+        if reviews.removeValue(forKey: id) != nil {
+            thumbnails[id] = nil
+            persist()
+        }
     }
 
     private func startNext() {
@@ -737,7 +868,8 @@ final class QuickLog {
 
     // MARK: Persistence
 
-    /// A running or waiting job as this device keeps it until it ends.
+    /// A running or waiting job as this device keeps it until it ends – and (round 10) a review
+    /// waiting for Add, with its edits, until Add, Cancel or a day later.
     private struct Pending: Codable {
         var id: UUID
         var text: String
@@ -745,13 +877,16 @@ final class QuickLog {
         var meal: String
         var status: String
         var startedAt: Date
+        var review: LogReview? = nil
+        var finishedAt: Date? = nil
     }
 
-    private func persist() {
+    func persist() {
         guard !isDemo else { return }
-        let pending = jobs.filter(\.isActive).map { job in
+        let pending = jobs.filter { $0.isActive || ($0.isReview && reviews[$0.id] != nil) }.map { job in
             Pending(id: job.id, text: job.request.text, day: job.request.target.day.rawValue, meal: job.request.target.meal,
-                    status: job.request.status.rawValue, startedAt: job.startedAt)
+                    status: job.request.status.rawValue, startedAt: job.startedAt,
+                    review: job.isReview ? reviews[job.id] : nil, finishedAt: job.isReview ? job.finishedAt : nil)
         }
         let defaults = UserDefaults.standard
         if pending.isEmpty {
@@ -767,17 +902,19 @@ final class QuickLog {
         let gone = jobs.filter { job in
             if job.state == .undone { return true }
             guard let finished = job.finishedAt else { return false }
-            return now.timeIntervalSince(finished) >= Self.keptFor
+            return now.timeIntervalSince(finished) >= Self.kept(job.state)
         }.map(\.id)
         guard !gone.isEmpty else { return }
         for id in gone {
             saved[id] = nil
             newFoods[id] = nil
+            reviews[id] = nil
+            thumbnails[id] = nil
         }
         jobs.removeAll { gone.contains($0.id) }
     }
 
-    private func index(of id: UUID) -> Int? {
+    func index(of id: UUID) -> Int? {
         jobs.firstIndex { $0.id == id }
     }
 
@@ -801,6 +938,16 @@ final class QuickLog {
         case .problem(let problem):
             fail(id, problem)
         case .save(let outcome):
+            // Round 10: the demo shows the review too (its Add saves into the demo's own store).
+            if Self.reviewsFirst(app) {
+                let review = Self.review(id: id, request: request, checked: outcome, app: app)
+                guard !review.isEmpty else {
+                    fail(id, .nothingToLog(outcome.leftOut))
+                    return
+                }
+                hold(id, review: review, app: app)
+                return
+            }
             let logged = Self.demoLogged(outcome.proposal, request: request, app: app)
             guard !logged.isEmpty else {
                 fail(id, .nothingToLog(outcome.leftOut))
@@ -859,6 +1006,8 @@ final class QuickLog {
         saved = [:]
         newFoods = [:]
         removed = []
+        reviews = [:]
+        thumbnails = [:]
         jobs = []
         let meals = app.settings.meals
         let today = app.today

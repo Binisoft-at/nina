@@ -192,6 +192,8 @@ enum AppSheet: Identifiable {
     case patterns(String?)
     /// The "Your day" detail of a day (`DaySummaryDetailView`).
     case daySummary(DayKey)
+    /// Round 10: Nina's suggestion before anything is added (`LogReviewSheet`, the quick log job's id).
+    case logReview(UUID)
 
     var id: String {
         switch self {
@@ -236,6 +238,7 @@ enum AppSheet: Identifiable {
         case .markerSources: "marker-sources"
         case .patterns(let id): "patterns-" + (id ?? "all")
         case .daySummary(let day): "day-summary-" + day.rawValue
+        case .logReview(let id): "log-review-" + id.uuidString
         }
     }
 }

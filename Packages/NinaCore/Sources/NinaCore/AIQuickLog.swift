@@ -35,6 +35,10 @@ public enum AIQuickLog {
     /// One block, byte-stable: it embeds propose_changes' schema (deterministic JSON).
     public static let system: [String] = [systemText]
 
+    /// Raised whenever `systemText` changes on purpose (its fingerprint is pinned in the tests).
+    /// 2 (round 10): new foods name their category.
+    public static let promptVersion = 2
+
     static let systemText: String = {
         let schema = AIAssistant.proposalSchema.jsonString
         return """
@@ -47,10 +51,11 @@ public enum AIQuickLog {
         itself exactly as listed, so never put them in entries. For a line in <candidates>, use a candidate's id \
         when it is the same food (same kind; brand and preparation fit); usual_amount is one normal portion. Only \
         when no candidate fits, add the food to foods: a short key, the name in the food-name language from \
-        <context> with name_de, typical values per 100 g or 100 ml (energy, protein, carbs and fat; fiber, sugar \
-        and salt when known), estimate true and one natural portion in servings; then log it by its key. Amounts: \
-        the person's number and unit, else the candidate's usual_amount, else one typical portion; use unit \
-        "serving" or a portion's name only when the food has it. Day and meal: the target in <context>, unless the \
+        <context> with name_de, its category when one fits, typical values per 100 g or 100 ml (energy, protein, \
+        carbs and fat; fiber, sugar and salt when known), estimate true and one natural portion in servings; then \
+        log it by its key. Amounts: the person's number and unit, else the candidate's usual_amount, else one \
+        typical portion; use unit "serving" or a portion's name only when the food has it. Day and meal: the \
+        target in <context>, unless the \
         text clearly names another day (at most 30 days back or 60 ahead) or meal; meal is a slot id from \
         <context>; status as the target unless the text says otherwise. Split a dish only when the person lists \
         its parts. Water only for plain water. meals stays empty. note: empty, or one short sentence the person \
@@ -214,6 +219,8 @@ public enum AIQuickLog {
             return .notFood((json["note"]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines))
         }
         if json["note"] == nil { json = json.setting("note", to: .string("")) }
+        // A category Nina doesn't have is dropped (the food is "Other" then), never the answer.
+        json = AIAssistant.withKnownCategories(json)
         let problems = AISchemaCheck.problems(in: json, schema: AIAssistant.proposalSchema)
         guard problems.isEmpty else { return .invalid(problems.joined(separator: "; ")) }
         return .proposal(AIAssistant.ProposalInput(json))
@@ -461,14 +468,14 @@ public enum AIQuickLog {
         let dayText = AIJSON.string(day.rawValue).jsonString
         let mealText = AIJSON.string(meal).jsonString
         var foods = [
-            #"{"key":"k1","name":"Pumpkin seed roll","name_de":"Kürbiskernweckerl","unit":"g","per_100":{"energy_kcal":290,"protein_g":11,"carbs_g":42,"fat_g":8,"fiber_g":5},"servings":[{"name":"piece","amount":80}],"estimate":true}"#,
+            #"{"key":"k1","name":"Pumpkin seed roll","name_de":"Kürbiskernweckerl","category":"bread","unit":"g","per_100":{"energy_kcal":290,"protein_g":11,"carbs_g":42,"fat_g":8,"fiber_g":5},"servings":[{"name":"piece","amount":80}],"estimate":true}"#,
         ]
         var entries = [
             #"{"day":\#(dayText),"meal":\#(mealText),"food":"k1","amount":1,"unit":"piece"}"#,
         ]
         let words = Set(SearchText.tokens(text))
         if !words.isDisjoint(with: ["verlangerter", "kaffee", "coffee", "melange"]) {
-            foods.append(#"{"key":"k2","name":"Coffee with milk","name_de":"Verlängerter","unit":"ml","per_100":{"energy_kcal":12,"protein_g":0.7,"carbs_g":1,"fat_g":0.6},"servings":[{"name":"cup","amount":200}],"estimate":true}"#)
+            foods.append(#"{"key":"k2","name":"Coffee with milk","name_de":"Verlängerter","category":"beverages","unit":"ml","per_100":{"energy_kcal":12,"protein_g":0.7,"carbs_g":1,"fat_g":0.6},"servings":[{"name":"cup","amount":200}],"estimate":true}"#)
             entries.append(#"{"day":\#(dayText),"meal":\#(mealText),"food":"k2","amount":1,"unit":"cup"}"#)
         }
         return #"{"note":"I counted the Weckerl as one piece of 80 g.","foods":["#

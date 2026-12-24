@@ -35,6 +35,9 @@ public struct SyncedSettings: Equatable, Sendable {
         /// Settings → "Deliver to Hera" (Bool, default on; round 10): the nutrition score file for
         /// Hera (`HeraScoreFile`), written only while Hera is installed.
         case heraDeliver
+        /// Settings → AI → "Review before adding" (Bool, default on): what Nina suggests – typed,
+        /// from a photo or a check-in – waits in an editable review until Add (round 10, `LogReview`).
+        case aiReview
     }
 
     /// Every key of the object but "v", as read (unknown ones included) and as set.
@@ -169,6 +172,13 @@ public struct SyncedSettings: Equatable, Sendable {
     /// The nutrition score goes to Hera: the score is shown and Hera's switch is on (Hera being
     /// installed is the writer's business).
     public var deliversScoreToHera: Bool { nutritionScore && heraDeliver }
+
+    /// "Review before adding" (default on): Nina's suggestion shows first, editable, and is added
+    /// only with Add. Off, quick log saves at once with Undo (round 9).
+    public var aiReview: Bool {
+        get { bool(.aiReview) ?? true }
+        set { set(.aiReview, newValue) }
+    }
 
     /// "Nina on screen" on all devices: full, compact or quiet (default compact – also for a
     /// text written before the setting existed, and for a value only a newer Nina knows, which

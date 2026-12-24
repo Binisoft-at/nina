@@ -77,6 +77,11 @@ extension AppModel {
     /// The bar's "Show" and a report's day link: Today tab, that day, scroll to the meal, the job
     /// marked seen. When the day or tab changes, the scroll waits a moment for the day's list.
     func showQuickLogResult(day: DayKey, meal: String, job: UUID?) {
+        // Round 10: a suggestion that waits for Add opens its review (LogReviewSheet).
+        if let job, QuickLog.current(self).job(job)?.isReview == true {
+            openLogReview(job)
+            return
+        }
         if let job { QuickLog.current(self).markSeen(job) }
         #if os(macOS)
         let moves = selectedDay != day || (sidebar ?? .today) != .today
