@@ -36,6 +36,9 @@ struct TodayHero: View {
     var checks: TodayCoachStripInput? = nil
     /// The iPad and Mac day column: the full card with a larger ring.
     var isWide = false
+    /// Round 10: false while Today's compact coach card under it shows the day type, the phase and
+    /// the checks (`TodayCoachCompactCard`); `chip` still names the goal ("Gym day goal").
+    var showsCoach = true
 
     @Environment(AppModel.self) private var app
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -104,7 +107,7 @@ struct TodayHero: View {
                 footer
             }
             // Under a hairline, with its own gap: nothing at all while there is nothing to show.
-            if let checks {
+            if showsCoach, let checks {
                 TodayCoachChecks(day: day, input: checks)
             }
         }
@@ -123,7 +126,7 @@ struct TodayHero: View {
                 bandMacros
             }
             // The pills wrap (round 9): no row that scrolls sideways with a half-cut pill at its end.
-            if let checks {
+            if showsCoach, let checks {
                 TodayCoachChecks(day: day, input: checks)
             }
         }
@@ -140,8 +143,8 @@ struct TodayHero: View {
             } else {
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .center, spacing: NinaSpace.s) {
-                        if let chip { TodayCoachChip(chip: chip, day: day) }
-                        if let phase { TodayCoachPhaseStatus(line: phase, showsStatus: false) }
+                        if let chip = headerChip { TodayCoachChip(chip: chip, day: day) }
+                        if let phase = headerPhase { TodayCoachPhaseStatus(line: phase, showsStatus: false) }
                         InfoButton(heroInfo.title, heroInfo.text)
                     }
                     leadingHeader
@@ -336,7 +339,13 @@ struct TodayHero: View {
 
     // MARK: Header
 
-    private var hasHeader: Bool { chip != nil || phase != nil }
+    private var hasHeader: Bool { headerChip != nil || headerPhase != nil }
+
+    /// The chip in the header; nil while the coach card has it.
+    private var headerChip: CoachBoard.Chip? { showsCoach ? chip : nil }
+
+    /// The phase in the header; nil while the coach card has it.
+    private var headerPhase: TodayCoachPhaseLine? { showsCoach ? phase : nil }
 
     /// The full card's header: the chip, the phase and ⓘ (a tap on the ring goes back to the band).
     private var header: some View {
@@ -380,9 +389,9 @@ struct TodayHero: View {
     @ViewBuilder
     private var leadingHeader: some View {
         HStack(alignment: .center, spacing: NinaSpace.xs) {
-            if let chip {
+            if let chip = headerChip {
                 TodayCoachChip(chip: chip, day: day)
-            } else if let phase {
+            } else if let phase = headerPhase {
                 TodayCoachPhaseStatus(line: phase, showsStatus: true)
             }
             InfoButton(heroInfo.title, heroInfo.text)
@@ -391,7 +400,7 @@ struct TodayHero: View {
 
     @ViewBuilder
     private func phaseStatus(full: Bool) -> some View {
-        if chip != nil, let phase {
+        if headerChip != nil, let phase = headerPhase {
             TodayCoachPhaseStatus(line: phase, showsStatus: full)
         }
     }
@@ -404,7 +413,7 @@ struct TodayHero: View {
         let type: TodayInfo.Note? = chip.map { (chip: CoachBoard.Chip) -> TodayInfo.Note in
             TodayInfo.dayType(hasQuota: chip.quotaText != nil)
         }
-        let pace: TodayInfo.Note? = phase.map { (line: TodayCoachPhaseLine) -> TodayInfo.Note in
+        let pace: TodayInfo.Note? = headerPhase.map { (line: TodayCoachPhaseLine) -> TodayInfo.Note in
             TodayInfo.phase(status: line.status, tone: line.tone, isPaused: line.isPaused, hasPace: line.hasPace)
         }
         let note = TodayInfo.hero(calories: calories, dayType: type, phase: pace, mealProtein: proteinDay != nil)

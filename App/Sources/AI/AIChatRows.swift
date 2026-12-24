@@ -316,6 +316,8 @@ struct AIChatWelcome: View {
     var presence: BuddyPresence = .quiet
     /// The question field has the focus: Nina listens.
     var isListening = false
+    /// Round 10: the question of where Ask Nina was opened from (Today's coach card), listed first.
+    var lead: String? = nil
     let onPick: (String) -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -341,7 +343,7 @@ struct AIChatWelcome: View {
                 heading
             }
             VStack(alignment: .leading, spacing: NinaSpace.s) {
-                ForEach(Self.suggestions) { suggestion in
+                ForEach(shownSuggestions) { suggestion in
                     Button {
                         onPick(suggestion.text)
                     } label: {
@@ -367,6 +369,12 @@ struct AIChatWelcome: View {
                 }
             }
         }
+    }
+
+    /// The lead question first, then the usual four (without a repeat of it).
+    private var shownSuggestions: [Suggestion] {
+        guard let lead, !lead.isEmpty else { return Self.suggestions }
+        return [Suggestion(text: lead, symbol: "figure.run")] + Self.suggestions.filter { $0.text != lead }
     }
 
     /// Quiet: the plain heading and what Ask Nina can do.

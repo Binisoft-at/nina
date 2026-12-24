@@ -225,7 +225,8 @@ struct TodayCoachChecks: View {
 
 /// One check of the hero's checks row (`CheckPill`): body items (weigh-in, tape) in the body tint,
 /// daily checks in the accent; done = filled with ✓ and the name; skipped = "–" and the name.
-private struct TodayCoachPill: View {
+/// Round 10: also the collapsed coach card's next check (`TodayCoachCompactCard`).
+struct TodayCoachPill: View {
     let item: CoachBoard.StripItem
     let day: DayKey
     let flash: String?
@@ -323,37 +324,68 @@ struct TodayCoachCard: View {
     let day: DayKey
     /// A phase card's calories a day now and after Start (empty for other cards).
     let targets: [CoachBoard.TargetChange]
+    /// Round 10: inside the opened coach card (`TodayCoachCompactCard`) – the same parts without a
+    /// card of its own (never a card on a card).
+    let inline: Bool
 
     @Environment(AppModel.self) private var app
     /// The reason picked in "Pause Coaching"; the dialog then asks for how long.
     @State private var pauseReason: CoachPlan.PauseReason? = nil
 
-    init(card: CoachBoard.Card, day: DayKey, targets: [CoachBoard.TargetChange] = []) {
+    init(card: CoachBoard.Card, day: DayKey, targets: [CoachBoard.TargetChange] = [], inline: Bool = false) {
         self.card = card
         self.day = day
         self.targets = targets
+        self.inline = inline
     }
 
     var body: some View {
-        NinaCard(card.title, symbol: symbol, tint: tint, info: NinaInfo(note.title, note.text)) {
-            VStack(alignment: .leading, spacing: NinaSpace.m) {
-                Text(card.message)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                if !targets.isEmpty {
-                    TodayCoachTargetList(rows: targets)
+        framed
+            .accessibilityElement(children: .contain)
+            .confirmationDialog("Pause coaching?", isPresented: pauseBinding, titleVisibility: .visible,
+                                presenting: pauseReason) { (reason: CoachPlan.PauseReason) in
+                pauseActions(reason)
+            } message: { (reason: CoachPlan.PauseReason) in
+                Text(TodayCoachCard.pauseMessage(reason))
+            }
+    }
+
+    @ViewBuilder
+    private var framed: some View {
+        if inline {
+            VStack(alignment: .leading, spacing: NinaSpace.s) {
+                HStack(alignment: .firstTextBaseline, spacing: NinaSpace.s) {
+                    Image(systemName: symbol)
+                        .symbolRenderingMode(.hierarchical)
+                        .foregroundStyle(tint)
+                        .accessibilityHidden(true)
+                    Text(card.title)
+                        .font(NinaFont.cardTitle)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                    InfoButton(note.title, note.text)
                 }
-                buttons
-                    .padding(.top, NinaSpace.xxs)
+                details
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            NinaCard(card.title, symbol: symbol, tint: tint, info: NinaInfo(note.title, note.text)) {
+                details
             }
         }
-        .accessibilityElement(children: .contain)
-        .confirmationDialog("Pause coaching?", isPresented: pauseBinding, titleVisibility: .visible,
-                            presenting: pauseReason) { (reason: CoachPlan.PauseReason) in
-            pauseActions(reason)
-        } message: { (reason: CoachPlan.PauseReason) in
-            Text(TodayCoachCard.pauseMessage(reason))
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: NinaSpace.m) {
+            Text(card.message)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if !targets.isEmpty {
+                TodayCoachTargetList(rows: targets)
+            }
+            buttons
+                .padding(.top, NinaSpace.xxs)
         }
     }
 
