@@ -25,7 +25,7 @@ extension EnvironmentValues {
 
 /// Settings on iPhone and iPad (on the Mac only as a sheet), round 6: a summary row on top
 /// ("Lean gain · 2,400 kcal · Gym day" → Goals & Plan) and Meals; Diary; Apple Health and
-/// Reminders; Thalia (German, the owner's choice); appearance and Nina on screen; the menu bar (Mac);
+/// Reminders; Thalia (German, the owner's choice) and Hera; appearance and Nina on screen; the menu bar (Mac);
 /// Data (iCloud with its status, Import & Export, Back Up Everything, Recently Deleted, Hidden
 /// Foods); Help (the tour by chapter, hints); the app log; About (Nina, "Your Nutrition Buddy" and the
 /// version on top). Every row leads with an icon tile in one of the four category hues
@@ -41,6 +41,8 @@ struct SettingsView: View {
             SettingsDiarySection()
             healthSection
             ThaliaSettingsSection()
+            // Round 10: the nutrition score for Hera (HeraSettingsSection.swift).
+            HeraSettingsSection()
             // Appearance and Nina on screen (SettingsBuddy.swift).
             SettingsLookSection()
             #if os(macOS)
@@ -165,8 +167,12 @@ struct SettingsView: View {
             DataFact("barcode.viewfinder", "Open Food Facts", "Scanning sends only the barcode number to Open Food Facts to look the product up. Nothing about you is sent."),
         ]), at: 2)
         sections.insert(DataSection("Thalia", [
-            DataFact("arrow.up.forward.app", "Day values, on this device", "While Settings → Thalia → An Thalia liefern is on (one switch for all your devices), \(AppInfo.name) puts each day's calories, protein, carbs, fat and water of the last 62 days, and your morning weight from the weigh-ins in \(AppInfo.name), into a folder on this device that Binisoft's apps share, where Thalia picks them up and keeps them in its own iCloud. Nothing from Apple Health goes there."),
+            DataFact("arrow.up.forward.app", "Day values, on this device", "While Settings → Thalia → An Thalia liefern is on (one switch for all your devices), \(AppInfo.name) puts each day's calories, protein, carbs, fat and water of the last 62 days, your morning weight from the weigh-ins in \(AppInfo.name), the daily checks you met and – while it's shown – the nutrition score into a folder on this device that Binisoft's apps share, where Thalia picks them up and keeps them in its own iCloud. Nothing from Apple Health goes there."),
+            DataFact("list.bullet.rectangle", "More day values, for Hera", "The same day files also hold each day's fiber, sugar, saturated fat and sodium, the caffeine and alcohol of each entry with its time, the times of your first and last meal and the day's calorie and protein targets. Hera, Binisoft's health app, reads them there; Thalia shows only what it knows. Never a food's name."),
         ]), at: 3)
+        sections.insert(DataSection("Hera", [
+            DataFact("heart.text.square", "Nutrition score, on this device", "While Deliver to Hera (Settings → Hera) and Show nutrition score are on – both for all your devices – and Hera is on this device, \(AppInfo.name) puts the nutrition score of each of the last 62 days, with its parts and today's tip, into the same shared folder, where Hera reads it. Nothing from Apple Health goes there."),
+        ]), at: 4)
         return sections
     }
 

@@ -27,8 +27,8 @@ One value per day and metric – the same number Today shows:
   day before the morning cutoff of your plan (11:00 unless you changed it), and if there is none
   before it, the day's earliest. Every weigh-in saved in Nina counts – typed on any device, logged
   on the watch or from a notification, and imported history. To 0.1 kg; its time is that weigh-in's time.
-- Planned, skipped and deleted entries never count. Body measurements, fiber and the rest are not
-  sent.
+- Planned, skipped and deleted entries never count. Body measurements are not sent; fiber, sugar
+  and the other values for Hera are in their own section below (Nina 1.9.0).
 - In Thalia, a measure with the source `app:nina:kcal` (or `app:nina:protein_g`, …,
   `app:nina:body_weight_kg`) shows the day's value; an own entry in Thalia for that day wins.
 
@@ -58,12 +58,50 @@ Per day, the checks the coach already counts (week view, check-in), each as a `h
 - In Thalia: link an item to `app:nina:habit=protein_target` (or `logged`, `kcal_in_band`,
   `on_plan`, `water_target`).
 
+### The nutrition score and the values for Hera (Nina 1.9.0)
+
+The same day files carry more facts. Thalia doesn't know them yet: its reader keeps them as
+unknown metrics and counts nothing from them, and nothing in Thalia changes. Hera (Binisoft's
+health app, docs/HERA.md) reads them from Nina's folder, as it reads Thalia's. Each one is a
+`value` fact (`origin` `app`, German `refTitle`), none of them in the exchange format's table, so
+`source.json` lists them as refs of kind `metric`.
+
+| Metric | Unit | Title in the file | Per | What counts |
+|---|---|---|---|---|
+| `nutrition_score` | – (0–100) | Ernährungswert | day | the score as Nina shows it, for days scored so far or final (last value counts) |
+| `fiber_g` | g | Ballaststoffe | day | sum of the day's eaten entries with a fiber value, to 0.1 g |
+| `sugar_g` | g | Zucker | day | the same for sugar |
+| `saturated_fat_g` | g | Gesättigte Fette | day | the same for saturated fat |
+| `sodium_mg` | mg | Natrium | day | the same for sodium, whole mg |
+| `caffeine_mg` | mg | Koffein | entry | one fact per eaten entry above 0 mg, id `caffeine_mg-<entry uuid>`, at the entry's time |
+| `alcohol_g` | g | Alkohol | entry | one fact per eaten entry above 0 g, id `alcohol_g-<entry uuid>`, at the entry's time |
+| `first_meal` | Uhrzeit | Erste Mahlzeit | day | minutes after midnight of the day's first eaten entry of 50 kcal or more |
+| `last_meal` | Uhrzeit | Letzte Mahlzeit | day | the same for the last one |
+| `kcal_target` | kcal | Kalorien-Ziel | day | the day's calorie target, on logged days |
+| `protein_target_g` | g | Protein-Ziel | day | the day's protein target, on logged days |
+
+- Caffeine and alcohol add up in Thalia and Hera (aggregation `sum`); two coffees are two facts.
+  A decaf with 0 mg gives none.
+- **A snack after midnight**: with "Day starts at 3:00", a snack at 00:30 belongs to the evening
+  before. It is that day's `last_meal` with the value 30 (the real clock), in that day's file; its
+  `at` is the real time (the next calendar date).
+- **Targets** as Today shows them (day type, phase, goals) – never the active-energy bonus. Only on
+  logged days (something eaten, not marked "Log Is Incomplete"); none without goals; a paused day
+  keeps them. A target of 0 is left out. They have no `at`.
+- **The score** goes only while the setting "Show nutrition score" is on; off, the score
+  facts and the `nutrition_score` ref are gone at the next pass (Thalia removes the values). Its `at`
+  is the day's latest eaten entry. No unit.
+- Like the six metrics: eaten entries only, never planned, skipped, deleted or from Apple Health,
+  a nutrient no entry of the day has a value for is left out, a real 0 stays 0. Never a food's name.
+- The switch "An Thalia liefern" covers all of them. Nina's nutrition score file for Hera
+  (`<group>/Nina/hera/score.json`) has its own switch in Settings → Hera (docs/HERA.md).
+
 ## Where the files go
 
 The shared App Group `group.at.binisoft.shared`, Nina's own folder:
 
 ```
-<group>/Nina/exchange/source.json             Nina, its version, the six metrics and five checks
+<group>/Nina/exchange/source.json             Nina, its version, the six metrics, five checks and the 11 more metrics
 <group>/Nina/exchange/days/2026-11-22.json    one file per day: that day's values
 ```
 
@@ -80,7 +118,8 @@ writes the same numbers.
   older days you edit, and both days when an entry moves to another day). A day that had values
   and now has none gets an empty file, so Thalia removes them. Files older than 62 days are deleted.
 - `source.json` is written at once when the refs or Nina's version change (the first pass after
-  1.6.0 writes it with the six metrics and the five checks), otherwise once a day.
+  1.6.0 writes it with the six metrics and the five checks, after 1.9.0 with the 11 more metrics;
+  switching the nutrition score off or on changes the refs too), otherwise once a day.
 - Writing never slows down Nina, and never shows an error – problems go to the app log
   (Settings → Diagnostics → App Log). A file that can't be written doesn't stop the others; the
   next pass tries it again.
@@ -165,6 +204,11 @@ If you had turned it off on a device before this update, that "off" now counts f
   five checks (`Check`, `DayRule`, `checkFacts` – the coach's `DayAdherence`), the refs, the day
   values from plain records (food, water, weigh-ins with the morning rule), `source.json`, and the
   German status line.
+- `Packages/NinaCore/Sources/NinaCore/ThaliaFeed+DayFacts.swift` – the metrics beyond the table
+  (Nina 1.9.0, `ThaliaFeed.Extra`): day sums, caffeine and alcohol per entry, first and last meal,
+  targets, the score (`scoreValues`), and `sourceRefs(score:)`.
+- `App/Sources/Services/ExchangeScores.swift` – the scores of the window, read once for Thalia's
+  and Hera's passes (`NutritionScoreRead`).
 - `Packages/NinaCore/Sources/NinaCore/SyncedSettings.swift` – the synced settings (lenient JSON,
   unknown keys kept, versioned) and the switch rule with the move of the old device switch.
 - `Packages/NinaCore/Sources/NinaCore/ThaliaExchangeWriter.swift` – writing the day files (only
@@ -176,8 +220,8 @@ If you had turned it off on a device before this update, that "off" now counts f
 - `Shared/Model/Models.swift` (`NinaProfile.syncedSettings`), `Shared/Store/NinaStore.swift`
   (`syncedSettings()`, `updateSyncedSettings`), `Shared/Model/Model+Core.swift`
   (`NinaSettings.synced`).
-- Tests: `Packages/NinaCore/Tests/NinaCoreTests/ThaliaExchangeTests.swift` (with Thalia's fixtures)
-  and `SyncedSettingsTests.swift`.
+- Tests: `Packages/NinaCore/Tests/NinaCoreTests/ThaliaExchangeTests.swift` (with Thalia's fixtures),
+  `ThaliaDayFactsTests.swift` (the metrics beyond the table) and `SyncedSettingsTests.swift`.
 
 ## For Bini
 
@@ -187,7 +231,10 @@ If you had turned it off on a device before this update, that "off" now counts f
 - The App Group `group.at.binisoft.shared` must be on the App ID `at.binisoft.nina` (iPhone, iPad
   and Mac share it) in the developer portal. The widgets (`at.binisoft.nina.widgets`) already use
   it; the watch doesn't need it.
-- `source.json` delivers 11 refs: the six metrics (kind `metric`), then the five checks (kind `habit`).
+- `source.json` delivers 22 refs: the six metrics (kind `metric`), the five checks (kind `habit`),
+  then the 11 metrics beyond the table (kind `metric`; 21 while the nutrition score is hidden).
+- To show the nutrition score in Thalia, Thalia's table needs `nutrition_score` (aggregation
+  `last`, no unit); the other ten are for Hera and can stay unknown to Thalia.
 - In Thalia: link a measure to `app:nina:kcal`, `app:nina:protein_g`, `app:nina:carbs_g`,
   `app:nina:fat_g`, `app:nina:water_ml` or `app:nina:body_weight_kg`; an item to
   `app:nina:habit=logged`, `…=kcal_in_band`, `…=protein_target`, `…=on_plan` or `…=water_target`.
