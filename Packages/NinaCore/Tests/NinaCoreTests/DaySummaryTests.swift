@@ -115,11 +115,30 @@ struct DaySummaryTests {
         let same = summarize(.init(day: summaryNutritionDay(energy: 2000, dayType: "Rest"), checksDone: 2, checksDue: 3,
                                    tomorrow: tomorrow, tomorrowDayType: "Gym"))
         #expect(same.verdict == .onPlan)
-        #expect(same.tip == "Same again tomorrow: 2,400 kcal and 140 g of protein on a Gym day.")
+        #expect(same.tip == "Keep it going tomorrow: 2,400 kcal and 140 g of protein on a Gym day.")
         #expect(same.dayType == "Rest")
         #expect(same.checksDone == 2 && same.checksDue == 3)
-        #expect(same.cardLines == ["2,000 of 2,000 kcal, protein reached.", "Same again tomorrow: 2,400 kcal and 140 g of protein on a Gym day."])
+        #expect(same.cardLines == ["2,000 of 2,000 kcal, protein reached.", "Keep it going tomorrow: 2,400 kcal and 140 g of protein on a Gym day."])
         #expect(same.text.hasPrefix("On plan. 2,000 of 2,000 kcal"))
+    }
+
+    /// Yesterday's card: its next day is today, so the tip says "today".
+    @Test func yesterdaysTipSaysToday() {
+        let tomorrow = DailyTargets(energy: 2400, protein: 140, carbs: 260, fat: 80)
+        let same = summarize(.init(day: summaryNutritionDay(energy: 2000), tomorrow: tomorrow, tomorrowDayType: "Gym",
+                                   nextDayIsToday: true))
+        #expect(same.tip == "Keep it going today: 2,400 kcal and 140 g of protein on a Gym day.")
+        let plain = summarize(.init(day: summaryNutritionDay(energy: 2000), tomorrow: DailyTargets(energy: 2400, protein: 0, carbs: 0, fat: 0),
+                                    nextDayIsToday: true))
+        #expect(plain.tip == "Keep it going today: 2,400 kcal.")
+        #expect(summarize(.init(day: summaryNutritionDay(energy: 2000, protein: 80), nextDayIsToday: true)).tip
+            == "Add a protein food to breakfast today – you were 45 g short.")
+        #expect(summarize(.init(day: summaryNutritionDay(energy: 2600), tomorrow: tomorrow, nextDayIsToday: true)).tip
+            == "No need to eat less today – just go back to your 2,400 kcal.")
+        #expect(summarize(.init(day: summaryNutritionDay(energy: 1500), tomorrow: tomorrow, nextDayIsToday: true)).tip
+            == "Eat your full 2,400 kcal today – eating far below the plan tends to backfire.")
+        #expect(summarize(.init(day: summaryNutritionDay(energy: 700), nextDayIsToday: true)).tip
+            == "Today, log as you go – right after each meal is easiest.")
     }
 
     @Test func cardLinesWithTheWeek() {

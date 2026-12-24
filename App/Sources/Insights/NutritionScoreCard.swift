@@ -60,7 +60,8 @@ struct NutritionScoreCard: View {
             Button {
                 app.sheet = .nutritionScore(day: trend.latestDay)
             } label: {
-                NutritionScoreRowView(row: NutritionScoreDisplay.row(trend.latest),
+                // The card is titled "Nutrition score": the row says "92 so far" under "Today".
+                NutritionScoreRowView(row: NutritionScoreDisplay.row(trend.latest, named: false),
                                       dayTitle: Fmt.dayTitle(trend.latestDay, today: app.today))
             }
             .buttonStyle(.plain)
@@ -70,7 +71,10 @@ struct NutritionScoreCard: View {
 }
 
 /// The 8 weeks as bars of 100, oldest first: this week lighter while it runs, a week without a
-/// score only its track; its number over each bar, every other week's date under it.
+/// score only its track; its number over each bar, every other week's date under it (in the
+/// device's date format, like the Calories chart above). The labels never shrink: a shrunk one
+/// is shorter, which pushed its column – bar and number – down (`.bottom`); a date wider than
+/// its column runs into the unlabelled neighbours instead.
 struct NutritionScoreWeekBars: View {
     let weeks: [NutritionScoreTrend.Week]
     let spoken: String
@@ -95,7 +99,8 @@ struct NutritionScoreWeekBars: View {
                 .font(NinaFont.micro.monospacedDigit())
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .fixedSize()
+                .frame(maxWidth: .infinity)
             GeometryReader { proxy in
                 ZStack(alignment: .bottom) {
                     RoundedRectangle(cornerRadius: NinaChart.barCornerRadius)
@@ -108,11 +113,12 @@ struct NutritionScoreWeekBars: View {
                 }
             }
             .frame(height: height)
-            Text(labelled ? week.label : " ")
+            Text(labelled ? Fmt.shortDay(week.monday) : " ")
                 .font(NinaFont.micro)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
-                .minimumScaleFactor(0.6)
+                .fixedSize()
+                .frame(maxWidth: .infinity)
         }
         .frame(maxWidth: .infinity)
     }

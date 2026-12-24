@@ -104,10 +104,12 @@ public enum DaySummary {
         /// The next day's targets and day type name ("" without day types).
         public var tomorrow: DailyTargets
         public var tomorrowDayType: String
+        /// The day is yesterday, so its next day is today: the tip says "today", not "tomorrow".
+        public var nextDayIsToday: Bool
 
         public init(day: NutritionDay, week: [NutritionDay] = [], markers: [NutrientMarkers.Marker] = [], checksDone: Int = 0,
                     checksDue: Int = 0, plannedRate: Double? = nil, maintenance: Double? = nil, tomorrow: DailyTargets? = nil,
-                    tomorrowDayType: String = "") {
+                    tomorrowDayType: String = "", nextDayIsToday: Bool = false) {
             self.day = day
             self.week = week
             self.markers = markers
@@ -117,6 +119,7 @@ public enum DaySummary {
             self.maintenance = maintenance.flatMap { $0 > 0 && $0.isFinite ? $0 : nil }
             self.tomorrow = tomorrow ?? day.targets
             self.tomorrowDayType = tomorrowDayType
+            self.nextDayIsToday = nextDayIsToday
         }
     }
 
@@ -136,7 +139,7 @@ public enum DaySummary {
         public var checksDue: Int
         public var planEffect: PlanEffect?
         public var notes: [Note]
-        /// One tip for tomorrow.
+        /// One tip for the next day ("today" on yesterday's card).
         public var tip: String
 
         public var id: String { day.rawValue }
@@ -300,27 +303,29 @@ public enum DaySummary {
     /// "−0.4 kg", "+0.2 kg", "0.0 kg".
     static func rateText(_ kilograms: Double) -> String { DisplayNumber.signed(kilograms, decimals: 1) + " kg" }
 
-    /// One tip, the most useful first: log more, protein, don't compensate an over day, don't
-    /// under-eat, fiber, planned meals, else "same again" with tomorrow's goal.
+    /// One tip for the next day, the most useful first: log more, protein, don't compensate an over
+    /// day, don't under-eat, fiber, planned meals, else "keep it going" with the next day's goal.
+    /// Yesterday's card says "today" (`Input.nextDayIsToday`).
     static func tip(_ input: Input, verdict: Verdict, notes: [Note]) -> String {
         let day = input.day
         let tomorrow = input.tomorrow
+        let when = input.nextDayIsToday ? "today" : "tomorrow"
         if verdict == .notEnoughLogged {
-            return "Tomorrow, log as you go – right after each meal is easiest."
+            return (input.nextDayIsToday ? "Today" : "Tomorrow") + ", log as you go – right after each meal is easiest."
         }
         if day.targets.protein > 0, !day.isProteinReached {
             let gap = max(0, day.targets.protein - day.eaten.value(.protein))
-            return "Add a protein food to breakfast tomorrow – you were \(grams((gap / 5).rounded() * 5)) short."
+            return "Add a protein food to breakfast \(when) – you were \(grams((gap / 5).rounded() * 5)) short."
         }
         let band = Adherence.kcalBand(target: day.targets.energy)
         if day.energy > day.targets.energy + band {
-            return "No need to eat less tomorrow – just go back to your \(kcal(tomorrow.energy))."
+            return "No need to eat less \(when) – just go back to your \(kcal(tomorrow.energy))."
         }
         if day.targets.energy > 0, day.energy < day.targets.energy - band {
-            return "Eat your full \(kcal(tomorrow.energy)) tomorrow – eating far below the plan tends to backfire."
+            return "Eat your full \(kcal(tomorrow.energy)) \(when) – eating far below the plan tends to backfire."
         }
         if let fiber = input.markers.first(where: { $0.id == .fiber }), fiber.status == .low, fiber.basis == .week {
-            return "Add whole grains, beans or vegetables tomorrow – fiber has been low this week."
+            return "Add whole grains, beans or vegetables \(when) – fiber has been low this week."
         }
         let missed = day.plannedMeals.filter { $0.isRoutine && $0.state != .eaten }.count
         if missed > 0 {
@@ -329,9 +334,10 @@ public enum DaySummary {
                 : "\(missed) planned meals weren't eaten – if the routine doesn't fit, change it in the plan."
         }
         let type = input.tomorrowDayType.isEmpty ? "" : " on a \(input.tomorrowDayType) day"
+        // "Keep it going", not "Same again": the next day's goal can differ from this day's.
         if tomorrow.protein > 0 {
-            return "Same again tomorrow: \(kcal(tomorrow.energy)) and \(grams(tomorrow.protein)) of protein\(type)."
+            return "Keep it going \(when): \(kcal(tomorrow.energy)) and \(grams(tomorrow.protein)) of protein\(type)."
         }
-        return "Same again tomorrow: \(kcal(tomorrow.energy))\(type)."
+        return "Keep it going \(when): \(kcal(tomorrow.energy))\(type)."
     }
 }

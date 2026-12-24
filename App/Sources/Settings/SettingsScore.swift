@@ -18,7 +18,12 @@ struct SettingsScoreSection: View {
                 flipped = on
                 app.store.updateSyncedSettings { $0.nutritionScore = on }
             })) {
+                #if os(macOS)
+                // The Mac's General tab lists plain rows (no tiles), like the diary settings above it.
+                Text(NutritionScoreCopy.settingTitle)
+                #else
                 SettingsTileRow(NutritionScoreCopy.settingTitle, symbol: "gauge.with.needle", hue: .food)
+                #endif
             }
             .tint(NinaColor.actionFill)
         } header: {

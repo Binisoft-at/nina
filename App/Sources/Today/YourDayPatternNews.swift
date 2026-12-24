@@ -102,20 +102,22 @@ struct YourDayPatternNewsRow: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(alignment: .top, spacing: NinaSpace.xs) {
-            Button(action: openPattern) {
-                HStack(alignment: .top, spacing: NinaSpace.s) {
-                    if showsBuddy, !typeSize.isAccessibilitySize {
-                        NinaBuddyAvatar(size: 28, state: .explaining, shape: .circle)
-                    }
-                    text
+        Button(action: openPattern) {
+            HStack(alignment: .top, spacing: NinaSpace.s) {
+                if showsBuddy, !typeSize.isAccessibilitySize {
+                    NinaBuddyAvatar(size: 28, state: .explaining, shape: .circle)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(.rect)
+                text
             }
-            .ninaPressable(.tile, plainOnMac: true)
-            .accessibilityLabel(spoken)
-            .accessibilityHint("Opens the pattern with the numbers behind it")
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect)
+        }
+        .ninaPressable(.tile, plainOnMac: true)
+        .accessibilityLabel(spoken)
+        .accessibilityHint("Opens the pattern with the numbers behind it")
+        // ✕ over the top corner, not a column of its own: the finding below it gets the panel's
+        // whole width (the caption and the title keep clear of it).
+        .overlay(alignment: .topTrailing) {
             Button(action: putAway) {
                 Image(systemName: "xmark")
                     .font(NinaFont.micro)
@@ -132,8 +134,12 @@ struct YourDayPatternNewsRow: View {
         .ninaInner()
     }
 
+    /// The room the ✕ takes at the top right (its 44 pt target, 8 pt of it in the panel's padding).
+    private static let closeRoom = NinaSpace.hitTarget - NinaSpace.s
+
     private var text: some View {
         VStack(alignment: .leading, spacing: NinaSpace.xxs) {
+            // The icon right before the words, lined up with the title (not a list row's icon column).
             Label {
                 Text(PatternNewsText.caption)
                     .foregroundStyle(pattern.tone.ink)
@@ -141,11 +147,14 @@ struct YourDayPatternNewsRow: View {
                 Image(systemName: symbol)
                     .foregroundStyle(pattern.tone.fill)
             }
+            .labelStyle(YourDayLabelStyle(spacing: NinaSpace.xs))
             .font(NinaFont.micro)
+            .padding(.trailing, Self.closeRoom)
             Text(pattern.title)
                 .font(NinaFont.row.weight(.medium))
                 .foregroundStyle(.primary)
                 .fixedSize(horizontal: false, vertical: true)
+                .padding(.trailing, Self.closeRoom)
             Text(pattern.finding)
                 .font(NinaFont.note)
                 // Not `.secondary`: 3.87 : 1 on the light inner panel – this keeps 4.5 : 1.

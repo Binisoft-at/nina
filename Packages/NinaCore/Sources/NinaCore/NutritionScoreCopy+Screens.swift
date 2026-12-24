@@ -9,7 +9,19 @@ extension NutritionScoreCopy {
 
     /// The row's title (Your day, its detail, Insights' latest day): "Nutrition score 74 · Good",
     /// "Nutrition score 68 so far", "Log a bit more to see today's score", "Not scored – nothing logged".
-    public static func rowTitle(_ score: NutritionScore) -> String {
+    /// `named: false` under a title that already says "Nutrition score" (Insights' card): "74 · Good",
+    /// "68 so far" – the other lines stay as they are.
+    public static func rowTitle(_ score: NutritionScore, named: Bool = true) -> String {
+        if !named, let value = score.rounded {
+            switch score.state {
+            case .final:
+                if let band = score.band { return "\(value) · \(title(band))" }
+            case .soFar:
+                return "\(value) so far"
+            default:
+                break
+            }
+        }
         if score.state == .soFar, let value = score.rounded { return "\(scoreName) \(value) so far" }
         return headline(score)
     }
@@ -122,8 +134,16 @@ extension NutritionScoreCopy {
         return "\u{2212}\(whole) " + (whole == 1 ? "point" : "points")
     }
 
-    /// "How it works": the ⓘ text as a section of its own on a day without parts.
+    /// "How it works": a section of its own on a day without parts.
     public static let howItWorks = "How it works"
+
+    /// Its text: the ⓘ's first part, without the sources, Apple Health and "not a medical
+    /// instrument" – the sheet's footer says those right under it.
+    public static let howItWorksText = "The nutrition score rates a day from 0 to 100: 40 points for how it fits your plan "
+        + "(calories, protein, protein per meal, training fuel) and 60 for the food itself (fiber, sugar, fats and salt, "
+        + "and over 7 days vegetables, fruit, whole grains, nuts and beans, red meat and the variety of plants). Parts "
+        + "your log can't tell are left out and the others count more – missing data never counts as 0. Today gets a "
+        + "score once a third of your target is logged; the plan parts count when the day is over."
 
     /// Under the sheet.
     public static let footer = "Built on published nutrition research (HEI-2020, AHEI-2010, ISSN, ACSM, WHO, EFSA); how the parts are weighed is Nina's own choice. Only what you log in Nina counts. Not a medical instrument."

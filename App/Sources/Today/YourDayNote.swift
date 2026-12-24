@@ -64,13 +64,30 @@ struct YourDayNoteText: View {
         }
     }
 
-    /// "Nina's take": with ✦ when Nina herself isn't beside it.
+    /// "Nina's take": with ✦ when Nina herself isn't beside it – right before the words, so the
+    /// note under it lines up with the ✦.
     @ViewBuilder
     private func label(withBuddy: Bool) -> some View {
         if withBuddy {
             Text(YourDayText.ninasTake)
         } else {
             Label(YourDayText.ninasTake, systemImage: "sparkles")
+                .labelStyle(YourDayLabelStyle(spacing: NinaSpace.xs))
+        }
+    }
+}
+
+/// A Label with its icon right before its words, on the first line ("✦ Ask Nina about this day",
+/// "Nina's take", "Nina noticed a new pattern"). Inside a List row a plain Label gets the row's
+/// wide icon column, which leaves the icon about 20 pt from its words.
+struct YourDayLabelStyle: LabelStyle {
+    /// Icon → words: `s` for a link, `xs` for a small caption.
+    var spacing: CGFloat = NinaSpace.s
+
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: spacing) {
+            configuration.icon
+            configuration.title
         }
     }
 }

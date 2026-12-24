@@ -138,7 +138,10 @@ struct NutritionScoreHeaderView: View {
             }
             if header.offersLog, let onLog {
                 Button(action: onLog) {
-                    Label(NutritionScoreCopy.addMissing, systemImage: "plus")
+                    // Not a Label: in a list row its icon takes the tint – the fill itself – and
+                    // vanished. White on `actionFill` (6.49 : 1 light, 4.72 dark), icon and words.
+                    NinaButtonLabel(NutritionScoreCopy.addMissing, symbol: "plus")
+                        .foregroundStyle(Color.white)
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(NinaColor.actionFill)

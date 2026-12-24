@@ -33,18 +33,25 @@ struct NutritionScoreDisplayTests {
         let row = NutritionScoreDisplay.row(final)
         #expect(row.title == "Nutrition score \(final.rounded ?? 0) · \(NutritionScoreCopy.title(final.band ?? .good))")
         #expect(row.detail == NutritionScoreCopy.roomLine(final))
-        #expect(row.detail?.hasPrefix("Fiber ") == true)
+        #expect(row.detail?.hasPrefix("Fiber: ") == true)
         #expect(!row.isQuiet)
         #expect(row.spoken.hasPrefix(row.title + "."))
+        // Under a title that already says "Nutrition score" (Insights' card): the number alone,
+        // VoiceOver still hears the name.
+        let unnamed = NutritionScoreDisplay.row(final, named: false)
+        #expect(unnamed.title == "\(final.rounded ?? 0) · \(NutritionScoreCopy.title(final.band ?? .good))")
+        #expect(unnamed.detail == row.detail && unnamed.spoken == row.spoken)
 
         let soFar = NutritionScoreEngine.score(scoreDay(.running, energy: 900))
         #expect(soFar.state == .soFar)
         #expect(NutritionScoreDisplay.row(soFar).title == "Nutrition score \(soFar.rounded ?? 0) so far")
+        #expect(NutritionScoreDisplay.row(soFar, named: false).title == "\(soFar.rounded ?? 0) so far")
         #expect(NutritionScoreDisplay.row(soFar).ring.isRunning)
 
         let notYet = NutritionScoreEngine.score(scoreDay(.running, energy: 400))
         let notYetRow = NutritionScoreDisplay.row(notYet)
         #expect(notYetRow.title == "Log a bit more to see today's score")
+        #expect(NutritionScoreDisplay.row(notYet, named: false).title == notYetRow.title)
         #expect(notYetRow.detail == "Today's score starts at 667 kcal – 400 kcal so far.")
         #expect(notYetRow.isQuiet && notYetRow.ring.value == nil)
 

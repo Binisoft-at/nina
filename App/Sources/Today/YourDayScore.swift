@@ -50,7 +50,8 @@ struct YourDayScoreRow: View {
     }
 }
 
-/// Your day's detail: the score as a section of its own (→ the score's sheet).
+/// Your day's detail: the score as a section of its own (→ the score's sheet), without a header –
+/// the row already says "Nutrition score 74 · Good".
 struct YourDayScoreSection: View {
     let day: DayKey
 
@@ -72,8 +73,6 @@ struct YourDayScoreSection: View {
                     ProgressView()
                         .frame(maxWidth: .infinity)
                 }
-            } header: {
-                Text(NutritionScoreCopy.scoreName)
             }
             .ninaRowSurface()
             .task(id: NutritionScoreData.key(app, day: day)) {

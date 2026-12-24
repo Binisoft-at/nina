@@ -74,7 +74,11 @@ enum DaySummaryData {
             maintenance = store.measuredMaintenance(diary.raw, through: min(day, app.today.adding(days: -1)), today: app.today,
                                                     health: health, settings: settings)
         }
-        return store.daySummaryInput(for: day, days: diary.days, person: person, maintenance: maintenance, settings: settings)
+        var summaryInput = store.daySummaryInput(for: day, days: diary.days, person: person, maintenance: maintenance,
+                                                 settings: settings)
+        // Yesterday's card: its next day is today, so the tip says "today", not "tomorrow".
+        summaryInput.nextDayIsToday = day.adding(days: 1, calendar: store.calendar) == app.today
+        return summaryInput
     }
 
     /// What the evening summary is written from: the summary, the meals with their foods, the
@@ -262,7 +266,9 @@ struct YourDayLines: View {
     }
 }
 
-/// "More" and "Ask Nina about this day" (side by side, or stacked when they don't fit).
+/// "More" and "Ask Nina about this day" (side by side, or stacked when they don't fit). The ✦
+/// sits right before its words (`YourDayLabelStyle`), not in a list row's wide icon column, where
+/// it floated halfway between the two links.
 struct YourDayActions: View {
     let day: DayKey
 
@@ -270,7 +276,7 @@ struct YourDayActions: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: NinaSpace.xl) {
+            HStack(spacing: NinaSpace.xxl) {
                 more
                 ask
             }
@@ -279,6 +285,7 @@ struct YourDayActions: View {
                 ask
             }
         }
+        .labelStyle(YourDayLabelStyle())
     }
 
     private var more: some View {

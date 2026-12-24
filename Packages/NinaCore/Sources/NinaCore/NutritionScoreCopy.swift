@@ -4,7 +4,7 @@ import Foundation
 /// "Not scored – …"), the "left" line, each part's points, value, tip and ⓘ (formula and source),
 /// and the German names and tips Hera's file needs. UI text is English; numbers follow the
 /// person's format (`DisplayNumber`). Never rates a food, never "too much", no advice to make up
-/// for a day: missing points are room ("Fiber 7 of 12 – beans, oats … lift it").
+/// for a day: missing points are room ("Fiber: 16 g – beans, oats … lift it").
 public enum NutritionScoreCopy {
     /// The score's name.
     public static let scoreName = "Nutrition score"
@@ -135,11 +135,13 @@ public enum NutritionScoreCopy {
         "\(Int(part.points.rounded())) of \(Int(part.maxPoints.rounded()))"
     }
 
-    /// The part with the most room as one line: "Fiber 7 of 12 – beans, oats, wholegrain bread or
-    /// berries lift it". nil when nothing has room worth a tip.
+    /// The part with the most room as one line: "Fiber: 16 g – beans, oats, wholegrain bread or
+    /// berries lift it". What was measured, not its points: a bare "1 of 4" read as "1 of 4 plants",
+    /// and today's re-weighted maximum ("1 of 7") differed from the same part's on a past day.
+    /// nil when nothing has room worth a tip.
     public static func roomLine(_ score: NutritionScore) -> String? {
         guard let part = score.mostRoom, let key = part.roomKey else { return nil }
-        return "\(title(part.id)) \(points(part)) – " + lowercasedFirst(room(key))
+        return "\(title(part.id)): \(value(part)) – " + lowercasedFirst(room(key))
     }
 
     /// What was measured, in plain units: "1,850 of 2,000 kcal", "22 g", "11 % of calories".
@@ -228,15 +230,11 @@ public enum NutritionScoreCopy {
 
     // MARK: ⓘ
 
-    /// What the score is, for its ⓘ.
-    public static let about = """
-        The nutrition score rates a day from 0 to 100: 40 points for how it fits your plan (calories, protein, protein \
-        per meal, training fuel) and 60 for the food itself (fiber, sugar, fats and salt, and over 7 days vegetables, \
-        fruit, whole grains, nuts and beans, red meat and the variety of plants). A part your log can't tell is left out \
-        and the others count more – missing data never counts as 0. Today shows a score so far from a third of your \
-        target; the plan parts count once the day is over. Only what you log in Nina counts, never Apple Health. It is \
-        built on HEI-2020, AHEI-2010, ISSN 2017, ACSM/AND/DC 2016, Schoenfeld & Aragon 2018, WHO 2023 and EFSA; how \
-        they are put together is Nina's own choice, and it is not a medical instrument.
+    /// What the score is, for its ⓘ: how it works (`howItWorksText`), then what counts and the sources.
+    public static let about = howItWorksText + """
+         Only what you log in Nina counts, never Apple Health. It is built on HEI-2020, AHEI-2010, ISSN 2017, \
+        ACSM/AND/DC 2016, Schoenfeld & Aragon 2018, WHO 2023 and EFSA; how they are put together is Nina's own choice, \
+        and it is not a medical instrument.
         """
 
     /// A part's ⓘ: what it looks at, the line for all points and where it comes from.

@@ -42,9 +42,10 @@ public enum NutritionScoreDisplay {
     /// One row: the ring, the title and one more line.
     public struct Row: Equatable, Sendable {
         public var ring: Ring
-        /// "Nutrition score 74 · Good", "Nutrition score 68 so far", "Not scored – nothing logged".
+        /// "Nutrition score 74 · Good", "Nutrition score 68 so far", "Not scored – nothing logged"
+        /// ("74 · Good", "68 so far" unnamed).
         public var title: String
-        /// The most room ("Fiber 7 of 12 – …"), or what would bring a score.
+        /// The most room ("Fiber: 16 g – …"), or what would bring a score.
         public var detail: String?
         /// No score: the row reads quieter.
         public var isQuiet: Bool
@@ -52,11 +53,13 @@ public enum NutritionScoreDisplay {
         public var spoken: String
     }
 
-    public static func row(_ score: NutritionScore) -> Row {
-        let title = NutritionScoreCopy.rowTitle(score)
+    /// `named: false` under a title that already names the score (Insights' card); VoiceOver
+    /// still hears "Nutrition score".
+    public static func row(_ score: NutritionScore, named: Bool = true) -> Row {
+        let title = NutritionScoreCopy.rowTitle(score, named: named)
         let detail = NutritionScoreCopy.rowDetail(score)
         return Row(ring: Ring(score), title: title, detail: detail, isQuiet: score.shownValue == nil,
-                   spoken: spoken([title, detail]))
+                   spoken: spoken([NutritionScoreCopy.rowTitle(score), detail]))
     }
 
     // MARK: Header
@@ -68,7 +71,7 @@ public enum NutritionScoreDisplay {
         public var title: String
         /// "The whole day counts – this is its final score.", or why there is no score.
         public var lines: [String]
-        /// "Fiber 7 of 12 – beans, oats … lift it"; nil when nothing has room worth a tip.
+        /// "Fiber: 16 g – beans, oats … lift it"; nil when nothing has room worth a tip.
         public var room: String?
         /// "Add What's Missing": no score because too little (or nothing) is logged, or today not yet.
         public var offersLog: Bool

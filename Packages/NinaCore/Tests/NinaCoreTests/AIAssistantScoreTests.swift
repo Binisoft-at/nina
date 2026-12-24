@@ -56,7 +56,7 @@ struct AIAssistantScoreTests {
         #expect(answer["not_judged"]?[0]?["why"] == .string("rest day"))
         #expect(answer["alcohol"]?["grams"] == .number(20))
         #expect(answer["alcohol"]?["points_off"] == .number(6))
-        #expect(answer["most_room"]?.stringValue?.hasPrefix("Fiber ") == true)
+        #expect(answer["most_room"]?.stringValue?.hasPrefix("Fiber: ") == true)
         #expect(answer["left_today"] == nil)
         #expect(answer["week"]?["mean"] == .number(72))
         #expect(answer["week"]?["scored_days"] == .number(5))

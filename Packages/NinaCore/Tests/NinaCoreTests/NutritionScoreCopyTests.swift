@@ -66,8 +66,8 @@ struct NutritionScoreCopyTests {
         }
         #expect(NutritionScoreCopy.points(fibre) == "\(Int(fibre.points.rounded())) of \(Int(fibre.maxPoints.rounded()))")
         #expect(NutritionScoreCopy.value(fibre) == "16 g")
-        #expect(NutritionScoreCopy.roomLine(score)?.hasPrefix("Fiber ") == true)
-        #expect(NutritionScoreCopy.roomLine(score)?.hasSuffix("beans, oats, wholegrain bread or berries lift it.") == true)
+        // What was measured, not a bare "7 of 12" (which read as grams, or plants).
+        #expect(NutritionScoreCopy.roomLine(score) == "Fiber: 16 g – beans, oats, wholegrain bread or berries lift it.")
         #expect(NutritionScoreCopy.alcoholLine(score) == "Alcohol took off 6 points.")
         #expect(NutritionScoreCopy.alcoholLine(NutritionScoreEngine.score(scoreDay())) == nil)
         if let energy = score.part(.energy) { #expect(NutritionScoreCopy.value(energy) == "2,000 of 2,000 kcal") }
@@ -100,6 +100,13 @@ struct NutritionScoreCopyTests {
         }
         #expect(about.contains("not a medical instrument"))
         #expect(about.contains("never Apple Health"))
+        // The sheet's "How it works" is the ⓘ's first part: the footer under it names the sources.
+        let howItWorks = NutritionScoreCopy.howItWorksText
+        #expect(about.hasPrefix(howItWorks + " Only what you log in Nina counts"))
+        for repeated in ["HEI-2020", "EFSA", "Apple Health", "medical instrument"] {
+            #expect(!howItWorks.contains(repeated), "\(repeated)")
+        }
+        #expect(howItWorks.contains("missing data never counts as 0"))
         #expect(NutritionScoreCopy.about(.trainingFuel).contains("Nina's own choice"))
         #expect(NutritionScoreCopy.about(.energy).contains("without the activity bonus"))
         for id in NutritionScore.PartID.allCases {
@@ -116,7 +123,7 @@ struct NutritionScoreCopyTests {
         var texts = NutritionScoreCopy.roomTips.values.flatMap { [$0.en, $0.de] }
         texts += NutritionScore.PartID.allCases.flatMap { [NutritionScoreCopy.about($0), NutritionScoreCopy.title($0),
                                                            NutritionScoreCopy.title($0, .german)] }
-        texts += [NutritionScoreCopy.about, NutritionScoreCopy.aboutAlcohol]
+        texts += [NutritionScoreCopy.about, NutritionScoreCopy.howItWorksText, NutritionScoreCopy.aboutAlcohol]
         texts += [NutritionScore.Reason.nothingLogged, .tooLittleLogged, .markedIncomplete, .fewFacts, .dayAhead].map(NutritionScoreCopy.reason)
         texts += [NutritionScore.Skip.dayRunning, .noGoals, .paused, .restDay, .noCarbTarget, .noProteinMealGoal, .fewFacts, .fewDays,
                   .fewFoodGroups].map(NutritionScoreCopy.skip)
