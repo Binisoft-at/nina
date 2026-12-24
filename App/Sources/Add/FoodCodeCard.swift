@@ -11,9 +11,9 @@ import NinaCore
 ///   information with an ⓘ, never a verdict on the food.
 /// - The values per 100 g (100 ml) and per serving: kcal, protein, carbs, fat, sugar and salt.
 /// - The amount (a serving when there is one, else 100 g) and one tap per meal: the target meal
-///   first and prominent ("Add to Lunch · 95 kcal"), the others beside it. Adding saves a product
-///   or a label as your own food (next time its barcode is known at once) and logs it – the toast
-///   and Today's ⋯ undo both.
+///   first and prominent ("Add to Lunch · 95 kcal"), the others in one row over it (or one menu).
+///   Adding saves a product or a label as your own food (next time its barcode is known at once)
+///   and logs it – the toast and Today's ⋯ undo both.
 /// - "Not right? Take a photo instead" (back to the camera, this code ignored), "Ask Nina instead"
 ///   (the same photo to Nina, when there is one) and where the values are from.
 struct FoodCodeCard: View {
@@ -77,9 +77,13 @@ struct FoodCodeCard: View {
     private var headerSection: some View {
         Section {
             VStack(alignment: .leading, spacing: NinaSpace.s) {
-                Label(card.headline, systemImage: card.isLabel ? "text.viewfinder" : "barcode.viewfinder")
+                // The symbol inline: a wrapped line starts at the card's edge like the name under
+                // it (a Label's icon column pushed only the first line in).
+                Text("\(Image(systemName: card.isLabel ? "text.viewfinder" : "barcode.viewfinder")) \(card.headline)")
                     .font(NinaFont.label)
                     .foregroundStyle(NinaColor.accentInk)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel(card.headline)
                 if card.isLabel {
                     TextField("Name, for example Crackers", text: $name)
                         .font(NinaFont.cardTitle)
@@ -164,8 +168,10 @@ struct FoodCodeCard: View {
             .accessibilityHidden(true)
             ForEach(card.rows) { row in
                 GridRow {
+                    // The names' column takes the slack: the values end at the card's trailing edge.
                     Text(row.title)
                         .font(row.nutrient == .energy ? NinaFont.row.weight(.semibold) : NinaFont.row)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     Text(text(row.per100, row))
                         .font(NinaFont.metricXS)
                         .monospacedDigit()
@@ -297,29 +303,44 @@ struct NutriScoreBadge: View {
     let score: NutriScore
 
     var body: some View {
-        HStack(spacing: NinaSpace.xs) {
-            Text("Nutri-Score \(score.letter)")
-                .font(NinaFont.pill)
-                .padding(.horizontal, NinaSpace.s)
-                .padding(.vertical, NinaSpace.xxs)
-                .background(NinaColor.inner, in: .capsule)
-                .accessibilityLabel("Nutri-Score \(score.letter), from Open Food Facts")
-            Text("from Open Food Facts").font(NinaFont.note).foregroundStyle(.secondary)
-                .info("Nutri-Score", NutriScore.about)
+        // Side by side where both fit on one line, else the source under the letter: the letter's
+        // pill never squeezes into two lines beside it.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: NinaSpace.xs) {
+                pill
+                source
+            }
+            VStack(alignment: .leading, spacing: NinaSpace.xs) {
+                pill
+                source
+            }
         }
+    }
+
+    private var pill: some View {
+        Text("Nutri-Score \(score.letter)")
+            .font(NinaFont.pill)
+            .padding(.horizontal, NinaSpace.s)
+            .padding(.vertical, NinaSpace.xxs)
+            .background(NinaColor.inner, in: .capsule)
+            .accessibilityLabel("Nutri-Score \(score.letter), from Open Food Facts")
+    }
+
+    private var source: some View {
+        Text("from Open Food Facts").font(NinaFont.note).foregroundStyle(.secondary)
+            .info("Nutri-Score", NutriScore.about)
     }
 }
 
 /// One tap per meal (the food camera's cards): the target meal prominent with the energy ("Add to
-/// Lunch · 95 kcal"), the others beside it – one menu at the accessibility sizes. iPhone and iPad:
+/// Lunch · 95 kcal"), the others in one row over it – smaller chips where the large ones don't
+/// fit, else one "Add to Another Meal…" menu (stacked buttons covered the card). iPhone and iPad:
 /// glass at the bottom; the Mac: a footer bar, Return adds to the first.
 struct PhotoMealBar: View {
     let meals: [MealSlot]
     let energy: Double
     let isWorking: Bool
     let add: (String) -> Void
-
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var others: [MealSlot] { Array(meals.dropFirst()) }
 
@@ -353,14 +374,11 @@ struct PhotoMealBar: View {
             GlassEffectContainer(spacing: NinaSpace.s) {
                 VStack(spacing: NinaSpace.s) {
                     if !others.isEmpty {
-                        if typeSize.isAccessibilitySize, others.count > 1 {
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: NinaSpace.s) { chips(.large) }
+                            HStack(spacing: NinaSpace.s) { chips(.regular) }
                             othersMenu
                                 .ninaSecondaryAction()
-                        } else {
-                            ViewThatFits(in: .horizontal) {
-                                HStack(spacing: NinaSpace.s) { chips }
-                                VStack(spacing: NinaSpace.s) { chips }
-                            }
                         }
                     }
                     primary(first)
@@ -378,14 +396,23 @@ struct PhotoMealBar: View {
         Button {
             add(slot.id)
         } label: {
-            NinaButtonLabel("Add to \(slot.name) \u{00B7} \(Fmt.energy(energy))", symbol: "plus", isWorking: isWorking)
+            NinaButtonLabel(primaryTitle(slot), symbol: "plus", isWorking: isWorking)
                 .frame(maxWidth: .infinity)
         }
         .disabled(isWorking || energy.isNaN)
         .keyboardShortcut(.defaultAction)
     }
 
-    private var chips: some View {
+    /// "Add to Lunch · 95 kcal": at large text it wraps before the dot, never inside the kcal.
+    private func primaryTitle(_ slot: MealSlot) -> String {
+        let kcal = Fmt.energy(energy).replacingOccurrences(of: " ", with: "\u{00A0}")
+        return "Add to \(slot.name) \u{00B7}\u{00A0}\(kcal)"
+    }
+
+    #if !os(macOS)
+    /// Glass like `ninaSecondaryAction`, at the size given (its `.large` can't be made smaller from
+    /// outside).
+    private func chips(_ size: ControlSize) -> some View {
         ForEach(others) { slot in
             Button {
                 add(slot.id)
@@ -395,11 +422,13 @@ struct PhotoMealBar: View {
                     .lineLimit(1)
                     .frame(maxWidth: .infinity)
             }
-            .ninaSecondaryAction()
+            .buttonStyle(.glass)
+            .controlSize(size)
             .disabled(isWorking)
             .accessibilityLabel("Add to \(slot.name)")
         }
     }
+    #endif
 
     private var othersMenu: some View {
         Menu {
@@ -407,7 +436,7 @@ struct PhotoMealBar: View {
                 Button("\(slot.emoji) \(slot.name)") { add(slot.id) }
             }
         } label: {
-            Text("Add To Another Meal\u{2026}")
+            Text("Add to Another Meal\u{2026}")
                 .font(NinaFont.pill)
                 .frame(maxWidth: .infinity)
         }

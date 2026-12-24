@@ -111,12 +111,12 @@ shows it. What isn't in your foods or the built-in foods goes to Ask Nina:
 - The button says **Let Nina log it** (✦) when something in your text isn't in the library. The
   sheet closes at once; the meal shows **Nina is logging "…"…** with the foods as Nina names them,
   and **Stop** if you change your mind (nothing is added then).
-- A few seconds later **Nina's suggestion** opens – nothing is in your diary yet (see "Review
+- A few seconds later **Nina's Suggestion** opens – nothing is in your diary yet (see "Review
   before adding" below). After **Add**, a message says what Nina added, for example "Nina added
   Kürbiskernweckerl (new) and 2 eggs to yesterday's Dinner · 412 kcal", with **Undo**. One Undo
   takes back everything from that text (the foods Nina made, the entries, the water). The Undo also
   stays in Today's ⋯ menu for two minutes.
-- The meal card shows the same list: each food with a tag – **✦ New · Estimate** (a food Nina
+- The meal card shows the same list: each food with a tag – **✦ Estimate · New** (a food Nina
   made, with its values per 100 g and the amount), **Yours**, **Built-in** or **Saved meal**.
   **Check ›** opens the first new food so you can compare it with the label. If something was
   already at that meal ("Already at Lunch – kept both"), **Remove** takes the second one out.
@@ -146,14 +146,14 @@ and offers **Create** for the rest.
 Whatever Nina suggests – from Log Food, a meal photo or a check-in – is shown to you first, and
 nothing is added until you tap **Add**:
 
-- **Nina's suggestion** lists every food with its amount, kcal and protein, carbs and fat, and a
+- **Nina's Suggestion** lists every food with its amount, kcal and protein, carbs and fat, and a
   tag: **✦ Estimate** (values Nina estimated), **Edited** (values you typed), **New** (a food Nina
   makes, saved to your foods with Add), **Yours**, **Built-in**, **Saved meal** or **Quick**
   (calories only). At the top: what it came from and Nina's one line ("I counted the Weckerl as
   one piece of 80 g."); what Nina left out and why.
 - Change anything first: the amount (**−** / **+**, or tap the number and type one), the unit
   where the food has portions (⌃⌄), kcal and macros (tap the P · C · F line and type them), the
-  name of a food Nina makes, the meal (each food, or **Move To** in its menu). Values you type for
+  name of a food Nina makes, the meal (each food, or **Move to** in its menu). Values you type for
   a food Nina makes become that food's own – it isn't an estimate any more; on any other food they
   count for this one entry only. What you type counts at once – no need to press Return before
   **Add**; tapping a value and leaving it as it was changes nothing (it stays ✦ Estimate). **×** or
@@ -164,10 +164,11 @@ nothing is added until you tap **Add**:
 - At the bottom: the total and **left after this** for the day – against your plan's targets
   (Apple Health's activity bonus doesn't count here, so the number is the same on every device).
 - **Add to Lunch** (the meal it was meant for, first) adds everything with one tap; the buttons
-  beside it put everything into **Breakfast**, **Dinner** or **Snack** instead (with very large
-  text they are in one **Add To Another Meal…** menu). When the foods go
-  to different meals (a check-in), **Add** keeps each food's meal. Everything is saved in one go,
-  with one Undo – Undo brings the suggestion back.
+  in one row above it put everything into **Breakfast**, **Dinner** or **Snack** instead (where
+  they don't fit in one row, for example with large text, they are in one **Add to Another
+  Meal…** menu). When the foods go to different meals (a check-in), **Add** keeps each food's
+  meal, and **Add All to…** puts everything into one meal you pick. Everything is saved in one
+  go, with one Undo – Undo brings the suggestion back.
 - **Cancel** adds nothing (Undo in the message brings it back). Swipe the sheet away and the
   suggestion waits: the meal shows **Nina's suggestion for "…"** with **Review** and **Add**. When
   it can't open by itself, the bar at the bottom says **Nina's suggestion for …** · **Review** for
@@ -217,7 +218,7 @@ photo, or drop a picture onto Log Food or onto the camera's page.
   name, check the values). When the photo also shows a barcode Open Food Facts doesn't know, the
   food saved from the label keeps it, so the next scan finds it. Nothing found there goes to Nina.
 - **Nina looks at the meal** ("Nina is looking at your meal…"): the foods, the amounts and their
-  values come back as **Nina's suggestion** with your photo's thumbnail – always shown first, never
+  values come back as **Nina's Suggestion** with your photo's thumbnail – always shown first, never
   added straight away (see Review before adding). You can close the camera: the suggestion then
   waits on the meal (and for 2 minutes the bar says **Review**). When Nina sees no food on the photo, she says what she sees
   instead – take another photo or search.

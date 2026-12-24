@@ -46,7 +46,7 @@ struct QuickLogReportTests {
         let four = report([Self.weckerl, Self.eggs, Self.skyr, Self.bowl])
         #expect(four.headline == "Nina added Kürbiskernweckerl (new), 2 eggs and 2 more to yesterday's Dinner · 950 kcal")
         #expect(four.short == "Nina added 4 foods to yesterday's Dinner")
-        #expect(four.rows.map(\.tag) == ["✦ New · Estimate", "Built-in", "Yours", "Saved meal"])
+        #expect(four.rows.map(\.tag) == ["✦ Estimate · New", "Built-in", "Yours", "Saved meal"])
         #expect(four.rows.map(\.id) == ["e1", "e2", "e3", "e4"])
     }
 
@@ -56,7 +56,7 @@ struct QuickLogReportTests {
         #expect(!found.rows.contains { $0.tag.hasPrefix("✦") })
         let new = report([Self.weckerl])
         #expect(new.rows.first?.detail == "290 kcal\u{00A0}· P\u{00A0}11\u{00A0}g per 100\u{00A0}g\u{00A0}· 1 piece (80 g)")
-        #expect(new.rows.first?.tag == "✦ New · Estimate")
+        #expect(new.rows.first?.tag == "✦ Estimate · New")
         #expect(new.headline == "Nina added Kürbiskernweckerl (new) to yesterday's Dinner · 232 kcal")
         #expect(new.short == "Nina added Kürbiskernweckerl to yesterday's Dinner")
         let mixed = report([Self.eggs, Self.weckerl])

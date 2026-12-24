@@ -87,7 +87,13 @@ struct LogReviewRow: View {
         }
         // The name counts as it is typed (Add right after typing keeps it); an empty field keeps
         // the old name and shows it again when the field is left.
-        .onChange(of: name) { _, _ in
+        .onChange(of: name) { _, newValue in
+            // The field takes Return as a new line (it wraps): it ends editing instead.
+            if newValue.contains("\n") {
+                name = newValue.replacingOccurrences(of: "\n", with: "")
+                nameFocused = false
+                return
+            }
             if nameFocused { commitName(resetsEmpty: false) }
         }
         .onChange(of: nameFocused) { _, focused in
@@ -104,7 +110,10 @@ struct LogReviewRow: View {
     @ViewBuilder
     private var nameView: some View {
         if item.canRename {
-            TextField("Name", text: $name)
+            // Wraps like the names beside it (a long name is never cut at large text); Return ends
+            // editing (`onChange(of: name)`).
+            TextField("Name", text: $name, axis: .vertical)
+                .lineLimit(1...4)
                 .font(NinaFont.row)
                 .textFieldStyle(.plain)
                 .focused($nameFocused)
@@ -239,7 +248,7 @@ struct LogReviewRow: View {
 
     @ViewBuilder
     private var menu: some View {
-        Menu("Move To") {
+        Menu("Move to") {
             ForEach(app.settings.meals) { slot in
                 Button("\(slot.emoji) \(slot.name)") { update { $0.setMeal(slot.id, of: item.id) } }
             }
@@ -423,7 +432,9 @@ struct LogReviewMacros: View {
                 .foregroundStyle(ink)
                 .fontWeight(.semibold)
             Text(Fmt.nutrient(values.value(nutrient), nutrient))
-                .foregroundStyle(.secondary)
+                // A plain grey: the hierarchical `.secondary` took the borderless button's tint
+                // (a pale mint, 2.3 : 1 – the numbers looked switched off).
+                .foregroundStyle(Color.secondary)
         }
         .fixedSize()
     }

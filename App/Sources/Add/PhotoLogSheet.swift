@@ -55,7 +55,10 @@ struct PhotoLogSheet: View {
     var body: some View {
         NavigationStack {
             content
-                .navigationTitle(PhotoLogFlow.title)
+                // Nina's page colour under every page, the camera's too (the bar has no fill of its
+                // own): the sheet keeps one colour when a card replaces the camera.
+                .ninaListSurface()
+                .navigationTitle(PhotoLogFlow.title(for: stage))
                 .inlineNavigationTitle()
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {

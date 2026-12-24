@@ -14,9 +14,10 @@ import NinaCore
 /// - Totals and "left after this" for the day – the plan's targets, never Apple Health's activity
 ///   bonus.
 /// - Bottom: one tap adds everything to a meal ("Add to Lunch", the suggested meal first and
-///   prominent; the others beside it) – or, when the items keep meals of their own (a check-in),
-///   "Add" keeps them and the meal buttons put everything into one. Cancel adds nothing (Undo in
-///   the toast); swiping the sheet away keeps the suggestion waiting with its edits.
+///   prominent; the others in one row over it, or one "Add to Another Meal…" menu where the row
+///   doesn't fit) – or, when the items keep meals of their own (a check-in), "Add" keeps them and
+///   one "Add All to…" menu puts everything into one meal. Cancel adds nothing (Undo in the
+///   toast); swiping the sheet away keeps the suggestion waiting with its edits.
 struct LogReviewSheet: View {
     let jobID: UUID
 
@@ -38,7 +39,7 @@ struct LogReviewSheet: View {
     var body: some View {
         NavigationStack {
             content
-                .navigationTitle("Nina's suggestion")
+                .navigationTitle("Nina's Suggestion")
                 .inlineNavigationTitle()
                 #if os(macOS)
                 .safeAreaInset(edge: .bottom, spacing: 0) { macFooter }
@@ -106,32 +107,28 @@ struct LogReviewSheet: View {
                     LogReviewThumbnail(data: thumbnail)
                 }
                 VStack(alignment: .leading, spacing: NinaSpace.xs) {
+                    // At large text the words get more room: the person sees all they typed.
                     Text(originText(review))
                         .font(NinaFont.rowDetail.weight(.semibold))
-                        .lineLimit(3)
+                        .lineLimit(typeSize.isAccessibilitySize ? 8 : 3)
                         .fixedSize(horizontal: false, vertical: true)
+                    // The symbols sit inline, so every line starts at the heading's edge (a Label's
+                    // icon column pushed the first line in, the next ones started back at the edge).
                     if !review.note.isEmpty {
-                        Label {
-                            Text(review.note)
-                        } icon: {
-                            Image(systemName: "sparkles")
-                                .foregroundStyle(NinaColor.accentInk)
-                        }
-                        .font(NinaFont.note)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                        Text("\(sparkle) \(review.note)")
+                            .font(NinaFont.note)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityLabel(review.note)
                     }
                     ForEach(Array(review.leftOut.enumerated()), id: \.offset) { _, line in
-                        Label {
-                            Text(line)
-                        } icon: {
-                            Image(systemName: "minus.circle")
-                        }
-                        .font(NinaFont.note)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                        Text("\(Image(systemName: "minus.circle")) \(line)")
+                            .font(NinaFont.note)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityLabel(line)
                     }
-                    Text("Nothing is added until you tap Add. Change anything first.")
+                    Text("Nothing is added until you tap Add \u{2013} change anything you like first.")
                         .font(NinaFont.note)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -142,6 +139,11 @@ struct LogReviewSheet: View {
         }
         // On the screen, not a card (as Adjust & Log's header).
         .listRowBackground(Color.clear)
+    }
+
+    /// Nina's ✦ in the accent ink, before her line.
+    private var sparkle: Text {
+        Text(Image(systemName: "sparkles")).foregroundStyle(NinaColor.accentInk)
     }
 
     /// "From “2 Semmeln und ein Verlängerter”", "From your photo", "From your check-in".
@@ -246,11 +248,12 @@ struct LogReviewSheet: View {
         return ids.map { app.settings.meal($0) }
     }
 
-    /// "Add to Lunch · 412 kcal", or "Add · 1,240 kcal" when the items keep their own meals.
+    /// "Add to Lunch · 412 kcal", or "Add · 1,240 kcal" when the items keep their own meals. At
+    /// large text it wraps before the dot ("Add to Lunch" / "· 412 kcal"), never inside the kcal.
     private func primaryTitle(_ review: LogReview) -> String {
-        let energy = Fmt.energy(review.totals.energy)
-        guard !review.keepsOwnMeals else { return "Add \u{00B7} \(energy)" }
-        return "Add to \(app.settings.meal(review.suggestedMeal).name) \u{00B7} \(energy)"
+        let energy = Fmt.energy(review.totals.energy).replacingOccurrences(of: " ", with: "\u{00A0}")
+        guard !review.keepsOwnMeals else { return "Add \u{00B7}\u{00A0}\(energy)" }
+        return "Add to \(app.settings.meal(review.suggestedMeal).name) \u{00B7}\u{00A0}\(energy)"
     }
 
     private func addPrimary() {
@@ -302,24 +305,23 @@ struct LogReviewSheet: View {
         }
     }
 
-    /// The meal buttons over the primary one; at large text one under the other.
+    /// Over the primary button, one row at most: the other meals as chips (smaller where the large
+    /// ones don't fit), else one "Add to Another Meal…" menu – stacked buttons covered most of the
+    /// list. Items that keep their own meals (a check-in) get one "Add All to…" menu in the day's
+    /// meal order: a bare chip there would move every item into that meal without saying so.
     @ViewBuilder
     private var phoneBar: some View {
         if let review = shown, !review.isEmpty {
-            let slots = mealButtons(review)
-            let others = review.keepsOwnMeals ? slots : Array(slots.dropFirst())
+            let others = Array(mealButtons(review).dropFirst())
             GlassEffectContainer(spacing: NinaSpace.s) {
                 VStack(spacing: NinaSpace.s) {
-                    if !others.isEmpty {
-                        // At the accessibility sizes the other meals go into one menu: three or four
-                        // stacked buttons would cover most of the list.
-                        if typeSize.isAccessibilitySize, others.count > 1 {
+                    if review.keepsOwnMeals {
+                        otherMealsMenu(app.settings.meals, review: review)
+                    } else if !others.isEmpty {
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: NinaSpace.s) { mealChips(others, size: .large) }
+                            HStack(spacing: NinaSpace.s) { mealChips(others, size: .regular) }
                             otherMealsMenu(others, review: review)
-                        } else {
-                            ViewThatFits(in: .horizontal) {
-                                HStack(spacing: NinaSpace.s) { mealChips(others, review: review) }
-                                VStack(spacing: NinaSpace.s) { mealChips(others, review: review) }
-                            }
                         }
                     }
                     Button(action: addPrimary) {
@@ -336,24 +338,26 @@ struct LogReviewSheet: View {
         }
     }
 
-    /// "Add All To…" with the meals (the accessibility sizes).
+    /// "Add to Another Meal…" with the other meals, or "Add All to…" with every meal when the
+    /// items keep their own.
     private func otherMealsMenu(_ slots: [MealSlot], review: LogReview) -> some View {
         Menu {
             ForEach(slots) { slot in
                 Button("\(slot.emoji) \(slot.name)") { add(to: slot.id) }
             }
         } label: {
-            Text(review.keepsOwnMeals ? "Add All To\u{2026}" : "Add To Another Meal\u{2026}")
+            Text(review.keepsOwnMeals ? "Add All to\u{2026}" : "Add to Another Meal\u{2026}")
                 .font(NinaFont.pill)
                 .frame(maxWidth: .infinity)
         }
         .menuStyle(.button)
         .ninaSecondaryAction()
-        .accessibilityLabel("Add everything to another meal")
+        .accessibilityLabel(review.keepsOwnMeals ? "Add everything to one meal" : "Add everything to another meal")
     }
 
-    /// "🥐 Breakfast", "🍝 Dinner": every item into that meal, added at once.
-    private func mealChips(_ slots: [MealSlot], review: LogReview) -> some View {
+    /// "🥐 Breakfast", "🍝 Dinner": every item into that meal, added at once. Glass like
+    /// `ninaSecondaryAction`, at the size given (its `.large` can't be made smaller from outside).
+    private func mealChips(_ slots: [MealSlot], size: ControlSize) -> some View {
         ForEach(slots) { slot in
             Button {
                 add(to: slot.id)
@@ -363,7 +367,8 @@ struct LogReviewSheet: View {
                     .lineLimit(1)
                     .frame(maxWidth: .infinity)
             }
-            .ninaSecondaryAction()
+            .buttonStyle(.glass)
+            .controlSize(size)
             .accessibilityLabel("Add everything to \(slot.name)")
         }
     }
@@ -380,9 +385,12 @@ struct LogReviewSheet: View {
                     .keyboardShortcut(.cancelAction)
                 Spacer(minLength: 0)
                 if let review = shown, !review.isEmpty {
-                    let slots = mealButtons(review)
-                    let others = review.keepsOwnMeals ? slots : Array(slots.dropFirst())
-                    if !others.isEmpty {
+                    let others = Array(mealButtons(review).dropFirst())
+                    if review.keepsOwnMeals {
+                        // The items keep their own meals: one menu puts them all into one, in the
+                        // day's meal order.
+                        macMealsMenu(app.settings.meals, title: "Add All to", spoken: "Add everything to one meal")
+                    } else if !others.isEmpty {
                         // One click per meal where the buttons fit, else one menu.
                         ViewThatFits(in: .horizontal) {
                             HStack(spacing: NinaSpace.s) {
@@ -393,15 +401,7 @@ struct LogReviewSheet: View {
                                 }
                             }
                             .fixedSize()
-                            Menu {
-                                ForEach(others) { slot in
-                                    Button("\(slot.emoji) \(slot.name)") { add(to: slot.id) }
-                                }
-                            } label: {
-                                Text(review.keepsOwnMeals ? "Add All To" : "Add To")
-                            }
-                            .fixedSize()
-                            .accessibilityLabel("Add everything to another meal")
+                            macMealsMenu(others, title: "Add to", spoken: "Add everything to another meal")
                         }
                     }
                     Button(action: addPrimary) {
@@ -416,6 +416,18 @@ struct LogReviewSheet: View {
             .padding(.vertical, NinaSpace.m)
         }
         .background(.bar)
+    }
+
+    private func macMealsMenu(_ slots: [MealSlot], title: String, spoken: String) -> some View {
+        Menu {
+            ForEach(slots) { slot in
+                Button("\(slot.emoji) \(slot.name)") { add(to: slot.id) }
+            }
+        } label: {
+            Text(title)
+        }
+        .fixedSize()
+        .accessibilityLabel(spoken)
     }
     #endif
 }

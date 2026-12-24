@@ -28,8 +28,9 @@ struct PhotoLogCameraView: View {
 
     var body: some View {
         ZStack {
-            // Under the navigation bar the sheet keeps its own background: the title stays readable
-            // in light mode (the bar has no fill of its own on iOS 26).
+            // Under the navigation bar the sheet's page colour (`ninaListSurface` in PhotoLogSheet):
+            // the title stays readable (the bar has no fill of its own on iOS 26). The picture
+            // reaches the sheet's bottom edge; the controls stay above the home indicator.
             Color.black
                 .ignoresSafeArea(edges: .bottom)
             picture
@@ -56,9 +57,11 @@ struct PhotoLogCameraView: View {
                 .aspectRatio(contentMode: .fill)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
+                .ignoresSafeArea(edges: .bottom)
                 .accessibilityLabel("Camera")
         } else if isRunning, let capture {
             BarcodeCameraPreview(session: capture.session)
+                .ignoresSafeArea(edges: .bottom)
                 .accessibilityLabel("Camera")
         } else if access == .denied {
             denied

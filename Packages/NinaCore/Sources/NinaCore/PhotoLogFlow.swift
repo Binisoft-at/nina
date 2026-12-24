@@ -219,8 +219,22 @@ public struct PhotoLogFlow: Equatable, Sendable {
 extension PhotoLogFlow {
     /// The request's text in the quick log queue (the review's job, the meal row): never the photo.
     public static let requestText = "Meal photo"
-    /// The camera's title.
+    /// The camera's title (and the entry points' name).
     public static let title = "Photo of a Meal"
+    /// The title while a barcode is looked up and on its card.
+    public static let barcodeTitle = "Barcode"
+    /// The title on a nutrition label's card.
+    public static let labelTitle = "Nutrition Label"
+
+    /// The sheet's title for what it shows: a barcode's or a label's card says so; every other
+    /// page is the camera's ("Photo of a Meal").
+    public static func title(for stage: PhotoLogStage) -> String {
+        switch stage {
+        case .lookingUp: return barcodeTitle
+        case .card(let card): return card.isLabel ? labelTitle : barcodeTitle
+        default: return title
+        }
+    }
     /// The card's way back to the camera.
     public static let takePhotoInstead = "Not right? Take a photo instead"
     /// The same on the Mac and without a camera.

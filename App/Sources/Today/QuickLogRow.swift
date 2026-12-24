@@ -6,7 +6,7 @@ import NinaCore
 /// - working: "Nina is logging “…”…", the names as they stream in, "Still working…" after 12 s, Stop;
 /// - done: the report – the short headline with the total ("Nina added 3 foods to Breakfast ·
 ///   777 kcal"; VoiceOver hears the one with every name), a row per thing logged with its tag
-///   ("✦ New · Estimate", "Yours", "Built-in", "Saved meal"), Remove on a repeat ("Already at
+///   ("✦ Estimate · New", "Yours", "Built-in", "Saved meal"), Remove on a repeat ("Already at
 ///   Lunch – kept both"), Check › (the first new food), Open in Ask Nina, ×;
 /// - failed: why, with Try Again, Settings → AI, Open in Ask Nina or Edit – the text is never lost;
 /// - review (round 10, "Review before adding"): "Nina's suggestion for “…”", what it holds, Review

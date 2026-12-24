@@ -277,7 +277,9 @@ struct InlineNumberField: View {
 /// − amount unit + for rows (Adjust & Log, the Portion page's quick fields): tap the amount to
 /// type. At the accessibility sizes put it under the name (the row decides). `label` is the
 /// food's name: the field reads "Amount of oats", the steps "Less oats" / "More oats";
-/// `canDecrease: false` disables − (the smallest amount).
+/// `canDecrease: false` disables − (the smallest amount). The amount's box has one width for the
+/// usual amounts ("60 g", "250 ml", "1 medium"), so − and + sit in the same columns from row to
+/// row; a longer amount widens it.
 struct AmountControl: View {
     @Binding var text: String
     let unit: String
@@ -287,6 +289,18 @@ struct AmountControl: View {
     let onStep: (Double) -> Void
 
     @FocusState private var focused: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// The box's smallest width, padding included ("1 medium" fits), growing with the text.
+    #if os(macOS)
+    @ScaledMetric(relativeTo: .headline) private var boxWidth: CGFloat = 88
+    #else
+    @ScaledMetric(relativeTo: .headline) private var boxWidth: CGFloat = 100
+    #endif
+
+    /// None at the accessibility sizes: there the control sits under the name, and a wide box could
+    /// run past a narrow phone's edge.
+    private var minBoxWidth: CGFloat? { typeSize.isAccessibilitySize ? nil : boxWidth }
 
     init(text: Binding<String>, unit: String, label: String, step: Double, canDecrease: Bool = true,
          onStep: @escaping (Double) -> Void) {
@@ -329,7 +343,7 @@ struct AmountControl: View {
                 .fixedSize()
         }
         .padding(.horizontal, NinaSpace.s)
-        .frame(minHeight: 32)
+        .frame(minWidth: minBoxWidth, minHeight: 32, alignment: .trailing)
         .background(Color.secondary.opacity(0.08), in: .rect(cornerRadius: NinaRadius.tile, style: .continuous))
         .contentShape(Rectangle())
         .onTapGesture { focused = true }

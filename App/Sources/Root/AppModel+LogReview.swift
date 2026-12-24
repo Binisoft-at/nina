@@ -52,7 +52,7 @@ extension AppModel {
             let breakfast = slot("breakfast", 0)
             let dinner = slot("dinner", 2)
             let snack = slot("snack", 3)
-            input = AIAssistant.ProposalInput(note: "From our check-in – I took the usual portions.", entries: [
+            input = AIAssistant.ProposalInput(note: "I took your usual portions.", entries: [
                 entry("usda:43218", 1, "serving", breakfast),
                 entry("usda:09040", 1, "medium", breakfast),
                 entry("nina:wiener-schnitzel-kalb", 1, "schnitzel", lunch),

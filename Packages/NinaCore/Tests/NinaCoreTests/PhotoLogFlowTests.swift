@@ -182,6 +182,18 @@ struct PhotoLogFlowTests {
                 == "Open Food Facts doesn't know 9501101542112 yet.")
     }
 
+    @Test func theTitleSaysWhatIsShown() {
+        #expect(PhotoLogFlow.title(for: .camera) == "Photo of a Meal")
+        #expect(PhotoLogFlow.title(for: .reading) == PhotoLogFlow.title)
+        #expect(PhotoLogFlow.title(for: .nina) == PhotoLogFlow.title)
+        #expect(PhotoLogFlow.title(for: .search) == PhotoLogFlow.title)
+        #expect(PhotoLogFlow.title(for: .lookingUp("9501101542112")) == "Barcode")
+        let product = PhotoFoodCard.product(FoodDraft(name: "Test oat drink", unit: .milliliter,
+                                                      nutrients: NutrientValues([.energy: 59, .carbs: 6.6])))
+        #expect(PhotoLogFlow.title(for: .card(product)) == "Barcode")
+        #expect(PhotoLogFlow.title(for: .card(PhotoFoodCard.label(Self.label))) == "Nutrition Label")
+    }
+
     // MARK: Temp files
 
     @Test func tempFilesGoUnlessAJobStillNeedsThem() throws {

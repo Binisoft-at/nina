@@ -1,7 +1,7 @@
 import Foundation
 
 // Round 9: what Nina quick log says it did – the toast's headline, the meal row's short line and
-// one row per food ("✦ New · Estimate", "Yours", "Built-in", "Saved meal"). Built only from what
+// one row per food ("✦ Estimate · New", "Yours", "Built-in", "Saved meal"). Built only from what
 // was saved, so it never claims more than the diary holds.
 
 extension AIQuickLog {
@@ -48,7 +48,7 @@ extension AIQuickLog {
     public struct Report: Equatable, Sendable {
         public struct Row: Equatable, Sendable, Identifiable {
             public var id: String
-            /// "✦ New · Estimate", "Yours", "Built-in", "Saved meal".
+            /// "✦ Estimate · New", "Yours", "Built-in", "Saved meal".
             public var tag: String
             public var title: String
             /// "260 kcal · P 5 g per 100 g · 1 piece (120 g)" ("per 100 ml" for a drink), "2 pieces (100 g) · 143 kcal",
@@ -128,7 +128,7 @@ extension AIQuickLog {
 
     static func tag(_ kind: Logged.Kind) -> String {
         switch kind {
-        case .new: "✦ New · Estimate"
+        case .new: "✦ Estimate · New"
         case .yours: "Yours"
         case .builtIn: "Built-in"
         case .savedMeal: "Saved meal"
