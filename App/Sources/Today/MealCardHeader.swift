@@ -241,6 +241,7 @@ struct MealCardHeader: View {
         .accessibilityLabel("Add to \(slot.name)")
         .accessibilityHint("Opens Log Food. More actions are in the actions rotor.")
         .accessibilityAction(named: "Quick Calories") { app.sheet = .quickCalories(day: day, meal: slot.id) }
+        .accessibilityAction(named: "Photo of a Meal") { app.openPhotoLog(day: day, meal: slot.id) }
         #if os(iOS)
         .accessibilityAction(named: "Scan Barcode") { app.sheet = .scanBarcode(day: day, meal: slot.id) }
         #endif
@@ -266,6 +267,8 @@ struct MealMenuItems: View {
             app.sheet = .addFood(day: day, meal: slot.id)
         }
         Button("Quick Calories…", systemImage: "bolt") { app.sheet = .quickCalories(day: day, meal: slot.id) }
+        // Round 10: the food camera (a meal, a barcode or a label; the Mac: choose or drop a photo).
+        Button("Photo of a Meal…", systemImage: "camera") { app.openPhotoLog(day: day, meal: slot.id) }
         #if os(iOS)
         Button("Scan Barcode…", systemImage: "barcode.viewfinder") { app.sheet = .scanBarcode(day: day, meal: slot.id) }
         #endif

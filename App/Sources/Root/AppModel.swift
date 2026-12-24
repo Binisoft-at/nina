@@ -206,6 +206,8 @@ final class AppModel {
             // Nina jobs a quit or crash cut short come back as "interrupted" rows (never sent again),
             // before anything new can be sent.
             QuickLog.current(self).restorePending(app: self)
+            // Waiting photo reviews get their thumbnails back; photos nothing needs go.
+            PhotoLog.current(self).restore(app: self)
         }
         // The real body weight (typed and Health weigh-ins) right after the first frame.
         if quickLaunch { scheduleRefresh() }
@@ -1361,13 +1363,12 @@ final class AppModel {
             show(day: today)
             present(.scanBarcode(day: today, meal: nil))
         case .photo(let meal, let linkDay):
-            // The food camera (round 10, NinaCore `PhotoRoute`): a day up to today, a meal the
-            // settings have. Until the camera screen is in (`openPhotoLog(day:meal:)`), the
-            // barcode scanner – the part of it that needs no AI.
+            // The food camera (round 10, NinaCore `PhotoRoute`, `PhotoLogSheet`): a day up to
+            // today, a meal the settings have.
             let day = linkDay.map { min($0, today) } ?? today
             if linkDay != nil { dayChosenAt = Date() }
             show(day: day)
-            present(.scanBarcode(day: day, meal: knownMeal(meal)))
+            openPhotoLog(day: day, meal: knownMeal(meal))
         case .weigh(let value, let check):
             openWeighIn(value: value, confirm: check)
         case .measure(let raw):

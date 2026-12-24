@@ -232,6 +232,9 @@ extension PhotoLogFlow {
     /// What the sheet says once the review waits (closed sheet: a toast).
     public static let reviewReady = "Nina's suggestion is ready to check"
 
+    /// The search page's line when nothing moved the flow on ("Use AI in Nina" off asks for nothing).
+    public static let nothingRead = "No barcode or nutrition table on this photo."
+
     /// Why the flow moved on after a barcode lookup found nothing: Open Food Facts doesn't know
     /// it, or has no values for it.
     public static func lookupNote(_ text: String, next: PhotoRoute.Step) -> String {
@@ -276,4 +279,63 @@ public enum PhotoLogTemp {
     public static let visionLongEdge = 2048
     /// The long edge of the review's thumbnail.
     public static let thumbnailLongEdge = 320
+}
+
+// MARK: - The demo screens
+
+// Round 10: the food camera's demo screens (no camera and no network in CI) – where each one
+// starts, a made-up product for the "No AI needed" card and a made-up nutrition table as on-device
+// text recognition would read it. Names, brand and values are invented.
+
+/// Where a demo screen of the food camera starts.
+public enum PhotoLogDemo: String, CaseIterable, Equatable, Sendable {
+    /// `-DemoScreen photo-camera`: the camera with the drawn sample meal instead of the live feed.
+    case camera = "photo-camera"
+    /// `photo-code`: the "No AI needed" card of a made-up product.
+    case code = "photo-code"
+    /// `photo-label`: the label card from a canned text.
+    case label = "photo-label"
+    /// `photo-review`: Nina's review of the sample meal with three foods.
+    case review = "photo-review"
+
+    public init?(screen: String) {
+        self.init(rawValue: screen)
+    }
+
+    /// A made-up barcode (GS1's "restricted circulation" range 200–299: never a real product).
+    public static let productCode = "2000000000015"
+
+    /// A made-up oat drink: per 100 ml, a glass and the litre pack, Nutri-Score B.
+    public static var product: PhotoFoodCard {
+        let draft = FoodDraft(name: "Oat drink barista", nameDE: "Haferdrink Barista", brand: "Demo Farm", category: .beverages,
+                              unit: .milliliter,
+                              nutrients: NutrientValues([.energy: 59, .protein: 1, .carbs: 6.6, .sugar: 3.3, .fat: 3, .fiber: 0.8,
+                                                         .sodium: 40]),
+                              servings: [Serving(en: "glass (200 ml)", de: "Glas (200 ml)", amount: 200),
+                                         Serving(en: "package (1 l)", de: "Packung (1 l)", amount: 1000)],
+                              barcode: productCode, notes: "From Open Food Facts (ODbL). Check the values against the package.")
+        return .product(draft, nutriScore: .b)
+    }
+
+    /// Made-up crackers' table as the text recognition reads it, line by line.
+    public static let labelText = """
+    Nährwerte / Nutrition information
+    pro 100 g / per 100 g | pro Portion 30 g / per serving 30 g
+    Brennwert / Energy 1.850 kJ / 441 kcal 555 kJ / 132 kcal
+    Fett / Fat 16 g 4,8 g
+    davon gesättigte Fettsäuren / of which saturates 1,8 g 0,5 g
+    Kohlenhydrate / Carbohydrate 60 g 18 g
+    davon Zucker / of which sugars 3,2 g 1,0 g
+    Ballaststoffe / Fibre 6,5 g 2,0 g
+    Eiweiß / Protein 11 g 3,3 g
+    Salz / Salt 1,4 g 0,42 g
+    """
+
+    /// The label as read (the same values built by hand should the reader ever change).
+    public static var labelReading: NutritionLabelText.Reading {
+        NutritionLabelText.read(labelText) ?? NutritionLabelText.Reading(
+            per100: NutrientValues([.energy: 441, .fat: 16, .saturatedFat: 1.8, .carbs: 60, .sugar: 3.2, .fiber: 6.5, .protein: 11,
+                                    .sodium: NutrientValues.sodium(fromSalt: 1.4)]),
+            portion: 30, lines: [.energy, .fat, .saturatedFat, .carbs, .sugar, .fiber, .protein, .sodium], confidence: .high)
+    }
 }

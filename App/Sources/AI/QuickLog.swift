@@ -470,6 +470,7 @@ final class QuickLog {
         guard let index = index(of: id) else { return }
         reviews[id] = nil
         thumbnails[id] = nil
+        PhotoLogFiles.remove(id)
         saved[id] = result
         newFoods[id] = result.logged.filter { $0.kind == .new }.compactMap(\.foodID)
         let old = jobs[index]
@@ -807,6 +808,7 @@ final class QuickLog {
         newFoods[id] = nil
         if reviews.removeValue(forKey: id) != nil {
             thumbnails[id] = nil
+            PhotoLogFiles.remove(id)
             persist()
         }
     }

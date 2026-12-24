@@ -188,4 +188,28 @@ struct PhotoFoodCardTests {
         #expect(abs(PhotoFoodCard.salt(fromSodium: 400) - 1) < 0.0001)
         #expect(abs(PhotoFoodCard.salt(fromSodium: NutrientValues.sodium(fromSalt: 0.8)) - 0.8) < 0.0001)
     }
+
+    // MARK: The demo screens
+
+    @Test func theDemoScreensHaveTheirData() throws {
+        #expect(PhotoLogDemo(screen: "photo-camera") == .camera)
+        #expect(PhotoLogDemo(screen: "photo-review") == .review)
+        #expect(PhotoLogDemo(screen: "photo") == nil)
+        #expect(PhotoLogDemo.allCases.map(\.rawValue) == ["photo-camera", "photo-code", "photo-label", "photo-review"])
+        // The made-up code is a valid GTIN in the range no real product uses.
+        #expect(BarcodeScan.isGTIN(PhotoLogDemo.productCode))
+        #expect(PhotoLogDemo.productCode.hasPrefix("2"))
+        let product = PhotoLogDemo.product
+        #expect(product.nutriScore == .b)
+        #expect(product.defaultAmount(language: .english).total == 200)
+        #expect(product.per100Title == "Per 100 ml")
+        // The canned label is read by the real reader, not the fallback.
+        let reading = try #require(NutritionLabelText.read(PhotoLogDemo.labelText))
+        #expect(reading.per100.energy == 441)
+        #expect(reading.portion == 30)
+        #expect(PhotoLogDemo.labelReading == reading)
+        let card = PhotoFoodCard.label(reading)
+        #expect(card.defaultAmount(language: .english).total == 30)
+        #expect(abs((card.rows.last?.per100 ?? 0) - 1.4) < 0.01)
+    }
 }

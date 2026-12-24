@@ -1,0 +1,208 @@
+#if os(iOS)
+import SwiftUI
+import UIKit
+import PhotosUI
+import BinisoftKit
+import NinaCore
+
+// Round 10, the food camera's screen (iPhone, iPad): the back camera's live picture
+// (`BarcodeCapture(takesPhotos: true)`, a plain preview layer), a small note while a code that
+// isn't for food is in view, the shutter, and the Photos picker beside it. A product's code seen
+// live stops the camera and opens the "No AI needed" card at once (the sheet decides:
+// `PhotoLiveCodes`). The demo screens show a drawn sample meal instead of the live feed.
+
+struct PhotoLogCameraView: View {
+    let capture: BarcodeCapture?
+    let isRunning: Bool
+    let access: BarcodeCameraAccess
+    /// The note of a code in view that isn't for food.
+    let hint: FoodCode?
+    /// Instead of the live feed (the demo screens).
+    let sample: CGImage?
+    let isTaking: Bool
+    @Binding var pickerItem: PhotosPickerItem?
+    let onShutter: () -> Void
+
+    @Environment(\.openURL) private var openURL
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            Color.black
+                .ignoresSafeArea()
+            picture
+            VStack(spacing: NinaSpace.m) {
+                if let hint {
+                    hintView(hint)
+                        .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+                }
+                Spacer(minLength: 0)
+                controls
+            }
+            .padding(NinaSpace.l)
+            .animation(reduceMotion ? nil : NinaMotion.calm, value: hint)
+        }
+    }
+
+    // MARK: The picture
+
+    @ViewBuilder
+    private var picture: some View {
+        if let sample {
+            Image(decorative: sample, scale: 1)
+                .resizable()
+                .aspectRatio(contentMode: .fill)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
+                .accessibilityLabel("Camera")
+        } else if isRunning, let capture {
+            BarcodeCameraPreview(session: capture.session)
+                .accessibilityLabel("Camera")
+        } else if access == .denied {
+            denied
+        } else {
+            ProgressView()
+                .tint(.white)
+        }
+    }
+
+    private var denied: some View {
+        VStack(spacing: NinaSpace.s) {
+            Text("Allow camera access in Settings to take a photo – or choose one from your photos.")
+                .font(.callout)
+                .multilineTextAlignment(.center)
+            Button("Open Settings") {
+                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+            }
+            .font(.callout.weight(.semibold))
+        }
+        .padding()
+        .background(.thinMaterial, in: .rect(cornerRadius: NinaRadius.inner))
+        .padding()
+    }
+
+    private func hintView(_ code: FoodCode) -> some View {
+        VStack(spacing: NinaSpace.xxs) {
+            Text(code.liveHint)
+                .font(NinaFont.label)
+            if let detail = code.detail {
+                Text(detail)
+                    .font(NinaFont.note)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+        }
+        .padding(.horizontal, NinaSpace.l)
+        .padding(.vertical, NinaSpace.s)
+        .background(.regularMaterial, in: .capsule)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.updatesFrequently)
+    }
+
+    // MARK: Controls
+
+    private var controls: some View {
+        VStack(spacing: NinaSpace.m) {
+            Text(PhotoLogFlow.cameraHint)
+                .font(NinaFont.note)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, NinaSpace.m)
+                .padding(.vertical, NinaSpace.xs)
+                .background(.regularMaterial, in: .capsule)
+            HStack(alignment: .center) {
+                PhotosPicker(selection: $pickerItem, matching: .images) {
+                    Image(systemName: "photo.on.rectangle")
+                        .font(.title3.weight(.semibold))
+                        .frame(width: 52, height: 52)
+                        .background(.regularMaterial, in: .circle)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Choose a Photo")
+                Spacer(minLength: NinaSpace.l)
+                shutter
+                Spacer(minLength: NinaSpace.l)
+                // Keeps the shutter in the middle.
+                Color.clear.frame(width: 52, height: 52)
+                    .accessibilityHidden(true)
+            }
+            .frame(maxWidth: 360)
+        }
+    }
+
+    private var shutter: some View {
+        Button(action: onShutter) {
+            ZStack {
+                Circle()
+                    .strokeBorder(.white, lineWidth: 4)
+                    .frame(width: 76, height: 76)
+                Circle()
+                    .fill(.white)
+                    .frame(width: 62, height: 62)
+                if isTaking {
+                    ProgressView()
+                        .tint(.black)
+                }
+            }
+            .contentShape(Circle())
+        }
+        .buttonStyle(NinaPressStyle(.icon))
+        .disabled(isTaking || (!isRunning && sample == nil))
+        .accessibilityLabel("Take Photo")
+        .accessibilityHint("Nina reads a barcode or a label on the device; a meal goes to Nina.")
+    }
+}
+
+/// The food camera's session for the sheet: access, running, a still being taken. The sheet's
+/// `.task(id: Run)` starts and stops it; `runAgain` starts it again after a card.
+@MainActor
+@Observable
+final class PhotoLogCameraModel {
+    struct Run: Equatable {
+        let wanted: Bool
+        let id: UUID
+    }
+
+    private(set) var capture: BarcodeCapture?
+    private(set) var isRunning = false
+    private(set) var access = BarcodeCameraAccess.current
+    private(set) var isTaking = false
+    /// A new value starts the camera again (back from a card).
+    private(set) var runID = UUID()
+
+    /// Asks for the camera the first time, then starts it (or stops it when it isn't wanted).
+    /// `onCodes`: every code of each frame that has any.
+    func run(_ wanted: Bool, onCodes: @escaping ([FoodCode]) -> Void) async {
+        guard wanted else {
+            stop()
+            return
+        }
+        if access == .unknown { access = await BarcodeCameraAccess.ask() }
+        guard access == .granted, !Task.isCancelled else { return }
+        let camera = capture ?? BarcodeCapture(takesPhotos: true)
+        capture = camera
+        camera.onCodes = onCodes
+        let started = await camera.start()
+        // A newer run (back from a card, the sheet closing) has taken over.
+        guard !Task.isCancelled else { return }
+        isRunning = started
+        AppLog.info("Food camera: \(started ? "running" : "couldn't start")", category: "barcode")
+    }
+
+    func stop() {
+        capture?.stop()
+        isRunning = false
+    }
+
+    func runAgain() {
+        runID = UUID()
+    }
+
+    /// The still (the camera's file data); nil while one is being taken or when it failed.
+    func takePhoto() async -> Data? {
+        guard !isTaking, isRunning, let capture else { return nil }
+        isTaking = true
+        defer { isTaking = false }
+        return await capture.capturePhoto()
+    }
+}
+#endif

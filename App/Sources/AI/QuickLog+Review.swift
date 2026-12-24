@@ -136,6 +136,7 @@ extension QuickLog {
     /// Cancel: nothing is added and the suggestion goes – with Undo (it waits again).
     func discard(_ id: UUID, app: AppModel) {
         guard let dropped = dropReview(id) else { return }
+        PhotoLogFiles.remove(id)
         AppLog.notice("Ask Nina: review cancelled", category: "ai")
         app.toasts.show("Nina's suggestion removed – nothing was added", symbol: "xmark.circle") { [weak self] in
             self?.putBack(dropped.job, review: dropped.review)

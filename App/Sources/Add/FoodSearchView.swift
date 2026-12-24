@@ -229,6 +229,14 @@ struct FoodSearchView: View {
                 #endif
         }
         .sheetFrame(minWidth: 560, minHeight: 560)
+        #if os(macOS)
+        // Round 10: an image dropped on Log Food goes to the food camera for this meal and day.
+        .dropDestination(for: BodyPhotoDropped.self, action: { items, _ in
+            guard mode.isLogging, let first = items.first else { return false }
+            app.openPhotoLog(day: day, meal: meal, image: first.data)
+            return true
+        }, isTargeted: { _ in })
+        #endif
     }
 
     private var list: some View {
@@ -359,6 +367,7 @@ struct FoodSearchView: View {
             // The composer at the accessibility sizes has no icons beside the menu: they are here.
             if usesComposer, typeSize.isAccessibilitySize {
                 Section {
+                    Button("Photo of a Meal\u{2026}", systemImage: "camera", action: photo)
                     Button(scanTitle, systemImage: scanSymbol, action: scan)
                     Button("Quick Calories", systemImage: "bolt.fill", action: quickCalories)
                 }
@@ -370,9 +379,10 @@ struct FoodSearchView: View {
         }
     }
 
-    /// Scan a Barcode and Quick Calories as icons: the two other ways to log, one tap away.
+    /// Photo, Scan a Barcode and Quick Calories as icons: the other ways to log, one tap away.
     private var logTools: some View {
         HStack(spacing: 0) {
+            LogToolButton("Photo of a Meal", symbol: "camera", action: photo)
             LogToolButton(scanTitle, symbol: scanSymbol, action: scan)
             LogToolButton("Quick Calories", symbol: "bolt.fill", action: quickCalories)
         }
@@ -1170,6 +1180,11 @@ struct FoodSearchView: View {
     /// The barcode sheet for this meal and day (iPhone and iPad: the camera; Mac: type the code).
     private func scan() {
         app.present(.scanBarcode(day: day, meal: meal))
+    }
+
+    /// Round 10: the food camera for this meal and day (`PhotoLogSheet`; the sheet swaps).
+    private func photo() {
+        app.openPhotoLog(day: day, meal: meal)
     }
 
     /// A new food named as typed, logged once saved.

@@ -829,6 +829,7 @@ struct DayView: View {
         .accessibilityHint("Opens Log Food. Touch and hold for more ways to log.")
         .accessibilityActions {
             Button("Quick Calories") { app.sheet = .quickCalories(day: day, meal: nil) }
+            Button("Photo of a Meal") { app.openPhotoLog(day: day, meal: nil) }
             Button("Add Water") { app.addWater(settings.waterGlass, day: day) }
             Button("Log Weight") { app.sheet = .weight(nil) }
         }
@@ -837,6 +838,7 @@ struct DayView: View {
     @ViewBuilder
     private var plusMenuItems: some View {
         Button("Quick Calories…", systemImage: "bolt") { app.sheet = .quickCalories(day: day, meal: nil) }
+        Button("Photo of a Meal…", systemImage: "camera") { app.openPhotoLog(day: day, meal: nil) }
         #if os(iOS)
         Button("Scan Barcode…", systemImage: "barcode.viewfinder") { app.sheet = .scanBarcode(day: day, meal: nil) }
         #endif
@@ -1019,6 +1021,8 @@ struct DayView: View {
                 Button("Ask Nina", systemImage: "sparkles") { app.askNina() }
             }
             shareDayLink
+            // Round 10: the food camera for the day shown (the meal of the hour).
+            Button("Photo of a Meal…", systemImage: "camera") { app.openPhotoLog(day: day, meal: nil) }
             Button("Create…", systemImage: "plus.square.on.square") { app.sheet = .create }
             Button("Import CSV…", systemImage: "doc.on.clipboard") { app.sheet = .quickImport(nil) }
             Button("Nutrients of the Day", systemImage: "list.bullet.rectangle") { app.sheet = .dayNutrition(day) }

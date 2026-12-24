@@ -192,6 +192,43 @@ When it doesn't work, the meal card says why, and your text is kept:
 Without a key, a model or your **Allow** on this device, Log Food shows a quiet line "Set up Ask
 Nina in Settings → AI" and logs only what the library finds.
 
+## Meal photos
+
+One camera for everything on a plate or a package. Open it with the **camera** button in Log Food
+(next to Scan and Quick Calories), **Photo of a Meal…** in a meal's ⊕ menu or in Today's ⋯ menu,
+the 📷 on Today's log field, or the link `nina://photo` (Shortcuts, widgets). On the Mac: choose a
+photo, or drop a picture onto Log Food or onto the camera's page.
+
+- **A barcode or a Nina code in view** (no photo needed): a product's barcode opens the **No AI
+  needed** card at once – name, brand, kcal, protein, carbs and fat, sugar and salt per 100 g and
+  per serving, the Nutri-Score as printed on the package (information only), the amount (one
+  serving to start with) and a button per meal. Your own food with that barcode comes first, then
+  Open Food Facts (ODbL). **Add** saves it as your own food (next time it's found without the
+  internet) and logs it, with Undo. **Not right? Take a photo instead** goes back to the camera.
+  A Nina link that only shows something (Today, Progress, the plan) opens; one that would change
+  your diary is only named. Any other code shows a small note and nothing stops.
+- **The shutter, or a photo you choose:** your device reads it first – barcodes, then text. A
+  barcode goes as above; a **nutrition table** gives the same card, read from the label (type a
+  name, check the values); nothing found there goes to Nina.
+- **Nina looks at the meal** ("Nina is looking at your meal…"): the foods, the amounts and their
+  values come back as **Nina's suggestion** with your photo's thumbnail – always shown first, never
+  added straight away (see Review before adding). You can close the camera: the suggestion then
+  waits on the meal and the bar.
+- **Without Ask Nina set up** (the switch, a key, a model, your **Allow** on this device): "To read a
+  meal photo, set up Ask Nina" with **Open Settings → AI** and **Search Instead**. Barcodes and
+  labels work without it.
+
+**What is sent:** only for Nina's step, and only the photo you took or picked – made smaller (at
+most 1568 pixels on its long side), as a JPEG **without its location, date, camera or other photo
+data** – with the same text a typed quick log sends: the day and meal it is for, the meal times
+and up to 24 of your foods as candidates. Barcodes and labels are read on the device and never
+sent to the AI; a barcode goes to Open Food Facts only to look the product up.
+
+**Kept where:** the photo stays in a temporary file on this device (not in iCloud, not in device
+backups) until you tap **Add** or **Cancel**, or the suggestion expires after a day. It is never
+saved with your diary and never written to the App Log – the log only counts things ("12 candidates,
+180 KB").
+
 ## Previews: nothing changes without you
 
 In the chat, when Ask Nina wants to add something, a **Preview** card appears first:
