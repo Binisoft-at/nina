@@ -194,6 +194,11 @@ enum AppSheet: Identifiable {
     case daySummary(DayKey)
     /// Round 10: Nina's suggestion before anything is added (`LogReviewSheet`, the quick log job's id).
     case logReview(UUID)
+    /// Round 10: a check-in with Nina (`CallSheet`; iPhone and iPad – the Mac opens Log Food instead).
+    /// `reason`: why it rang (`nina://call?reason=evening`), nil from the app's own buttons.
+    case call(reason: String?)
+    /// Settings → Check-ins with Nina on its own (`-DemoScreen call-settings`; iPhone and iPad).
+    case callSettings
 
     var id: String {
         switch self {
@@ -239,6 +244,8 @@ enum AppSheet: Identifiable {
         case .patterns(let id): "patterns-" + (id ?? "all")
         case .daySummary(let day): "day-summary-" + day.rawValue
         case .logReview(let id): "log-review-" + id.uuidString
+        case .call: "call"
+        case .callSettings: "call-settings"
         }
     }
 }

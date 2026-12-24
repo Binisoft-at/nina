@@ -12,9 +12,4 @@ extension AppModel {
     func openPhotoLog(day: DayKey, meal: String?) {
         present(.scanBarcode(day: day, meal: meal))
     }
-
-    /// Stand-in for C2's call: Ask Nina with the reason as the question.
-    func startCall(reason: String?) {
-        askNina(reason)
-    }
 }

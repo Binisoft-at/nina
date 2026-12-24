@@ -711,8 +711,10 @@ final class QuickLog {
             return .save(Checked(proposal: nil, leftOut: [], note: note))
         case .proposal(let input):
             let target = request.target
+            // A check-in's limits are larger (C2: `AIQuickLog.Limits.call`, a whole day at once).
             let checked = AIQuickLog.checked(input, found: foundLines(request, app: app), targetDay: target.day,
-                                             targetMeal: target.meal, status: request.status)
+                                             targetMeal: target.meal, status: request.status,
+                                             limits: AIQuickLog.Limits.for(request.entry))
             let outcome = AIAssistant.preview(checked.input, id: id.uuidString, world: NinaToolbox.proposalWorld(checked.input, app: app),
                                               calendar: app.store.calendar, repeats: .allowed)
             let notes = checked.notes + outcome.notes
