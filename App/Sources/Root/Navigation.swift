@@ -194,6 +194,8 @@ enum AppSheet: Identifiable {
     case daySummary(DayKey)
     /// Round 10: Nina's suggestion before anything is added (`LogReviewSheet`, the quick log job's id).
     case logReview(UUID)
+    /// Round 10: one day's nutrition score (`NutritionScoreSheet`, `nina://score`).
+    case nutritionScore(day: DayKey)
 
     var id: String {
         switch self {
@@ -239,6 +241,7 @@ enum AppSheet: Identifiable {
         case .patterns(let id): "patterns-" + (id ?? "all")
         case .daySummary(let day): "day-summary-" + day.rawValue
         case .logReview(let id): "log-review-" + id.uuidString
+        case .nutritionScore(let day): "nutrition-score-" + day.rawValue
         }
     }
 }

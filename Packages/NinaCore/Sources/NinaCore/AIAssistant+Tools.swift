@@ -48,6 +48,8 @@ extension AIAssistant {
             patternsDescription
         case .getDaySummary:
             daySummaryDescription
+        case .getNutritionScore:
+            nutritionScoreDescription
         case .proposeChanges:
             """
             Call this to add anything to Nina: new foods, new saved meals or recipes, diary entries \
@@ -89,6 +91,8 @@ extension AIAssistant {
             objectSchema([], required: [])
         case .getDaySummary:
             daySummarySchema
+        case .getNutritionScore:
+            nutritionScoreSchema
         case .proposeChanges:
             proposalSchema
         }
@@ -331,6 +335,12 @@ extension AIAssistant {
                 return day == today ? "Summed up today" : "Summed up " + shortDay(day, calendar: calendar)
             }
             return "Summed up a day"
+        case .getNutritionScore:
+            let reference = today ?? DayKey(year: 2000, month: 1, day: 1)
+            if case .success(let day) = summaryDay(input, today: reference, calendar: calendar), today != nil {
+                return day == today ? "Checked today's nutrition score" : "Checked the score of " + shortDay(day, calendar: calendar)
+            }
+            return "Checked a nutrition score"
         case .proposeChanges:
             return "Prepared a preview"
         case nil:
@@ -352,6 +362,7 @@ extension AIAssistant {
         case .getMarkers: "gauge.with.dots.needle.67percent"
         case .getPatterns: "repeat"
         case .getDaySummary: "moon.stars"
+        case .getNutritionScore: "gauge.with.needle"
         case .proposeChanges: "list.bullet.clipboard"
         case nil: "sparkle.magnifyingglass"
         }

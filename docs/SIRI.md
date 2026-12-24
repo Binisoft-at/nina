@@ -283,7 +283,7 @@ Undo in the message.
 | `nina://savedmeal?id=<id>` ✎ | Logs a saved meal at once (`&meal=breakfast`: to that meal; without it, the meal that fits now) – the Home Screen's "Log Overnight Oats" |
 | `nina://settings` | Settings |
 | `nina://ask` | Ask Nina, the AI chat (`?text=How%20did%20my%20week%20go%3F`: that question ready in the field – you send it). Needs “Use AI in Nina” on (Settings → AI) |
-| `nina://score` | The nutrition score of today (`?day=2030-03-14`: that day) with all its parts. Until the score's page is in the app, the link shows that day on Today |
+| `nina://score` | The nutrition score of today (`?day=2030-03-14`: that day) with all its parts, as a sheet over Today. A day ahead, or Settings → Show nutrition score off: Today |
 | `nina://call` | A check-in with Nina ("Talk to Nina", docs/CALL.md): opens its Start screen – the microphone starts only when you tap **Start** (`?reason=evening`: from the evening check-in). iPhone and iPad; the watch opens Today |
 
 Day type and check ids are the ones in your plan (My Plan). A link Nina doesn't know opens Today.

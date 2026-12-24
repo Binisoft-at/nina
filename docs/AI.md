@@ -61,11 +61,15 @@ its last four characters (`sk-ant-…xyz4`). **Remove Key** in Settings → AI r
 - "What do my nutrient markers say?" or "Is my fiber OK over 4 weeks?" – it reads Nina's own
   **nutrient markers** (Insights → Nutrient markers).
 - "What should I change first?" – it reads your **patterns** of the last 8 weeks.
+- "Why was yesterday's score only 64?" – it reads Nina's **nutrition score** of the day, part by
+  part (docs/NUTRITION.md).
 
 It builds on Nina's own analyses rather than adding things up again: the nutrient markers (7 or
-28 days against reference values), the patterns (what repeats in 8 weeks) and the summary of any
-day (on plan or not, what the week means in kg, health notes, a tip). The chat shows "Checked
-nutrient markers", "Looked at patterns" or "Summed up …" when it does.
+28 days against reference values), the patterns (what repeats in 8 weeks), the summary of any
+day (on plan or not, what the week means in kg, health notes, a tip) and the nutrition score of
+a day (every part, the most room, the week). The chat shows "Checked nutrient markers", "Looked
+at patterns", "Summed up …" or "Checked … score" when it does. With Settings → Show nutrition
+score off, it doesn't work out a score of its own.
 
 ## Buttons that ask for you
 

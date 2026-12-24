@@ -48,6 +48,8 @@ struct DaySummaryDetailView: View {
                     YourDayNoteSection(day: day, loaded: loaded)
                 }
                 daySection(summary)
+                // Round 10: the day's nutrition score (YourDayScore.swift).
+                YourDayScoreSection(day: day)
                 if let effect = summary.planEffect {
                     weekSection(effect)
                 }
