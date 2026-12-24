@@ -32,9 +32,10 @@ Settings are in **Settings → AI** (on the Mac: Nina → Settings… → **AI**
    "Binisoft Apps", and copy the key (it starts with `sk-ant-`).
 4. In Nina: Settings → AI → paste the key. Nina checks it right away.
 5. Read what is sent (below) and tap **Allow**. Without this, nothing is ever sent.
-   Since version 1.8.0 the list has one more line (what you type in Log Food), so **each device
-   asks once more** – tap **Allow** again on each of them. Until then Log Food logs only what
-   Nina's library finds.
+   Since version 1.8.0 the list has one more line (what you type in Log Food), and version 1.9.0
+   adds two more (what you say in a check-in with Nina, as text, and meal photos you choose to
+   send), so **each device asks once more** – tap **Allow** again on each of them. Until then Log
+   Food logs only what Nina's library finds.
 6. Choose a model. The list comes from Anthropic, newest first; Nina remembers your choice. You
    can change it, and how deeply it thinks ("depth"), any time in Settings → AI.
 
@@ -233,18 +234,26 @@ it can answer, together with what the answer needs:
 - what you type in Log Food when Nina can't find a food, with the closest foods from your library
   (only with **Let Nina add foods it can't find** on): your text, the day and meal it goes to,
   the meal times, what the library already found in it, and up to 24 candidate foods with their
-  values. Never Apple Health values, never photos.
+  values. Never Apple Health values, never photos;
+- what you say in a check-in with Nina ("Talk to Nina", docs/CALL.md) – **as text, never the
+  audio**: the words your iPhone heard, the day it is about, the meal times and the closest foods
+  from your library for each thing you named;
+- meal photos you choose to send – only the photo you picked, without its location or other
+  photo data.
 
 **Not sent:**
 
-- **Photos** – never.
+- **Your voice** – never. In a check-in your iPhone turns speech into text on the device; only
+  that text goes to the AI.
+- **Other photos** – never: progress photos stay yours, and no photo goes unless you choose to
+  send it.
 - **Apple Health values** (weigh-ins and active energy read from Apple Health) – only if you turn
   on **Share Apple Health values** in Settings → AI. It is off by default and is a setting of this
   device only.
 - Your Apple ID, contacts or location.
 
 When this list changes, Nina asks for your **Allow** again on each device (the last time in
-1.8.0, for the Log Food line). Under Anthropic's terms, what is sent through the API isn't used
+1.9.0, for the check-in and meal photo lines). Under Anthropic's terms, what is sent through the API isn't used
 to train its models. Turn **Use AI in Nina**
 off (Settings → AI) and nothing is sent at all – on all your devices. **Send data to Anthropic**
 in the same place withdraws the consent on this device.
