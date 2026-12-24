@@ -99,10 +99,18 @@ struct TodayHero: View {
     private var full: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: NinaSpace.l) {
-                if hasHeader || canSwitch {
+                if hasHeader {
                     header
+                    numbers
+                } else {
+                    // Round 10: without the chip and the phase (the coach card has them) no row
+                    // for ⓘ alone – it sits at the numbers' top right, as on the band, outside
+                    // their one VoiceOver element (also in the iPad and Mac day column).
+                    numbers
+                        .overlay(alignment: .topTrailing) {
+                            headerTools
+                        }
                 }
-                numbers
                 macros
                 footer
             }
@@ -159,12 +167,19 @@ struct TodayHero: View {
     /// Show More / Show Less).
     /// Without a header row, ⓘ sits next to the numbers – outside their one VoiceOver element, so
     /// it stays reachable on its own.
+    /// At the accessibility sizes (the ring centred over the figures) ⓘ sits in the ring's row,
+    /// at its right, so the ring is centred on the card as on the full card.
     @ViewBuilder
     private var bandNumbers: some View {
         if hasHeader {
             bandSummary
+        } else if typeSize.isAccessibilitySize {
+            bandSummary
+                .overlay(alignment: .topTrailing) {
+                    headerTools
+                }
         } else {
-            HStack(alignment: typeSize.isAccessibilitySize ? .top : .center, spacing: NinaSpace.xs) {
+            HStack(alignment: .center, spacing: NinaSpace.xs) {
                 bandSummary
                 headerTools
             }
@@ -175,8 +190,10 @@ struct TodayHero: View {
     private var bandSummary: some View {
         withDayActions(Group {
             if typeSize.isAccessibilitySize {
+                // The ring centred (round 10), as on the full card; the figures stay at the left.
                 VStack(alignment: .leading, spacing: NinaSpace.m) {
                     bandRing
+                        .frame(maxWidth: .infinity)
                     bandFigures
                 }
             } else {

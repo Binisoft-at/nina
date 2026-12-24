@@ -420,6 +420,11 @@ struct EntryRow: View {
             }
             CategoryBadge(category: entry.foodCategory, emoji: entry.foodEmoji, size: 40)
                 .opacity(isSkipped ? 0.5 : 1)
+                // The row's line starts with the name, not a few points into the badge (where its
+                // emoji glyph begins).
+                .alignmentGuide(.listRowSeparatorLeading) { (dimensions: ViewDimensions) -> CGFloat in
+                    dimensions[HorizontalAlignment.trailing] + NinaSpace.m
+                }
             if typeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: NinaSpace.xs) {
                     titles

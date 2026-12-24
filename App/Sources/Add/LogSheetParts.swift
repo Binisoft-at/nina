@@ -48,7 +48,7 @@ enum QuickLineState: Equatable {
 
 /// One understood line of a quick add: the food it matched (tap for alternatives), its amount as a
 /// chip – "≈ 1 serving · guessed" when Nina guessed it – and its kcal. Round 9: a line Nina will
-/// look up or make says so ("✦ Nina adds it"), the loose food it found offered under "Use instead".
+/// look up or make says so ("✦ Nina logs it"), the loose food it found offered under "Use instead".
 struct QuickMatchRow: View {
     @Binding var match: QuickMatch
     let language: FoodLanguage
@@ -183,7 +183,7 @@ struct QuickMatchRow: View {
             NinaFlow(spacing: NinaSpace.s, lineSpacing: NinaSpace.xs) {
                 HStack(spacing: NinaSpace.xxs) {
                     Image(systemName: "sparkles")
-                    Text("Nina adds it")
+                    Text("Nina logs it")
                 }
                 .font(NinaFont.note.weight(.semibold))
                 .foregroundStyle(NinaColor.accentInk)
@@ -249,11 +249,11 @@ struct QuickMatchRow: View {
     }
 
     /// "Chicken breast, 150 g, 248 kilocalories, from “150 g chicken”" (and "amount guessed");
-    /// a line going to Nina: "“Kürbiskernweckerl”, Nina adds it, from …".
+    /// a line going to Nina: "“Kürbiskernweckerl”, Nina logs it, from …".
     private var spoken: String {
         var parts = [lineTitle]
         if shown == .nina {
-            parts.append("Nina adds it")
+            parts.append("Nina logs it")
         } else {
             if let amount = match.amountText { parts.append(Fmt.amount(amount)) }
             if match.isResolved { parts.append("\(Fmt.energy(match.nutrients.energy, showUnit: false)) kilocalories") }

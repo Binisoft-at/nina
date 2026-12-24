@@ -66,6 +66,11 @@ struct MealCardHeader: View {
             .font(.title3)
             .frame(width: 36, height: 36)
             .background(NinaColor.inner, in: .rect(cornerRadius: NinaRadius.badge(36), style: .continuous))
+            // The row's line starts with the name (it followed the emoji glyph, a few points into
+            // the tile).
+            .alignmentGuide(.listRowSeparatorLeading) { (dimensions: ViewDimensions) -> CGFloat in
+                dimensions[HorizontalAlignment.trailing] + NinaSpace.m
+            }
             .accessibilityHidden(true)
     }
 
@@ -382,13 +387,17 @@ struct DayCopyRow: View {
                         Spacer(minLength: NinaSpace.s)
                         copyButton(energy, short: true, oneLine: true)
                     }
+                    // Stacked (round 10): air above the words – the one-line rows get it from the
+                    // button's 44 pt, these sat almost on the card's top edge.
                     VStack(alignment: .leading, spacing: 0) {
                         nothingLogged(oneLine: false)
                         copyButton(energy, short: false, oneLine: false)
                     }
+                    .padding(.top, NinaSpace.m)
                 }
             } else {
                 nothingLogged(oneLine: false)
+                    .padding(.vertical, NinaSpace.m)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

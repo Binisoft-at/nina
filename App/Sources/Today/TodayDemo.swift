@@ -8,8 +8,10 @@ import NinaCore
 // - `today-morning`: a morning with nothing logged yet, so the next meal offers the usual
 //   breakfast as one-tap chips;
 // Round 9:
-// - `today-yesterday`: the owner's case – Today on yesterday with nothing logged: the bar says
-//   "Yesterday's Breakfast – what did you eat?", four one-row meals and one copy row;
+// - `today-yesterday`: the owner's case – Today on yesterday with nothing logged: the field at the
+//   bottom names the day and the meal ("Yesterday's Breakfast…" next to 📷 🎙 💧 on an iPhone, the
+//   whole question "Yesterday's Breakfast – what did you eat?" where it fits), one card with the
+//   copy row and the four meals;
 // - `today-protein`: no meals ticked under Meals That Count, so every meal with food has its
 //   "P x/25 g" pill, Snacks too;
 // - `today-scrolled`: Today scrolled to Dinner (TodayView scrolls), the bar stays as it is;

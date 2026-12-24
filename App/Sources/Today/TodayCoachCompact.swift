@@ -27,6 +27,9 @@ struct TodayCoachCompactCard: View {
     /// Device-only UserDefaults: the card is open.
     static let storageKey = "nina.today.coachExpanded"
 
+    /// The chevron's room in the header row (its tap area is larger).
+    private static let chevronWidth: CGFloat = 24
+
     /// What the card says (`CoachCardSummary`), from the day's coach parts.
     static func summary(coach: TodayCoachState, chip: CoachBoard.Chip?, day: DayKey, today: DayKey) -> CoachCardSummary {
         let phase = coach.phaseLine.map { (line: TodayCoachPhaseLine) -> CoachCardSummary.Phase in
@@ -80,10 +83,11 @@ struct TodayCoachCompactCard: View {
     // MARK: Header
 
     /// The day type, the phase and the chevron; the phase goes under the chip when they don't fit.
+    /// The chevron is centred on the pills (on a lone pill: the same air above and below it).
     private func header(_ summary: CoachCardSummary) -> some View {
         // The phase's status words: open, without a chip, or when no line under it speaks.
         let showsStatus = isExpanded || chip == nil || summary.next.text == nil
-        return HStack(alignment: .top, spacing: NinaSpace.xs) {
+        return HStack(alignment: .center, spacing: NinaSpace.xs) {
             if typeSize.isAccessibilitySize {
                 stackedLead(showsStatus: showsStatus)
             } else {
@@ -128,6 +132,9 @@ struct TodayCoachCompactCard: View {
         }
     }
 
+    /// Round 10: narrow and no taller than a pill in the layout, so the day type and the phase fit
+    /// on one row next to it on an iPhone; the tap area reaches 8 pt further on every side (and the
+    /// whole header opens the card too).
     private var chevron: some View {
         Button {
             toggle()
@@ -136,8 +143,8 @@ struct TodayCoachCompactCard: View {
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.secondary)
                 .rotationEffect(.degrees(isExpanded ? 180 : 0))
-                .frame(minWidth: NinaSpace.hitTarget, minHeight: NinaSpace.hitTarget)
-                .contentShape(.rect)
+                .frame(minWidth: TodayCoachCompactCard.chevronWidth, minHeight: NinaSpace.pillMinHeight)
+                .contentShape(Rectangle().inset(by: -8))
         }
         .ninaPressable()
         .accessibilityLabel(isExpanded ? "Hide coach details" : "Show coach details")

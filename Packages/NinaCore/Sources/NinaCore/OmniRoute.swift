@@ -124,8 +124,9 @@ public enum OmniRoute: Equatable, Sendable {
         }
     }
 
-    /// The destination line's hint (one line): "Return adds Banana", "Nina adds “Zwetschkenfleck”",
-    /// "Not in Nina yet". `topName`: the top food's name for `.logTop`, the text Nina gets for `.nina`.
+    /// The destination line's hint (one line): "Return adds Banana", "Return adds both",
+    /// "Nina logs “Zwetschkenfleck”" (the same verb as Nina's row), "Not in Nina yet". `topName`:
+    /// the top food's name for `.logTop`, the text Nina gets for `.nina`.
     public func hint(topName: String?) -> String? {
         let trimmed = topName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let name: String? = trimmed.isEmpty ? nil : trimmed
@@ -133,10 +134,15 @@ public enum OmniRoute: Equatable, Sendable {
         case .none: return nil
         case .wait: return "Getting the foods ready…"
         case .logTop: return name.map { "Return adds \($0)" } ?? "Return adds the top food"
-        case .logAll(let count): return count == 1 ? "Return adds it" : "Return adds all \(count)"
+        case .logAll(let count):
+            switch count {
+            case 1: return "Return adds it"
+            case 2: return "Return adds both"
+            default: return "Return adds all \(count)"
+            }
         case .logFound(let found, let missing):
             return "Return adds \(found) – \(missing) not in Nina yet"
-        case .nina: return name.map { "Nina adds \u{201C}\($0)\u{201D}" } ?? "Nina logs this"
+        case .nina: return name.map { "Nina logs \u{201C}\($0)\u{201D}" } ?? "Nina logs this"
         case .chat: return "Return asks Nina"
         case .create: return "Not in Nina yet"
         }

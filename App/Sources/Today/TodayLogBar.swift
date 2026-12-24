@@ -1,4 +1,5 @@
 import SwiftUI
+import BinisoftKit
 import NinaCore
 
 // Round 10: Today's log field at the bottom (iPhone, iPad, Mac). One glass panel: what is known for
@@ -6,8 +7,8 @@ import NinaCore
 // where it goes ("To 🥐 Breakfast · Today ⌄") while typing, the field ("What did you eat?") with 📷,
 // 🎙 and 💧 beside it, or the send button once there is text. On iPhone and iPad the bar's other
 // states sit right above it – a toast with Undo, Nina working, Nina's review and "Show" – in
-// `TodayAccessory(statusOnly:)`, the tab bar's own accessory on the other tabs; on the Mac the
-// window's toasts float above it.
+// `TodayAccessory(statusOnly:)`, the tab bar's own accessory on the other tabs; on the Mac Today's
+// own toasts float above it (`TodayLogBarHost`).
 //
 // iOS keeps it in a `safeAreaBar`, so it rides on the keyboard; a scroll or Esc puts the keyboard
 // away. The log sheet keeps its own field (a meal card's +, ⌘N, links).
@@ -259,7 +260,7 @@ struct TodayLogBar: View {
         }
     }
 
-    /// One action as a whole row: "✓ Add 3 · 2 eggs, toast · 336 kcal ↵".
+    /// One action as a whole row: "✓ Add 2 · 2 × Egg, raw + White toast bread · 210 kcal ↵".
     private func actionRow(_ row: LogFieldPanel.Row, symbol: String, title: String, detail: String?, isReturn: Bool,
                            isNina: Bool, chevron: Bool = false) -> some View {
         Button {
@@ -313,16 +314,23 @@ struct TodayLogBar: View {
             .accessibilityHidden(true)
     }
 
-    /// "2 eggs, toast · 336 kcal".
+    /// "2 × Egg, raw + White toast bread · 210 kcal": the foods joined with "+" (a catalog name has
+    /// commas of its own), a count typed ("2 eggs", "2 slices") in front of its food.
     private var linesDetail: String {
         let field = self.field
         let names = field.resolvedLines.map { (match: QuickMatch) -> String in
-            match.food?.displayName(app.language) ?? match.item.original
+            let name = match.food?.displayName(app.language) ?? match.item.original
+            // Not for "200 g" or "0.5 l" (the amount, not a count), nor a guessed amount.
+            guard match.food != nil, !match.amountIsGuess, let count = match.item.quantity, count > 0,
+                  count != 1 else { return name }
+            var isCount = match.item.unit == nil
+            if case .portion? = match.item.unit { isCount = true }
+            return isCount ? "\(DisplayNumber.plain(count, decimals: 1)) \u{00D7} \(name)" : name
         }
-        return "\(names.joined(separator: ", ")) \u{00B7} \(Fmt.energy(field.foundEnergy))"
+        return "\(names.joined(separator: " + ")) \u{00B7} \(Fmt.energy(field.foundEnergy))"
     }
 
-    /// "Nina adds “Kürbiskernstangerl” – you see it first".
+    /// "“Kürbiskernstangerl” · you see it before it’s added".
     /// Round 10: with Settings → AI → Review before adding off, Nina's foods go in at once (with Undo).
     private var ninaDetail: String {
         let text = field.query
@@ -340,60 +348,90 @@ struct TodayLogBar: View {
 
     // MARK: The field
 
+    /// The field with 📷 🎙 💧 beside it (the send button once there is text). At the accessibility
+    /// sizes the tools get a row of their own under the field, so the prompt has the bar's whole
+    /// width (beside them it was cut to "What did y…"); while the field has the focus they step
+    /// aside, so the room above the keyboard stays with the suggestions.
+    @ViewBuilder
     private var fieldRow: some View {
-        let field = self.field
-        @Bindable var bindable = field
-        return HStack(alignment: .center, spacing: NinaSpace.xs) {
-            HStack(spacing: 0) {
-                TextField("Log food", text: $bindable.text, prompt: Text(placeholder).foregroundStyle(Color.clear))
-                    .textFieldStyle(.plain)
-                    .font(NinaFont.row)
-                    .focused($focused)
-                    .submitLabel(.send)
-                    .onSubmit { field.submit(app) }
-                    .onKeyPress(.escape) {
-                        focused = false
-                        return .handled
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .trailing, spacing: NinaSpace.xs) {
+                HStack(alignment: .center, spacing: NinaSpace.xs) {
+                    fieldBox
+                    if !field.text.isEmpty {
+                        sendButton
                     }
-                    .onKeyPress(.upArrow) {
-                        field.moveHighlight(by: -1)
-                        return .handled
+                }
+                if field.text.isEmpty, !focused {
+                    HStack(alignment: .center, spacing: NinaSpace.xs) {
+                        tools
                     }
-                    .onKeyPress(.downArrow) {
-                        field.moveHighlight(by: 1)
-                        return .handled
-                    }
-                    .overlay(alignment: .leading) { placeholderOverlay }
-                    .padding(.vertical, NinaSpace.s + 3)
-                    .padding(.leading, NinaSpace.m)
-                    .padding(.trailing, field.text.isEmpty ? NinaSpace.m : 0)
-                    .accessibilityLabel("Log food")
-                    .accessibilityHint(fieldHint)
-                if !field.text.isEmpty {
-                    Button {
-                        field.clear()
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.secondary)
-                            .frame(width: NinaSpace.hitTarget, height: NinaSpace.hitTarget)
-                            .contentShape(.rect)
-                    }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel("Clear")
                 }
             }
-            .frame(minHeight: NinaSpace.hitTarget)
-            .background(NinaColor.card, in: .rect(cornerRadius: NinaSpace.hitTarget / 2, style: .continuous))
-            if field.text.isEmpty {
-                tools
-            } else {
-                sendButton
+        } else {
+            HStack(alignment: .center, spacing: NinaSpace.xs) {
+                fieldBox
+                if field.text.isEmpty {
+                    tools
+                } else {
+                    sendButton
+                }
             }
         }
     }
 
-    /// "What did you eat?" on today; another day names it ("Yesterday's Breakfast – what did you
-    /// eat?", shorter where it doesn't fit). Drawn over the clear prompt in `NinaColor.placeholder`.
+    /// The text field on its card-coloured capsule, with ⓧ once there is text.
+    private var fieldBox: some View {
+        let field = self.field
+        @Bindable var bindable = field
+        return HStack(spacing: 0) {
+            TextField("Log food", text: $bindable.text, prompt: Text(placeholder).foregroundStyle(Color.clear))
+                .textFieldStyle(.plain)
+                .font(NinaFont.row)
+                .focused($focused)
+                .submitLabel(.send)
+                .onSubmit { field.submit(app) }
+                .onKeyPress(.escape) {
+                    focused = false
+                    return .handled
+                }
+                .onKeyPress(.upArrow) {
+                    field.moveHighlight(by: -1)
+                    return .handled
+                }
+                .onKeyPress(.downArrow) {
+                    field.moveHighlight(by: 1)
+                    return .handled
+                }
+                .overlay(alignment: .leading) { placeholderOverlay }
+                .padding(.vertical, NinaSpace.s + 3)
+                .padding(.leading, NinaSpace.m)
+                .padding(.trailing, field.text.isEmpty ? NinaSpace.m : 0)
+                .accessibilityLabel("Log food")
+                .accessibilityHint(fieldHint)
+            if !field.text.isEmpty {
+                Button {
+                    field.clear()
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                        .frame(width: NinaSpace.hitTarget, height: NinaSpace.hitTarget)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Clear")
+            }
+        }
+        .frame(minHeight: NinaSpace.hitTarget)
+        // A capsule at every height (a fixed radius made a rounded box of the taller field at the
+        // accessibility sizes).
+        .background(NinaColor.card, in: .capsule)
+    }
+
+    /// "What did you eat?" on today ("Log food…" where it doesn't fit); another day names it
+    /// ("Yesterday's Breakfast – what did you eat?", then "Log yesterday's Breakfast…",
+    /// "Yesterday's Breakfast…", "Yesterday · Breakfast" where it doesn't fit – the bar shares its
+    /// row with 📷 🎙 💧). Drawn over the clear prompt in `NinaColor.placeholder`.
     @ViewBuilder
     private var placeholderOverlay: some View {
         if field.text.isEmpty {
@@ -401,11 +439,15 @@ struct TodayLogBar: View {
             let meals = app.settings.meals
             Group {
                 if target.day == app.today {
-                    Text(placeholder)
+                    ViewThatFits(in: .horizontal) {
+                        Text(placeholder)
+                        Text("Log food\u{2026}")
+                    }
                 } else {
                     ViewThatFits(in: .horizontal) {
                         Text(target.barPrompt(today: app.today, meals: meals))
                         Text(target.barMedium(today: app.today, meals: meals))
+                        Text(target.barCompact(today: app.today, meals: meals))
                         Text(target.barShort(today: app.today, meals: meals))
                     }
                 }
@@ -538,7 +580,10 @@ extension TodayLogBar {
 }
 
 /// Puts Today's log field under the day: a `safeAreaBar` on iOS (it rides on the keyboard), a
-/// `safeAreaInset` on the Mac.
+/// `safeAreaInset` on the Mac – a footer with the bar's own background across the day, as the
+/// Mac chat's field has (no half-hidden row or lone "Stop" beside the field), with Today's toasts
+/// over it, centred in the detail column (the window's host centred them on the whole window,
+/// sidebar included; `AppChrome` stays silent meanwhile).
 struct TodayLogBarHost: ViewModifier {
     @Environment(AppModel.self) private var app
 
@@ -552,13 +597,33 @@ struct TodayLogBarHost: ViewModifier {
             }
         #else
         content
-            .safeAreaInset(edge: .bottom) {
+            .safeAreaInset(edge: .bottom, spacing: 0) {
                 if TodayLogBar.isShown(app) {
                     TodayLogBar()
+                        .padding(.top, TodayLogBarHost.macTopGap)
+                        .frame(maxWidth: .infinity)
+                        .background(.bar)
                 }
             }
+            .toasts(macToasts, bottomPadding: macToastInset)
         #endif
     }
+
+    #if os(macOS)
+    /// Air between the footer's top edge and the field's panel.
+    private static let macTopGap: CGFloat = NinaSpace.s
+
+    /// Today's toasts while the field is up and the main window is key; else another host shows them.
+    private var macToasts: ToastCenter {
+        guard TodayLogBar.isUp(app), !MacWindowState.shared.settingsIsKey else { return ToastCenter.silent }
+        return app.toasts
+    }
+
+    /// Just above the footer (and the field's suggestions while they show).
+    private var macToastInset: CGFloat {
+        max(NinaToastInset.window, TodayLogField.current(app).barHeight + TodayLogBarHost.macTopGap + NinaSpace.s)
+    }
+    #endif
 }
 
 #if os(iOS)

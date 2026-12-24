@@ -121,8 +121,8 @@ struct TodayAccessory: View {
     // MARK: Entry
 
     /// "✎ Yesterday's Breakfast – what did you eat?" and 💧. When the question doesn't fit (the
-    /// longer days and meals, a smaller iPhone, larger text) "Log yesterday's Breakfast…", and only
-    /// then "Yesterday · Breakfast". One tap opens Log Food with the field ready (`AppModel.openComposer`).
+    /// longer days and meals, a smaller iPhone, larger text) "Log yesterday's Breakfast…", then
+    /// "Yesterday's Breakfast…", and only then "Yesterday · Breakfast". One tap opens Log Food with the field ready (`AppModel.openComposer`).
     private var entryView: some View {
         let target = app.logBarTarget
         let meals = app.settings.meals
@@ -144,6 +144,7 @@ struct TodayAccessory: View {
                         ViewThatFits(in: .horizontal) {
                             promptText(target.barPrompt(today: app.today, meals: meals))
                             promptText(target.barMedium(today: app.today, meals: meals))
+                            promptText(target.barCompact(today: app.today, meals: meals))
                             promptText(target.barShort(today: app.today, meals: meals))
                         }
                     }

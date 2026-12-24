@@ -229,7 +229,8 @@ public struct LogTarget: Equatable, Hashable, Sendable {
         }
     }
 
-    /// The bar's middle step when the question doesn't fit (`barPrompt` → this → `barShort`):
+    /// The bar's middle step when the question doesn't fit (`barPrompt` → this → `barCompact` →
+    /// `barShort`):
     /// "Log today's Breakfast…", "Log yesterday's Breakfast…", "Log Monday's Dinner…" (2–6 days
     /// back), "Log 21 Dec · Breakfast…", "Plan tomorrow's Dinner…", "Plan Thursday's Dinner…",
     /// "Plan 3 Jan · Lunch…". Still names the day and still invites a tap.
@@ -244,6 +245,21 @@ public struct LogTarget: Equatable, Hashable, Sendable {
         case 2...6: return "Plan \(Self.weekdayName(day, calendar: calendar))'s \(name)…"
         default:
             return offset < 0 ? "Log \(Self.dateText(day)) · \(name)…" : "Plan \(Self.dateText(day)) · \(name)…"
+        }
+    }
+
+    /// The step between `barMedium` and `barShort` (round 10: Today's field shares its row with
+    /// 📷 🎙 💧): "Today's Lunch…", "Yesterday's Breakfast…", "Monday's Dinner…" (within 6 days),
+    /// "21 Dec · Breakfast…", "Tomorrow's Dinner…". Still names the day and the meal, and the "…"
+    /// still invites a tap.
+    public func barCompact(today: DayKey, meals: [MealSlot], calendar: Calendar = .current) -> String {
+        let name = Self.mealName(meal, in: meals)
+        switch today.days(to: day, calendar: calendar) {
+        case 0: return "Today's \(name)…"
+        case -1: return "Yesterday's \(name)…"
+        case 1: return "Tomorrow's \(name)…"
+        case -6 ... -2, 2...6: return "\(Self.weekdayName(day, calendar: calendar))'s \(name)…"
+        default: return "\(Self.dateText(day)) · \(name)…"
         }
     }
 

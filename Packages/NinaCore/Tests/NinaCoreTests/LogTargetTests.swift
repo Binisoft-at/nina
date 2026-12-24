@@ -217,14 +217,36 @@ struct LogTargetTests {
         #expect(target(3, "dinner").barMedium(today: today, meals: meals, calendar: calendar) == "Plan Saturday's Dinner…")
         #expect(target(10, "lunch").barMedium(today: today, meals: meals, calendar: calendar) == "Plan 2 Jan · Lunch…")
         #expect(target(0, "snack").barMedium(today: today, meals: meals, calendar: calendar) == "Log today's Snacks…")
+        // Round 10: the step before the shortest – the day and the meal, still "…".
+        #expect(target(0, "lunch").barCompact(today: today, meals: meals, calendar: calendar) == "Today's Lunch…")
+        #expect(target(-1, "breakfast").barCompact(today: today, meals: meals, calendar: calendar)
+                == "Yesterday's Breakfast…")
+        #expect(target(-3, "dinner").barCompact(today: today, meals: meals, calendar: calendar) == "Sunday's Dinner…")
+        #expect(target(-10, "breakfast").barCompact(today: today, meals: meals, calendar: calendar)
+                == "13 Dec · Breakfast…")
+        #expect(target(1, "dinner").barCompact(today: today, meals: meals, calendar: calendar) == "Tomorrow's Dinner…")
+        #expect(target(3, "dinner").barCompact(today: today, meals: meals, calendar: calendar) == "Saturday's Dinner…")
+        #expect(target(10, "lunch").barCompact(today: today, meals: meals, calendar: calendar) == "2 Jan · Lunch…")
+        #expect(target(0, "snack").barCompact(today: today, meals: meals, calendar: calendar) == "Today's Snacks…")
         // Each step is shorter than the one before (on days before; ahead the plan line is short already).
         for offset in [0, -1, -3, -10] {
             let one = target(offset, "breakfast")
             let prompt = one.barPrompt(today: today, meals: meals, calendar: calendar)
             let medium = one.barMedium(today: today, meals: meals, calendar: calendar)
+            let compact = one.barCompact(today: today, meals: meals, calendar: calendar)
             let short = one.barShort(today: today, meals: meals, calendar: calendar)
             #expect(prompt.count > medium.count)
-            #expect(medium.count > short.count)
+            #expect(medium.count > compact.count)
+            #expect(compact.count > short.count)
+        }
+        // Ahead too, from the plan line down to the shortest.
+        for offset in [1, 3, 10] {
+            let one = target(offset, "dinner")
+            let medium = one.barMedium(today: today, meals: meals, calendar: calendar)
+            let compact = one.barCompact(today: today, meals: meals, calendar: calendar)
+            let short = one.barShort(today: today, meals: meals, calendar: calendar)
+            #expect(medium.count > compact.count)
+            #expect(compact.count > short.count)
         }
 
         #expect(target(0, "lunch").barShort(today: today, meals: meals, calendar: calendar) == "Today · Lunch")

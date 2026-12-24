@@ -621,6 +621,8 @@ struct DayNutritionView: View {
                         Label("Not Everything Is Logged", systemImage: "exclamationmark.circle")
                     }
                     .tint(NinaColor.actionFill)
+                    // A switch on the Mac too (a List there drew a pale checkbox).
+                    .toggleStyle(.switch)
                 }
                 #if os(macOS)
                 // The Mac's list draws a section footer on one line and cuts it (even with

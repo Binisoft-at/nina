@@ -128,12 +128,14 @@ struct OmniRouteTests {
     @Test func hints() {
         #expect(OmniRoute.none.hint(topName: "Banana") == nil)
         #expect(OmniRoute.logTop.hint(topName: "Banana") == "Return adds Banana")
-        #expect(OmniRoute.nina(found: 0, missing: 1).hint(topName: "Zwetschkenfleck") == "Nina adds \u{201C}Zwetschkenfleck\u{201D}")
+        #expect(OmniRoute.nina(found: 0, missing: 1).hint(topName: "Zwetschkenfleck") == "Nina logs \u{201C}Zwetschkenfleck\u{201D}")
         #expect(OmniRoute.nina(found: 0, missing: 1).hint(topName: nil) == "Nina logs this")
         #expect(OmniRoute.nina(found: 0, missing: 1).hint(topName: "  ") == "Nina logs this")
         #expect(OmniRoute.create(name: "Zwetschkenfleck").hint(topName: nil) == "Not in Nina yet")
         #expect(OmniRoute.chat.hint(topName: nil) == "Return asks Nina")
         #expect(OmniRoute.logAll(count: 3).hint(topName: nil) == "Return adds all 3")
+        #expect(OmniRoute.logAll(count: 2).hint(topName: nil) == "Return adds both")
+        #expect(OmniRoute.logAll(count: 1).hint(topName: nil) == "Return adds it")
         #expect(OmniRoute.logFound(found: 2, missing: 1).hint(topName: nil) == "Return adds 2 – 1 not in Nina yet")
         #expect(OmniRoute.wait.hint(topName: nil) != nil)
     }

@@ -94,6 +94,10 @@ struct DayView: View {
     /// The footer row's id (the `today-end` screenshot scrolls to it).
     private static let footerID = "today-footer"
 
+    /// The compact coach card's row (the `today-coach-open` screenshot at the accessibility sizes
+    /// scrolls to it).
+    private static let coachID = "today-coach"
+
     /// A meal's scroll target: its header row (`MealSection`). `today-morning` and
     /// `today-scrolled` scroll there, and so does Nina's "Show" (`AppModel.todayScrollTarget`).
     static func mealID(_ slot: String) -> String {
@@ -221,7 +225,8 @@ struct DayView: View {
                         // `today-protein`: Lunch (empty, no pill), Snacks with its pill and Dinner;
                         // `daysummary:ai`: the whole Your day card, with its new pattern;
                         // `quicklog`: Nina's report; `quicklog-error`: the meal with the failed row;
-                        // `quicklog-working`: the meal with Nina's working row (names, Stop).
+                        // `quicklog-working`: the meal with Nina's working row (names, Stop);
+                        // `today-coach-open` at the accessibility sizes: the opened coach card.
                         switch app.launch.screen {
                         case "today-end":
                             try? await Task.sleep(for: .milliseconds(600))
@@ -246,6 +251,13 @@ struct DayView: View {
                             proxy.scrollTo(DayView.footerID, anchor: .bottom)
                             try? await Task.sleep(for: .milliseconds(600))
                             proxy.scrollTo(YourDaySection.cardID, anchor: .top)
+                        case "today-coach-open":
+                            // At the accessibility sizes the opened card starts below the first
+                            // screen (the summary card fills it): the card at the top.
+                            if typeSize.isAccessibilitySize {
+                                try? await Task.sleep(for: .milliseconds(600))
+                                proxy.scrollTo(DayView.coachID, anchor: .top)
+                            }
                         case "quicklog", "quicklog-error", "quicklog-working":
                             // At the accessibility sizes the report is taller than the screen: its
                             // headline at the top.
@@ -325,6 +337,7 @@ struct DayView: View {
             Section {
                 coachCard
                     .ninaListCard()
+                    .id(DayView.coachID)
             }
             .listSectionSeparator(.hidden)
         case .firstMeal:

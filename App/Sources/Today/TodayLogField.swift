@@ -171,7 +171,8 @@ final class TodayLogField {
         return panel.returnRow
     }
 
-    /// The lines that are known ("2 eggs, toast" on the "Add 2" row), in the order typed.
+    /// The lines that are known ("2 × Egg, raw + White toast bread" on the "Add 2" row), in the
+    /// order typed.
     var resolvedLines: [QuickMatch] {
         matches.filter(\.isResolved)
     }
