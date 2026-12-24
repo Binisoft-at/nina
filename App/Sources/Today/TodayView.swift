@@ -7,7 +7,9 @@ import NinaCore
 
 /// The diary of the selected day. Rebuilt per day so its queries only load that day; the day's
 /// coach parts start from what was worked out for it before (`TodayCaches`), so going back and
-/// forth in the week strip shows the chip, the checks and the card on the first frame.
+/// forth in the week strip shows the chip, the checks and the card on the first frame. Round 10:
+/// the log field at the bottom (`TodayLogBar`) sits outside the day, so what is typed stays when
+/// the day changes.
 struct TodayView: View {
     @Environment(AppModel.self) private var app
 
@@ -16,14 +18,16 @@ struct TodayView: View {
             .id(app.selectedDay)
             .sensoryFeedback(NinaHaptic.selection, trigger: app.selectedDay)
             .handoffDay(app.selectedDay) // Handoff: the day shown continues on the other devices (Handoff.swift)
+            .modifier(TodayLogBarHost())
     }
 }
 
-/// One day of the diary (round 6, §6 Today; round 7; round 9 calmer): the week strip, the summary
-/// card (the band or the full card, `TodayHero`), the meals as cards (an empty meal is one row;
-/// only today's next meal offers one-tap chips; an empty past day is one card with a row to copy
-/// the day before and every meal's header), then a workout from Apple Health to answer, the one
-/// coach card, Your day and the day's footer (water and the day tools in one card).
+/// One day of the diary (round 6, §6 Today; round 7; round 9 calmer; round 10 lean): the week
+/// strip, the summary card (the band or the full card, `TodayHero`), the compact coach card, the
+/// meals as cards (an empty meal is one row; only today's next meal offers one-tap chips; an empty
+/// past day is one card with a row to copy the day before and every meal's header), then a workout
+/// from Apple Health to answer, "Set your goal", Your day and the day's footer (water and the day
+/// tools in one card) – `TodayLayout`.
 ///
 /// On a wide Mac window or an iPad in regular width the day itself (hero, coach card, water, day
 /// tools) is a column of its own on the left and the meals list fills the rest; the week strip
@@ -257,78 +261,20 @@ struct DayView: View {
     // MARK: One column
 
     /// The diary as one list; `includesDay` false leaves the day's own parts to the day column.
-    /// One column (round 9): the hero, the meals right after it, then the workout, the coach card,
-    /// the sync card, Your day and the footer – what you log comes first on every day.
+    /// Round 10 (`TodayLayout`): the summary card, the compact coach card, the meals right after
+    /// them, then the workout, the sync card, "Set your goal", Your day and the footer – what you
+    /// log comes first on every day; check-ins and phases wait in the coach card's one line.
     private func diaryList(includesDay: Bool, protein: ProteinMeals.Day?) -> some View {
         List(selection: $selection) {
-            if includesDay {
-                summarySection(protein: protein)
-            }
-
-            // iPad (regular width) and the Mac: Nina's first-meal invitation or the tip. On iPhone
-            // the bar at the bottom and the next meal's chips invite.
-            if entries.isEmpty, day == app.today, !isCompactWidth {
-                if invitesFirstMeal {
-                    Section {
-                        firstMealCard
-                            .ninaListCard()
-                    }
-                    .listSectionSeparator(.hidden)
-                } else {
-                    Section {
-                        TipView(NinaTips.TypeItTip())
-                            #if os(iOS)
-                            // On the page like Today's cards, so in their colour.
-                            .tipBackground(NinaColor.card)
-                            #endif
-                            .listRowBackground(Color.clear)
-                    }
-                }
-            }
-
-            if isEmptyPastDay {
-                // An empty past day: one card – the row to copy the day before (in place of a copy
-                // button per meal), then each meal's header – so the four meals fit on one screen
-                // with the hero (EmptyDaySection, DayParts.swift).
-                EmptyDaySection(day: day, slots: slots, copyEnergy: copyDayEnergy, savedMeals: savedMeals)
-            } else {
-                ForEach(slots) { slot in
-                    let mealEntries = entries.filter { $0.meal == slot.id }
-                    MealSection(slot: slot, day: day, entries: mealEntries,
-                                protein: shownProtein(protein, slot: slot, hasFood: !mealEntries.isEmpty),
-                                savedMeals: savedMeals, suggestions: shownSuggestions(for: slot),
-                                isNextMeal: isNextMeal(slot), hideSuggestions: { hideSuggestions(slot.id) })
-                }
-            }
-
-            if includesDay {
-                if let workout {
-                    Section {
-                        TodayWorkoutCard(suggestion: workout)
-                            .ninaListCard()
-                    }
-                    .listSectionSeparator(.hidden)
-                }
-                if hasCoachCard {
-                    Section {
-                        coachCard
-                            .ninaListCard()
-                    }
-                    .listSectionSeparator(.hidden)
-                }
-                TodayCoachSyncSection(change: coach.missingChange) // "didn't stick" card (TodayCoachSync.swift)
-                YourDaySection(day: day, tick: app.clockTick) // the evening "Your day" card (DaySummaryCard.swift)
-                Section {
-                    dayFooter
-                        .ninaListCard(vertical: NinaSpace.s - 2)
-                        .id(DayView.footerID)
-                }
-                .listSectionSeparator(.hidden)
+            ForEach(TodayLayout.list(layoutInput(twoColumns: !includesDay))) { (part: TodayLayout.Part) in
+                listPart(part, protein: protein)
             }
         }
         #if os(iOS)
         .listStyle(.insetGrouped)
         .listSectionSpacing(.compact)
+        // A scroll puts the log field's keyboard away (round 10).
+        .scrollDismissesKeyboard(.immediately)
         // A little air over the week strip; no hard edge at the bottom (the bar floats on the cards).
         .contentMargins(.top, NinaSpace.s, for: .scrollContent)
         .environment(\.editMode, $editMode)
@@ -356,6 +302,101 @@ struct DayView: View {
             }
         }
         .ninaListSurface()
+    }
+
+    /// Which parts Today shows (`TodayLayout`). Nina's first-meal invitation only where there is
+    /// no log field at the bottom to invite (round 10).
+    private func layoutInput(twoColumns: Bool) -> TodayLayout.Input {
+        // "Set your goal" as before: only while no coach card waits (one card at a time).
+        TodayLayout.Input(isTwoColumn: twoColumns, showsCoach: coachSummary.isShown,
+                          showsGoalCard: goalCardReason != nil && coach.board.card == nil,
+                          showsWorkout: workout != nil,
+                          invitesFirstMeal: entries.isEmpty && day == app.today && !isCompactWidth && !TodayLogBar.isShown(app))
+    }
+
+    /// One part of the list.
+    @ViewBuilder
+    private func listPart(_ part: TodayLayout.Part, protein: ProteinMeals.Day?) -> some View {
+        switch part {
+        case .summary:
+            summarySection(protein: protein)
+        case .coach:
+            Section {
+                coachCard
+                    .ninaListCard()
+            }
+            .listSectionSeparator(.hidden)
+        case .firstMeal:
+            firstMealSection
+        case .meals:
+            mealSections(protein: protein)
+        case .workout:
+            if let workout {
+                Section {
+                    TodayWorkoutCard(suggestion: workout)
+                        .ninaListCard()
+                }
+                .listSectionSeparator(.hidden)
+            }
+        case .sync:
+            TodayCoachSyncSection(change: coach.missingChange) // "didn't stick" card (TodayCoachSync.swift)
+        case .goal:
+            if let reason = goalCardReason {
+                Section {
+                    TodayGoalCard(reason: reason, choice: $goalCardChoice)
+                        .ninaListCard()
+                }
+                .listSectionSeparator(.hidden)
+            }
+        case .yourDay:
+            YourDaySection(day: day, tick: app.clockTick) // the evening "Your day" card (DaySummaryCard.swift)
+        case .footer:
+            Section {
+                dayFooter
+                    .ninaListCard(vertical: NinaSpace.s - 2)
+                    .id(DayView.footerID)
+            }
+            .listSectionSeparator(.hidden)
+        }
+    }
+
+    /// iPad (regular width) and the Mac without the log field: Nina's first-meal invitation or the tip.
+    @ViewBuilder
+    private var firstMealSection: some View {
+        if invitesFirstMeal {
+            Section {
+                firstMealCard
+                    .ninaListCard()
+            }
+            .listSectionSeparator(.hidden)
+        } else {
+            Section {
+                TipView(NinaTips.TypeItTip())
+                    #if os(iOS)
+                    // On the page like Today's cards, so in their colour.
+                    .tipBackground(NinaColor.card)
+                    #endif
+                    .listRowBackground(Color.clear)
+            }
+        }
+    }
+
+    /// The meal cards; an empty past day: one card – the row to copy the day before (in place of a
+    /// copy button per meal), then each meal's header – so the four meals fit on one screen with the
+    /// hero (EmptyDaySection, DayParts.swift).
+    @ViewBuilder
+    private func mealSections(protein: ProteinMeals.Day?) -> some View {
+        if isEmptyPastDay {
+            EmptyDaySection(day: day, slots: slots, copyEnergy: copyDayEnergy, savedMeals: savedMeals)
+        } else {
+            ForEach(slots) { slot in
+                let mealEntries = entries.filter { $0.meal == slot.id }
+                MealSection(slot: slot, day: day, entries: mealEntries,
+                            protein: shownProtein(protein, slot: slot, hasFood: !mealEntries.isEmpty),
+                            savedMeals: savedMeals, suggestions: shownSuggestions(for: slot),
+                            isNextMeal: isNextMeal(slot), hideSuggestions: { hideSuggestions(slot.id) })
+            }
+        }
     }
 
     /// The week strip and the hero.
@@ -461,27 +502,56 @@ struct DayView: View {
         proxy.scrollTo(target, anchor: anchor)
     }
 
+    /// The day column (`TodayLayout.dayColumn`): the summary card and the coach card, then the
+    /// workout, the sync card, "Set your goal", Your day, water and the day tools.
     private func dayColumn(protein: ProteinMeals.Day?) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: NinaSpace.m) {
+                ForEach(TodayLayout.dayColumn(layoutInput(twoColumns: true))) { (part: TodayLayout.Part) in
+                    columnPart(part, protein: protein)
+                }
+            }
+            .padding(NinaSpace.l)
+        }
+        #if os(iOS)
+        .scrollDismissesKeyboard(.immediately)
+        #endif
+        .background(NinaColor.screen)
+    }
+
+    /// One part of the day column.
+    @ViewBuilder
+    private func columnPart(_ part: TodayLayout.Part, protein: ProteinMeals.Day?) -> some View {
+        switch part {
+        case .summary:
+            VStack(alignment: .leading, spacing: 0) {
                 hero(protein: protein, isWide: true)
                 #if os(macOS)
                 activityBonusNote
                 #endif
-                if let workout {
-                    TodayWorkoutCard(suggestion: workout)
-                }
-                if hasCoachCard {
-                    coachCard
-                }
-                TodayCoachSyncSection(change: coach.missingChange, inList: false)
-                YourDaySection(day: day, tick: app.clockTick, inList: false)
+            }
+        case .coach:
+            coachCard
+        case .workout:
+            if let workout {
+                TodayWorkoutCard(suggestion: workout)
+            }
+        case .sync:
+            TodayCoachSyncSection(change: coach.missingChange, inList: false)
+        case .goal:
+            if let reason = goalCardReason {
+                TodayGoalCard(reason: reason, choice: $goalCardChoice)
+            }
+        case .yourDay:
+            YourDaySection(day: day, tick: app.clockTick, inList: false)
+        case .footer:
+            VStack(alignment: .leading, spacing: NinaSpace.m) {
                 waterMeter(.full)
                 dayTools(.tiles)
             }
-            .padding(NinaSpace.l)
+        case .firstMeal, .meals:
+            EmptyView()
         }
-        .background(NinaColor.screen)
     }
 
     // MARK: The day's parts
@@ -489,10 +559,14 @@ struct DayView: View {
     private func hero(protein: ProteinMeals.Day?, isWide: Bool) -> some View {
         // Protein meals count what was eaten, so a day still ahead shows none; a past day's checks
         // are in the day tools.
-        TodayHero(day: day, progress: progress, focus: settings.focus, isTrainingDay: settings.isTrainingDay(day),
-                       chip: chip, phase: coach.phaseLine, weekAverage: coach.weekAverageText,
-                       protein: day <= app.today ? protein : nil, checks: day >= app.today ? coach.stripInput : nil,
-                       isWide: isWide)
+        // Round 10: with the compact coach card under it, the day type, the phase, the checks and
+        // the week average are in that card (the chip still names the goal: "Gym day goal").
+        let inCard = coachSummary.isShown
+        return TodayHero(day: day, progress: progress, focus: settings.focus, isTrainingDay: settings.isTrainingDay(day),
+                         chip: chip, phase: inCard ? nil : coach.phaseLine, weekAverage: inCard ? nil : coach.weekAverageText,
+                         protein: day <= app.today ? protein : nil,
+                         checks: !inCard && day >= app.today ? coach.stripInput : nil,
+                         isWide: isWide, showsCoach: !inCard)
             .simultaneousGesture(daySwipe)
     }
 
@@ -591,19 +665,16 @@ struct DayView: View {
         )
     }
 
-    /// At most one coach card (only on today; after the meals in one column, round 9); without a
-    /// plan, "Set your goal" while the goal isn't set.
-    private var hasCoachCard: Bool {
-        coach.board.card != nil || goalCardReason != nil
+    /// Round 10: the coach in one compact card under the summary card (`TodayCoachCompactCard`):
+    /// the day type, the phase, the next check or what waits ("Check-in due · Open"), opened in
+    /// place for the rest. Without a plan, "Set your goal" comes after the meals.
+    private var coachCard: some View {
+        TodayCoachCompactCard(day: day, coach: coach, chip: chip)
     }
 
-    @ViewBuilder
-    private var coachCard: some View {
-        if let card = coach.board.card {
-            TodayCoachCard(card: card, day: day, targets: coach.cardTargets)
-        } else if let reason = goalCardReason {
-            TodayGoalCard(reason: reason, choice: $goalCardChoice)
-        }
+    /// What the compact coach card says (shown or not).
+    private var coachSummary: CoachCardSummary {
+        TodayCoachCompactCard.summary(coach: coach, chip: chip, day: day, today: app.today)
     }
 
     /// Why "Set your goal" shows today; nil when it doesn't.

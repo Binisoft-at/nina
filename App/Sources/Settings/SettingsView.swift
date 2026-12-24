@@ -183,6 +183,8 @@ struct SettingsDiarySection: View {
     @Environment(AppModel.self) private var app
     /// Show Foods in Spotlight (this device; `NinaSpotlight`).
     @State private var spotlight = NinaSpotlight.isOn
+    /// Round 10: Today's log field is ready to type when Nina opens (this device; `LogFieldStart`).
+    @AppStorage(LogFieldStart.storageKey) private var startInField = false
 
     var body: some View {
         Section {
@@ -208,6 +210,12 @@ struct SettingsDiarySection: View {
                     ForEach([150.0, 200, 250, 300, 330, 500], id: \.self) { amount in Text(Fmt.milliliters(amount)).tag(amount) }
                 }
             }
+            if TodayLogBar.replacesAccessory {
+                SettingsInfoRow("Start with the log field", info: SettingsDiarySection.startInFieldInfo) {
+                    Toggle("Start with the log field", isOn: $startInField)
+                        .labelsHidden()
+                }
+            }
             Toggle("Show Foods in Spotlight", isOn: $spotlight)
                 .onChange(of: spotlight) { _, on in
                     NinaSpotlight.isOn = on
@@ -219,6 +227,16 @@ struct SettingsDiarySection: View {
             Text(SettingsDiarySection.spotlightFooter)
         }
         .ninaRowSurface()
+    }
+
+    /// The ⓘ of "Start with the log field".
+    static var startInFieldInfo: SettingsInfo.Item {
+        #if os(macOS)
+        let text = "When Nina opens on Today, the field at the bottom is ready to type \u{2013} just start with what you ate. This Mac only."
+        #else
+        let text = "When Nina opens on Today \u{2013} or comes back after 10 minutes away \u{2013} the field at the bottom is ready to type, keyboard up. This device only."
+        #endif
+        return (title: "Start with the log field", text: text)
     }
 
     /// Under the Diary section.

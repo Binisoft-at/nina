@@ -69,7 +69,12 @@ struct AIChatView: View {
                 VStack(alignment: .leading, spacing: NinaSpace.l) {
                     if lines.isEmpty, !ask.isRunning, !needsSetup {
                         // Nina greets a new chat (compact or full; quiet: the plain heading).
-                        AIChatWelcome(presence: presence, isListening: fieldFocused) { text in ask.send(text, app: app) }
+                        // Round 10: the coach card's question first (`AskNinaLead`).
+                        AIChatWelcome(presence: presence, isListening: fieldFocused,
+                                      lead: AskNinaLead.shared.suggestion(today: app.today)) { text in
+                            AskNinaLead.shared.clear()
+                            ask.send(text, app: app)
+                        }
                     }
                     ForEach(lines) { line in
                         AIChatRow(line: line, ask: ask)

@@ -338,6 +338,8 @@ final class AppModel {
         let returned = ReturnDay.day(selected: selectedDay, previousToday: previousToday, today: today,
                                      backgroundedAt: backgroundedAt, chosenAt: dayChosenAt, now: Date())
         if returned != selectedDay { selectedDay = returned }
+        // Round 10: "Start with the log field" – back after a while, the field is ready to type.
+        startLogFieldIfAsked(.returned(backgroundedAt: backgroundedAt, chosenAt: dayChosenAt, newDay: today != previousToday))
         backgroundedAt = nil
         #endif
         if !newDay, launchPlansDone { store.materializePlans(today: today) }
