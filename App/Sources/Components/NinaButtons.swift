@@ -1,7 +1,7 @@
 import SwiftUI
 
 // Buttons (round 6, §5.5). One prominent button per screen, in `actionFill` (white on it passes
-// AA in light and dark – the kit's primaryActionStyle tints with the accent, 2.2 : 1 in dark).
+// AA in light and dark; the kit's prominent buttons take it too, through BinisoftSurfaces.actionFill).
 //
 //     Button { add() } label: { NinaButtonLabel("Add · 248 kcal", symbol: "plus") }
 //         .ninaPrimaryAction()                          // glass prominent (Mac: bordered prominent)

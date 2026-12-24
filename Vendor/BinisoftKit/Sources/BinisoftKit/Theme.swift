@@ -15,6 +15,10 @@ import AppKit
 /// The brand accent (AccentColor asset, the colour of the icon).
 public enum Brand {
     public static var accent: Color { Color.accentColor }
+    /// The fill of a prominent button with a white label (the tour coach's main button, the primary
+    /// action, the empty state's Create): the app's `BinisoftSurfaces.actionFill` if set, else the
+    /// accent.
+    public static var actionFill: Color { BinisoftSurfaces.actionFill ?? accent }
 }
 
 public enum Appearance: String, CaseIterable, Identifiable, Sendable {
@@ -80,9 +84,9 @@ public extension View {
     @ViewBuilder
     func primaryActionStyle() -> some View {
         #if os(iOS) || os(macOS)
-        self.buttonStyle(.glassProminent).tint(Brand.accent)
+        self.buttonStyle(.glassProminent).tint(Brand.actionFill)
         #else
-        self.buttonStyle(.borderedProminent).tint(Brand.accent)
+        self.buttonStyle(.borderedProminent).tint(Brand.actionFill)
         #endif
     }
 }
@@ -97,6 +101,9 @@ public enum BinisoftSurfaces {
     nonisolated(unsafe) public static var page: Color?
     /// A card or list row.
     nonisolated(unsafe) public static var card: Color?
+    /// The fill behind white labels on the kit's prominent buttons (`Brand.actionFill`), for an
+    /// accent too light for white text – e.g. a mint accent in dark mode. Nil keeps the accent.
+    nonisolated(unsafe) public static var actionFill: Color?
 }
 
 public extension Color {
