@@ -74,7 +74,8 @@ struct NutritionScoreCard: View {
 /// score only its track; its number over each bar, every other week's date under it (in the
 /// device's date format, like the Calories chart above). The labels never shrink: a shrunk one
 /// is shorter, which pushed its column – bar and number – down (`.bottom`); a date wider than
-/// its column runs into the unlabelled neighbours instead.
+/// its column runs into the unlabelled neighbours instead (`minWidth: 0`: with `maxWidth` alone a
+/// fixed-size date made its column – and its bar – wider than the others).
 struct NutritionScoreWeekBars: View {
     let weeks: [NutritionScoreTrend.Week]
     let spoken: String
@@ -100,7 +101,8 @@ struct NutritionScoreWeekBars: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .fixedSize()
-                .frame(maxWidth: .infinity)
+                // `minWidth: 0`: the column keeps its even share however wide the text is.
+                .frame(minWidth: 0, maxWidth: .infinity)
             GeometryReader { proxy in
                 ZStack(alignment: .bottom) {
                     RoundedRectangle(cornerRadius: NinaChart.barCornerRadius)
@@ -118,7 +120,8 @@ struct NutritionScoreWeekBars: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .fixedSize()
-                .frame(maxWidth: .infinity)
+                // `minWidth: 0`: the column keeps its even share however wide the text is.
+                .frame(minWidth: 0, maxWidth: .infinity)
         }
         .frame(maxWidth: .infinity)
     }

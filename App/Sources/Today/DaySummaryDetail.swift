@@ -56,7 +56,7 @@ struct DaySummaryDetailView: View {
                 if !summary.notes.isEmpty {
                     notesSection(summary.notes)
                 }
-                Section("Tomorrow") {
+                Section(nextDayTitle) {
                     Label {
                         Text(summary.tip)
                             .font(NinaFont.rowDetail)
@@ -94,6 +94,11 @@ struct DaySummaryDetailView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .ninaListSurface()
         }
+    }
+
+    /// The tip's header: "Today" on yesterday's detail, whose tip says "today" (`Input.nextDayIsToday`).
+    private var nextDayTitle: String {
+        day.adding(days: 1, calendar: app.store.calendar) == app.today ? "Today" : "Tomorrow"
     }
 
     private func heroSection(_ summary: DaySummary.Summary) -> some View {

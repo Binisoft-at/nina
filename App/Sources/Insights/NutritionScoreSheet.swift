@@ -125,7 +125,8 @@ struct NutritionScoreSheet: View {
             }
             if sections.isEmpty {
                 Section(NutritionScoreCopy.howItWorks) {
-                    Text(NutritionScoreCopy.about)
+                    // Without the sources: the footer right under it names them.
+                    Text(NutritionScoreCopy.howItWorksText)
                         .font(NinaFont.rowDetail)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
