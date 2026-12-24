@@ -30,7 +30,7 @@ public enum WatchLinkAction: Equatable, Sendable {
     public static func action(for link: NinaLink?) -> WatchLinkAction {
         guard let link else { return .today }
         switch link {
-        case .today, .importCSV, .settings, .foods, .search, .ask:
+        case .today, .importCSV, .settings, .foods, .search, .ask, .call:
             return .today
         case .score:
             // The score's detail lives on the iPhone; the watch shows its Today page.

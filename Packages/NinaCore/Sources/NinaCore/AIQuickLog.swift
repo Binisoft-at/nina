@@ -260,8 +260,11 @@ public enum AIQuickLog {
     /// Before `AIAssistant.preview`: at most 20 entries and 8 new foods (the rest become notes), no
     /// entry that repeats a found line's food at the target day and meal (the app logs those), no
     /// saved meals, and the target's status on entries for the target day that name none.
+    /// `limits`: a check-in's are larger (`Limits.call`, AIQuickLog+Call.swift).
     public static func checked(_ input: AIAssistant.ProposalInput, found: [FoundLine], targetDay: DayKey, targetMeal: String,
-                               status: EntryStatus) -> (input: AIAssistant.ProposalInput, notes: [String]) {
+                               status: EntryStatus, limits: Limits = .typed) -> (input: AIAssistant.ProposalInput, notes: [String]) {
+        let maxNewFoods = limits.maxNewFoods
+        let maxEntries = limits.maxEntries
         var result = input
         var notes: [String] = []
         func uses(_ entry: AIAssistant.ProposalInput.Entry, _ keys: Set<String>) -> Bool {

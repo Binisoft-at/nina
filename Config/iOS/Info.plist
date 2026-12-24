@@ -58,6 +58,10 @@
 	<string>Nina reads your weight and active energy from Apple Health to show your weight trend and, if you like, add burned calories to your daily budget. If you turn them on, Nina also reads body fat, lean mass, waist and height to show them next to your own measurements, and finished workouts to suggest the day type.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Nina writes what you eat and drink – calories, protein, carbs, fat, fiber, vitamins and water – to Apple Health, and weigh-ins you type in Nina.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Nina uses the microphone only while you talk to her in a check-in, to hear what you ate. The sound is never recorded or sent – it becomes text on your device.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Nina turns what you say in a check-in into text on your device, so she can log your meals. Only that text goes to the AI you set up – never the sound.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

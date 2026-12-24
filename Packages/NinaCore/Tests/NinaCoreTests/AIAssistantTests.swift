@@ -222,11 +222,15 @@ struct AIAssistantToolTests {
 
     @Test func consentListsSayWhatIsSent() {
         #expect(AIAssistant.sent.contains { $0.contains("diary") })
-        #expect(AIAssistant.notSent.contains("Photos"))
+        #expect(AIAssistant.notSent.contains { $0.contains("progress photos") })
         #expect(AIAssistant.notSent.contains { $0.contains("Apple Health") })
-        #expect(AIAssistant.consentVersion == 2)
+        // Round 10: what you say in a check-in (as text) and meal photos you choose to send – everyone is asked again.
+        #expect(AIAssistant.consentVersion == 3)
         // Round 9: Log Food sends what Nina can't find, with the closest library foods.
         #expect(AIAssistant.sent.contains { $0.contains("Log Food") })
+        #expect(AIAssistant.sent.contains("What you say in a check-in with Nina, as text (never the audio)"))
+        #expect(AIAssistant.sent.contains("Meal photos you choose to send (without location or other photo data)"))
+        #expect(AIAssistant.notSent.contains { $0.hasPrefix("Your voice") })
     }
 
     /// Round 9: the day on screen goes along only when it isn't today; without it the block is

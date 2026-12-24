@@ -1426,6 +1426,10 @@ final class AppModel {
             // The nutrition score's detail (round 10, wave 2) opens from here; until then the day.
             if linkDay != nil { dayChosenAt = Date() }
             show(day: linkDay.map { min($0, today) } ?? today)
+        case .call:
+            // Round 10: the check-in's Start screen (`startCall(reason:)`, App/Sources/Call/) comes with
+            // the screens; until then a check-in link opens Today. A link never starts the microphone.
+            show(day: today)
         }
     }
 

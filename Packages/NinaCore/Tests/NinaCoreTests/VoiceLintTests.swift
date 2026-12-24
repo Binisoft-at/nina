@@ -102,8 +102,9 @@ enum VoiceLint {
 
     static let delimiter = "\"\"\""
 
-    /// The lines whose string literals hold a loaded word.
-    static func hits(in source: String) -> [Hit] {
+    /// The lines whose string literals hold a loaded word (`patterns`: the English list, or
+    /// `VoiceLint.germanPatterns` for the check-in's German lines).
+    static func hits(in source: String, patterns: [NSRegularExpression] = VoiceLint.patterns) -> [Hit] {
         var hits: [Hit] = []
         var inside = false
         for (index, raw) in source.components(separatedBy: "\n").enumerated() {
@@ -120,15 +121,31 @@ enum VoiceLint {
                 }
             }
             if (parts.count - 1) % 2 == 1 { inside.toggle() }
-            if texts.contains(where: isLoaded) {
+            if texts.contains(where: { isLoaded($0, patterns: patterns) }) {
                 hits.append(Hit(line: index + 1, text: raw.trimmingCharacters(in: .whitespaces)))
             }
         }
         return hits
     }
 
-    static func isLoaded(_ text: String) -> Bool {
+    static func isLoaded(_ text: String, patterns: [NSRegularExpression] = VoiceLint.patterns) -> Bool {
         let range = NSRange(text.startIndex..., in: text)
         return patterns.contains { $0.firstMatch(in: text, range: range) != nil }
+    }
+
+    // MARK: German (round 10: the check-in's German lines, CallScriptTests)
+
+    /// German words that judge food or put guilt on the person, and "too much" in both languages:
+    /// a check-in asks whether something is missing, never whether it was too much.
+    static let germanWords: [String] = [
+        #"\bschummel"#, #"\bsünd(e|en|ig)"#, #"\bgesündigt\b"#, #"\bschuld"#, #"schlechtes gewissen"#, #"\bjunk"#,
+        #"\babtrainier"#, #"\babarbeiten\b"#, #"\bverdient"#, #"\bwieder ?gut ?(zu ?)?mach"#, #"\bdisziplin"#, #"\bbestraf"#,
+        #"\bstrafe\b"#, #"\bschäm"#, #"\bscham\b"#, #"\bverboten"#, #"\bversag"#, #"\bgönn dir\b"#, #"\bausrutscher"#,
+        #"\bfress"#, #"\bböse"#, #"\bschlechte(s|n)? (essen|lebensmittel|tag|tage|mahlzeit|mahlzeiten)\b"#,
+        #"\bzu viel\b"#, #"\btoo much\b"#, #"\bsündhaft"#, #"\bnasch(sünde|attacke)"#,
+    ]
+
+    static let germanPatterns: [NSRegularExpression] = germanWords.map {
+        try! NSRegularExpression(pattern: $0, options: [.caseInsensitive])
     }
 }

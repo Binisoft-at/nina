@@ -63,6 +63,10 @@ public enum NinaLink: Hashable, Sendable {
     /// The nutrition score of `day` (nil: today) – its detail with every part. A day ahead or
     /// a score switched off shows Today. `nina://score[?day=2030-03-14]`
     case score(day: DayKey?)
+    /// Round 10: a check-in with Nina ("Talk to Nina"). Opens the Start screen; the microphone starts
+    /// only with a tap there – a link alone never starts listening, whatever it carries. `reason`:
+    /// why it opened ("evening": the evening check-in's notification). `nina://call[?reason=evening]`
+    case call(reason: String?)
 
     /// The app's URL scheme (`AppInfo.urlScheme`).
     public static let scheme = "nina"
@@ -119,6 +123,7 @@ public enum NinaLink: Hashable, Sendable {
         case .savedMeal(let id, let meal): return ("savedmeal", nil, [("id", id), ("meal", meal)])
         case .ask(let text): return ("ask", nil, [("text", text)])
         case .score(let day): return ("score", nil, [("day", day?.rawValue)])
+        case .call(let reason): return ("call", nil, [("reason", reason)])
         }
     }
 
@@ -168,6 +173,7 @@ public enum NinaLink: Hashable, Sendable {
             return .savedMeal(id: id, meal: query("meal"))
         case "ask": return .ask(text: query("text"))
         case "score": return .score(day: query("day").flatMap(DayKey.init))
+        case "call": return .call(reason: query("reason").flatMap { $0.isEmpty ? nil : $0 })
         default: return nil
         }
     }
