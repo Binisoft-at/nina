@@ -23,6 +23,9 @@ public struct CallLine: Equatable, Hashable, Sendable {
     /// `caption` as a voice reads it (`SpeakableText`).
     public var spoken: String
     public var language: CallLanguage
+    /// The caption while the review card lists the foods: only the sum and the question, so the
+    /// card and its Add fit on the screen (the voice still says the whole line). Nil: `caption`.
+    public var shortCaption: String?
 
     public init(_ kind: Kind, _ caption: String, language: CallLanguage) {
         self.kind = kind
@@ -160,7 +163,8 @@ public enum CallScript {
         var parts: [String] = []
         if let energy = input.energyLeft { parts.append(kcal(energy, input.language)) }
         if let protein = input.proteinLeft {
-            parts.append("\(grouped(protein, input.language)) g " + (german ? "Eiweiß" : "protein"))
+            // A no-break space keeps the number with its unit when the caption wraps.
+            parts.append("\(grouped(protein, input.language))\u{00A0}g " + (german ? "Eiweiß" : "protein"))
         }
         guard !parts.isEmpty else { return nil }
         let listed = list(parts, language: input.language)
@@ -232,9 +236,12 @@ public enum CallScript {
         } else {
             sum += "."
         }
+        let ask = german ? "Soll ich das eintragen?" : "Shall I add it?"
         sentences.append(sum)
-        sentences.append(german ? "Soll ich das eintragen?" : "Shall I add it?")
-        return CallLine(.readback, sentences.joined(separator: " "), language: language)
+        sentences.append(ask)
+        var line = CallLine(.readback, sentences.joined(separator: " "), language: language)
+        line.shortCaption = sum + " " + ask
+        return line
     }
 
     // MARK: The fixed lines
@@ -284,8 +291,8 @@ public enum CallScript {
         let text: String
         switch problem {
         case .noMicrophone:
-            text = german ? "Ich kann dich nicht hören – Nina hat keinen Zugriff aufs Mikrofon. Du kannst es auch tippen."
-                          : "I can't hear you – Nina has no access to the microphone. You can type instead."
+            text = german ? "Ich kann dich nicht hören – ich habe keinen Zugriff aufs Mikrofon. Du kannst es auch tippen."
+                          : "I can't hear you – I don't have access to the microphone. You can type instead."
         case .noSpeechRecognition:
             text = german ? "Die Spracherkennung ist hier nicht verfügbar. Du kannst es auch tippen."
                           : "Speech recognition isn't available here. You can type instead."
@@ -342,9 +349,10 @@ public enum CallScript {
         return items.dropLast().joined(separator: ", ") + and + items[items.count - 1]
     }
 
-    /// "820 kcal" with the language's grouping ("2,140 kcal", "2.140 kcal").
+    /// "820 kcal" with the language's grouping ("2,140 kcal", "2.140 kcal") and a no-break space,
+    /// so a wrapped caption never ends a line on the number ("890 | kcal").
     static func kcal(_ value: Double, _ language: CallLanguage) -> String {
-        grouped(value, language) + " kcal"
+        grouped(value, language) + "\u{00A0}kcal"
     }
 
     /// A whole number with the language's grouping: "2,140" / "2.140" (the same on every platform).

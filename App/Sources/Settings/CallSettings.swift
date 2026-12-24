@@ -85,8 +85,9 @@ struct CallSettingsView: View {
                     if settingUp {
                         ProgressView()
                     } else {
+                        // A status, not a control: secondary like the other values (green means tappable).
                         Text(speechReady ? "Ready on this device" : "Not set up yet")
-                            .foregroundStyle(speechReady ? NinaColor.accentInk : Color.secondary)
+                            .foregroundStyle(.secondary)
                     }
                 }
                 if !speechReady, !settingUp {
@@ -136,12 +137,13 @@ struct CallSettingsView: View {
                 change { $0.spokenLanguage = CallLanguage(rawValue: raw) }
                 speechReady = settings.speechReady == language
             })) {
-                Text("Like food names (\(Self.name(CallLanguage(app.settings.language))))").tag("")
+                // Short, so the menu stays on the row; the footer says what Automatic is now.
+                Text("Automatic").tag("")
                 Text("English").tag(CallLanguage.english.rawValue)
                 Text("German").tag(CallLanguage.german.rawValue)
             }
         } footer: {
-            Text("The language Nina speaks and listens in. Buttons and labels stay English.")
+            Text("The language Nina speaks and listens in. Automatic follows Food names – now \(Self.name(CallLanguage(app.settings.language))). Buttons and labels stay English.")
         }
         .ninaRowSurface()
     }

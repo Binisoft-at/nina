@@ -4,8 +4,8 @@ import Testing
 @testable import NinaCore
 
 /// Round 10: quick log for a spoken check-in – the "spoken, may be misheard" note, candidates for
-/// every spoken line, larger limits so a whole day fits, a four-meal demo answer, and the same
-/// byte-stable system prompt. Foods and numbers are made up.
+/// every spoken line, larger limits so a whole day fits, a four-meal answer, the demo's evening
+/// answer, and the same byte-stable system prompt. Foods and numbers are made up.
 @Suite("Nina quick log for check-ins")
 struct AIQuickLogCallTests {
     let calendar = AITestData.calendar
@@ -39,13 +39,24 @@ struct AIQuickLogCallTests {
 
     // MARK: Spoken lines and their candidates
 
+    /// A whole day told in one go (made up).
+    static let wholeDay = "Sorry, I forgot to log today. Breakfast was two eggs and a toast, for lunch a schnitzel with potato salad, "
+        + "dinner a pizza margherita, and an apple as a snack. That's all."
+    static let wholeDayGerman = "Sorry, hab vergessen einzutragen. Zum Frühstück zwei Eier und ein Toast, zu Mittag ein Schnitzel mit "
+        + "Erdäpfelsalat, am Abend eine Pizza Margherita, und zwischendurch einen Apfel. Das war's."
+
     @Test func aFourMealTranscriptBecomesOneLinePerFood() {
-        let english = AIQuickLog.spokenLines(AIQuickLog.demoTranscript(.english), today: today, meals: MealSlot.defaults,
-                                             calendar: calendar)
+        let english = AIQuickLog.spokenLines(Self.wholeDay, today: today, meals: MealSlot.defaults, calendar: calendar)
         #expect(english == ["two eggs", "a toast", "a schnitzel with potato salad", "a pizza margherita", "an apple"])
-        let german = AIQuickLog.spokenLines(AIQuickLog.demoTranscript(.german), today: today, meals: MealSlot.defaults,
-                                            calendar: calendar)
+        let german = AIQuickLog.spokenLines(Self.wholeDayGerman, today: today, meals: MealSlot.defaults, calendar: calendar)
         #expect(german == ["zwei Eier", "ein Toast", "ein Schnitzel mit Erdäpfelsalat", "eine Pizza Margherita", "einen Apfel"])
+        // The demo's evening: dinner and a snack.
+        let demo = AIQuickLog.spokenLines(AIQuickLog.demoTranscript(.english), today: today, meals: MealSlot.defaults,
+                                          calendar: calendar)
+        #expect(demo == ["a pizza margherita", "an apple"])
+        let demoGerman = AIQuickLog.spokenLines(AIQuickLog.demoTranscript(.german), today: today, meals: MealSlot.defaults,
+                                                calendar: calendar)
+        #expect(demoGerman == ["eine Pizza Margherita", "einen Apfel"])
         // Speech often comes without commas.
         let runOn = AIQuickLog.spokenLines("for breakfast I had two eggs and toast and for lunch a schnitzel then dinner a pizza",
                                            today: today, meals: MealSlot.defaults, calendar: calendar)
@@ -66,8 +77,7 @@ struct AIQuickLogCallTests {
     }
 
     @Test func everyLineGetsCandidates() {
-        let lines = AIQuickLog.spokenLines(AIQuickLog.demoTranscript(.english), today: today, meals: MealSlot.defaults,
-                                           calendar: calendar)
+        let lines = AIQuickLog.spokenLines(Self.wholeDay, today: today, meals: MealSlot.defaults, calendar: calendar)
         let budget = AIQuickLog.candidateBudget(lines: lines.count, limits: .call)
         #expect(budget.count == lines.count)
         #expect(budget.allSatisfy { $0 >= 2 })
@@ -84,13 +94,13 @@ struct AIQuickLogCallTests {
                                      cameFrom: LogEntryPoint.call(day: today).spoken(today: today, calendar: calendar),
                                      meals: MealSlot.defaults, language: .english,
                                      candidates: lines.map { AIQuickLog.CandidateSet(line: $0, json: candidate) },
-                                     text: AIQuickLog.demoTranscript(.english))
+                                     text: Self.wholeDay)
         let request = AIQuickLog.request(facts, calendar: calendar)
         for line in lines {
             #expect(request.contains("<candidates line=\"\(line)\">"), "\(line)")
         }
         #expect(request.contains("\nCame in: a spoken check-in with Nina about today. The text is speech recognition and may be misheard"))
-        #expect(request.hasSuffix("<text>\n" + AIQuickLog.demoTranscript(.english) + "\n</text>"))
+        #expect(request.hasSuffix("<text>\n" + Self.wholeDay + "\n</text>"))
     }
 
     // MARK: Limits
@@ -123,16 +133,35 @@ struct AIQuickLogCallTests {
 
     // MARK: Four meals
 
-    func demoInput() throws -> AIAssistant.ProposalInput {
-        guard case .proposal(let input) = AIQuickLog.parse(AIQuickLog.demoCallAnswer(day: today)) else {
-            Issue.record("the demo answer doesn't parse")
+    /// The answer to `wholeDay` (made-up values): five foods in four meals.
+    func wholeDayAnswer() -> String {
+        let dayText = AIJSON.string(today.rawValue).jsonString
+        func entry(_ food: String, _ meal: String, _ amount: Double, _ unit: String) -> String {
+            #"{"day":\#(dayText),"meal":"\#(meal)","food":"\#(food)","amount":\#(AIAssistant.number(amount, decimals: 1).jsonString),"unit":"\#(unit)"}"#
+        }
+        let foods = [
+            #"{"key":"k1","name":"Egg, boiled","name_de":"Ei, gekocht","unit":"g","per_100":{"energy_kcal":155,"protein_g":13,"carbs_g":1.1,"fat_g":11},"servings":[{"name":"piece","amount":50}],"estimate":true}"#,
+            #"{"key":"k2","name":"Toast","name_de":"Toast","unit":"g","per_100":{"energy_kcal":265,"protein_g":9,"carbs_g":49,"fat_g":3.2,"fiber_g":2.7},"servings":[{"name":"slice","amount":25}],"estimate":true}"#,
+            #"{"key":"k3","name":"Wiener schnitzel with potato salad","name_de":"Wiener Schnitzel mit Erdäpfelsalat","unit":"g","per_100":{"energy_kcal":210,"protein_g":11,"carbs_g":16,"fat_g":11,"fiber_g":1.2},"servings":[{"name":"plate","amount":400}],"estimate":true}"#,
+            #"{"key":"k4","name":"Pizza margherita","name_de":"Pizza Margherita","unit":"g","per_100":{"energy_kcal":250,"protein_g":11,"carbs_g":31,"fat_g":9,"fiber_g":2},"servings":[{"name":"pizza","amount":330}],"estimate":true}"#,
+            #"{"key":"k5","name":"Apple","name_de":"Apfel","unit":"g","per_100":{"energy_kcal":52,"protein_g":0.3,"carbs_g":14,"fat_g":0.2,"fiber_g":2.4},"servings":[{"name":"piece","amount":180}],"estimate":true}"#,
+        ]
+        let entries = [entry("k1", "breakfast", 2, "piece"), entry("k2", "breakfast", 1, "slice"), entry("k3", "lunch", 1, "plate"),
+                       entry("k4", "dinner", 1, "pizza"), entry("k5", "snack", 1, "piece")]
+        return #"{"note":"I counted the schnitzel plate as about 400 g.","foods":["# + foods.joined(separator: ",")
+            + #"],"entries":["# + entries.joined(separator: ",") + "]}"
+    }
+
+    func wholeDayInput() throws -> AIAssistant.ProposalInput {
+        guard case .proposal(let input) = AIQuickLog.parse(wholeDayAnswer()) else {
+            Issue.record("the four-meal answer doesn't parse")
             throw CancellationError()
         }
         return input
     }
 
-    @Test func theFourMealDemoAnswer() throws {
-        let input = try demoInput()
+    @Test func theFourMealAnswer() throws {
+        let input = try wholeDayInput()
         #expect(input.foods.count == 5)
         #expect(input.foods.map(\.nameDE) == ["Ei, gekocht", "Toast", "Wiener Schnitzel mit Erdäpfelsalat", "Pizza Margherita", "Apfel"])
         #expect(Set(input.entries.map(\.meal)) == ["breakfast", "lunch", "dinner", "snack"])
@@ -146,6 +175,23 @@ struct AIQuickLogCallTests {
         #expect(proposal.days.count == 1)
         #expect(proposal.days.flatMap(\.groups).count == 4)
         #expect(proposal.days.flatMap(\.groups).flatMap(\.items).count == 5)
+    }
+
+    /// The demo answers the demo day's evening: its breakfast and lunch are logged, so dinner and
+    /// a snack, within what is left.
+    @Test func theEveningDemoAnswer() throws {
+        guard case .proposal(let input) = AIQuickLog.parse(AIQuickLog.demoCallAnswer(day: today)) else {
+            Issue.record("the demo answer doesn't parse")
+            return
+        }
+        #expect(input.foods.map(\.nameDE) == ["Pizza Margherita", "Apfel"])
+        #expect(input.entries.map(\.meal) == ["dinner", "snack"])
+        #expect(input.entries.allSatisfy { $0.day == today.rawValue })
+        var world = AITestData.world()
+        world.days = [today: AIAssistant.ProposalWorld.Day(goals: AITestData.goals)]
+        let outcome = AIAssistant.preview(input, id: "call-demo", world: world, calendar: calendar, repeats: .allowed)
+        let proposal = try #require(outcome.proposal)
+        #expect(proposal.days.flatMap(\.groups).count == 2)
         // Own meal ids get the answer by position.
         let own = [MealSlot(id: "fruh", name: "Früh", emoji: "", minutes: 420), MealSlot(id: "mittag", name: "Mittag", emoji: "", minutes: 720),
                    MealSlot(id: "abend", name: "Abend", emoji: "", minutes: 1080), MealSlot(id: "jause", name: "Jause", emoji: "", minutes: 960)]
@@ -153,11 +199,11 @@ struct AIQuickLogCallTests {
             Issue.record("own meals")
             return
         }
-        #expect(mapped.entries.map(\.meal) == ["fruh", "fruh", "mittag", "abend", "jause"])
+        #expect(mapped.entries.map(\.meal) == ["abend", "jause"])
     }
 
     @Test func checkedKeepsFourMeals() throws {
-        let input = try demoInput()
+        let input = try wholeDayInput()
         let (checked, notes) = AIQuickLog.checked(input, found: [], targetDay: today, targetMeal: "dinner", status: .eaten,
                                                   limits: .call)
         #expect(notes.isEmpty)

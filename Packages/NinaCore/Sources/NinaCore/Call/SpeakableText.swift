@@ -127,7 +127,7 @@ public enum SpeakableText {
     }
 
     /// Signs and marks: "−150" → "minus 150", "2–3" → "2 to 3", "12 %" → "12 percent", "&" → "and",
-    /// "+" → "plus", "×" → "times", "≈"/"~" → "about".
+    /// "+" → "plus", "×" between numbers → "times" (before a food just the count), "≈"/"~" → "about".
     static func replacingSigns(_ text: String, language: CallLanguage) -> String {
         let german = language == .german
         var result = text
@@ -137,6 +137,8 @@ public enum SpeakableText {
         result = replacing(#"\s?&\s?"#, in: result, with: german ? " und " : " and ")
         result = replacing(#"\s\+\s?(?=[\p{L}\d])"#, in: result, with: german ? " plus " : " plus ")
         result = replacing(#"(\d)\s?[×x]\s?(\d)"#, in: result, with: "$1" + (german ? " mal " : " times ") + "$2")
+        // A count before a food ("2 × Egg", the review's names): just the count, "2 Egg".
+        result = replacing(#"(\d)\s?×\s?(?=\p{L})"#, in: result, with: "$1 ")
         result = replacing(#"[≈~]\s?(?=\d)"#, in: result, with: german ? "etwa " : "about ")
         return result
     }

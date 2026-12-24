@@ -8,10 +8,11 @@ enum Fmt {
         return value.formatted(.number.precision(.fractionLength(0...max(0, decimals))))
     }
 
-    /// "1,240 kcal" (energy is always kcal).
+    /// "1,240 kcal" (energy is always kcal). A no-break space keeps the number with its unit when
+    /// a text wraps ("Lean gain · 2,150 | kcal" never happens).
     static func energy(_ kilocalories: Double, showUnit: Bool = true) -> String {
         let text = number(kilocalories.rounded(), decimals: 0)
-        return showUnit ? "\(text) kcal" : text
+        return showUnit ? "\(text)\u{00A0}kcal" : text
     }
 
     /// A nutrient amount the way labels show it: "82 g", "0.4 g", "1.2 g salt", "–" when unknown.

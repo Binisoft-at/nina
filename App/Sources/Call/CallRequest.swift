@@ -216,7 +216,7 @@ final class CallRequest {
 
     // MARK: The demo
 
-    /// The demo's (and the practice page's) made-up answer, never sent: four meals of today.
+    /// The demo's (and the practice page's) made-up answer, never sent: today's dinner and a snack.
     static func demoOutcome(_ request: QuickLogRequest, app: AppModel) -> Outcome {
         outcome(AIQuickLog.demoCallAnswer(day: app.today, meals: app.settings.meals), request: request, app: app)
     }

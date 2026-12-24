@@ -22,13 +22,14 @@ struct CallStartPanel: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-            Label("Your voice becomes text on this device. Only the text goes to the AI.", systemImage: "lock.fill")
+            // One text with the lock inline, so every line of it is centred like the text above.
+            Text("\(Image(systemName: "lock.fill")) Your voice becomes text on this device. Only the text goes to the AI.")
                 .font(NinaFont.note)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+                .accessibilityLabel("Your voice becomes text on this device. Only the text goes to the AI.")
         }
-        .padding(.top, NinaSpace.xxl)
         .frame(maxWidth: .infinity)
     }
 }
@@ -40,12 +41,13 @@ struct CallCaptions: View {
     var body: some View {
         VStack(alignment: .leading, spacing: NinaSpace.m) {
             if let line = model.ninaLine {
-                Text(line.caption)
+                let caption = shownCaption(line)
+                Text(caption)
                     .font(NinaFont.row)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .ninaCard()
-                    .accessibilityLabel("Nina: \(line.caption)")
+                    .accessibilityLabel("Nina: \(caption)")
             }
             let live = model.flow.transcript
             let words = live.isEmpty ? model.lastSaid : live
@@ -62,6 +64,13 @@ struct CallCaptions: View {
                 }
             }
         }
+    }
+
+    /// The review card right below lists the foods: the readback's caption is then only the sum
+    /// and the question (Nina still says it all).
+    private func shownCaption(_ line: CallLine) -> String {
+        guard model.flow.hasReview, model.review != nil, let short = line.shortCaption else { return line.caption }
+        return short
     }
 }
 
@@ -106,14 +115,10 @@ struct CallReviewCard: View {
                         .foregroundStyle(.secondary)
                     ForEach(group.items) { item in
                         HStack(alignment: .firstTextBaseline, spacing: NinaSpace.s) {
-                            Text(CallReview.spokenName(item))
+                            let name = CallReview.spokenName(item)
+                            nameText(name, estimate: item.showsEstimate)
                                 .font(NinaFont.row)
-                            if item.showsEstimate {
-                                Image(systemName: "sparkles")
-                                    .font(NinaFont.micro)
-                                    .foregroundStyle(NinaColor.accentInk)
-                                    .accessibilityLabel("Estimate")
-                            }
+                                .accessibilityLabel(item.showsEstimate ? "\(name), estimate" : name)
                             Spacer(minLength: NinaSpace.s)
                             Text(Fmt.energy(item.nutrients.energy))
                                 .font(NinaFont.rowDetail)
@@ -141,6 +146,14 @@ struct CallReviewCard: View {
             buttons
         }
         .ninaCard()
+    }
+
+    /// The food's name, with ✦ after its last word for an estimate: one text, so a wrapped name
+    /// keeps the mark at its end (a no-break space: never alone on a line).
+    private func nameText(_ name: String, estimate: Bool) -> Text {
+        guard estimate else { return Text(name) }
+        let mark = Text(Image(systemName: "sparkles")).font(NinaFont.micro).foregroundStyle(NinaColor.accentInk)
+        return Text("\(name)\u{00A0}\(mark)")
     }
 
     /// "🍳 Breakfast", "🍝 Dinner · Yesterday".

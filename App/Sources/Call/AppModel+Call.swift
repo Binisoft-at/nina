@@ -51,7 +51,7 @@ enum CallDemo: String, CaseIterable {
     case ready = "call-ready"
     /// Listening, half way through what was eaten.
     case listening = "call-listening"
-    /// Nina's suggestion of four meals, read back.
+    /// Nina's suggestion for dinner and a snack, read back.
     case review = "call-review"
     /// No microphone permission: the keyboard and Settings.
     case error = "call-error"

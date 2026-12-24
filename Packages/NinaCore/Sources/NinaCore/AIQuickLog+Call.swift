@@ -226,20 +226,19 @@ extension AIQuickLog {
 
     // MARK: The demo
 
-    /// The check-in demo's words (made up).
+    /// The check-in demo's words (made up): the demo day has breakfast and lunch, so the answer to
+    /// "Dinner isn't logged yet … What did you have?" is dinner and a snack.
     public static func demoTranscript(_ language: CallLanguage) -> String {
         switch language {
         case .english:
-            "Sorry, I forgot to log today. Breakfast was two eggs and a toast, for lunch a schnitzel with potato salad, "
-                + "dinner a pizza margherita, and an apple as a snack. That's all."
+            "Dinner was a pizza margherita, and an apple as a snack. That's all."
         case .german:
-            "Sorry, hab vergessen einzutragen. Zum Frühstück zwei Eier und ein Toast, zu Mittag ein Schnitzel mit "
-                + "Erdäpfelsalat, am Abend eine Pizza Margherita, und zwischendurch einen Apfel. Das war's."
+            "Am Abend eine Pizza Margherita, und zwischendurch einen Apfel. Das war's."
         }
     }
 
-    /// The check-in demo's answer (made-up values; never sent): four meals in one proposal.
-    /// `meals`: the slot ids for breakfast, lunch, dinner and snack (by id, else by position).
+    /// The check-in demo's answer (made-up values; never sent): dinner and a snack in one proposal.
+    /// `meals`: the slot ids for dinner and snack (by id, else by position).
     public static func demoCallAnswer(day: DayKey, meals: [MealSlot] = MealSlot.defaults) -> String {
         let slots = meals.isEmpty ? MealSlot.defaults : meals
         func slot(_ id: String, _ position: Int) -> String {
@@ -251,20 +250,14 @@ extension AIQuickLog {
             #"{"day":\#(dayText),"meal":\#(AIJSON.string(meal).jsonString),"food":"\#(food)","amount":\#(AIAssistant.number(amount, decimals: 1).jsonString),"unit":"\#(unit)"}"#
         }
         let foods = [
-            #"{"key":"k1","name":"Egg, boiled","name_de":"Ei, gekocht","unit":"g","per_100":{"energy_kcal":155,"protein_g":13,"carbs_g":1.1,"fat_g":11},"servings":[{"name":"piece","amount":50}],"estimate":true}"#,
-            #"{"key":"k2","name":"Toast","name_de":"Toast","unit":"g","per_100":{"energy_kcal":265,"protein_g":9,"carbs_g":49,"fat_g":3.2,"fiber_g":2.7},"servings":[{"name":"slice","amount":25}],"estimate":true}"#,
-            #"{"key":"k3","name":"Wiener schnitzel with potato salad","name_de":"Wiener Schnitzel mit Erdäpfelsalat","unit":"g","per_100":{"energy_kcal":210,"protein_g":11,"carbs_g":16,"fat_g":11,"fiber_g":1.2},"servings":[{"name":"plate","amount":400}],"estimate":true}"#,
-            #"{"key":"k4","name":"Pizza margherita","name_de":"Pizza Margherita","unit":"g","per_100":{"energy_kcal":250,"protein_g":11,"carbs_g":31,"fat_g":9,"fiber_g":2},"servings":[{"name":"pizza","amount":330}],"estimate":true}"#,
-            #"{"key":"k5","name":"Apple","name_de":"Apfel","unit":"g","per_100":{"energy_kcal":52,"protein_g":0.3,"carbs_g":14,"fat_g":0.2,"fiber_g":2.4},"servings":[{"name":"piece","amount":180}],"estimate":true}"#,
+            #"{"key":"k1","name":"Pizza margherita","name_de":"Pizza Margherita","unit":"g","per_100":{"energy_kcal":250,"protein_g":11,"carbs_g":31,"fat_g":9,"fiber_g":2},"servings":[{"name":"pizza","amount":300}],"estimate":true}"#,
+            #"{"key":"k2","name":"Apple","name_de":"Apfel","unit":"g","per_100":{"energy_kcal":52,"protein_g":0.3,"carbs_g":14,"fat_g":0.2,"fiber_g":2.4},"servings":[{"name":"piece","amount":180}],"estimate":true}"#,
         ]
         let entries = [
-            entry("k1", slot("breakfast", 0), 2, "piece"),
-            entry("k2", slot("breakfast", 0), 1, "slice"),
-            entry("k3", slot("lunch", 1), 1, "plate"),
-            entry("k4", slot("dinner", 2), 1, "pizza"),
-            entry("k5", slot("snack", 3), 1, "piece"),
+            entry("k1", slot("dinner", 2), 1, "pizza"),
+            entry("k2", slot("snack", 3), 1, "piece"),
         ]
-        return #"{"note":"I counted the schnitzel plate as about 400 g.","foods":["# + foods.joined(separator: ",")
+        return #"{"note":"I counted the pizza as about 300 g.","foods":["# + foods.joined(separator: ",")
             + #"],"entries":["# + entries.joined(separator: ",") + "]}"
     }
 }

@@ -49,32 +49,50 @@ private struct CallScreen: View {
 
     private var flow: CallFlow { model.flow }
 
+    /// The review card, for scrolling its Add into view.
+    private static let reviewCardID = "call-review-card"
+
     var body: some View {
         VStack(spacing: 0) {
-            ScrollView {
-                VStack(spacing: NinaSpace.l) {
-                    if flow.waitsForStart {
-                        CallStartPanel()
-                    } else {
-                        header
-                        CallCaptions(model: model)
-                        if let review = model.review, flow.hasReview {
-                            CallReviewCard(model: model, review: review)
-                        }
-                        if case .problem(let problem) = flow.phase {
-                            CallProblemCard(model: model, problem: problem)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(spacing: NinaSpace.l) {
+                        if flow.waitsForStart {
+                            CallStartPanel()
+                        } else {
+                            header
+                            CallCaptions(model: model)
+                            if let review = model.review, flow.hasReview {
+                                CallReviewCard(model: model, review: review)
+                                    .id(Self.reviewCardID)
+                            }
+                            if case .problem(let problem) = flow.phase {
+                                CallProblemCard(model: model, problem: problem)
+                            }
                         }
                     }
+                    .padding(.horizontal, NinaSpace.l)
+                    .padding(.vertical, NinaSpace.xl)
+                    .frame(maxWidth: NinaSpace.formWidth)
+                    .frame(maxWidth: .infinity)
                 }
-                .padding(.horizontal, NinaSpace.l)
-                .padding(.vertical, NinaSpace.xl)
-                .frame(maxWidth: NinaSpace.formWidth)
-                .frame(maxWidth: .infinity)
+                // The Start screen sits in the middle; the check-in itself starts at the top.
+                .defaultScrollAnchor(flow.waitsForStart ? UnitPoint.center : UnitPoint.top, for: .alignment)
+                .scrollDismissesKeyboard(.interactively)
+                .contentShape(.rect)
+                // A tap while Nina speaks: she stops, and it's the person's turn.
+                .onTapGesture { if flow.speaking != nil { model.send(.tapped) } }
+                // Nina's suggestion arrives: its end – Add, Change, Cancel – comes into view, at
+                // every text size (the card is taller than the screen at the large ones).
+                .task(id: model.reviewID) {
+                    guard model.reviewID != nil else { return }
+                    try? await Task.sleep(for: .milliseconds(150))
+                    guard !Task.isCancelled else { return }
+                    withAnimation(reduceMotion ? nil : NinaMotion.snappy) {
+                        proxy.scrollTo(Self.reviewCardID, anchor: .bottom)
+                    }
+                }
             }
-            .scrollDismissesKeyboard(.interactively)
-            .contentShape(.rect)
-            // A tap while Nina speaks: she stops, and it's the person's turn.
-            .onTapGesture { if flow.speaking != nil { model.send(.tapped) } }
             controls
         }
         .sheet(isPresented: $model.isEditing, onDismiss: { model.editClosed() }) {
@@ -105,7 +123,8 @@ private struct CallScreen: View {
 
     private var header: some View {
         VStack(spacing: NinaSpace.m) {
-            NinaBuddyAvatar(size: typeSize.isAccessibilitySize ? 88 : 120, state: buddyState, shape: .circle)
+            NinaBuddyAvatar(size: avatarSize, state: buddyState, shape: .circle)
+                .animation(reduceMotion ? nil : NinaMotion.snappy, value: flow.hasReview)
                 .accessibilityHidden(true)
             HStack(spacing: NinaSpace.s) {
                 if case .working = flow.phase {
@@ -122,6 +141,12 @@ private struct CallScreen: View {
             }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    /// Nina makes room while her suggestion is on screen, so the review card and its Add fit.
+    private var avatarSize: CGFloat {
+        if flow.hasReview { return typeSize.isAccessibilitySize ? 56 : 72 }
+        return typeSize.isAccessibilitySize ? 88 : 120
     }
 
     private var buddyState: NinaBuddyState {
@@ -221,7 +246,11 @@ private struct CallScreen: View {
 /// What a check-in says on screen about where it is.
 enum CallScreenText {
     static func status(_ flow: CallFlow) -> String {
-        if flow.speaking != nil, flow.phase != .done, !isWorking(flow) { return "Nina is speaking – tap to answer" }
+        if flow.speaking != nil, flow.phase != .done, !isWorking(flow) {
+            // A tap only stops her: it's an answer only where she listens next (not after a
+            // problem, never without the microphone).
+            return answersOnTap(flow) ? "Nina is speaking – tap to answer" : "Nina is speaking"
+        }
         switch flow.phase {
         case .ready: return "Ready when you are"
         case .greeting: return "Nina is speaking"
@@ -242,6 +271,11 @@ enum CallScreenText {
     private static func isWorking(_ flow: CallFlow) -> Bool {
         if case .working = flow.phase { return true }
         return false
+    }
+
+    private static func answersOnTap(_ flow: CallFlow) -> Bool {
+        if case .problem = flow.phase { return false }
+        return flow.canTalk && flow.listensAfterSpeaking
     }
 }
 #endif

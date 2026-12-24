@@ -56,7 +56,7 @@ iPad ring too.
 - **When little is logged** – also ring when less than half of the day's target is logged.
 - **Quiet hours** – no check-in in between (22:00–07:00). If the time falls into them, Settings
   says so.
-- **Spoken language** – like your food names, English or German.
+- **Spoken language** – Automatic (like your food names), English or German.
 - **Nina's voice** – this device's voice or ElevenLabs (below), and **Hear Nina** to try it.
 - **Ask before adding: Always** – Nina reads back what she understood and adds it only after your
   yes or a tap on **Add**, every time. It is not a switch.

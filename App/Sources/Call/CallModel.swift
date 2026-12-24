@@ -362,11 +362,12 @@ final class CallModel {
         }
     }
 
-    /// The `call-listening` words, half way through (made up).
+    /// The `call-listening` words, half way through (made up): the answer to "Dinner isn't
+    /// logged yet … What did you have?" (`AIQuickLog.demoTranscript`).
     static func demoPartial(_ language: CallLanguage) -> String {
         switch language {
-        case .english: "Sorry, I forgot to log today. Breakfast was two eggs and a toast, for lunch a schnitzel"
-        case .german: "Sorry, hab vergessen einzutragen. Zum Frühstück zwei Eier und ein Toast, zu Mittag ein Schnitzel"
+        case .english: "Dinner was a pizza margherita, and an apple"
+        case .german: "Am Abend eine Pizza Margherita, und zwischendurch"
         }
     }
 }

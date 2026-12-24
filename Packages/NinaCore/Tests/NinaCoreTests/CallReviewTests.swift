@@ -82,6 +82,10 @@ struct CallReviewTests {
         #expect(line.caption.contains("Yesterday's dinner: Soup."))
         #expect(line.caption.hasSuffix("Shall I add it?"))
         #expect(!line.spoken.contains("\u{00D7}"))
+        // The voice keeps the count: "2 Egg", not "Egg".
+        #expect(line.spoken.contains("Breakfast: 2 Egg and Toast."))
+        #expect(line.shortCaption?.hasSuffix("Shall I add it?") == true)
+        #expect(line.shortCaption?.contains("Egg") == false)
         let german = CallReview.line(review(), today: today, meals: MealSlot.defaults, language: .german, calendar: calendar)
         #expect(german.caption.hasSuffix("Soll ich das eintragen?"))
     }
