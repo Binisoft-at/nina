@@ -1,0 +1,23 @@
+App: Nina - Your Nutrition Buddy (at.binisoft.nina), id 6835965585
+Platforms on the record: IOS (1.0 PREPARE_FOR_SUBMISSION), MAC_OS (1.0 PREPARE_FOR_SUBMISSION)
+
+Latest builds (10):
+- MAC_OS 1.9.0 (85) · uploaded 2026-12-25T05:38 · processing VALID · TestFlight IN_BETA_TESTING · expired False
+- IOS    1.9.0 (85) · uploaded 2026-12-25T05:27 · processing VALID · TestFlight IN_BETA_TESTING · expired False
+- MAC_OS 1.9.0 (82) · uploaded 2026-12-25T00:34 · processing VALID · TestFlight IN_BETA_TESTING · expired False
+- IOS    1.9.0 (82) · uploaded 2026-12-25T00:21 · processing VALID · TestFlight IN_BETA_TESTING · expired False
+- MAC_OS 1.9.0 (80) · uploaded 2026-12-24T22:04 · processing VALID · TestFlight IN_BETA_TESTING · expired False
+- IOS    1.9.0 (80) · uploaded 2026-12-24T21:48 · processing VALID · TestFlight IN_BETA_TESTING · expired False
+- MAC_OS 1.9.0 (76) · uploaded 2026-12-24T12:26 · processing VALID · TestFlight IN_BETA_TESTING · expired False
+- IOS    1.9.0 (76) · uploaded 2026-12-24T12:12 · processing VALID · TestFlight IN_BETA_TESTING · expired False
+- MAC_OS 1.8.0 (71) · uploaded 2026-12-23T18:39 · processing VALID · TestFlight IN_BETA_TESTING · expired False
+- IOS    1.8.0 (71) · uploaded 2026-12-23T18:26 · processing VALID · TestFlight IN_BETA_TESTING · expired False
+
+TestFlight groups (1):
+- Binisoft Team (internal, all builds): 1 tester(s) 1 INSTALLED · latest builds in it: 71, 71, 76, 76, 80, 80, 82, 82, 85, 85
+
+TestFlight crashes shared by testers (newest 5): none
+
+16 certificate(s) on the team: DEVELOPER_ID_APPLICATION 1, DEVELOPMENT 7, DISTRIBUTION 2, IOS_DISTRIBUTION 2, MAC_INSTALLER_DISTRIBUTION 1, PASS_TYPE_ID 3
+0 of them created by CI ("Created via API" development).
+(People's and other projects' certificates are counted, not named – this output may be public.)
