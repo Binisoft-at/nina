@@ -1,0 +1,3 @@
+run 85 (push) commit 8984e18580909957daca577eebc9d11da9a74e39
+prune=success schema=success upload=success build=85
+details: https://github.com/Binisoft-at/nina/actions/runs/51788461804
