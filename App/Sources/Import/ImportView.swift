@@ -282,13 +282,13 @@ struct ImportView: View {
         .ninaRowSurface()
     }
 
-    /// "Check the Clipboard When Nina Opens", with what it does in the ⓘ.
+    /// "Check the Clipboard When Nina Opens", with what it does in the ⓘ. The app's tint, as every
+    /// other switch.
     private var clipboardToggle: some View {
         Toggle(isOn: $checkClipboard) {
             Text("Check the Clipboard When Nina Opens")
                 .info(ImportInfo.clipboardTitle, ImportInfo.clipboard)
         }
-        .tint(NinaColor.actionFill)
     }
 
     private func openAllOptions() {

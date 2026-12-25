@@ -223,7 +223,7 @@ struct BodySheetSitePage: View {
 /// The first reading of a site as one big number – the look of `BigNumberEntry` (rounded digits
 /// in `NinaFont.entry`, − / + 0.1 cm that repeat when held and play a tick, VoiceOver adjusts in
 /// 0.1 cm steps), with the pager's own focus so Next moves the keypad along. Empty, it shows last
-/// time's value in grey; the buttons then step from it.
+/// time's value in grey (the Mac: not while it has the keyboard); the buttons then step from it.
 struct BodySheetBigReading: View {
     @Binding var text: String
     let site: BodySite
@@ -276,13 +276,32 @@ struct BodySheetBigReading: View {
     /// The field's prompt: clear on iPhone/iPad (`placeholderOverlay` draws it); the Mac draws a
     /// prompt in its own placeholder grey whatever its style, so there it is the prompt alone –
     /// with the overlay on top too, "32.6" was drawn twice, nearly black, like a typed value.
+    /// While the Mac's field has the keyboard and is empty, its caret sat in the middle of the
+    /// grey "32.6" ("32|.6"): then the prompt is blank, as wide as "32.6", so the field keeps
+    /// its size. "Last 32.6 cm" under it still shows last time's value.
     private var prompt: Text {
         #if os(macOS)
-        Text(placeholder)
+        Text(isFocusedAndEmpty ? BodySheetBigReading.blank(placeholder) : placeholder)
         #else
         Text(placeholder).foregroundStyle(Color.clear)
         #endif
     }
+
+    #if os(macOS)
+    /// The Mac: this field has the keyboard and nothing is typed yet.
+    private var isFocusedAndEmpty: Bool {
+        text.isEmpty && focus.wrappedValue == BodySheetMeasureFocus(site: site, index: 0)
+    }
+
+    /// The same width in spaces: a figure space for each digit (the entry font's digits all have
+    /// that width), a punctuation space for the decimal separator.
+    private static func blank(_ value: String) -> String {
+        let spaces: [Character] = value.map { (character: Character) -> Character in
+            character.isNumber ? "\u{2007}" : "\u{2008}"
+        }
+        return String(spaces)
+    }
+    #endif
 
     /// Last time's value in grey you can read while the field is empty, where the prompt sits
     /// (same font, centred in the field the prompt sized); taps go through to the field. Not on

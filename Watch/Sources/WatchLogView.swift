@@ -6,9 +6,9 @@ import NinaCore
 /// corner (its emoji: a tap picks another); planned meals, the foods mostly logged at this meal, saved
 /// meals, favorites and recent foods follow – each with ⊕ for the usual amount in one tap (a tap
 /// on the name sets the amount with the Digital Crown) – then today's entries (swipe to delete).
-/// Dictation, Quick Calories and a glass of water float at the bottom. The ⊕ stays on Log for the
-/// next food; the Crown screens, dictation and planned meals end on Today, with the new "left"
-/// number and the Undo.
+/// Dictation, Quick Calories and a glass of water float at the bottom (the rows fade under them).
+/// The ⊕ stays on Log for the next food; the Crown screens, dictation and planned meals end on
+/// Today, with the new "left" number and the Undo.
 struct WatchLogPage: View {
     let day: DayKey
     let entries: [LogEntry]
@@ -71,6 +71,9 @@ struct WatchLogPage: View {
                 todaySection
             }
             .navigationTitle("Log")
+            // The rows fade under the floating buttons, as they do under the title: drawn sharp
+            // there, the row under them looked cut, its ⊕ a second circle beside the water button.
+            .scrollEdgeEffectStyle(.soft, for: .bottom)
             .containerBackground(WatchStyle.page(isDimmed), for: .tabView)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {

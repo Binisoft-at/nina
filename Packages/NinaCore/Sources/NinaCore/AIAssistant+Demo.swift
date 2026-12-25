@@ -147,11 +147,24 @@ extension AIAssistant {
     }
 
     /// The demo answer's day as the preview card above it writes it (the app's `Fmt.weekdayDay`:
-    /// "Sat, Dec 26" in English), with no-break spaces so it never breaks across lines. Not
-    /// `shortDay` ("Sat 26 Dec"): that is the fixed form for the AI. Real answers are the AI's own.
+    /// "Sat, Dec 26" in English). Not `shortDay` ("Sat 26 Dec"): that is the fixed form for the
+    /// AI. Real answers are the AI's own. A wrap may break after the weekday's comma, never inside
+    /// the day itself ("Dec 26", "26. Dez."): a whole date kept together left a short first line
+    /// at large text ("Here's a plan for" / "Sat, Dec 26 and …").
     static func demoDayName(_ day: DayKey, calendar: Calendar, locale: Locale = .autoupdatingCurrent) -> String {
         let style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
             .weekday(.abbreviated).day().month(.abbreviated)
-        return day.date(calendar: calendar).formatted(style).replacingOccurrences(of: " ", with: "\u{00A0}")
+        return dayKeptTogether(day.date(calendar: calendar).formatted(style))
+    }
+
+    /// "Sat, Dec 26" → "Sat, Dec\u{00A0}26" (German "Sa., 26.\u{00A0}Dez."): every space a no-break
+    /// space, then the first one after the first comma a plain space again. Without a comma
+    /// ("Sat 26 Dec") all of it stays together. The app's `Fmt.weekdayDay` does the same.
+    static func dayKeptTogether(_ text: String) -> String {
+        var kept = text.replacingOccurrences(of: " ", with: "\u{00A0}")
+        guard let comma = kept.firstIndex(of: ","),
+              let space = kept[comma...].firstIndex(of: "\u{00A0}") else { return kept }
+        kept.replaceSubrange(space...space, with: " ")
+        return kept
     }
 }

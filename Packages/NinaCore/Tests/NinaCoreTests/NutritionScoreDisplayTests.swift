@@ -184,16 +184,32 @@ struct NutritionScoreDisplayTests {
     }
 
     @Test func theWeekLineCountsDaysInPlainWords() {
-        // "5 of 7 days scored" wraps as one (no-break spaces).
-        let joined = { (text: String) -> String in text.replacingOccurrences(of: " ", with: "\u{00A0}") }
         // A Tuesday: one finished day this week.
         #expect(NutritionScoreCopy.weekLine(NutritionWeek(value: nil, scoredDays: 0, days: 1))
-            == joined("0 of 1 day scored") + " – a week's score needs 4")
+            == "0 of 1 day scored – a week's score needs 4")
         #expect(NutritionScoreCopy.weekLine(NutritionWeek(value: nil, scoredDays: 2, days: 3))
-            == joined("2 of 3 days scored") + " – a week's score needs 4")
+            == "2 of 3 days scored – a week's score needs 4")
         // The week's score, not a week number ("Week 72" read like one).
         #expect(NutritionScoreCopy.weekLine(NutritionWeek(value: 71.6, scoredDays: 5, days: 7))
-            == "Week score 72 · Good · " + joined("5 of 7 days scored"))
+            == "Week score 72 · Good · 5 of 7 days scored")
+    }
+
+    @Test func theWeekLineWrapsBetweenItsPartsWithoutADanglingDot() {
+        // Too long for the header's column: the sheet shows each part on its own line, never
+        // "Week score 94 · Excellent ·" / "4 of 4 days scored".
+        let scored = NutritionWeek(value: 93.8, scoredDays: 4, days: 4)
+        #expect(NutritionScoreCopy.weekLineParts(scored) == ["Week score 94 · Excellent", "4 of 4 days scored"])
+        let waiting = NutritionWeek(value: nil, scoredDays: 3, days: 4)
+        #expect(NutritionScoreCopy.weekLineParts(waiting) == ["3 of 4 days scored – a week's score needs 4"])
+        for week in [scored, waiting, NutritionWeek(value: 71.6, scoredDays: 5, days: 7), NutritionWeek(value: nil, scoredDays: 0, days: 1)] {
+            let parts = NutritionScoreCopy.weekLineParts(week)
+            // The one line is the parts joined; the sheet's view, handed that line, gets them back.
+            #expect(NutritionScoreCopy.weekLine(week) == parts.joined(separator: " · "))
+            #expect(NutritionScoreCopy.weekLineParts(of: NutritionScoreCopy.weekLine(week)) == parts)
+            // Plain spaces: a part too long for a line at the largest text still wraps between words.
+            #expect(!parts.joined().contains("\u{00A0}"))
+            #expect(parts.allSatisfy { !$0.hasSuffix("·") && !$0.hasPrefix("·") })
+        }
     }
 
     @Test func aDayTheEngineDidntJudgeHasNoGroups() {

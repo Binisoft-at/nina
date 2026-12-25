@@ -144,7 +144,8 @@ struct TodayLogBar: View {
         .accessibilityLabel("Suggestions")
     }
 
-    /// "To 🥐 Breakfast · Today ⌄" and what Return will do ("Return adds Banana").
+    /// "To 🥐 Breakfast · Today ⌄", and under it what Return will do only where no row says it
+    /// (`barHint`).
     private var destinationLine: some View {
         let field = self.field
         let target = field.destination(app)
@@ -156,7 +157,7 @@ struct TodayLogBar: View {
                            dayText: dayText, spoken: "Log \(phrase), \(dayText.lowercased())") {
                 EmptyView()
             }
-            if let hint = field.route.hint(topName: hintName) {
+            if let hint = barHint {
                 Text(hint)
                     .font(NinaFont.note)
                     .foregroundStyle(.secondary)
@@ -177,6 +178,19 @@ struct TodayLogBar: View {
                 field.update(app)
             }
         )
+    }
+
+    /// The line under the destination, as in Log Food's composer (`FoodSearchView.composerHint`):
+    /// none while a row is marked ↵, as that row says what Return does – "Add 2 · 2 × Egg, raw +
+    /// White toast bread · 210 kcal ↵" (not "Return adds both"), "Add 2 · … · 1 not in Nina yet ↵",
+    /// "🍌 Banana ↵", "Ask Nina ↵", Nina's row, and "Open in Log Food · Not in Nina yet – create it
+    /// there ↵" – and it follows ↑ / ↓, which the route doesn't. None while the foods load either:
+    /// the line with the spinner says it. Every panel marks a row today, so the line is there only
+    /// for a route that doesn't.
+    private var barHint: String? {
+        let field = self.field
+        guard field.returnRow == nil, field.route != .wait else { return nil }
+        return field.route.hint(topName: hintName)
     }
 
     /// The name in the hint: the top food, or the text Nina gets.

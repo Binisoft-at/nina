@@ -696,4 +696,17 @@ struct AIAssistantDemoTests {
         // The demo sends no context block and no notes.
         #expect(chat.pendingNotes.isEmpty)
     }
+
+    @Test func theDemoDayWrapsOnlyAfterItsWeekday() {
+        // Never inside the day ("Dec" / "26"), but after the weekday's comma: the whole date kept
+        // together left "Here's a plan for" alone on the first line at large text.
+        #expect(AIAssistant.dayKeptTogether("Sat, Dec 26") == "Sat, Dec\u{00A0}26")
+        #expect(AIAssistant.dayKeptTogether("Sa., 26. Dez.") == "Sa., 26.\u{00A0}Dez.")
+        // Without a comma it all stays together.
+        #expect(AIAssistant.dayKeptTogether("Sat 26 Dec") == "Sat\u{00A0}26\u{00A0}Dec")
+        #expect(AIAssistant.dayKeptTogether("Sat,") == "Sat,")
+        let name = AIAssistant.demoDayName(AITestData.tomorrow, calendar: calendar, locale: Locale(identifier: "en_US"))
+        #expect(name.filter { $0 == " " }.count == 1, "\(name)")
+        #expect(name.contains(", "), "\(name)")
+    }
 }

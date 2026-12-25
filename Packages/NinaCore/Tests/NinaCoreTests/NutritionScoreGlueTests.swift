@@ -221,8 +221,7 @@ struct NutritionScoreGlueTests {
         #expect(running.days == 3)
         #expect(running.scoredDays == 3)
         #expect(running.value == nil)
-        #expect(NutritionScoreCopy.weekLine(running).replacingOccurrences(of: "\u{00A0}", with: " ")
-            == "3 of 3 days scored – a week's score needs 4")
+        #expect(NutritionScoreCopy.weekLine(running) == "3 of 3 days scored – a week's score needs 4")
         // The week before, over: four final days of seven.
         let before = monday.adding(days: -7, calendar: utc)
         for (offset, value) in [60.0, 70, 80, 90].enumerated() { scores[before.adding(days: offset * 2, calendar: utc)] = final(value) }
@@ -232,8 +231,7 @@ struct NutritionScoreGlueTests {
         #expect(last.scoredDays == 4)
         #expect(last.value == 75)
         #expect(last.band == .good)
-        #expect(NutritionScoreCopy.weekLine(last).replacingOccurrences(of: "\u{00A0}", with: " ")
-            == "Week score 75 · Good · 4 of 7 days scored")
+        #expect(NutritionScoreCopy.weekLine(last) == "Week score 75 · Good · 4 of 7 days scored")
     }
 
     @Test func aYearOfScoresInWellUnderASecond() {

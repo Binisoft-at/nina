@@ -250,12 +250,20 @@ extension LogReview {
         public var proteinTarget: Double
     }
 
-    /// Nil without targets for the day (or none for energy).
+    /// Nil without targets for the day (or none for energy). In whole numbers: what is left before
+    /// as shown minus the review's total as shown, so "Total 844 kcal" with 1,190 left reads "346
+    /// left after this" (from the exact values, 1,190.4 − 843.6 showed "347") – as `DayEffect` does.
     public func left(on day: DayKey) -> Left? {
         guard let info = days.first(where: { $0.day == day }), let targets = info.targets, targets.energy > 0 else { return nil }
-        let after = info.before + totals(on: day)
-        return Left(energy: targets.energy - after.energy, protein: targets.protein - after.protein,
-                    carbs: targets.carbs - after.carbs, fat: targets.fat - after.fat, proteinTarget: targets.protein)
+        let added = totals(on: day)
+        func shown(_ target: Double, _ before: Double, _ adding: Double) -> Double {
+            let left = (target - before).rounded() - adding.rounded()
+            return left == 0 ? 0 : left // never −0 (0.3 kcal over, a 0.2 kcal tea): it shows as "-0 kcal left"
+        }
+        return Left(energy: shown(targets.energy, info.before.energy, added.energy),
+                    protein: shown(targets.protein, info.before.protein, added.protein),
+                    carbs: shown(targets.carbs, info.before.carbs, added.carbs),
+                    fat: shown(targets.fat, info.before.fat, added.fat), proteinTarget: targets.protein)
     }
 
     /// "812 kcal left after this · 40 g protein to go", "120 kcal over after this" – in the app's

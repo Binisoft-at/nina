@@ -142,7 +142,9 @@ struct WatchRingHero: View {
                     .frame(width: CGFloat(line.width), height: CGFloat(line.height))
             }
         }
-        .offset(y: CGFloat(fit.offset))
+        // A little higher with "left": the digits' tops and the word's baseline sit around the
+        // offset, not the lines (`RingCentre.lift`).
+        .offset(y: CGFloat(fit.offset - fit.lift))
     }
 
     /// One short celebration of the rings: a lime glow and a slight swell that fade over a second.

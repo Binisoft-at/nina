@@ -22,6 +22,7 @@ struct FoodDetailView: View {
     @State private var showsPortion = false
     @State private var tagText = ""
     @State private var editingTags = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// The live version (favourite and tags change while the page is open).
     private var current: FoodRecord { app.library.record(record.ref) ?? record }
@@ -96,31 +97,48 @@ struct FoodDetailView: View {
     }
 
     /// The serving as chips ("per 100 g · 1 medium (118 g)"), its energy in big numbers, where the
-    /// energy comes from, and the highlights.
+    /// energy comes from, and the highlights. At the accessibility text sizes the energy comes
+    /// first: the chips wrap to one a line there, and below them "105 kcal" sat half under
+    /// "Log This Food" when the page opened.
     private func servingSection(_ food: FoodRecord) -> some View {
         Section {
-            NinaFlow(spacing: NinaSpace.s, lineSpacing: NinaSpace.s) {
-                FilterChip(per100Title(food), isOn: portion == nil) { portion = nil }
-                ForEach(portionOptions, id: \.unitLabel) { (option: AmountText) in
-                    FilterChip(Fmt.amount(option), isOn: portion?.unitLabel == option.unitLabel) { portion = option }
-                }
+            if typeSize.isAccessibilitySize {
+                energyRow(food)
+                servingChips(food)
+            } else {
+                servingChips(food)
+                energyRow(food)
             }
-            .padding(.vertical, NinaSpace.xs)
-            // The row's line starts at the card's edge, under the first chip (it followed that
-            // chip's text and looked indented).
-            .alignmentGuide(.listRowSeparatorLeading) { (_: ViewDimensions) -> CGFloat in 0 }
-            VStack(alignment: .leading, spacing: NinaSpace.m) {
-                energyLine(food)
-                EnergySplitBar(values: food.nutrients)
-                if !food.highlights.isEmpty {
-                    HighlightBadges(highlights: food.highlights)
-                }
-            }
-            .padding(.vertical, NinaSpace.xs)
         } header: {
             Text("Energy")
         }
         .ninaRowSurface()
+    }
+
+    /// One chip per serving; the chosen one is filled.
+    private func servingChips(_ food: FoodRecord) -> some View {
+        NinaFlow(spacing: NinaSpace.s, lineSpacing: NinaSpace.s) {
+            FilterChip(per100Title(food), isOn: portion == nil) { portion = nil }
+            ForEach(portionOptions, id: \.unitLabel) { (option: AmountText) in
+                FilterChip(Fmt.amount(option), isOn: portion?.unitLabel == option.unitLabel) { portion = option }
+            }
+        }
+        .padding(.vertical, NinaSpace.xs)
+        // The row's line starts at the card's edge, under the first chip (it followed that
+        // chip's text and looked indented).
+        .alignmentGuide(.listRowSeparatorLeading) { (_: ViewDimensions) -> CGFloat in 0 }
+    }
+
+    /// "105 kcal", where the energy comes from, and the highlights.
+    private func energyRow(_ food: FoodRecord) -> some View {
+        VStack(alignment: .leading, spacing: NinaSpace.m) {
+            energyLine(food)
+            EnergySplitBar(values: food.nutrients)
+            if !food.highlights.isEmpty {
+                HighlightBadges(highlights: food.highlights)
+            }
+        }
+        .padding(.vertical, NinaSpace.xs)
     }
 
     /// "105 kcal" for the chosen serving, with what it is for.

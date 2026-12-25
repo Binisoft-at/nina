@@ -12,8 +12,10 @@ import Foundation
 // says just "left" / "over" – the ring is the kcal ring – and the number gets the room: the words
 // stay at `smallestWords` (larger only where the number loses nothing by it), the number is sized
 // by what is drawn (it may not shrink within its line), and the stack may sit a little below the
-// centre (`offset`, up or down, nearest first, at most 6 % of the inside) so a long number gets
-// the ring's wider middle – whichever offset draws the number largest.
+// centre (`offset`, up or down, nearest first, at most 3 % of the inside) so a long number gets
+// the ring's wider middle – whichever offset draws the number largest. Drawn, that stack goes up
+// by `lift`, so its letters – the digits' tops to the words' baseline – and not its lines sit
+// around `offset` (the number's line leaves more room above its digits than "left" leaves below).
 
 /// The layout of the middle of a ring, in points.
 public struct RingCentre: Equatable, Sendable {
@@ -47,6 +49,11 @@ public struct RingCentre: Equatable, Sendable {
     public var shortWords = false
     /// How far below the ring's centre the stack's centre sits (pt, negative: above; 0 with "kcal left").
     public var offset = 0.0
+    /// How much higher than `offset` the stack is drawn (pt; 0 but for the number over "left" /
+    /// "over" at `smallestWords`): its letters then sit around `offset` rather than its lines.
+    /// Never more than the number's line has above its digits beyond the room `fit` gave it, so
+    /// the number stays as clear of the ring as fitted.
+    public var lift = 0.0
 
     /// The lines from the top.
     public var lines: [Line] {
@@ -87,6 +94,12 @@ public struct RingCentre: Equatable, Sendable {
     public static let shortWordsEms = 2.3
     /// "kcal left" is never drawn smaller than this (pt); below it the middle says "left".
     public static let smallestWords = 10.0
+    /// Where the letters sit in their lines, from the line's top per point of font size, as the
+    /// watch draws them (measured in the screenshots): the digits' tops in the rounded bold, and
+    /// the words' baseline. `layout` takes the letters from 0.2 down (`ink` 0.8), a little higher
+    /// than the digits are – the room `lift` may use.
+    public static let digitsTop = 0.29
+    public static let wordsBaseline = 0.96
 
     /// The middle for a ring whose innermost ring leaves `inner` points inside; `number` is the
     /// number as shown, `bonus` the bonus line's text ("+310"), nil without one. "kcal left" where
@@ -123,16 +136,28 @@ public struct RingCentre: Equatable, Sendable {
         let long = pick(number: numberPart, words: Spec(part: .words, size: wordsSize, ems: longWordsEms, ink: 0.8, shrink: 0.75))
         if long.wordsDrawnSize >= smallestWords { return long }
         // "left": the number sized by what is drawn (it doesn't shrink within its line), the stack
-        // up to 6 % of the inside off the centre (further, it sat visibly low for a fraction of a
-        // point more number). The words at `smallestWords`, the number gets the rest …
+        // up to 3 % of the inside off the centre, in steps of 1 % (at 6 % it sat visibly low – about
+        // 3 pt on the Today page – for less than a point more number). The words at
+        // `smallestWords`, the number gets the rest …
         let wholeNumber = Spec(part: .number, size: numberPart.size, ems: numberPart.ems, ink: 0.8, shrink: 1)
         // Up or down, nearest first: of equal numbers the least move wins.
         let offsets = [0] + (1...3).flatMap { (step: Int) -> [Double] in
-            [inner * 0.02 * Double(step), -inner * 0.02 * Double(step)]
+            [inner * 0.01 * Double(step), -inner * 0.01 * Double(step)]
         }
         var small = pick(number: wholeNumber, words: Spec(part: .words, size: smallestWords, ems: shortWordsEms,
                                                           ink: 0.8, shrink: 1, fixed: true), offsets: offsets)
         small.shortWords = true
+        // Just the number over the words: drawn a little higher, so the digits' tops and the words'
+        // baseline sit around `offset` – half of what the number's line has above its digits less
+        // what the words' line has below its baseline. At most what the number's line has above its
+        // digits beyond the 0.2 that `layout` leaves (its `ink` 0.8), so the digits stay where
+        // `layout` measured the ring. (With the emoji on top, as placed.)
+        if small.emoji == nil, small.bonus == nil {
+            let numberFont = small.number.size
+            let wordsFont = small.words.size
+            let lettersLow = (digitsTop * numberFont + wordsBaseline * wordsFont - wordsFont * lineHeight) / 2
+            small.lift = max(0, min(lettersLow, (digitsTop - (lineHeight - 0.8) / 2) * numberFont))
+        }
         // … or the number and the words at one share of their usual sizes: where that draws the
         // number as large and the words larger, or the ring is too small for the words at
         // `smallestWords` under a larger number.

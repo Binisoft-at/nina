@@ -372,7 +372,8 @@ struct LogReviewTests {
         let totals = review.totals
         #expect(abs(totals.energy - 478.1) < 0.01)
         let left = try #require(review.left(on: today))
-        #expect(abs(left.energy - (2400 - 900 - 478.1)) < 0.01)
+        // 1,500 left before, minus the 478 kcal shown.
+        #expect(left.energy == 2400 - 900 - 478)
         #expect(left.proteinTarget == 160)
         #expect(review.left(on: AITestData.tomorrow) == nil)
         let text = LogReview.leftText(left, energy: { "\(Int($0.rounded())) kcal" }, number: { "\(Int($0.rounded()))" })
@@ -381,6 +382,36 @@ struct LogReviewTests {
         #expect(LogReview.leftText(over, energy: { "\(Int($0)) kcal" }, number: { "\(Int($0))" }) == "120 kcal over after this")
         #expect(LogReview.Day.before(eaten: NutrientValues([.energy: 500]), planned: NutrientValues([.energy: 300]), isAhead: false).energy == 500)
         #expect(LogReview.Day.before(eaten: NutrientValues([.energy: 500]), planned: NutrientValues([.energy: 300]), isAhead: true).energy == 800)
+    }
+
+    @Test func leftAfterThisAddsUpWithTheNumbersShown() throws {
+        // 1,190 kcal left (2,450 − 1,259.6 = 1,190.4) and "Total 844 kcal" (750 + 93.6): "346 kcal
+        // left after this", not the 347 of the exact values (346.8).
+        func item(_ id: String, grams: Double, kcalPer100: Double, proteinPer100: Double) -> LogReview.Item {
+            let amount = AIProposal.Amount(AmountText(quantity: grams, unitLabel: "g", unitAmount: 1, baseUnit: .gram))
+            return LogReview.Item(id: id, name: id, food: "new:\(id)", source: .new, day: today, meal: "dinner", amount: amount,
+                                  perBase: NutrientValues([.energy: kcalPer100, .protein: proteinPer100]), units: [])
+        }
+        let day = LogReview.Day(day: today, before: NutrientValues([.energy: 1_259.6, .protein: 125.6]),
+                                targets: DailyTargets(energy: 2_450, protein: 160, carbs: 300, fat: 80, fiber: 30, water: 2_000))
+        let review = LogReview(id: "shown", origin: .typed, items: [item("Pizza", grams: 300, kcalPer100: 250, proteinPer100: 11),
+                                                                    item("Apple", grams: 180, kcalPer100: 52, proteinPer100: 0.3)],
+                               days: [day], targetDay: today, targetMeal: "dinner")
+        #expect(abs(review.totals.energy - 843.6) < 0.01)
+        let left = try #require(review.left(on: today))
+        #expect(left.energy == 346)
+        // 34 g protein left (34.4) and 34 g in the review (33 + 0.54): none to go as shown (the
+        // exact values said "1 g protein to go"), so the line names no protein.
+        #expect(left.protein == 0)
+        let text = LogReview.leftText(left, energy: { "\(Int($0)) kcal" }, number: { "\(Int($0))" })
+        #expect(text == "346 kcal left after this")
+        // 0.3 kcal over before and a 0.2 kcal tea: "0 kcal left", never "-0 kcal left".
+        let over = LogReview.Day(day: today, before: NutrientValues([.energy: 2_450.3, .protein: 160]), targets: day.targets)
+        let tea = LogReview(id: "tea", origin: .typed, items: [item("Tea", grams: 200, kcalPer100: 0.1, proteinPer100: 0)],
+                            days: [over], targetDay: today, targetMeal: "dinner")
+        let none = try #require(tea.left(on: today))
+        #expect(none.energy.sign == .plus)
+        #expect(LogReview.leftText(none, energy: { "\($0) kcal" }, number: { "\($0)" }) == "0.0 kcal left after this")
     }
 
     // MARK: What Add saves

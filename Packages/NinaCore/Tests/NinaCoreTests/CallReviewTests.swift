@@ -90,6 +90,21 @@ struct CallReviewTests {
         #expect(german.caption.hasSuffix("Soll ich das eintragen?"))
     }
 
+    @Test func leftAfterThisIsTheShownLeftMinusTheShownTotal() {
+        // 1,190 kcal left (2,450 − 1,259.6 = 1,190.4) and "Total 844 kcal" (750 + 93.6): 346, as the
+        // review's line shows it (the exact values gave 346.8, "347"). The voice rounds to ten.
+        let items = [item("1", "Pizza margherita", meal: "dinner", quantity: 300, kcalPer100: 250),
+                     item("2", "Apple", meal: "snack", quantity: 180, kcalPer100: 52)]
+        let day = LogReview.Day(day: today, before: NutrientValues([.energy: 1_259.6]),
+                                targets: DailyTargets(energy: 2_450, protein: 160, carbs: 300, fat: 80, fiber: 30, water: 2_000))
+        let review = LogReview(id: "call", origin: .call, items: items, days: [day], targetDay: today, targetMeal: "dinner")
+        #expect(review.left(on: today)?.energy == 346)
+        let readback = CallReview.readback(review, today: today, meals: MealSlot.defaults, calendar: calendar)
+        #expect(readback.leftAfter == 346)
+        let line = CallReview.line(review, today: today, meals: MealSlot.defaults, language: .english, calendar: calendar)
+        #expect(line.caption.contains("That's 840\u{00A0}kcal – 350\u{00A0}kcal left after this."), "\(line.caption)")
+    }
+
     @Test func noTargetMeansNothingLeft() {
         var review = review()
         review.days = []

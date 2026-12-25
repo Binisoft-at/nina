@@ -334,7 +334,9 @@ private struct PortionImpact: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var budget: Double { progress.energyBudget }
-    private var leftAfter: Double { progress.energyRemaining - added.energy }
+    /// The remaining as shown minus the food's kcal as shown (`DayEffect`), so the numbers on the
+    /// sheet add up.
+    private var leftAfter: Double { DayEffect(remaining: progress.energyRemaining, adding: added.energy).left }
 
     var body: some View {
         VStack(alignment: .leading, spacing: NinaSpace.m) {

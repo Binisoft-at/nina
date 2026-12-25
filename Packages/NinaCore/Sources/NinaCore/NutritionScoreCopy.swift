@@ -280,14 +280,30 @@ public enum NutritionScoreCopy {
 
     /// "Week score 72 · Good · 5 of 7 days scored", or "3 of 7 days scored – a week's score needs 4"
     /// ("0 of 1 day scored" on a Tuesday). "Week score", not "Week 72": that read like the week's
-    /// number (Body counts plan weeks, "week 4 of 15"). "5 of 7 days scored" is joined with
-    /// no-break spaces, so a wrap never splits it ("· 4 of 4" / "days scored").
+    /// number (Body counts plan weeks, "week 4 of 15"). The parts of `weekLineParts` joined with
+    /// " · " – the spoken line, and the shown one where it fits on one line.
     public static func weekLine(_ week: NutritionWeek) -> String {
-        let scored = scoredDays(week).replacingOccurrences(of: " ", with: "\u{00A0}")
+        weekLineParts(week).joined(separator: " · ")
+    }
+
+    /// The week line in the parts it wraps at: ["Week score 72 · Good", "5 of 7 days scored"], or
+    /// one part ("3 of 7 days scored – a week's score needs 4"). Where the line doesn't fit, the
+    /// sheet shows each part on its own line, so a wrap never leaves a "·" at a line's end
+    /// ("Week score 94 · Excellent ·" / "4 of 4 days scored"). Plain spaces: a part that is too
+    /// long for the line at the largest text sizes still wraps between words.
+    public static func weekLineParts(_ week: NutritionWeek) -> [String] {
+        let scored = scoredDays(week)
         guard let value = week.rounded, let band = week.band else {
-            return scored + " – a week's score needs \(NutritionWeek.minimumDays)"
+            return [scored + " – a week's score needs \(NutritionWeek.minimumDays)"]
         }
-        return "Week score \(value) · \(title(band)) · \(scored)"
+        return ["Week score \(value) · \(title(band))", scored]
+    }
+
+    /// `weekLine`'s text back in its parts (split at its last " · "), for a view that is handed
+    /// the joined line.
+    public static func weekLineParts(of line: String) -> [String] {
+        guard let separator = line.range(of: " · ", options: .backwards) else { return [line] }
+        return [String(line[..<separator.lowerBound]), String(line[separator.upperBound...])]
     }
 
     // MARK: Hera

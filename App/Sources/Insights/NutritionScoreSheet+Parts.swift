@@ -171,15 +171,30 @@ struct NutritionScoreHeaderView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let weekLine {
-                Text(weekLine)
+                weekText(weekLine)
                     .font(NinaFont.note)
                     .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(dayTitle + ". " + header.spoken + (weekLine.map { " " + $0 + "." } ?? ""))
+    }
+
+    /// "Week score 94 · Excellent · 4 of 4 days scored" on one line where it fits; otherwise each
+    /// part on its own line ("Week score 94 · Excellent" / "4 of 4 days scored"), so a wrap never
+    /// leaves a "·" at a line's end.
+    private func weekText(_ line: String) -> some View {
+        ViewThatFits(in: .horizontal) {
+            Text(line)
+                .lineLimit(1)
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(NutritionScoreCopy.weekLineParts(of: line).enumerated()), id: \.offset) { _, part in
+                    Text(part)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
     }
 }
 

@@ -92,8 +92,14 @@ struct RingCentreTests {
                     // With "left" the number is never drawn smaller than the words; "kcal left" stays centred.
                     #expect(!centre.shortWords || centre.numberDrawnSize >= centre.wordsDrawnSize - 0.001)
                     #expect(centre.shortWords || centre.offset == 0)
-                    // Never far off the centre: further than 6 % of the inside, the stack sat visibly low.
-                    #expect(abs(centre.offset) <= inner * 0.06 + 0.001)
+                    // Never far off the centre: at 6 % of the inside the stack sat visibly low.
+                    #expect(abs(centre.offset) <= inner * 0.03 + 0.001)
+                    // Drawn a little higher only with "left", never by more than the number's line
+                    // has above its digits beyond what `layout` left there.
+                    #expect(centre.lift >= 0)
+                    #expect(centre.shortWords || centre.lift == 0)
+                    #expect(centre.emoji == nil || centre.lift == 0)
+                    #expect(centre.lift <= (RingCentre.digitsTop - 0.2) * centre.number.size + 0.001)
                 }
             }
         }
@@ -114,9 +120,10 @@ struct RingCentreTests {
             #expect(plain.shortWords, "\(inner) pt")
         }
         // Four digits, most of a day: the number stays the hero – larger than "left", the stack a
-        // little below the centre where the ring is wider. 40 pt: the large-text page (the workout
+        // little below the centre where the ring is wider (at most 3 % of the inside: a little
+        // smaller than at 6 %, but no longer visibly low). 40 pt: the large-text page (the workout
         // page about 41 pt), whose rings below 64 pt are drawn thinner (WatchRing) for a larger inside.
-        for (inner, smallest) in [(41.6, 12.0), (40.0, 11.5), (37.7, 10.5)] {
+        for (inner, smallest) in [(41.6, 11.8), (40.0, 11.3), (37.7, 10.5)] {
             for number in ["1,190", "2,140"] {
                 let centre = RingCentre.fit(inner: inner, number: number, hasEmoji: true)
                 #expect(centre.shortWords)
@@ -135,6 +142,23 @@ struct RingCentreTests {
         let dimmed = RingCentre.fit(inner: 66, number: "890", hasEmoji: false)
         #expect(!dimmed.shortWords)
         #expect(dimmed.wordsDrawnSize >= RingCentre.smallestWords)
+    }
+
+    @Test func theLettersSitAroundTheOffset() {
+        // The Today page: "1,190" over "left", drawn about half a point higher than its lines, so
+        // the digits' tops and the word's baseline – not the lines – sit around `offset`.
+        let centre = RingCentre.fit(inner: 40.9, number: "1,190", hasEmoji: true)
+        #expect(centre.shortWords)
+        #expect(centre.lift > 0.3 && centre.lift < 0.8, "\(centre.lift)")
+        let top = -centre.height / 2 + centre.offset - centre.lift
+        let digitsTop = top + RingCentre.digitsTop * centre.number.size
+        let baseline = top + centre.number.height + RingCentre.wordsBaseline * centre.words.size
+        #expect(abs((digitsTop + baseline) / 2 - centre.offset) < 0.001)
+        // Still a little low, where the ring is wider for the number – but not by more than 3 %.
+        #expect(centre.offset > 0 && centre.offset <= 40.9 * 0.03 + 0.001)
+        // "kcal left" is drawn where it is placed.
+        let roomy = RingCentre.fit(inner: 74, number: "890", bonus: "+310", hasEmoji: true)
+        #expect(roomy.lift == 0)
     }
 
     @Test func numbersAreMeasuredByTheirDigits() {

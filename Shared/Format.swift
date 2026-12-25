@@ -101,12 +101,18 @@ enum Fmt {
         day.date(calendar: calendar).formatted(.dateTime.day().month(.abbreviated))
     }
 
-    /// "Fri, Dec 25" (or "Fri 25 Dec", as the locale writes it): a day with its weekday. Kept on
-    /// one line: no-break spaces, so a wrapped sentence never leaves "25" apart from "Dec". For
-    /// display only.
+    /// "Fri, Dec 25" (or "Fri 25 Dec", as the locale writes it): a day with its weekday. No-break
+    /// spaces, so a wrapped sentence never leaves "25" apart from "Dec"; a wrap may still break
+    /// after the weekday's comma ("Fri," / "Dec 25" – the whole date kept together left a short
+    /// first line at large text). Without a comma it all stays together. For display only; the
+    /// same rule as NinaCore's `AIAssistant.dayKeptTogether` (the demo chat's day).
     static func weekdayDay(_ day: DayKey, calendar: Calendar = .current) -> String {
-        day.date(calendar: calendar).formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
-            .replacingOccurrences(of: " ", with: "\u{00A0}")
+        let text = day.date(calendar: calendar).formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+        var kept = text.replacingOccurrences(of: " ", with: "\u{00A0}")
+        guard let comma = kept.firstIndex(of: ","),
+              let space = kept[comma...].firstIndex(of: "\u{00A0}") else { return kept }
+        kept.replaceSubrange(space...space, with: " ")
+        return kept
     }
 
     static func weekdayLetter(_ day: DayKey, calendar: Calendar = .current) -> String {

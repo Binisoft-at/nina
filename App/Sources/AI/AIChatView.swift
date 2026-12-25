@@ -200,31 +200,25 @@ struct AIChatInputBar: View {
                 .onSubmit(send)
                 .disabled(isDisabled)
                 .padding(.horizontal, NinaSpace.l)
-                .padding(.vertical, NinaSpace.m)
+                // One line is the send button's height (44 pt), as in the log composer.
+                .padding(.vertical, NinaSpace.s + 3)
                 .frame(minHeight: NinaSpace.hitTarget)
                 .ninaGlass(in: .rect(cornerRadius: NinaRadius.card, style: .continuous), interactive: true)
                 .accessibilityLabel("Question for Nina")
             if ask.isRunning {
                 Button { ask.stop() } label: {
-                    Image(systemName: "stop.fill")
-                        .font(NinaFont.row)
-                        .frame(width: NinaSpace.hitTarget, height: NinaSpace.hitTarget)
+                    roundLabel("stop.fill", isOff: false)
                 }
-                .buttonStyle(.glassProminent)
-                .tint(NinaColor.actionFill)
-                .buttonBorderShape(.circle)
+                .ninaPressable()
                 .accessibilityLabel("Stop")
                 .keyboardShortcut(".", modifiers: .command)
             } else {
+                let isOff = draft.isEmpty || isDisabled
                 Button(action: send) {
-                    Image(systemName: "arrow.up")
-                        .font(NinaFont.row.weight(.semibold))
-                        .frame(width: NinaSpace.hitTarget, height: NinaSpace.hitTarget)
+                    roundLabel("arrow.up", isOff: isOff)
                 }
-                .buttonStyle(.glassProminent)
-                .tint(NinaColor.actionFill)
-                .buttonBorderShape(.circle)
-                .disabled(draft.isEmpty || isDisabled)
+                .ninaPressable()
+                .disabled(isOff)
                 .accessibilityLabel("Send")
                 .keyboardShortcut(.return, modifiers: .command)
             }
@@ -232,6 +226,22 @@ struct AIChatInputBar: View {
         .padding(.horizontal, NinaSpace.l)
         .padding(.vertical, NinaSpace.s)
         .readableWidth(NinaSpace.diaryWidth)
+    }
+
+    /// Send and Stop: white on a plain `actionFill` circle the field's height, as the log composer's
+    /// send button (the glass button's own padding made it 12 pt taller than the field); faded
+    /// while there is nothing to send.
+    private func roundLabel(_ symbol: String, isOff: Bool) -> some View {
+        ZStack {
+            Circle()
+                .fill(NinaColor.actionFill)
+            Image(systemName: symbol)
+                .font(NinaFont.row.weight(.semibold))
+                .foregroundStyle(Color.white)
+        }
+        .frame(width: NinaSpace.hitTarget, height: NinaSpace.hitTarget)
+        .opacity(isOff ? 0.4 : 1)
+        .contentShape(.circle)
     }
 
     private func send() {

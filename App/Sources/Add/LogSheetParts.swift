@@ -118,6 +118,11 @@ struct QuickMatchRow: View {
         HStack(alignment: typeSize.isAccessibilitySize ? VerticalAlignment.top : VerticalAlignment.center,
                spacing: NinaSpace.m) {
             badge
+                // The row's line starts with the name, as in the other food lists (`NinaFoodRow`),
+                // not a few points into the badge (where its emoji glyph begins).
+                .alignmentGuide(.listRowSeparatorLeading) { (dimensions: ViewDimensions) -> CGFloat in
+                    dimensions[HorizontalAlignment.trailing] + NinaSpace.m
+                }
             VStack(alignment: .leading, spacing: NinaSpace.xs) {
                 if typeSize.isAccessibilitySize {
                     title

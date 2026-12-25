@@ -196,8 +196,8 @@ public enum CallScript {
         public var meals: [Meal]
         /// kcal of everything in the review.
         public var energy: Double
-        /// Today's target − (eaten + today's part of the review), without any activity bonus; nil
-        /// without a target.
+        /// Today's target − (eaten + today's part of the review), without any activity bonus, in
+        /// whole kcal as the review shows it (`LogReview.left`); nil without a target.
         public var leftAfter: Double?
 
         public init(meals: [Meal], energy: Double, leftAfter: Double? = nil) {
