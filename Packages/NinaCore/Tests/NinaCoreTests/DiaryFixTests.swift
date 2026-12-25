@@ -182,6 +182,14 @@ struct QuickAddOutcomeTests {
         #expect(QuickAddOutcome.message(names: ["Skyr"], plansEaten: 0, verb: "Added", destination: "", energy: "180 kcal",
                                         missing: []) == "Added Skyr · 180 kcal")
     }
+
+    @Test func aPlannedFoodEatenWithAnotherAmountIsNotAsPlanned() {
+        // "150 g Banane" onto a planned banana: eaten, but not as planned.
+        #expect(QuickAddOutcome.message(names: ["Banana"], plansEaten: 1, plansResized: 1, verb: "Added",
+                                        destination: "to Breakfast", energy: "134 kcal", missing: []) == "Banana eaten · 134 kcal")
+        #expect(QuickAddOutcome.message(names: ["Banana"], plansEaten: 1, plansResized: 0, verb: "Added",
+                                        destination: "to Breakfast", energy: "107 kcal", missing: []) == "Banana eaten as planned · 107 kcal")
+    }
 }
 
 @Suite("Copying entries and saving them as a meal")

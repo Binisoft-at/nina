@@ -225,3 +225,79 @@ public enum NinaLink: Hashable, Sendable {
 extension NinaLink: CustomStringConvertible {
     public var description: String { string }
 }
+
+// MARK: - In words
+
+extension NinaLink {
+    /// What the link does, in plain words, for a card that asks before anything opens (the food
+    /// camera's "A Nina link"): "Opens Today", "Opens Log Food with “2 eggs” typed in", "Opens your
+    /// nutrition score". A link that would change something says what it would change ("Adds
+    /// 250 ml of water", "Ticks “creatine” for today"). No full stop: the caller adds one.
+    public var inWords: String {
+        switch self {
+        case .today(let day): return "Opens Today" + NinaLink.on(day)
+        case .add(_, let day, let text): return "Opens Log Food" + NinaLink.on(day) + NinaLink.typedIn(text)
+        case .log(let item, _): return item.hasPrefix("recipe:") ? "Opens a saved meal in Log Food" : "Opens a food in Log Food"
+        case .quick: return "Opens Quick Calories"
+        case .scan: return "Opens the barcode scanner"
+        case .photo(_, let day): return "Opens the food camera" + NinaLink.on(day)
+        case .water(let ml):
+            guard let ml else { return "Adds a glass of water" }
+            guard let amount = WaterAmount.parse(ml) else { return "Adds water" }
+            return "Adds \(NumberText.plain(amount, decimals: 0)) ml of water"
+        case .weigh(let value, let check):
+            guard let value, let kilograms = NumberText.parse(value) else { return "Opens the weigh-in" }
+            let weight = NumberText.plain(kilograms, decimals: 2) + " kg"
+            return check ? "Opens the weigh-in with \(weight)" : "Saves a weigh-in of \(weight)"
+        case .measure(let mode): return mode == "assessment" ? "Opens the body-fat measurement" : "Opens the tape measurement"
+        case .checkIn: return "Opens the weekly check-in"
+        case .dayType(let id):
+            guard let id else { return "Sets today back to your schedule" }
+            return "Sets today's day type to \(NinaLink.quoted(id))"
+        case .check(let id, let state):
+            guard let id else { return "Opens Today" }
+            switch state {
+            case .done?: return "Ticks \(NinaLink.quoted(id)) for today"
+            case .skipped?: return "Marks \(NinaLink.quoted(id)) as not today"
+            case nil: return "Opens \(NinaLink.quoted(id)) for today again"
+            }
+        case .importCSV: return "Opens Import CSV"
+        case .plan: return "Opens My Plan"
+        case .progress: return "Opens Progress"
+        case .review(let phase): return phase == nil ? "Opens Today" : "Opens a phase's review"
+        case .foods: return "Opens Foods"
+        case .settings: return "Opens Settings"
+        case .search: return "Opens Search"
+        case .savedMeal: return "Logs a saved meal right away"
+        case .ask(let text): return "Opens Ask Nina" + NinaLink.typedIn(text)
+        case .score(let day): return "Opens your nutrition score" + (day.map { " for " + NinaLink.dayText($0) } ?? "")
+        case .call: return "Opens Talk to Nina"
+        }
+    }
+
+    /// " on 14 Mar 2030" for a day the link names; "" without one.
+    private static func on(_ day: DayKey?) -> String {
+        day.map { " on " + dayText($0) } ?? ""
+    }
+
+    /// " with “2 eggs” typed in" (long text shortened); "" without text.
+    private static func typedIn(_ text: String?) -> String {
+        guard let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return "" }
+        return " with \(quoted(text)) typed in"
+    }
+
+    /// “text” in quotes, at most `quotedLimit` characters of it.
+    private static func quoted(_ text: String) -> String {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let short = trimmed.count > quotedLimit ? String(trimmed.prefix(quotedLimit - 1)) + "\u{2026}" : trimmed
+        return "\u{201C}\(short)\u{201D}"
+    }
+
+    private static let quotedLimit = 40
+
+    /// "14 Mar 2030": the same text on every device (no locale in NinaCore).
+    private static func dayText(_ day: DayKey) -> String {
+        let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        return "\(day.day) \(months[max(0, min(11, day.month - 1))]) \(day.year)"
+    }
+}

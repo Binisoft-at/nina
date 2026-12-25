@@ -288,10 +288,12 @@ Undo in the message.
 
 Day type and check ids are the ones in your plan (My Plan). A link Nina doesn't know opens Today.
 
-A Nina link in a QR code that the food camera sees opens only when it changes nothing (Today, Log
-Food, Search and the like; a link to the camera or the scanner does nothing – you're there already).
-Links marked ✎, Import CSV and links that start the microphone are named on screen, never opened
-from the camera.
+A Nina link in a QR code that the food camera sees (live or on a photo) always shows a small card
+first: **A Nina link**, where it goes ("Opens Today", "Opens Log Food"), **Open** and **Take Another
+Photo** – nothing opens until you tap **Open**, and only links that change nothing can be opened
+there (Today, Log Food, Search and the like; a link to the camera or the scanner does nothing –
+you're there already). Links marked ✎, Import CSV and links that start the microphone are named on
+screen with what they would do ("This link adds 250 ml of water"), never opened from the camera.
 
 **On Apple Watch** the same links open the watch app (from a complication, the Smart Stack or a
 Shortcut on the watch): water, the day type and a check write at once, with the watch's Undo;

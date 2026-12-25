@@ -396,7 +396,8 @@ final class WatchModel {
         let reached = reachedGoals(since: before)
         WatchHaptics.play(reached.isEmpty ? .success : .goal)
         let missing = matches.filter { !$0.isResolved }.map { QuickAddOutcome.missingName($0.item) }
-        let message = QuickAddOutcome.message(names: logged.names, plansEaten: logged.plans.count, verb: "Added", destination: "",
+        let message = QuickAddOutcome.message(names: logged.names, plansEaten: logged.plans.count,
+                                              plansResized: logged.plansResized, verb: "Added", destination: "",
                                               energy: Fmt.energy(logged.energy), missing: missing)
         let created = logged.created
         let plans = logged.plans

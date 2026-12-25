@@ -5,11 +5,15 @@ import NinaCore
 
 // Round 10, "Nina calls you" (docs/CALL.md): Settings → Check-ins with Nina, on iPhone and iPad.
 // Everything here belongs to this device (UserDefaults `nina.call.*`, NinaCore `CallSettings`;
-// never synced): the evening check-in (off until switched on), its time, "When little is logged",
+// never synced): the evening check-in (off until switched on), its time, "Ring like an alarm"
+// (AlarmKit, CallAlarms.swift: asks for Nina's alarms when switched on), "When little is logged",
 // quiet hours, the spoken language and Nina's voice – the device's or ElevenLabs on the shared
-// Binisoft key, with ElevenLabs' own consent (off; a key another app saved is no consent), the
-// account's voices and speech models, and a preview. Nothing is ever added without a spoken yes or
-// a tap: "Ask before adding" is shown as Always, not as a switch.
+// Binisoft key (Hera's and Maria's key is taken over), and a preview. Owner decision q9: one step –
+// Voice → ElevenLabs asks for ElevenLabs' own consent right there (an alert; a key another app
+// saved is no consent, nothing is sent before Allow) and, as soon as the account's lists are in,
+// Nina picks a voice and a speech model by herself (NinaCore `ElevenLabsVoice.picks`); the pickers
+// stay for changing them. Nothing is ever added without a spoken yes or a tap: "Ask before adding"
+// is shown as Always, not as a switch.
 
 struct CallSettingsView: View {
     var showsDone = false
@@ -24,9 +28,13 @@ struct CallSettingsView: View {
     @State private var speechReady = false
     @State private var settingUp = false
     @State private var confirmsRemove = false
+    /// The consent question is on screen (Voice → ElevenLabs, or Allow Sending to ElevenLabs).
+    @State private var asksConsent = false
     @State private var account = CallVoiceAccount()
     @State private var preview: CallVoice?
     @State private var loaded = false
+    /// Nina's alarms aren't allowed on this device (Ring like an alarm says where to allow them).
+    @State private var alarmsDenied = false
 
     private var isDemo: Bool { app.launch.isDemo || app.isSandbox }
 
@@ -64,6 +72,12 @@ struct CallSettingsView: View {
         } message: {
             Text("Your other Binisoft apps use the same key – it goes for all of them, on all your devices.")
         }
+        .alert(CallVoiceChoice.consentTitle, isPresented: $asksConsent) {
+            Button(CallVoiceChoice.consentAllow) { allowElevenLabs() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(CallVoiceChoice.consentMessage(hasKey: hasKey))
+        }
         .onAppear(perform: load)
         .onDisappear { preview?.stop() }
     }
@@ -78,6 +92,9 @@ struct CallSettingsView: View {
             }))
             if settings.ring {
                 DatePicker("Time", selection: minutes(\.minutes), displayedComponents: .hourAndMinute)
+                if CallAlarms.isAvailable {
+                    alarmRows
+                }
                 Toggle("When little is logged", isOn: Binding(get: { settings.ringsWhenLittleLogged }, set: { on in
                     change { $0.ringsWhenLittleLogged = on }
                 }))
@@ -99,18 +116,40 @@ struct CallSettingsView: View {
             // (yet): the row says so where the other check-in settings are.
             LabeledContent("Ask before adding", value: "Always")
         } footer: {
-            Text(Self.checkInFooter(settings, speechReady: speechReady))
+            Text(Self.checkInFooter(settings, speechReady: speechReady, alarms: CallAlarms.isAvailable,
+                                    watch: CallDiaryReads.device == .phone))
         }
         .ninaRowSurface()
     }
 
-    static func checkInFooter(_ settings: CallSettings, speechReady: Bool) -> String {
+    /// Ring like an alarm (AlarmKit, CallAlarms.swift): switching it on asks for Nina's alarms;
+    /// turned down, it goes back off and one line says where to allow them.
+    @ViewBuilder
+    private var alarmRows: some View {
+        Toggle("Ring like an alarm", isOn: Binding(get: { settings.ringsAsAlarm }, set: { on in
+            alarmsDenied = false
+            change { $0.ringsAsAlarm = on }
+            if on { allowAlarms() }
+        }))
+        if alarmsDenied {
+            Text("Allow alarms for Nina in the Settings app → Nina.")
+                .font(NinaFont.rowDetail)
+                .foregroundStyle(NinaColor.alertInk)
+        }
+    }
+
+    static func checkInFooter(_ settings: CallSettings, speechReady: Bool, alarms: Bool = false, watch: Bool = false) -> String {
         guard settings.ring else {
             return "Nina asks about your day once in the evening when your main meals are still open – you tell her, she reads it back, and nothing is added until you say yes. Only on this device."
         }
         var text = "Nina checks in when your main meals are still open"
         text += settings.ringsWhenLittleLogged ? ", or when less than half of today's target is logged." : "."
         text += " Never before your meals' usual times, never during quiet hours, at most once a day."
+        if alarms {
+            text += watch
+                ? " Ring like an alarm: at check-in time Nina rings also on silent and in a Focus, on your Lock Screen and Apple Watch, with Talk to Nina. Off: a normal notification."
+                : " Ring like an alarm: at check-in time Nina rings also on silent and in a Focus and on your Lock Screen, with Talk to Nina. Off: a normal notification."
+        }
         if !speechReady {
             text += " Listening needs speech recognition on this device in your language: allow it when asked, and turn on Dictation for the language in the Settings app → General → Keyboard. You can always type instead."
         }
@@ -136,6 +175,8 @@ struct CallSettingsView: View {
             Picker("Spoken language", selection: Binding(get: { settings.spokenLanguage?.rawValue ?? "" }, set: { raw in
                 change { $0.spokenLanguage = CallLanguage(rawValue: raw) }
                 speechReady = settings.speechReady == language
+                // A speech model that doesn't speak the new language gives way to one that does.
+                applyPicks()
             })) {
                 // Short, so the menu stays on the row; the footer says what Automatic is now.
                 Text("Automatic").tag("")
@@ -157,6 +198,12 @@ struct CallSettingsView: View {
     private var voiceSection: some View {
         Section {
             Picker("Voice", selection: Binding(get: { settings.usesElevenLabs }, set: { on in
+                // ElevenLabs in one step: the consent is asked right here the first time (and
+                // again when what is sent changed); nothing is switched on or sent before Allow.
+                if on, !consented {
+                    asksConsent = true
+                    return
+                }
                 change { $0.usesElevenLabs = on }
                 if on { refreshAccount() } else if !isDemo { CallVoice.clearCache() }
             })) {
@@ -184,11 +231,12 @@ struct CallSettingsView: View {
     @ViewBuilder
     private var elevenLabsSection: some View {
         Section {
-            Toggle("Send Nina's sentences to ElevenLabs", isOn: Binding(get: { consented }, set: { on in
-                consented = on
-                defaults.set(on, forKey: CallVoiceChoice.consentKey)
-                if on { refreshAccount() } else if !isDemo { CallVoice.clearCache() }
-            }))
+            // Only when an older yes doesn't count any more (what is sent changed) or ElevenLabs
+            // was chosen before the consent was asked in the same step (1.9.0's separate switch).
+            if !consented {
+                Button("Allow Sending to ElevenLabs") { asksConsent = true }
+                    .ninaLink()
+            }
             if hasKey {
                 LabeledContent("Key", value: "Saved")
                 Button("Remove Key", role: .destructive) { confirmsRemove = true }
@@ -214,23 +262,26 @@ struct CallSettingsView: View {
             VStack(alignment: .leading, spacing: NinaSpace.xs) {
                 Text("Sent to ElevenLabs: " + ElevenLabsVoice.sent.joined(separator: "; ") + ".")
                 Text("Never sent: " + ElevenLabsVoice.notSent.joined(separator: "; ") + ".")
-                Text("The key is shared with your other Binisoft apps. A key saved by another app doesn't turn this on – only this switch does.")
+                Text("The key is shared with your other Binisoft apps. A key saved by another app doesn't turn this on – only your Allow here does. Choosing this device's voice stops sending at once.")
             }
         }
         .ninaRowSurface()
     }
 
+    /// The account's voices and speech models, once its lists are in: Nina's picks are already
+    /// chosen (`applyPicks`), so "Choose" shows only while a list has nothing that fits.
     @ViewBuilder
     private var accountRows: some View {
         if account.isLoading {
             LabeledContent("Voices") { ProgressView() }
         } else if let problem = account.problem {
+            // The lists can't load (wrong key, offline …): one plain line, the device's voice speaks.
             Text(problem)
                 .font(NinaFont.rowDetail)
                 .foregroundStyle(NinaColor.alertInk)
             Button("Try Again") { refreshAccount() }
                 .ninaLink()
-        } else {
+        } else if account.isLoaded {
             Picker("Voice", selection: Binding(get: { settings.voiceID }, set: { id in change { $0.voiceID = id } })) {
                 if settings.voiceID.isEmpty { Text("Choose").tag("") }
                 ForEach(account.voices) { voice in
@@ -243,7 +294,18 @@ struct CallSettingsView: View {
                     Text(model.name).tag(model.id)
                 }
             }
+            if let problem = picks.problem {
+                Text(problem.text)
+                    .font(NinaFont.rowDetail)
+                    .foregroundStyle(NinaColor.alertInk)
+            }
         }
+    }
+
+    /// Nina's picks with the lists on screen (what is stored when they differ: `applyPicks`).
+    private var picks: ElevenLabsVoice.Picks {
+        ElevenLabsVoice.picks(voiceID: settings.voiceID, modelID: settings.modelID, voices: account.voices,
+                              models: account.models, language: language)
     }
 
     // MARK: Doing
@@ -257,7 +319,10 @@ struct CallSettingsView: View {
             return
         }
         settings = CallDiaryReads.settings(defaults)
-        consented = defaults.bool(forKey: CallVoiceChoice.consentKey)
+        // Allowed once and turned down later in the Settings app: the check-in rings as a
+        // notification meanwhile, and the line says where to allow alarms again.
+        alarmsDenied = settings.ringsAsAlarm && CallAlarms.isDenied
+        consented = CallVoiceChoice.isConsented(defaults.object(forKey: CallVoiceChoice.consentKey))
         hasKey = ElevenLabsKeychain.hasKey()
         speechReady = settings.speechReady == language
         if settings.usesElevenLabs, consented, hasKey { refreshAccount() }
@@ -295,6 +360,23 @@ struct CallSettingsView: View {
         }
     }
 
+    /// Ring like an alarm switched on: asks for Nina's alarms (once – after that the Settings app
+    /// decides). Allowed: the check-in rings as an alarm from the next reschedule (now). Turned
+    /// down: the switch goes back off, and the line says where to allow them.
+    private func allowAlarms() {
+        guard !isDemo else { return }
+        Task { @MainActor in
+            let allowed = await CallAlarms.requestAuthorization()
+            AppLog.info("Check-ins: alarms \(allowed ? "allowed" : "not allowed")", category: "call")
+            if allowed {
+                NotificationScheduler.shared.reschedule(context: app.container.mainContext, settings: app.settings)
+            } else {
+                change { $0.ringsAsAlarm = false }
+                alarmsDenied = true
+            }
+        }
+    }
+
     private func saveKey() {
         let key = keyText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !key.isEmpty, !isDemo else { return }
@@ -325,26 +407,39 @@ struct CallSettingsView: View {
         }
     }
 
+    /// Allow in the consent question: the version asked is stored on its own (choosing this
+    /// device's voice later leaves it; a changed text asks again), ElevenLabs is chosen, and the
+    /// account's lists load – Nina picks a voice and a model from them by herself.
+    private func allowElevenLabs() {
+        defaults.set(CallVoiceChoice.consentVersion, forKey: CallVoiceChoice.consentKey)
+        consented = true
+        if !settings.usesElevenLabs { change { $0.usesElevenLabs = true } }
+        if !isDemo { AppLog.info("Check-ins: ElevenLabs allowed (consent \(CallVoiceChoice.consentVersion))", category: "call") }
+        refreshAccount()
+    }
+
     /// The account's voices and models (only with the consent and a key).
     private func refreshAccount() {
         guard !isDemo, consented, settings.usesElevenLabs, let key = ElevenLabsKeychain.read(), !key.isEmpty else { return }
         account.isLoading = true
         account.problem = nil
-        let language = self.language
         Task { @MainActor in
-            let result = await CallVoiceAccount.load(key: key)
-            account = result
-            guard result.problem == nil else { return }
-            // The voice and model picked before stay while they still exist; else the first fitting ones.
-            let voice = ElevenLabsVoice.voice(picked: settings.voiceID.isEmpty ? nil : settings.voiceID, from: result.voices)
-            let model = ElevenLabsVoice.model(picked: settings.modelID.isEmpty ? nil : settings.modelID, from: result.models, for: language)
-            if voice?.id != settings.voiceID || model?.id != settings.modelID {
-                change {
-                    $0.voiceID = voice?.id ?? ""
-                    $0.modelID = model?.id ?? ""
-                }
-            }
+            account = await CallVoiceAccount.load(key: key)
+            applyPicks()
         }
+    }
+
+    /// Nina's picks from the lists on screen: the voice and model picked before stay while they
+    /// still fit (the model must speak the check-in's language); else her own. Nothing without lists.
+    private func applyPicks() {
+        guard account.isLoaded, account.problem == nil else { return }
+        let picks = self.picks
+        guard picks.voiceID != settings.voiceID || picks.modelID != settings.modelID else { return }
+        change {
+            $0.voiceID = picks.voiceID
+            $0.modelID = picks.modelID
+        }
+        if !isDemo { AppLog.info("Check-ins: ElevenLabs voice and model set from the account's lists", category: "call") }
     }
 
     /// "Done – it's in your diary." in the voice a check-in would use now.
@@ -382,6 +477,8 @@ struct CallVoiceAccount {
     var voices: [ElevenLabsVoice.Voice] = []
     var models: [ElevenLabsVoice.Model] = []
     var isLoading = false
+    /// Both lists came in (Nina's picks can be made).
+    var isLoaded = false
     var problem: String?
 
     static func load(key: String) async -> CallVoiceAccount {
@@ -404,6 +501,7 @@ struct CallVoiceAccount {
             }
             account.voices = ElevenLabsVoice.voices(voiceData) ?? []
             account.models = ElevenLabsVoice.models(modelData) ?? []
+            account.isLoaded = true
             if account.voices.isEmpty { account.problem = ElevenLabsVoice.Problem.noVoice.text }
         } catch {
             account.problem = ElevenLabsVoice.Problem.offline.text

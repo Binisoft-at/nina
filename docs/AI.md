@@ -212,12 +212,21 @@ photo, or drop a picture onto Log Food or onto the camera's page.
   serving to start with) and a button per meal. Your own food with that barcode comes first, then
   Open Food Facts (ODbL). **Add** saves it as your own food (next time it's found without the
   internet) and logs it, with Undo. **Not right? Take a photo instead** goes back to the camera.
-  A Nina link that only shows something (Today, Progress, the plan) opens; one that would change
-  your diary is only named. Any other code shows a small note and nothing stops.
+  A Nina link in a QR code always shows a small card first – **A Nina link**, where it goes
+  ("Opens Today", "Opens your nutrition score") – and opens only when you tap **Open**; **Take
+  Another Photo** goes back to the camera and leaves that code alone from then on. A link that
+  would change your diary is only named, with what it would do ("This link adds 250 ml of water"),
+  never opened from the camera. Any other code shows a small note and nothing stops.
+- **A barcode nobody knows** (not one of your foods, not in Open Food Facts): "Nina doesn't know
+  this barcode yet" with **Take a Photo of the Label** (on the Mac: **Choose a Photo of the
+  Label**), **Search Instead** and, after a photo, **Ask Nina Instead**. The food you save from
+  that label keeps the barcode, so the next scan finds it at once – unless the label photo shows
+  another product's barcode, which then counts. A photo without a nutrition table asks again.
 - **The shutter, or a photo you choose:** your device reads it first – barcodes, then text. A
-  barcode goes as above; a **nutrition table** gives the same card, read from the label (type a
-  name, check the values). When the photo also shows a barcode Open Food Facts doesn't know, the
-  food saved from the label keeps it, so the next scan finds it. Nothing found there goes to Nina.
+  barcode or a Nina link goes as above (a link on a photo shows the same card); a **nutrition
+  table** gives the same card, read from the label (type a name, check the values). When the photo
+  also shows a barcode Open Food Facts doesn't know, the food saved from the label keeps it, so the
+  next scan finds it. Nothing found there goes to Nina.
 - **Nina looks at the meal** ("Nina is looking at your meal…"): the foods, the amounts and their
   values come back as **Nina's Suggestion** with your photo's thumbnail – always shown first, never
   added straight away (see Review before adding). You can close the camera: the suggestion then

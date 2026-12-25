@@ -96,6 +96,13 @@ public struct PhotoFoodCard: Equatable, Sendable {
         isLabel ? PhotoRoute.noAINeededLabel : PhotoRoute.noAINeeded
     }
 
+    /// A label card whose food keeps a barcode (one nobody knew – on the photo, or the one the
+    /// label photo was taken for): the next scan finds it. Nil otherwise.
+    public var keepsBarcodeLine: String? {
+        guard isLabel, !draft.barcode.isEmpty else { return nil }
+        return "Adding saves it with the barcode \(draft.barcode), so the next scan finds it at once."
+    }
+
     /// Where the values come from, under the values: Open Food Facts' licence line as the barcode
     /// sheet shows it, "Your food", or how well the label was read.
     public var sourceLine: String {

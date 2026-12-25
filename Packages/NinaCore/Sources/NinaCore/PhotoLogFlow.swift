@@ -4,10 +4,12 @@ import Foundation
 // Photos picker (also on the Mac) and an image dropped onto Log Food on the Mac.
 //
 //   live camera ─ a product's code seen live ─────────────────────▶ the "No AI needed" card
-//               ─ a Nina link that only shows something ───────────▶ opens
+//               ─ a Nina link that only shows something ───────────▶ its card: Open (a tap) or back
 //               ─ another code ─▶ a small note while it is in view (nothing stops)
 //   shutter / a picked photo ─▶ codes and text read on the device ─▶ `PhotoRoute.plan`
-//     product ─▶ own food or Open Food Facts ─ unknown ─▶ the next step of the route
+//     product ─▶ own food or Open Food Facts ─ unknown ─▶ the next step of the route: the label on
+//                the photo, else "Take a Photo of the Label" (the food saved from it keeps the code)
+//     link    ─▶ its card, as above (never opened without the tap)
 //     label   ─▶ the label card (no AI)
 //     Nina    ─▶ "Nina is looking at your meal…" ─▶ the review (always, with the photo)
 //     set up  ─▶ "To read a meal photo, set up Ask Nina" + Search instead
@@ -43,13 +45,14 @@ extension PhotoRoute.AIState {
 // MARK: - The live camera
 
 /// What the live camera does with the codes it sees, frame by frame: a product's code or a Nina
-/// link that only shows something is acted on once; any other code shows its note while it is in
-/// view (and `hintFor` after); a code the person turned away from ("Not right? Take a photo
-/// instead") is ignored from then on.
+/// link that only shows something is acted on once (the product's lookup, the link's card – the
+/// link itself opens only with a tap on Open); any other code shows its note while it is in view
+/// (and `hintFor` after); a code the person turned away from ("Not right? Take a photo instead",
+/// "Take Another Photo", "Take a Photo of the Label") is ignored from then on.
 public struct PhotoLiveCodes: Equatable, Sendable {
     public enum Action: Equatable, Sendable {
         case none
-        /// Stop and act: look the product up, or open the link.
+        /// Stop and act: look the product up, or show the link's card.
         case act(FoodCode)
         /// Show (or keep) this code's note.
         case hint(FoodCode)
@@ -122,8 +125,10 @@ public enum PhotoLogStage: Equatable, Sendable {
     case lookingUp(String)
     /// "No AI needed": a product or a label's values.
     case card(PhotoFoodCard)
-    /// Open this Nina link.
+    /// A Nina link's card: where it goes, Open (nothing opens before that tap), another photo.
     case link(NinaLink)
+    /// Nobody knows this barcode: "Take a Photo of the Label" – the food saved from the label keeps it.
+    case labelPhoto(String)
     /// A code that isn't for food.
     case notFood(FoodCode)
     /// "Nina is looking at your meal…".
@@ -141,28 +146,76 @@ public struct PhotoLogFlow: Equatable, Sendable {
     public private(set) var step: PhotoRoute.Step
     /// The route came from a photo (a live code has none: Nina and the label need one).
     public let hasPhoto: Bool
-    /// The product barcode on the photo ("" without one). A label read after that barcode wasn't
-    /// known keeps it, so the food saved from the label is found by its barcode next time.
+    /// The product barcode on the photo ("" without one) – or the one a label photo was taken
+    /// for (`labelFor`). A label read after that barcode wasn't known keeps it, so the food saved
+    /// from the label is found by its barcode next time.
     public let barcode: String
     /// Why the flow moved on, shown above the next step.
     public private(set) var note: String?
 
-    /// A photo's flow.
-    public init(route: PhotoRoute) {
-        self.route = route
-        self.step = route.first
-        self.hasPhoto = true
-        self.barcode = route.steps.lazy.compactMap { step -> String? in
+    /// A still's flow. `ignoring`: products and links the person turned away from in this sheet
+    /// (`PhotoLiveCodes.ignored`) – not offered again (the label after them still is).
+    /// `labelFor`: the barcode nobody knew when this photo was taken for its label
+    /// (`PhotoRoute.Step.labelPhoto`). It isn't looked up again, and the food saved from the label
+    /// keeps it – unless the photo shows another product's barcode, which wins (it's the code on
+    /// this package). A photo without a label then asks again (`noLabelRead`), with Nina and
+    /// search still offered after it.
+    public init(route: PhotoRoute, ignoring: Set<FoodCode> = [], labelFor: String? = nil) {
+        let carried = labelFor.flatMap { $0.isEmpty ? nil : $0 }
+        let onPhoto = route.steps.lazy.compactMap { step -> String? in
             if case .product(let code) = step { return code }
             return nil
-        }.first ?? ""
+        }.first
+        var steps = route.steps.filter { step in
+            switch step {
+            case .product(let code), .labelPhoto(let code):
+                if ignoring.contains(.product(code)) { return false }
+                if let carried, PhotoLogFlow.sameBarcode(code, carried) { return false }
+                return true
+            case .link(let link):
+                return !ignoring.contains(.link(link))
+            default:
+                return true
+            }
+        }
+        var note: String?
+        let readsSomething = steps.contains { step in
+            switch step {
+            case .product, .label: return true
+            default: return false
+            }
+        }
+        if let carried, !readsSomething {
+            // Taken for the label, but no label on it: the same ask again; Nina and search stay after it.
+            let rest = steps.filter { step in
+                switch step {
+                case .ai, .setUpAI, .search: return true
+                default: return false
+                }
+            }
+            steps = [.labelPhoto(carried)] + rest
+            note = PhotoLogFlow.noLabelRead
+        }
+        let planned = PhotoRoute(steps: steps)
+        self.route = planned
+        self.step = planned.first
+        self.hasPhoto = true
+        self.barcode = onPhoto ?? carried ?? ""
+        self.note = note
     }
 
-    /// A code the live camera acted on: only its lookup, then search (no photo to read).
+    /// The same product's barcode, also in another form (`BarcodeScan.variants`: UPC-A and its
+    /// EAN-13 with a leading 0, UPC-E).
+    public static func sameBarcode(_ lhs: String, _ rhs: String) -> Bool {
+        lhs == rhs || BarcodeScan.variants(lhs).contains(rhs) || BarcodeScan.variants(rhs).contains(lhs)
+    }
+
+    /// A code the live camera acted on (no photo to read): a product's lookup, then – nobody
+    /// knows it – the ask for a photo of its label, then search; a link's card; then search.
     public init(live code: FoodCode) {
         let steps: [PhotoRoute.Step]
         switch code {
-        case .product(let digits): steps = [.product(digits)]
+        case .product(let digits): steps = [.product(digits), .labelPhoto(digits)]
         case .link(let link): steps = [.link(link)]
         default: steps = [.notFood(code)]
         }
@@ -182,6 +235,7 @@ public struct PhotoLogFlow: Equatable, Sendable {
         case .product(let code): .lookingUp(code)
         case .link(let link): .link(link)
         case .label(let reading): .card(.label(reading, barcode: barcode))
+        case .labelPhoto(let code): .labelPhoto(code)
         case .notFood(let code): .notFood(code)
         case .ai: .nina
         case .setUpAI(let state): .setUpAI(state)
@@ -212,6 +266,13 @@ public struct PhotoLogFlow: Equatable, Sendable {
 
     /// Whether a step later in the route sends the photo to Nina ("Ask Nina instead").
     public var offersNina: Bool { route.offersNina }
+
+    /// The page's line for the current step: why the flow came here (`note`), then the step's own
+    /// line ("Open Food Facts doesn't know … yet. Photograph the nutrition table …").
+    public var message: String? {
+        let parts = [note, PhotoRoute.detail(step)].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " ")
+    }
 }
 
 // MARK: - Words
@@ -230,7 +291,7 @@ extension PhotoLogFlow {
     /// page is the camera's ("Photo of a Meal").
     public static func title(for stage: PhotoLogStage) -> String {
         switch stage {
-        case .lookingUp: return barcodeTitle
+        case .lookingUp, .labelPhoto: return barcodeTitle
         case .card(let card): return card.isLabel ? labelTitle : barcodeTitle
         default: return title
         }
@@ -257,6 +318,19 @@ extension PhotoLogFlow {
 
     /// The search page's line when nothing moved the flow on ("Use AI in Nina" off asks for nothing).
     public static let nothingRead = "No barcode or nutrition table on this photo."
+
+    /// A Nina link's card: the one way it opens.
+    public static let openLink = "Open"
+    /// The ask after a barcode nobody knows (`PhotoRoute.Step.labelPhoto`).
+    public static let labelPhotoTitle = "Take a Photo of the Label"
+    /// The same on the Mac and without a camera.
+    public static let labelChooseTitle = "Choose a Photo of the Label"
+    /// Under the shutter while the camera waits for that label.
+    public static let labelHint = "Take a photo of the nutrition table on the package."
+    /// The picker's line for it (the Mac, the simulator).
+    public static let labelPickerHint = "Choose a photo of the nutrition table on the package."
+    /// A photo taken for the label without one on it.
+    public static let noLabelRead = "No nutrition table on this photo – try again a little closer."
 
     /// Why the flow moved on after a barcode lookup found nothing: Open Food Facts doesn't know
     /// it, or has no values for it.
@@ -324,6 +398,10 @@ public enum PhotoLogDemo: String, CaseIterable, Equatable, Sendable {
     case label = "photo-label"
     /// `photo-review`: Nina's review of the sample meal with three foods.
     case review = "photo-review"
+    /// `photo-link`: the card of a Nina link (nina://today) seen live – nothing opens before Open.
+    case link = "photo-link"
+    /// `photo-unknown`: a barcode nobody knows – the ask for a photo of its label.
+    case unknown = "photo-unknown"
 
     public init?(screen: String) {
         self.init(rawValue: screen)
@@ -331,6 +409,26 @@ public enum PhotoLogDemo: String, CaseIterable, Equatable, Sendable {
 
     /// A made-up barcode (GS1's "restricted circulation" range 200–299: never a real product).
     public static let productCode = "2000000000015"
+
+    /// `photo-link`'s link.
+    public static let demoLink = NinaLink.today(day: nil)
+    /// `photo-unknown`'s lookup answer, as Open Food Facts' lookup words it.
+    public static let unknownLookupText = "Open Food Facts doesn't know \(productCode) yet."
+
+    /// The flow a demo screen starts on: the link's card, or the ask for a label photo after the
+    /// lookup found nothing; nil for the others (the sheet builds those itself).
+    public var flow: PhotoLogFlow? {
+        switch self {
+        case .link:
+            return PhotoLogFlow(live: .link(Self.demoLink))
+        case .unknown:
+            var flow = PhotoLogFlow(live: .product(Self.productCode))
+            flow.moveOn(because: PhotoLogFlow.lookupNote(Self.unknownLookupText, next: .labelPhoto(Self.productCode)))
+            return flow
+        case .camera, .code, .label, .review:
+            return nil
+        }
+    }
 
     /// A made-up oat drink: per 100 ml, a glass and the litre pack, Nutri-Score B.
     public static var product: PhotoFoodCard {

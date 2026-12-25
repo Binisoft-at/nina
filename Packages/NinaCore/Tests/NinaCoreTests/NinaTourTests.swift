@@ -36,10 +36,12 @@ struct CoachTourTests {
     /// evening check-in, the coach card, the nutrition score and Hera.
     static let versionThirteenSteps = ["logField", "reviewBeforeAdding", "photoLog", "talkToNina", "eveningCheckIn",
                                        "startInField", "leanCoach", "nutritionScore", "heraScore"]
+    /// The evening check-in that rings like an alarm (AlarmKit, iPhone and iPad).
+    static let versionFourteenSteps = ["checkInAlarm"]
     /// The steps after version 6, in tour order.
     static var laterSteps: [String] {
         versionSevenSteps + versionEightSteps + versionNineSteps + versionTenSteps + versionElevenSteps + versionTwelveSteps
-            + versionThirteenSteps
+            + versionThirteenSteps + versionFourteenSteps
     }
     /// Siri came back in version 11 with its new phrases and controls.
     static let versionSixSteps = ["recentsPerMeal", "planDayTypes", "watchHealth", "thalia", "backup", "autobackup",
@@ -207,7 +209,7 @@ struct CoachTourTests {
         let ids = NinaTour.catalog.steps(newerThan: 7).map(\.id)
         var expected: [String] = ["whats-new"] + Self.versionEightSteps + Self.versionNineSteps
         expected += Self.versionTenSteps + Self.versionElevenSteps
-        expected += Self.versionTwelveSteps + Self.versionThirteenSteps + ["finish"]
+        expected += Self.versionTwelveSteps + Self.versionThirteenSteps + Self.versionFourteenSteps + ["finish"]
         #expect(ids == expected)
         let byID = Dictionary(uniqueKeysWithValues: NinaTour.catalog.allSteps.map { ($0.id, $0) })
         for id in Self.versionEightSteps {
@@ -226,7 +228,7 @@ struct CoachTourTests {
     @Test func peopleWhoTookVersionNineSeeTheClipboardAndThalia() throws {
         #expect(NinaTour.version >= 10)
         var expected: [String] = ["whats-new"] + Self.versionTenSteps + Self.versionElevenSteps
-        expected += Self.versionTwelveSteps + Self.versionThirteenSteps + ["finish"]
+        expected += Self.versionTwelveSteps + Self.versionThirteenSteps + Self.versionFourteenSteps + ["finish"]
         #expect(NinaTour.catalog.steps(newerThan: 9).map(\.id) == expected)
         #expect(NinaTour.catalog.steps.filter { $0.since == 10 }.map(\.id) == Self.versionTenSteps)
         let byID = Dictionary(uniqueKeysWithValues: NinaTour.catalog.allSteps.map { ($0.id, $0) })
@@ -247,7 +249,8 @@ struct CoachTourTests {
     /// step has its own Mac text and names the place that exists now.
     @Test func peopleWhoTookVersionTenSeeRoundsSevenAndEight() throws {
         #expect(NinaTour.version >= 11)
-        let expected: [String] = ["whats-new"] + Self.versionElevenSteps + Self.versionTwelveSteps + Self.versionThirteenSteps + ["finish"]
+        let expected: [String] = ["whats-new"] + Self.versionElevenSteps + Self.versionTwelveSteps + Self.versionThirteenSteps
+            + Self.versionFourteenSteps + ["finish"]
         #expect(NinaTour.catalog.steps(newerThan: 10).map(\.id) == expected)
         #expect(NinaTour.catalog.steps.filter { $0.since == 11 }.map(\.id) == Self.versionElevenSteps)
         let byID = Dictionary(uniqueKeysWithValues: NinaTour.catalog.allSteps.map { ($0.id, $0) })
@@ -285,7 +288,8 @@ struct CoachTourTests {
     /// Mac text. The texts the round touched name what is there now.
     @Test func peopleWhoTookVersionElevenSeeRoundNine() throws {
         #expect(NinaTour.version >= 12)
-        #expect(NinaTour.catalog.steps(newerThan: 11).map(\.id) == ["whats-new", "omniLog"] + Self.versionThirteenSteps + ["finish"])
+        #expect(NinaTour.catalog.steps(newerThan: 11).map(\.id) == ["whats-new", "omniLog"] + Self.versionThirteenSteps
+                + Self.versionFourteenSteps + ["finish"])
         #expect(NinaTour.catalog.steps.filter { $0.since == 12 }.map(\.id) == Self.versionTwelveSteps)
         let byID = Dictionary(uniqueKeysWithValues: NinaTour.catalog.allSteps.map { ($0.id, $0) })
         let step = try #require(byID["omniLog"])
@@ -311,9 +315,9 @@ struct CoachTourTests {
     /// read-only, each with its own Mac text – and the steps that named the old Today now name the
     /// coach card under the summary and the field at the bottom.
     @Test func peopleWhoTookVersionTwelveSeeRoundTen() throws {
-        #expect(NinaTour.version == 13)
-        #expect(NinaTour.catalog.steps(newerThan: 12).map(\.id) == ["whats-new"] + Self.versionThirteenSteps + ["finish"])
-        #expect(NinaTour.catalog.steps(newerThan: 13).isEmpty)
+        #expect(NinaTour.version >= 13)
+        #expect(NinaTour.catalog.steps(newerThan: 12).map(\.id) == ["whats-new"] + Self.versionThirteenSteps + Self.versionFourteenSteps
+                + ["finish"])
         #expect(NinaTour.catalog.steps.filter { $0.since == 13 }.map(\.id) == Self.versionThirteenSteps)
         let byID = Dictionary(uniqueKeysWithValues: NinaTour.catalog.allSteps.map { ($0.id, $0) })
         for id in Self.versionThirteenSteps {
@@ -354,12 +358,34 @@ struct CoachTourTests {
         }
     }
 
+    /// Version 14: people who finished version 13 (1.9.0) see the one new step – the evening
+    /// check-in that rings like an alarm – read-only, with its own Mac text, right after the
+    /// evening check-in in Everywhere.
+    @Test func peopleWhoTookVersionThirteenSeeTheAlarm() throws {
+        #expect(NinaTour.version == 14)
+        #expect(NinaTour.catalog.steps(newerThan: 13).map(\.id) == ["whats-new"] + Self.versionFourteenSteps + ["finish"])
+        #expect(NinaTour.catalog.steps(newerThan: 14).isEmpty)
+        #expect(NinaTour.catalog.steps.filter { $0.since == 14 }.map(\.id) == Self.versionFourteenSteps)
+        let step = try #require(NinaTour.catalog.steps.first { $0.id == "checkInAlarm" })
+        #expect(step.goal.isManual, "read-only: the practice page has no alarm")
+        #expect(step.macBody != step.body)
+        // Named as built: the Settings row, Talk to Nina, silent and Focus, the watch.
+        #expect(step.body.contains("Settings → Check-ins with Nina → Ring like an alarm"))
+        #expect(step.body.contains("silent") && step.body.contains("Focus") && step.body.contains("Apple Watch"))
+        #expect(step.body.contains("Talk to Nina"))
+        #expect(step.macBody.contains("iPhone or iPad"))
+        #expect(NinaTour.chapter(containing: "checkInAlarm")?.id == "everywhere")
+        let everywhere = NinaTour.everywhere.stepIDs
+        #expect(everywhere.firstIndex(of: "checkInAlarm") == everywhere.firstIndex(of: "eveningCheckIn").map { $0 + 1 })
+    }
+
     /// Version 9 (round 6, 1.5.0): people who finished version 8 (1.4.0) see just the redesign's four
     /// steps – each read-only, with its own Mac text, naming where the thing now is.
     @Test func peopleWhoTookVersionEightSeeTheRedesign() throws {
         let ids = NinaTour.catalog.steps(newerThan: 8).map(\.id)
         var expected: [String] = ["whats-new"] + Self.versionNineSteps + Self.versionTenSteps
-        expected += Self.versionElevenSteps + Self.versionTwelveSteps + Self.versionThirteenSteps + ["finish"]
+        expected += Self.versionElevenSteps + Self.versionTwelveSteps + Self.versionThirteenSteps + Self.versionFourteenSteps
+            + ["finish"]
         #expect(ids == expected)
         #expect(NinaTour.catalog.steps.filter { $0.since == 9 }.map(\.id) == Self.versionNineSteps)
         let byID = Dictionary(uniqueKeysWithValues: NinaTour.catalog.allSteps.map { ($0.id, $0) })

@@ -128,13 +128,17 @@ enum AskNinaApply {
             for line in result.lines {
                 let match = matches[line.matchID]
                 let record = match?.food
-                let kind: AIQuickLog.Logged.Kind = line.atePlan ? .savedMeal : record.map { loggedKind($0, app: app) } ?? .yours
+                let kind: AIQuickLog.Logged.Kind = line.ateSavedMeal ? .savedMeal : record.map { loggedKind($0, app: app) } ?? .yours
                 let isRepeat = !line.atePlan && target.contains {
                     AIAssistant.isSame($0, food: record?.ref.rawValue ?? "", name: line.name, meal: quick.meal)
                 }
+                // An eaten plan shows the amount it was eaten with; anything else the line's amount.
+                let eatenAmount: String? = line.atePlan ? line.entries.first.map { Fmt.amount($0.amount) } : nil
+                let lineAmount: String = match?.amountText.map(Fmt.amount) ?? ""
+                let amountText: String = eatenAmount ?? lineAmount
                 applied.logged.append(AIQuickLog.Logged(
                     name: line.name, kind: kind, energy: line.energy,
-                    amountText: match?.amountText.map(Fmt.amount) ?? "",
+                    amountText: amountText,
                     per100Energy: nil, per100Protein: nil, isRepeat: isRepeat,
                     entryID: line.entries.first?.uuid.uuidString ?? "", foodID: record?.ref.rawValue, mealName: mealName))
             }

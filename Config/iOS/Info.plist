@@ -50,6 +50,8 @@
 			</array>
 		</dict>
 	</array>
+	<key>NSAlarmKitUsageDescription</key>
+	<string>Nina rings at your evening check-in time when a meal is still open – only after you switch this on.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Nina uses the camera to take photos of your meals, to read the barcode or nutrition label of a food package, to take your progress photos and to photograph labels, foods and recipes for your AI package. A meal photo goes to the AI only when you use Ask Nina.</string>
 	<key>NSFaceIDUsageDescription</key>

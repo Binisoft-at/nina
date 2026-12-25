@@ -9,13 +9,15 @@ import AppKit
 
 // Round 10, the food camera's pages besides the camera and the cards (PhotoLogSheet.swift):
 // choosing a photo where there is no camera (the Mac: also by dropping an image), the photo while
-// it is read on the device or while Nina looks at it, and the messages – a code that isn't for
-// food, setting up Ask Nina, nothing found, a request that failed. Every message has a way on
-// (another photo, search).
+// it is read on the device or while Nina looks at it, and the messages – a Nina link's card (Open),
+// a barcode nobody knows (a photo of its label), a code that isn't for food, setting up Ask Nina,
+// nothing found, a request that failed. Every message has a way on (another photo, search).
 
 /// No camera here (the Mac, a device without one): the Photos picker, and on the Mac a drop target.
 struct PhotoLogPickerPage: View {
     @Binding var pickerItem: PhotosPickerItem?
+    /// The line under the title: anything, or the label a barcode nobody knew is waiting for.
+    var prompt: String = PhotoLogFlow.pickerHint
     let onDrop: (Data) -> Void
 
     @State private var isTargeted = false
@@ -31,7 +33,7 @@ struct PhotoLogPickerPage: View {
                 Text(PhotoLogFlow.title)
                     .font(NinaFont.cardTitle)
                     .accessibilityAddTraits(.isHeader)
-                Text(PhotoLogFlow.pickerHint)
+                Text(prompt)
                     .font(NinaFont.rowDetail)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -132,7 +134,8 @@ struct PhotoLogPicture: View {
     }
 }
 
-/// A message with a way on: a code that isn't for food, Ask Nina to set up, a failed request, search.
+/// A message with a way on: a Nina link's card, a barcode nobody knows, a code that isn't for food,
+/// Ask Nina to set up, a failed request, search.
 struct PhotoLogMessagePage: View {
     let title: String
     let message: String

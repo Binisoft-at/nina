@@ -265,6 +265,9 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
         /// Round 10: this device's check-in settings and whether Nina can work out meals here.
         var call: CallSettings
         var callAI: Bool
+        /// The check-in rings as an alarm here (switched on and allowed: CallAlarms.swift) – an
+        /// Allow, or a change in the Settings app, reschedules.
+        var callAlarm: Bool
     }
 
     /// False when the inputs are the same as at the last reschedule (it then stands as it is).
@@ -275,7 +278,8 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
                                       planned: plannedEnabled, meals: reminderMeals, delay: reminderDelay,
                                       coachKinds: coachKinds, coachHere: coachOnThisDevice,
                                       health: CoachContext.latestHealthReadings, call: call,
-                                      callAI: call.ring && callCanWorkOutMeals(settings))
+                                      callAI: call.ring && callCanWorkOutMeals(settings),
+                                      callAlarm: call.ring && CallAlarms.rings(call))
         guard inputs != lastInputs else { return false }
         lastInputs = inputs
         return true

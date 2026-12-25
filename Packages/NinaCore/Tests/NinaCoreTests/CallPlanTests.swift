@@ -53,7 +53,8 @@ struct CallPlanTests {
     @Test func settingsReadBackWhatWasStored() {
         let settings = CallSettings(ring: true, minutes: 21 * 60, quietStart: 23 * 60, quietEnd: 6 * 60, usesElevenLabs: true,
                                     voiceID: "voice1", modelID: "model1", snoozedUntil: Date(timeIntervalSince1970: 1_900_000_000),
-                                    skippedDay: today, speechReady: .german, ringsWhenLittleLogged: false, spokenLanguage: .english)
+                                    skippedDay: today, speechReady: .german, ringsWhenLittleLogged: false, spokenLanguage: .english,
+                                    ringsAsAlarm: true)
         var store: [String: Any] = [:]
         for item in settings.stored { store[item.key] = item.value }
         #expect(CallSettings(reading: { store[$0] }) == settings)

@@ -8,8 +8,9 @@ import NinaCore
 // Round 10, the food camera's screen (iPhone, iPad): the back camera's live picture
 // (`BarcodeCapture(takesPhotos: true)`, a plain preview layer), a small note while a code that
 // isn't for food is in view, the shutter, and the Photos picker beside it. A product's code seen
-// live stops the camera and opens the "No AI needed" card at once (the sheet decides:
-// `PhotoLiveCodes`). The demo screens show a drawn sample meal instead of the live feed.
+// live stops the camera and opens the "No AI needed" card at once, a Nina link its card (opened
+// only with a tap there; the sheet decides: `PhotoLiveCodes`). The demo screens show a drawn
+// sample meal instead of the live feed.
 
 struct PhotoLogCameraView: View {
     let capture: BarcodeCapture?
@@ -20,6 +21,8 @@ struct PhotoLogCameraView: View {
     /// Instead of the live feed (the demo screens).
     let sample: CGImage?
     let isTaking: Bool
+    /// The line over the shutter: anything, or the label a barcode nobody knew is waiting for.
+    var prompt: String = PhotoLogFlow.cameraHint
     @Binding var pickerItem: PhotosPickerItem?
     let onShutter: () -> Void
 
@@ -109,7 +112,7 @@ struct PhotoLogCameraView: View {
 
     private var controls: some View {
         VStack(spacing: NinaSpace.m) {
-            Text(PhotoLogFlow.cameraHint)
+            Text(prompt)
                 .font(NinaFont.note)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, NinaSpace.m)

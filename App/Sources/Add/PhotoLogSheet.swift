@@ -8,12 +8,16 @@ import NinaCore
 ///
 /// - iPhone and iPad: the live camera (PhotoLogCamera.swift). A product's barcode – or a QR code
 ///   naming one – seen live opens the "No AI needed" card at once; a Nina link that only shows
-///   something opens; any other code shows a small note and nothing stops.
+///   something shows its card ("A Nina link", where it goes, **Open**) – nothing opens without that
+///   tap; any other code shows a small note and nothing stops.
 /// - The shutter, or a photo from the Photos picker (also on the Mac, where an image can be dropped
 ///   too): the still is read on the device (PhotoLogStill.swift) and `PhotoRoute` decides – a
-///   barcode (own food, then Open Food Facts), a nutrition label, a code that isn't food, Nina
-///   (the review, always), setting Nina up, or search. A step that finds nothing hands over to the
-///   next one, with a line on why.
+///   barcode (own food, then Open Food Facts), a link's card, a nutrition label, a code that isn't
+///   food, Nina (the review, always), setting Nina up, or search. A step that finds nothing hands
+///   over to the next one, with a line on why.
+/// - A barcode nobody knows (own foods, Open Food Facts) without a label on the photo: "Take a
+///   Photo of the Label" – the food saved from that label keeps the barcode (`labelFor`), so the
+///   next scan finds it at once.
 /// - Nina looks at the meal in the background (`PhotoLog`): closing the sheet stops nothing – the
 ///   suggestion then waits on the meal's row and the bar. Nothing is added before the review's Add.
 struct PhotoLogSheet: View {
@@ -38,6 +42,9 @@ struct PhotoLogSheet: View {
     @State private var hint: FoodCode?
     /// The code the shown card came from ("Not right? Take a photo instead" ignores it from then on).
     @State private var cardCode: FoodCode?
+    /// The barcode nobody knew while the camera waits for a photo of its label: the food saved
+    /// from that label keeps it (`PhotoLogFlow(route:ignoring:labelFor:)`).
+    @State private var labelFor: String?
     /// The demo screens' drawn meal instead of the live feed.
     @State private var sample: CGImage?
     /// A new card gets fresh state (its amount, its name).
@@ -104,10 +111,19 @@ struct PhotoLogSheet: View {
                              photoInsteadTitle: photoInsteadTitle, offersNina: canAskNina, onPhotoInstead: backToCamera,
                              onAskNina: askNina, onLogged: { dismiss() })
                     .id(cardSerial)
-            case .link:
-                PhotoLogWorkingPage(photo: nil, title: "Opening the link\u{2026}", detail: nil, cancelTitle: nil) {}
+            case .link(let link):
+                // Never opened without this tap (owner's decision): where it goes, Open, another photo.
+                PhotoLogMessagePage(PhotoRoute.headline(.link(link)),
+                                    message: flow?.message ?? PhotoRoute.detail(.link(link)) ?? "", symbol: "qrcode",
+                                    primary: NinaEmptyAction(PhotoLogFlow.openLink, symbol: "arrow.up.forward.app", action: { open(link) }),
+                                    secondary: anotherPhoto, more: canAskNina ? [askNinaAction] : [])
+            case .labelPhoto(let code):
+                PhotoLogMessagePage(PhotoRoute.headline(.labelPhoto(code)),
+                                    message: flow?.message ?? PhotoRoute.detail(.labelPhoto(code)) ?? "", symbol: "text.viewfinder",
+                                    primary: labelPhotoAction(code), secondary: canAskNina ? askNinaAction : searchInstead,
+                                    more: canAskNina ? [searchInstead] : [])
             case .notFood(let code):
-                PhotoLogMessagePage(code.liveHint, message: code.detail ?? PhotoLogFlow.cameraHint, symbol: "qrcode",
+                PhotoLogMessagePage(code.liveHint, message: PhotoRoute.detail(.notFood(code)) ?? PhotoLogFlow.cameraHint, symbol: "qrcode",
                                     primary: anotherPhoto, secondary: canAskNina ? askNinaAction : searchInstead,
                                     more: canAskNina ? [searchInstead] : [])
             case .nina:
@@ -130,13 +146,25 @@ struct PhotoLogSheet: View {
         #if os(iOS)
         if BarcodeCamera.isAvailable || sample != nil {
             PhotoLogCameraView(capture: camera.capture, isRunning: camera.isRunning, access: camera.access, hint: hint,
-                               sample: sample, isTaking: camera.isTaking, pickerItem: $pickerItem, onShutter: shutter)
+                               sample: sample, isTaking: camera.isTaking, prompt: cameraPrompt, pickerItem: $pickerItem,
+                               onShutter: shutter)
         } else {
-            PhotoLogPickerPage(pickerItem: $pickerItem) { data in Task { await readStill(data) } }
+            PhotoLogPickerPage(pickerItem: $pickerItem, prompt: pickerPrompt) { data in Task { await readStill(data) } }
         }
         #else
-        PhotoLogPickerPage(pickerItem: $pickerItem) { data in Task { await readStill(data) } }
+        PhotoLogPickerPage(pickerItem: $pickerItem, prompt: pickerPrompt) { data in Task { await readStill(data) } }
         #endif
+    }
+
+    /// The line over the shutter: a photo of anything, or of the label a barcode nobody knew is
+    /// waiting for.
+    private var cameraPrompt: String {
+        labelFor == nil ? PhotoLogFlow.cameraHint : PhotoLogFlow.labelHint
+    }
+
+    /// The picker's line, the same way.
+    private var pickerPrompt: String {
+        labelFor == nil ? PhotoLogFlow.pickerHint : PhotoLogFlow.labelPickerHint
     }
 
     @ViewBuilder
@@ -197,6 +225,13 @@ struct PhotoLogSheet: View {
         NinaEmptyAction("Ask Nina Instead", symbol: "sparkles", action: askNina)
     }
 
+    /// "Take a Photo of the Label" ("Choose a Photo of the Label" without a camera).
+    private func labelPhotoAction(_ code: String) -> NinaEmptyAction {
+        NinaEmptyAction(cameraAvailable ? PhotoLogFlow.labelPhotoTitle : PhotoLogFlow.labelChooseTitle, symbol: "camera") {
+            photographLabel(code)
+        }
+    }
+
     // MARK: The flow
 
     private func appear() {
@@ -220,7 +255,8 @@ struct PhotoLogSheet: View {
         case .lookingUp(let code):
             Task { await lookUp(code) }
         case .link(let link):
-            open(link)
+            // Its card only: "Take Another Photo" ignores this code from then on, live and on a still.
+            cardCode = .link(link)
         case .nina:
             Task { await startNina() }
         default:
@@ -277,11 +313,10 @@ struct PhotoLogSheet: View {
         }
         preview = reading.preview
         AppLog.info(reading.logLine, category: "ai")
-        var flow = PhotoLogFlow(route: PhotoRoute.plan(codes: reading.codes, label: reading.label, ai: PhotoLog.aiState(app)))
-        // A product the person turned away from ("Not right?") isn't looked up again.
-        while case .product(let code) = flow.step, live.codes.ignored.contains(.product(code)) {
-            flow.moveOn()
-        }
+        // A product or a link the person turned away from ("Not right?", "Take Another Photo") isn't
+        // offered again; a photo taken for a label keeps the barcode nobody knew.
+        let flow = PhotoLogFlow(route: PhotoRoute.plan(codes: reading.codes, label: reading.label, ai: PhotoLog.aiState(app)),
+                                ignoring: live.codes.ignored, labelFor: labelFor)
         self.flow = flow
         go(flow.stage)
     }
@@ -342,7 +377,15 @@ struct PhotoLogSheet: View {
         backToCamera()
     }
 
-    /// Opens a show-only Nina link once the sheet has closed.
+    /// "Take a Photo of the Label": back to the camera, where the barcode is ignored (as after any
+    /// card); the label on the next photo keeps it.
+    private func photographLabel(_ code: String) {
+        cardCode = .product(code)
+        backToCamera()
+        labelFor = code
+    }
+
+    /// Opens a show-only Nina link – only from its card's Open – once the sheet has closed.
     private func open(_ link: NinaLink) {
         stopCamera()
         left = true
@@ -404,6 +447,8 @@ struct PhotoLogSheet: View {
             stopCamera()
             hint = nil
             cardCode = code
+            // Another code: no label is awaited any more.
+            labelFor = nil
             still = nil
             preview = nil
             codesActedOn += 1
@@ -447,6 +492,14 @@ struct PhotoLogSheet: View {
             let reading = PhotoLogDemo.labelReading
             flow = PhotoLogFlow(route: PhotoRoute.plan(codes: [], label: reading, ai: PhotoLog.aiState(app)))
             stage = .card(.label(reading))
+            cardSerial += 1
+        case .link, .unknown:
+            // A Nina link's card as the live camera shows it; a barcode nobody knows, after its lookup.
+            sample = PhotoLogSample.meal()
+            guard let flow = demo.flow else { return }
+            self.flow = flow
+            cardCode = demo == .link ? .link(PhotoLogDemo.demoLink) : .product(PhotoLogDemo.productCode)
+            stage = flow.stage
             cardSerial += 1
         case .review:
             break

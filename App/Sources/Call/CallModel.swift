@@ -59,8 +59,9 @@ final class CallModel {
         // The Keychain is read only when ElevenLabs was picked (and never in the demo).
         if !isDemo, stored.usesElevenLabs {
             key = ElevenLabsKeychain.read()
-            choice = CallVoiceChoice.choice(stored, consented: UserDefaults.standard.bool(forKey: CallVoiceChoice.consentKey),
-                                            hasKey: !(key ?? "").isEmpty)
+            // The consent counts only for the version asked now (an Int; 1.9.0 stored true = 1).
+            let consented = CallVoiceChoice.isConsented(UserDefaults.standard.object(forKey: CallVoiceChoice.consentKey))
+            choice = CallVoiceChoice.choice(stored, consented: consented, hasKey: !(key ?? "").isEmpty)
         }
         flow = CallFlow(origin: origin, language: language, usesSystemVoice: choice == .device,
                         reason: CallPlan.Reason(rawValue: reason ?? ""))

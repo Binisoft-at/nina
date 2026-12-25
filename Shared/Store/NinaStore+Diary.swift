@@ -37,22 +37,35 @@ struct UsualAmountUndo {
     let amount: Double
 }
 
-/// What logging the lines of a quick add did (`logQuickMatches`): the entries added, the saved
-/// meals whose plan there was eaten instead, a name per line and the energy – one toast, one Undo.
+/// What logging the lines of a quick add did (`logQuickMatches`): the entries added, the plans
+/// there that were eaten instead (saved meals, single foods), a name per line and the energy – one
+/// toast, one Undo.
 struct QuickLogResult {
-    /// One logged line: what it added (none when a planned saved meal was eaten as planned).
+    /// One logged line: what it added (none when a planned saved meal was eaten as planned; the
+    /// eaten plan when a planned food was).
     struct Line {
         /// The `QuickMatch` it came from.
         var matchID: UUID
         var name: String
+        /// The entries it added – or, with `atePlan`, the planned food it ate (never added: Undo
+        /// puts it back as planned, it is never purged).
         var entries: [LogEntry]
         var energy: Double
-        /// A saved meal planned there was eaten as planned (no new entries).
+        /// A saved meal planned there was eaten as planned (no new entries), or a food planned
+        /// there was eaten (`eatPlannedFood`, the entry in `entries`).
         var atePlan = false
+
+        /// A planned saved meal was eaten (not a single planned food).
+        var ateSavedMeal: Bool { atePlan && entries.isEmpty }
     }
 
     var created: [LogEntry] = []
+    /// Plans eaten instead of logging the line again – saved meals (`eatPlannedMeal`) and single
+    /// foods (`eatPlannedFood`); each `MealEditUndo` puts its plan back.
     var plans: [MealEditUndo] = []
+    /// How many of `plans` were single foods eaten with another amount than planned ("150 g
+    /// Banane" onto a planned banana) – the toast then doesn't say "as planned".
+    var plansResized = 0
     /// One per line logged: the food's or saved meal's name.
     var names: [String] = []
     var energy: Double = 0
@@ -170,7 +183,9 @@ extension NinaStore {
     /// Logs the understood lines of a quick add – the log sheet, Siri, the watch's dictation; lines
     /// that found nothing are skipped (the caller names them). A saved meal still planned for that
     /// day and meal is eaten as planned, the way one tap eats it (`eatPlannedMeal`); another saved
-    /// meal logs its foods (`logSavedMeal`). Foods logged together share a group id. Saves once.
+    /// meal logs its foods (`logSavedMeal`). A food still planned there is eaten instead of logged
+    /// twice (`eatPlannedFood`: with the amount typed, else as planned). Foods logged together
+    /// share a group id. Saves once.
     ///
     /// `status` nil: `logStatus(on:)` – planned on a day still ahead, eaten up to today.
     /// `saveNow` false: the caller saves once for a whole batch (Nina's quick log logs these lines
@@ -199,6 +214,20 @@ extension NinaStore {
                 if let foods = logSavedMeal(food, servings: amount.total, day: day, meal: meal, time: time, status: status,
                                             source: source, saveNow: false) {
                     result.add(foods, name: food.displayName(language), match: match.id)
+                    continue
+                }
+                // The same food still planned there: that plan is eaten – with the amount typed
+                // ("150 g Banane"), else as planned (`PlannedMatch`) – not a second entry.
+                let said = PlannedMatch.said(quantity: match.item.quantity, unit: match.item.unit, isGuess: match.amountIsGuess)
+                if let eaten = eatPlannedFood(food, amount: amount, said: said, day: day, meal: meal, time: time, status: status,
+                                              saveNow: false) {
+                    let name = eaten.entry.displayName
+                    result.plans.append(eaten.change)
+                    if case .amount = eaten.outcome { result.plansResized += 1 }
+                    result.names.append(name)
+                    result.energy += eaten.entry.energy
+                    result.lines.append(QuickLogResult.Line(matchID: match.id, name: name, entries: [eaten.entry],
+                                                            energy: eaten.entry.energy, atePlan: true))
                     continue
                 }
                 let entry = log(food, amount: amount, day: day, meal: meal, time: time, status: status, source: source,
@@ -240,5 +269,56 @@ extension NinaStore {
             if !fixed.isEmpty { save() }
         }
         return (change, MealAdjust.totals(parts).energy)
+    }
+
+    // MARK: A food already planned there
+
+    /// A food logged as eaten where the same food is still planned that day and meal
+    /// (`PlannedMatch`): the first such plan is eaten instead of adding a second entry – with
+    /// `amount` when the person named one (`said`; its values scale with it, as editing the entry's
+    /// amount does), else as planned. Its time becomes `time` when one was typed, else now if the
+    /// plan's time on today is still ahead (as `confirm`). The new change date takes it to Apple
+    /// Health like any eaten entry (`HealthService`: eaten, its day not ahead).
+    ///
+    /// Nil – log it as an entry of its own – when the log isn't eaten (a day ahead), nothing of the
+    /// food is planned there, or `record` is a saved meal (`eatPlannedMeal` eats those).
+    /// `MealEditUndo` puts the plan back exactly: planned, its time, amount, values and change date
+    /// (a routine's plan is untouched again). `saveNow` false: the caller saves (quick add, once).
+    func eatPlannedFood(_ record: FoodRecord, amount: AmountText, said: PlannedMatch.Said, day: DayKey, meal: String,
+                        time: Date? = nil, status: EntryStatus,
+                        saveNow: Bool = true) -> (entry: LogEntry, change: MealEditUndo, outcome: PlannedMatch.Outcome)? {
+        guard status == .eaten else { return nil }
+        if record.ref.kind == .recipe, let id = record.ref.uuid ?? record.recordID, let saved = recipe(id),
+           saved.recipeKind == .meal { return nil }
+        let dayEntries = entries(on: day)
+        let facts = dayEntries.map { entry in
+            PlannedMatch.Entry(ref: entry.foodRef, meal: entry.meal, status: entry.entryStatus, isDeleted: entry.deletedAt != nil,
+                               amount: entry.amount)
+        }
+        guard let found = PlannedMatch.match(ref: record.ref, meal: meal, status: status, amount: amount, said: said,
+                                             in: facts) else { return nil }
+        let entry = dayEntries[found.index]
+        let now = Date()
+        var change = MealEditUndo(day: day)
+        change.noteChange(entry)
+        if case .amount(let taken, let scale) = found.outcome {
+            change.previous.append(MealAdjustAmount(entry: entry))
+            let values = scale.map { entry.values.scaled(by: $0) } ?? record.nutrients(forAmount: taken.total)
+            entry.nutrients = values.encoded
+            entry.quantity = taken.quantity
+            entry.unitLabel = taken.unitLabel
+            entry.unitAmount = taken.unitAmount
+            entry.baseUnit = taken.baseUnit.rawValue
+        }
+        change.confirmed.append(MealConfirmedEntry(id: entry.uuid, time: entry.time, status: entry.status))
+        entry.status = EntryStatus.eaten.rawValue
+        if let time {
+            entry.time = time
+        } else if day == settings.today(now: now, calendar: calendar), entry.time > now {
+            entry.time = now
+        }
+        entry.touch(now: now)
+        if saveNow { save() }
+        return (entry, change, found.outcome)
     }
 }

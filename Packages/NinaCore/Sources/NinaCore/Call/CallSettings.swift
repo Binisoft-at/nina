@@ -3,8 +3,9 @@ import Foundation
 // Round 10 ("Nina calls you"): the check-in's settings. All of them belong to this device only
 // (UserDefaults `nina.call.*`, never synced, never in the CloudKit schema): the evening check-in is
 // off until it is switched on here, and only an iPhone or iPad can talk – never the Mac or the
-// watch. ElevenLabs stays off until it is switched on in Nina, even when another Binisoft app
-// already has a key: a key from another app is no consent to send Nina's sentences there.
+// watch. ElevenLabs stays off until it is chosen in Nina and allowed there (one step: choosing it
+// asks for the consent, `CallVoiceChoice.consentKey`), even when another Binisoft app already has
+// a key: a key from another app is no consent to send Nina's sentences there.
 
 /// The language Nina speaks and listens in: the food-name language (German food names → German
 /// speech recognition and voice). Buttons and labels on screen stay English.
@@ -56,9 +57,11 @@ public struct CallSettings: Equatable, Sendable {
         /// Quiet hours: no check-in from `quietStart` to `quietEnd` (Int minutes; 22:00–07:00).
         public static let quietStart = "nina.call.quietStart"
         public static let quietEnd = "nina.call.quietEnd"
-        /// "Nina's voice from ElevenLabs" (Bool, off until switched on – its own consent).
+        /// Voice: ElevenLabs (Bool, off until chosen; it speaks only with its own consent,
+        /// `CallVoiceChoice.consentKey`, which is kept apart from this switch).
         public static let elevenLabs = "nina.call.elevenLabs"
-        /// The ElevenLabs voice and model picked from the account's own lists ("" = not picked yet).
+        /// The ElevenLabs voice and model from the account's own lists: Nina's picks
+        /// (`ElevenLabsVoice.picks`) until the person changes them ("" = the lists weren't in yet).
         public static let voiceID = "nina.call.voiceID"
         public static let modelID = "nina.call.modelID"
         /// "In 30 min" on the check-in: the moment it comes again (Double, seconds since 1970).
@@ -73,9 +76,13 @@ public struct CallSettings: Equatable, Sendable {
         public static let littleLogged = "nina.call.littleLogged"
         /// "Spoken language" (String: "" follows the food-name language, "en", "de").
         public static let language = "nina.call.language"
+        /// "Ring like an alarm" (Bool, off): the evening check-in rings as an AlarmKit alarm on
+        /// this iPhone or iPad instead of a notification (`CallAlarmPlan`; the alarms Nina set are
+        /// kept under `CallAlarmPlan.recordsKey`).
+        public static let ringAsAlarm = "nina.call.ringAsAlarm"
 
         public static let all = [ring, minutes, quietStart, quietEnd, elevenLabs, voiceID, modelID, snoozedUntil, skippedDay, speechReady,
-                                 littleLogged, language]
+                                 littleLogged, language, ringAsAlarm]
     }
 
     public static let defaultMinutes = 20 * 60 + 30
@@ -97,11 +104,14 @@ public struct CallSettings: Equatable, Sendable {
     public var ringsWhenLittleLogged: Bool
     /// The language picked in Settings; nil follows the food-name language (`language(food:)`).
     public var spokenLanguage: CallLanguage?
+    /// The evening check-in rings like an alarm (also on silent and in a Focus) – only where the
+    /// device allows Nina's alarms; otherwise, and when off, it is a notification.
+    public var ringsAsAlarm: Bool
 
     public init(ring: Bool = false, minutes: Int = CallSettings.defaultMinutes, quietStart: Int = CallSettings.defaultQuietStart,
                 quietEnd: Int = CallSettings.defaultQuietEnd, usesElevenLabs: Bool = false, voiceID: String = "",
                 modelID: String = "", snoozedUntil: Date? = nil, skippedDay: DayKey? = nil, speechReady: CallLanguage? = nil,
-                ringsWhenLittleLogged: Bool = true, spokenLanguage: CallLanguage? = nil) {
+                ringsWhenLittleLogged: Bool = true, spokenLanguage: CallLanguage? = nil, ringsAsAlarm: Bool = false) {
         self.ring = ring
         self.minutes = CallSettings.clampedMinutes(minutes)
         self.quietStart = CallSettings.clampedMinutes(quietStart)
@@ -114,6 +124,7 @@ public struct CallSettings: Equatable, Sendable {
         self.speechReady = speechReady
         self.ringsWhenLittleLogged = ringsWhenLittleLogged
         self.spokenLanguage = spokenLanguage
+        self.ringsAsAlarm = ringsAsAlarm
     }
 
     /// Reads the stored values (`value(key)`: UserDefaults' `object(forKey:)`); anything missing
@@ -128,7 +139,8 @@ public struct CallSettings: Equatable, Sendable {
                   usesElevenLabs: bool(Key.elevenLabs, false), voiceID: text(Key.voiceID), modelID: text(Key.modelID),
                   snoozedUntil: snooze.flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0) : nil },
                   skippedDay: DayKey(text(Key.skippedDay)), speechReady: CallLanguage(rawValue: text(Key.speechReady)),
-                  ringsWhenLittleLogged: bool(Key.littleLogged, true), spokenLanguage: CallLanguage(rawValue: text(Key.language)))
+                  ringsWhenLittleLogged: bool(Key.littleLogged, true), spokenLanguage: CallLanguage(rawValue: text(Key.language)),
+                  ringsAsAlarm: bool(Key.ringAsAlarm, false))
     }
 
     /// Every value to store, by key (a nil value: remove the key).
@@ -138,7 +150,7 @@ public struct CallSettings: Equatable, Sendable {
             (Key.elevenLabs, usesElevenLabs), (Key.voiceID, voiceID), (Key.modelID, modelID),
             (Key.snoozedUntil, snoozedUntil?.timeIntervalSince1970), (Key.skippedDay, skippedDay?.rawValue),
             (Key.speechReady, speechReady?.rawValue), (Key.littleLogged, ringsWhenLittleLogged),
-            (Key.language, spokenLanguage?.rawValue),
+            (Key.language, spokenLanguage?.rawValue), (Key.ringAsAlarm, ringsAsAlarm),
         ]
     }
 

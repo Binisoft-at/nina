@@ -87,7 +87,7 @@ struct FoodCodeTests {
 
     // MARK: nina:// links
 
-    @Test func ninaLinksThatOnlyShowSomethingOpen() {
+    @Test func ninaLinksThatOnlyShowSomethingOpenWithATap() {
         #expect(read("nina://today") == .link(.today(day: nil)))
         #expect(read("nina://add?meal=lunch&text=2%20eggs") == .link(.add(meal: "lunch", day: nil, text: "2 eggs")))
         #expect(read("nina://log?item=usda%3A09040") == .link(.log(item: "usda:09040", meal: nil)))

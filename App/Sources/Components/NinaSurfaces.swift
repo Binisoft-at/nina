@@ -7,14 +7,6 @@ import SwiftUI
 // the card, see `ninaRowSurface(_:)`). On the Mac both are no-ops: its windows keep the system's
 // colours (and the watch has its own views). Never a Section-level and a row-level row background
 // together: which one wins is not something to rely on.
-//
-// On iPhone and iPad the card colour reaches one pixel below the row (`CardFill`). A row whose
-// height isn't a whole number of pixels can get a cell one pixel taller than its background, and
-// that last pixel row showed the page colour as a thin line across the card, right under the row's
-// separator (Settings → Food names, the Nutrients sheet's Energy row, the first food in Adjust &
-// Log and the first phase in My Plan at large text). In such a cell the extra pixel fills that
-// line; in the others it meets the next row's card of the same colour, or the card's rounded
-// corner cuts it off.
 
 extension View {
     /// A List or Form (or a ScrollView page) on Nina's page colour. Put it on the List itself. A
@@ -64,7 +56,7 @@ private struct NinaRowSurface: ViewModifier {
         #if os(iOS)
         content.listRowBackground(
             ZStack {
-                CardFill()
+                NinaColor.card
                 if let overlay { overlay }
             }
         )
@@ -86,7 +78,7 @@ private struct NinaRowBackgroundSurface<Background: View>: ViewModifier {
         #if os(iOS)
         content.listRowBackground(
             ZStack {
-                CardFill()
+                NinaColor.card
                 background
             }
         )
@@ -95,16 +87,3 @@ private struct NinaRowBackgroundSurface<Background: View>: ViewModifier {
         #endif
     }
 }
-
-#if os(iOS)
-/// A row's card colour, reaching one pixel below the row (see the top of this file). Only the card
-/// does: a tint or a background view laid over it keeps the row's own size.
-private struct CardFill: View {
-    @Environment(\.displayScale) private var displayScale
-
-    var body: some View {
-        NinaColor.card
-            .padding(.bottom, -1 / max(displayScale, 1))
-    }
-}
-#endif

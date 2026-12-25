@@ -14,6 +14,12 @@ import NinaCore
 // - **Talk to Nina** opens the check-in, which starts at once.
 // - **In 30 min** moves today's check-in half an hour; **Not today** skips it for the day.
 // - A tap on the notification itself opens the check-in's Start screen (the microphone waits).
+//
+// "Ring like an alarm" (CallAlarms.swift, iPhone and iPad): with it switched on here and Nina's
+// alarms allowed, the rings of the next 36 hours are AlarmKit alarms instead of notifications
+// (NinaCore `CallAlarmPlan`); later ones stay notifications until a reschedule brings them that
+// close. The meal reminders they replace and the standing ones are the same either way. Switched
+// off, or not allowed: every check-in alarm is cancelled and the notifications are as before.
 
 extension NotificationScheduler {
     /// What a reschedule adds for check-ins.
@@ -34,14 +40,24 @@ extension NotificationScheduler {
     func callSchedule(store: NinaStore, settings: NinaSettings, now: Date, today: DayKey) -> CallSchedule {
         let callSettings = CallDiaryReads.settings()
         let device = CallDiaryReads.device
-        guard callSettings.rings(on: device) else { return CallSchedule() }
+        guard callSettings.rings(on: device) else {
+            CallAlarms.cancelAll()
+            return CallSchedule()
+        }
         let calendar = store.calendar
         let input = CallPlan.Input(now: now, today: today, dayStartHour: settings.dayStartHour, meals: settings.meals,
                                    settings: callSettings, device: device, canWorkOutMeals: callCanWorkOutMeals(settings),
                                    paused: CallDiaryReads.paused(settings, from: today, calendar: calendar),
                                    days: CallDiaryReads.days(store, settings: settings, from: today), reminderDelay: reminderDelay)
         let rings = CallPlan.plan(input, calendar: calendar)
-        return CallSchedule(requests: rings.map(callRequest), replaced: CallPlan.replacedReminderIDs(rings, prefix: Self.reminderPrefix),
+        var notified = rings
+        if CallAlarms.rings(callSettings) {
+            CallAlarms.sync(rings, meals: settings.meals)
+            notified = CallAlarmPlan.laterRings(rings, now: now)
+        } else {
+            CallAlarms.cancelAll()
+        }
+        return CallSchedule(requests: notified.map(callRequest), replaced: CallPlan.replacedReminderIDs(rings, prefix: Self.reminderPrefix),
                             standing: CallPlan.standing(input, calendar: calendar))
     }
 

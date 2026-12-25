@@ -150,6 +150,53 @@ struct NinaLinkTests {
         #expect(NinaLink.parse("not a link") == nil)
     }
 
+    // MARK: In words (the food camera's link card)
+
+    @Test(arguments: all)
+    func everyLinkSaysWhatItDoes(_ link: NinaLink) {
+        let words = link.inWords
+        #expect(!words.isEmpty)
+        #expect(words.first?.isUppercase == true)
+        #expect(!words.hasSuffix("."))
+        #expect(!words.contains("nina://"))
+        // A link the camera may open only shows something: its card says where it goes.
+        if FoodCode.opensFromCamera(link) {
+            #expect(words.hasPrefix("Opens "), "\(link): \(words)")
+        }
+    }
+
+    @Test func linksInPlainWords() {
+        #expect(NinaLink.today(day: nil).inWords == "Opens Today")
+        #expect(NinaLink.today(day: Self.day).inWords == "Opens Today on 14 Mar 2030")
+        #expect(NinaLink.add(meal: "lunch", day: nil, text: nil).inWords == "Opens Log Food")
+        #expect(NinaLink.add(meal: nil, day: nil, text: "2 eggs").inWords == "Opens Log Food with \u{201C}2 eggs\u{201D} typed in")
+        #expect(NinaLink.add(meal: nil, day: nil, text: "  ").inWords == "Opens Log Food")
+        #expect(NinaLink.log(item: "usda:09040", meal: nil).inWords == "Opens a food in Log Food")
+        #expect(NinaLink.log(item: "recipe:6A1E2F7B-7A2C-4D0B-9C1D-2B9C3E4F5A6B", meal: nil).inWords == "Opens a saved meal in Log Food")
+        #expect(NinaLink.score(day: nil).inWords == "Opens your nutrition score")
+        #expect(NinaLink.score(day: Self.day).inWords == "Opens your nutrition score for 14 Mar 2030")
+        #expect(NinaLink.ask(text: nil).inWords == "Opens Ask Nina")
+        #expect(NinaLink.measure(mode: "assessment").inWords == "Opens the body-fat measurement")
+        #expect(NinaLink.photo(meal: nil, day: nil).inWords == "Opens the food camera")
+        // Long typed text is shortened.
+        let long = NinaLink.ask(text: String(repeating: "a", count: 80)).inWords
+        #expect(long.count < 80)
+        #expect(long.contains("\u{2026}"))
+        // Links that would change something say what they would change.
+        #expect(NinaLink.water(ml: nil).inWords == "Adds a glass of water")
+        #expect(NinaLink.water(ml: "250").inWords == "Adds 250 ml of water")
+        #expect(NinaLink.water(ml: "abc").inWords == "Adds water")
+        #expect(NinaLink.weigh(value: "74.2", check: false).inWords == "Saves a weigh-in of 74.2 kg")
+        #expect(NinaLink.weigh(value: "74.2", check: true).inWords == "Opens the weigh-in with 74.2 kg")
+        #expect(NinaLink.weigh(value: nil, check: false).inWords == "Opens the weigh-in")
+        #expect(NinaLink.check(id: "creatine", state: .done).inWords == "Ticks \u{201C}creatine\u{201D} for today")
+        #expect(NinaLink.check(id: "steps", state: .skipped).inWords == "Marks \u{201C}steps\u{201D} as not today")
+        #expect(NinaLink.dayType(id: "gym").inWords == "Sets today's day type to \u{201C}gym\u{201D}")
+        #expect(NinaLink.dayType(id: nil).inWords == "Sets today back to your schedule")
+        #expect(NinaLink.savedMeal(id: "x", meal: nil).inWords == "Logs a saved meal right away")
+        #expect(NinaLink.call(reason: nil).inWords == "Opens Talk to Nina")
+    }
+
     @Test func emptyPathIdsMeanNone() {
         #expect(NinaLink.parse(NinaLink.check(id: "", state: .done).url) == .check(id: nil, state: .done))
         #expect(NinaLink.parse(NinaLink.review(phase: "").url) == .review(phase: nil))

@@ -3,8 +3,9 @@ import Testing
 @testable import NinaCore
 
 /// Round 10: what a still from the food camera leads to – a barcode or a product QR code (no AI),
-/// a Nina link, a nutrition label (no AI), a code that isn't food, Nina, setting Nina up, search –
-/// and the fallbacks, the live camera's pick and the words. Values are made up.
+/// a Nina link (its card first), a nutrition label (no AI) or the ask for a photo of it, a code
+/// that isn't food, Nina, setting Nina up, search – and the fallbacks, the live camera's pick and
+/// the words. Values are made up.
 @Suite("Photo route")
 struct PhotoRouteTests {
     static let label = NutritionLabelText.Reading(per100: NutrientValues([.energy: 250, .fat: 9, .carbs: 31, .protein: 10]),
@@ -63,14 +64,26 @@ struct PhotoRouteTests {
         #expect(PhotoRoute.detail(route.first) == "It links to example.com.")
         let book = PhotoRoute.plan(codes: [code("9783161484100", .linear, area: 0.03)], label: nil, ai: .off)
         #expect(book.steps == [.notFood(.book), .search])
-        // A link that would change the diary is said, never opened.
+        // A link that would change the diary is said – what it would do, too – never opened.
         let water = PhotoRoute.plan(codes: [code("nina://water?ml=500")], label: nil, ai: .ready)
         #expect(water.first == .notFood(.closedLink(.water(ml: "500"))))
+        #expect(PhotoRoute.headline(water.first) == "Nina doesn't open this link from the camera")
+        #expect(PhotoRoute.detail(water.first)
+                == "This link adds 500 ml of water. Links that change your diary or start the microphone only open when you tap them.")
+        #expect(PhotoRoute.detail(.notFood(.closedLink(.savedMeal(id: "x", meal: nil))))?.hasPrefix("This link logs a saved meal") == true)
     }
 
-    @Test func aNinaLinkOpens() {
+    @Test func aNinaLinkShowsItsCardFirst() {
         let route = PhotoRoute.plan(codes: [code("nina://add?meal=lunch")], label: nil, ai: .ready)
         #expect(route.steps == [.link(.add(meal: "lunch", day: nil, text: nil)), .ai, .search])
+        // The card says where it goes; it opens only with a tap on Open.
+        #expect(PhotoRoute.headline(route.first) == "A Nina link")
+        #expect(PhotoRoute.detail(route.first) == "Opens Log Food.")
+        #expect(PhotoRoute.detail(.link(.today(day: nil))) == "Opens Today.")
+        #expect(PhotoRoute.detail(.link(.score(day: nil))) == "Opens your nutrition score.")
+        #expect(!route.first.needsNoAI)
+        // Nina is offered instead on a photo.
+        #expect(route.offersNina)
         // A product wins over a link on the same photo.
         let both = PhotoRoute.plan(codes: [code("nina://today"), code("96385074", .linear)], label: nil, ai: .ready)
         #expect(both.first == .product("96385074"))
@@ -81,6 +94,20 @@ struct PhotoRouteTests {
         #expect(PhotoRoute.isCamera(.photo(meal: nil, day: nil)))
         #expect(PhotoRoute.isCamera(.scan))
         #expect(!PhotoRoute.isCamera(.today(day: nil)))
+    }
+
+    @Test func aBarcodeWithoutALabelAsksForOneWhenNobodyKnowsIt() {
+        let route = PhotoRoute.plan(codes: [code("9501101542112", .linear)], label: nil, ai: .ready)
+        #expect(route.steps == [.product("9501101542112"), .labelPhoto("9501101542112"), .ai, .search])
+        #expect(route.after(.product("9501101542112")).first == .labelPhoto("9501101542112"))
+        // Nina stays one tap away on that page.
+        #expect(route.after(.product("9501101542112")).offersNina)
+        #expect(PhotoRoute.headline(.labelPhoto("9501101542112")) == "Nina doesn't know this barcode yet")
+        #expect(PhotoRoute.detail(.labelPhoto("9501101542112"))?.contains("keeps this barcode, so the next scan finds it") == true)
+        #expect(!PhotoRoute.Step.labelPhoto("9501101542112").needsNoAI)
+        // A label on the same photo: no ask – the label is read straight away (unchanged).
+        let both = PhotoRoute.plan(codes: [code("9501101542112", .linear)], label: Self.label, ai: .ready)
+        #expect(both.steps == [.product("9501101542112"), .label(Self.label), .ai, .search])
     }
 
     @Test func theProductLineNamesNoSourceBeforeTheLookup() {
@@ -100,9 +127,9 @@ struct PhotoRouteTests {
         #expect(PhotoRoute.detail(.setUpAI(.needsKey))?.contains("Settings → AI") == true)
         #expect(PhotoRoute.detail(.setUpAI(.needsConsent))?.contains("your OK") == true)
         #expect(PhotoRoute.detail(.setUpAI(.needsModel))?.contains("Choose a model") == true)
-        // A barcode still works without AI.
+        // A barcode still works without AI (and a photo of its label when nobody knows it).
         let barcode = PhotoRoute.plan(codes: [code("96385074", .linear)], label: nil, ai: .off)
-        #expect(barcode.steps == [.product("96385074"), .search])
+        #expect(barcode.steps == [.product("96385074"), .labelPhoto("96385074"), .search])
         #expect(!barcode.offersNina)
         #expect(PhotoRoute(steps: []).steps == [.search])
     }

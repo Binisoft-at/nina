@@ -3,9 +3,10 @@ import Foundation
 // Round 10 (photo logging): what a code the food camera sees is for. A product's barcode (EAN-13,
 // EAN-8, UPC-A, UPC-E, ITF-14) or a QR / Data Matrix code that names a product (a GS1 Digital Link
 // "https://…/01/<GTIN>", a GS1 element string "(01)<GTIN>…", or just the GTIN's digits) is looked
-// up like a scanned barcode – no AI needed. A nina:// link opens when it only shows something
-// (`FoodCode.cameraHosts`); a link that would change data or start the microphone never opens from
-// a camera. Anything else isn't for food ("This code isn't for food"). Pure: the camera
+// up like a scanned barcode – no AI needed. A nina:// link that only shows something
+// (`FoodCode.cameraHosts`) shows a small card first and opens only with a tap on its Open; a link
+// that would change data or start the microphone never opens from a camera (it is only named).
+// Anything else isn't for food ("This code isn't for food"). Pure: the camera
 // (App/Sources/Add/BarcodeCamera.swift) reports the payload and the kind of code.
 
 /// What a code in the camera's picture is for.
@@ -13,7 +14,8 @@ public enum FoodCode: Equatable, Hashable, Sendable {
     /// A product: the code to look up (own foods with that barcode, then Open Food Facts) –
     /// `BarcodeScan.variants` gives its other forms.
     case product(String)
-    /// A nina:// link that only shows something (Today, Log Food, a food's page, the camera…).
+    /// A nina:// link that only shows something (Today, Log Food, a food's page, the camera…):
+    /// its card first ("A Nina link", `NinaLink.inWords`), opened only with a tap on Open.
     case link(NinaLink)
     /// A nina:// link the camera doesn't open: it would change data at once (water, a weigh-in, a
     /// daily check, a saved meal) or start the microphone.
@@ -33,8 +35,8 @@ public enum FoodCode: Equatable, Hashable, Sendable {
         case other
     }
 
-    /// The nina:// hosts a code may open from the camera: pages and sheets that only show
-    /// something – what the owner would tap anyway. Every other route (✎ in docs/SIRI.md: water,
+    /// The nina:// hosts a code may open from the camera – after a tap on its card's Open: pages
+    /// and sheets that only show something – what the owner would tap anyway. Every other route (✎ in docs/SIRI.md: water,
     /// weigh, daytype, check, savedmeal; and call, import) is closed, and so is any route added
     /// later until it is listed here.
     public static let cameraHosts: Set<String> = [
@@ -42,7 +44,7 @@ public enum FoodCode: Equatable, Hashable, Sendable {
         "measure", "checkin", "plan", "review", "settings",
     ]
 
-    /// Whether a link opens from the camera (`cameraHosts`).
+    /// Whether a link may open from the camera, with a tap on its card (`cameraHosts`).
     public static func opensFromCamera(_ link: NinaLink) -> Bool {
         cameraHosts.contains(link.host)
     }

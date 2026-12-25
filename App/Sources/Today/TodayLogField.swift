@@ -223,8 +223,8 @@ final class TodayLogField {
         switch row {
         case .food:
             guard let record = record(row, app: app) else { return }
-            app.log(record, amount: record.initialAmount(language: app.language), day: target.day, meal: target.meal,
-                    time: typedTime(app), status: statusToPass(app))
+            app.logOntoPlan(record, amount: record.initialAmount(language: app.language), day: target.day, meal: target.meal,
+                            time: typedTime(app), status: statusToPass(app))
             finished(app, blurs: fromReturn)
         case .addAll:
             let resolved = matches.filter(\.isResolved)

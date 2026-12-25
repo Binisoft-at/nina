@@ -106,14 +106,41 @@ extension AppModel {
     }
 
     /// ⊕ on a suggestion: the saved meal (all its foods) or the food at its usual amount, with the
-    /// Undo toast.
+    /// Undo toast (a food still planned there is eaten as planned, `logOntoPlan`).
     func logSuggestion(_ suggestion: TodayMealSuggestion, day: DayKey, meal: String) {
         switch suggestion.target {
         case .savedMeal(let recipe):
             logRecipe(recipe, day: day, meal: meal)
         case .food(let record, let amount):
-            log(record, amount: amount, day: day, meal: meal, source: "suggestion")
+            logOntoPlan(record, amount: amount, day: day, meal: meal, source: "suggestion")
         }
+    }
+
+    // MARK: A food already planned there
+
+    /// Return or ⊕ on a food – Log Food's field and its rows, Today's field, Search, a suggestion:
+    /// a food still planned at that day and meal is eaten instead of logged a second time
+    /// (`NinaStore.eatPlannedFood`, `PlannedMatch`) – as planned when no amount was named
+    /// (`said` `.nothing`: the usual amount is no choice of the person's), else with `amount` – and
+    /// Undo puts the plan back exactly (planned, its time, amount and values). Anything else –
+    /// nothing of it planned there, a day ahead, a saved meal (which eats its own plan) – logs as
+    /// `log(_:amount:…)` does, with its toast and Undo.
+    @discardableResult
+    func logOntoPlan(_ record: FoodRecord, amount: AmountText, said: PlannedMatch.Said = .nothing, day: DayKey, meal: String,
+                     time: Date? = nil, status: EntryStatus? = nil, source: String = "search") -> LogEntry? {
+        let chosen = status ?? defaultStatus(on: day)
+        guard let eaten = store.eatPlannedFood(record, amount: amount, said: said, day: day, meal: meal, time: time,
+                                               status: chosen) else {
+            return log(record, amount: amount, day: day, meal: meal, time: time, status: status, source: source)
+        }
+        let entry = eaten.entry
+        let change = eaten.change
+        let message = PlannedMatch.toast(name: entry.displayName, outcome: eaten.outcome,
+                                         amountText: Fmt.amount(entry.amount), energy: Fmt.energy(entry.energy))
+        undoable(message, symbol: "checkmark.circle.fill") { [weak self] in
+            self?.store.undo(change)
+        }
+        return entry
     }
 
     /// A tap on a suggestion's row: Adjust & Log for a saved meal, the log sheet's Portion page for
@@ -149,10 +176,10 @@ extension AppModel {
     }
 
     /// A food logged straight from Search: its usual amount, today, to the meal of the hour
-    /// (or `meal`), with the Undo toast.
+    /// (or `meal`), with the Undo toast (a food still planned there is eaten as planned, `logOntoPlan`).
     func logFromSearch(_ record: FoodRecord, meal: String? = nil) {
         let amount = record.initialAmount(language: language)
-        log(record, amount: amount, day: today, meal: meal ?? suggestedMeal().id, source: "search")
+        logOntoPlan(record, amount: amount, day: today, meal: meal ?? suggestedMeal().id, source: "search")
     }
 
     /// Search's "Log “2 eggs and a toast”…": the log sheet on today with the text typed in, so

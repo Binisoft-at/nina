@@ -2,7 +2,7 @@ import SwiftUI
 import NinaCore
 
 // Round 10: the food camera (`PhotoLogSheet`, docs/AI.md → "Meal photos") – how it opens and its
-// four screenshots. Entry points: Log Food's Photo button, a meal card's menu, Today's ⋯ and +
+// six screenshots. Entry points: Log Food's Photo button, a meal card's menu, Today's ⋯ and +
 // menus, the log bar's camera, `nina://photo`; on the Mac also an image dropped on Log Food. The
 // demo screens run at the demos' fixed 12:30 (`demoMinutes`) with made-up data; nothing is sent.
 
@@ -28,8 +28,10 @@ extension AppModel {
 
     /// `-DemoScreen photo-camera`: the camera with the drawn sample meal; `photo-code`: the "No AI
     /// needed" card of a made-up oat drink (no network); `photo-label`: the label card from a canned
-    /// table; `photo-review`: Nina's review of the sample meal (three foods, the thumbnail). Called
-    /// from `applyLaunchOptions`' default branch; true when it was one of them.
+    /// table; `photo-review`: Nina's review of the sample meal (three foods, the thumbnail);
+    /// `photo-link`: the card of a Nina link (nina://today) seen live; `photo-unknown`: a made-up
+    /// barcode nobody knows – "Take a Photo of the Label". Called from `applyLaunchOptions`' default
+    /// branch; true when it was one of them.
     func demoScreenPhoto(_ screen: String) -> Bool {
         guard launch.isDemo, let demo = PhotoLogDemo(screen: screen) else { return false }
         prepareTodayDemo(screen)
@@ -44,7 +46,7 @@ extension AppModel {
                 guard let prepared = PhotoLogSample.prepared() else { return }
                 let request = PhotoLog.request(day: self.today, meal: lunch, app: self)
                 photoLog.showDemoReview(prepared, request: request, app: self)
-            case .camera, .code, .label:
+            case .camera, .code, .label, .link, .unknown:
                 photoLog.pendingDemo = demo
                 self.openPhotoLog(day: self.today, meal: lunch)
             }

@@ -195,7 +195,8 @@ struct PhotoFoodCardTests {
         #expect(PhotoLogDemo(screen: "photo-camera") == .camera)
         #expect(PhotoLogDemo(screen: "photo-review") == .review)
         #expect(PhotoLogDemo(screen: "photo") == nil)
-        #expect(PhotoLogDemo.allCases.map(\.rawValue) == ["photo-camera", "photo-code", "photo-label", "photo-review"])
+        #expect(PhotoLogDemo.allCases.map(\.rawValue)
+                == ["photo-camera", "photo-code", "photo-label", "photo-review", "photo-link", "photo-unknown"])
         // The made-up code is a valid GTIN in the range no real product uses.
         #expect(BarcodeScan.isGTIN(PhotoLogDemo.productCode))
         #expect(PhotoLogDemo.productCode.hasPrefix("2"))
@@ -209,6 +210,10 @@ struct PhotoFoodCardTests {
         #expect(reading.portion == 30)
         #expect(PhotoLogDemo.labelReading == reading)
         let card = PhotoFoodCard.label(reading)
+        #expect(card.keepsBarcodeLine == nil)
+        #expect(PhotoFoodCard.label(reading, barcode: PhotoLogDemo.productCode).keepsBarcodeLine
+                == "Adding saves it with the barcode 2000000000015, so the next scan finds it at once.")
+        #expect(product.keepsBarcodeLine == nil)
         #expect(card.defaultAmount(language: .english).total == 30)
         #expect(abs((card.rows.last?.per100 ?? 0) - 1.4) < 0.01)
     }

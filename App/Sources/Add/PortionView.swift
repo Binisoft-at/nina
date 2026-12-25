@@ -307,9 +307,13 @@ struct PortionView: View {
     private func add() {
         switch mode {
         case .log:
-            let status: EntryStatus = planLater ? .planned : .eaten
-            // A saved meal goes the same way (`log` logs its foods), so its planned time sticks too.
-            app.log(record, amount: amount, day: day, meal: meal, time: planLater ? combined(time) : nil, status: status)
+            if planLater {
+                // A saved meal goes the same way (`log` logs its foods), so its planned time sticks too.
+                app.log(record, amount: amount, day: day, meal: meal, time: combined(time), status: .planned)
+            } else {
+                // The same food still planned there is eaten with this amount, not logged twice.
+                app.logOntoPlan(record, amount: amount, said: .amount, day: day, meal: meal, status: .eaten)
+            }
             onAdded(1)
         case .pick(let onPick):
             onPick(RecipeLine(record: record, amount: isSavedMeal ? AmountText(quantity: 1, unitLabel: BaseUnit.serving.symbol, unitAmount: 1, baseUnit: .serving) : amount,

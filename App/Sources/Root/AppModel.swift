@@ -675,6 +675,7 @@ final class AppModel {
                                            language: language)
         guard !logged.isEmpty else { return logged }
         let message = QuickAddOutcome.message(names: logged.names, plansEaten: logged.plans.count,
+                                              plansResized: logged.plansResized,
                                               verb: chosen == .planned ? "Planned" : "Added",
                                               destination: destination(day, meal, chosen), energy: Fmt.energy(logged.energy),
                                               missing: missing)

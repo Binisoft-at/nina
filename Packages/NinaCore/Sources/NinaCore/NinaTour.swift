@@ -33,7 +33,7 @@ public struct NinaTourSnapshot: Equatable, Sendable {
 /// The iPhone texts have at most two sentences; the Mac texts may say more (menus and shortcuts).
 /// `swift test` checks the catalog and the chapters.
 public enum NinaTour {
-    public static let version = 13
+    public static let version = 14
 
     public static let catalog = TourCatalog<NinaTourSnapshot>.standard(
         appName: "Nina",
@@ -488,6 +488,15 @@ public enum NinaTour {
                 id: "heraScore", since: 13, symbol: "heart.text.square", title: "Your score in Hera",
                 body: "Hera, Binisoft's health app, can now show your nutrition score: Nina leaves each day's score on this device for it, never anything from Apple Health. Settings → Hera → Deliver to Hera turns it off.",
                 macBody: "Hera, Binisoft's health app, can now show your nutrition score. Nina leaves each day's score on this Mac for it, and Thalia's day files now also carry fiber, caffeine, your meal times and your targets. Nothing from Apple Health. Settings (⌘,) → Data → Hera → Deliver to Hera turns it off.",
+                goal: .none
+            ),
+            // Version 14: the evening check-in can ring like an alarm (AlarmKit, iPhone and iPad). Last
+            // in the catalog so "What's new" lists it after the version 13 steps; in Everywhere it
+            // follows eveningCheckIn.
+            TourStep(
+                id: "checkInAlarm", since: 14, symbol: "alarm", title: "A check-in that rings like an alarm",
+                body: "Settings → Check-ins with Nina → Ring like an alarm: the evening check-in rings also on silent and in a Focus, on your Lock Screen and Apple Watch. Talk to Nina starts it right away, and it's cancelled once your meals are logged.",
+                macBody: "On your iPhone or iPad, Settings → Check-ins with Nina → Ring like an alarm makes the evening check-in ring like an alarm – also on silent and in a Focus, on the Lock Screen and a paired Apple Watch. Talk to Nina on the alarm opens the check-in right away, and logging your meals before then cancels it.",
                 goal: .none
             ),
             TourStep(

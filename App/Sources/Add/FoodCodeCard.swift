@@ -12,7 +12,8 @@ import NinaCore
 /// - The values per 100 g (100 ml) and per serving: kcal, protein, carbs, fat, sugar and salt.
 /// - The amount (a serving when there is one, else 100 g) and one tap per meal: the target meal
 ///   first and prominent ("Add to Lunch · 95 kcal"), the others in one row over it (or one menu).
-///   Adding saves a product or a label as your own food (next time its barcode is known at once)
+///   Adding saves a product or a label as your own food (next time its barcode is known at once –
+///   a label keeps the barcode nobody knew, also one from before its photo: `keepsBarcodeLine`)
 ///   and logs it – the toast and Today's ⋯ undo both.
 /// - "Not right? Take a photo instead" (back to the camera, this code ignored), "Ask Nina instead"
 ///   (the same photo to Nina, when there is one) and where the values are from.
@@ -105,6 +106,12 @@ struct FoodCodeCard: View {
                 }
                 if let note {
                     Text(note)
+                        .font(NinaFont.note)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let keeps = card.keepsBarcodeLine {
+                    Label(keeps, systemImage: "barcode")
                         .font(NinaFont.note)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)

@@ -2,8 +2,9 @@ import Foundation
 import BinisoftKitCore
 
 // Round 10 ("Nina calls you"): Nina's voice from ElevenLabs, ported from Hera's tested request
-// builder (HeraPrograms/AudioGuide.swift, HeraCore/Display/SpeechAccount.swift). Off until switched
-// on; without it, or when it fails, the device's own voice speaks.
+// builder (HeraPrograms/AudioGuide.swift, HeraCore/Display/SpeechAccount.swift). Off until chosen
+// and allowed in Settings → Check-ins with Nina (one step: Voice → ElevenLabs asks once,
+// `CallVoiceChoice.consentMessage`); without it, or when it fails, the device's own voice speaks.
 //
 // The key is the one Maria and Hera already use: a generic password in the shared Keychain group,
 // service `at.binisoft.shared`, account `elevenlabs.apiKey`. The app reads it with
@@ -219,7 +220,7 @@ public enum ElevenLabsVoice {
     /// What goes to ElevenLabs.
     public static let sent: [String] = [
         "The sentences Nina says in a check-in – with the meal names, foods and kcal she reads back",
-        "The voice and speech model you picked",
+        "The voice and speech model Nina uses (from your account; you can change them)",
     ]
 
     /// What never goes to ElevenLabs.

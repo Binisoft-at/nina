@@ -63,14 +63,15 @@ public enum QuickAddOutcome {
 
     /// The toast after logging the lines found: "Added Skyr to Breakfast · 180 kcal", "Added 3 foods
     /// to Breakfast · 540 kcal", "Usual breakfast eaten as planned · 512 kcal" (the only line was a
-    /// saved meal still planned there), then what wasn't found. `names`: one per line logged;
+    /// saved meal or food still planned there), "Banana eaten · 134 kcal" (a planned food eaten with
+    /// another amount, `plansResized`), then what wasn't found. `names`: one per line logged;
     /// `destination` "to Breakfast" ("" leaves it out, as on the watch).
-    public static func message(names: [String], plansEaten: Int, verb: String, destination: String, energy: String,
-                               missing: [String]) -> String {
+    public static func message(names: [String], plansEaten: Int, plansResized: Int = 0, verb: String, destination: String,
+                               energy: String, missing: [String]) -> String {
         let label = names.count == 1 ? names[0] : "\(names.count) foods"
         let text: String
         if names.count == 1, plansEaten == 1 {
-            text = "\(label) eaten as planned · \(energy)"
+            text = plansResized > 0 ? "\(label) eaten · \(energy)" : "\(label) eaten as planned · \(energy)"
         } else if destination.isEmpty {
             text = "\(verb) \(label) · \(energy)"
         } else {

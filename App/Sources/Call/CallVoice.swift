@@ -3,9 +3,11 @@ import AVFoundation
 import BinisoftKit
 import NinaCore
 
-// Round 10, "Nina calls you" (docs/CALL.md): Nina's voice. ElevenLabs speaks only when its voice is
-// picked in Settings → Check-ins with Nina, its own consent line is on and a key is saved (the
-// shared Binisoft key – another app's key is no consent; NinaCore `CallVoiceChoice`). Each sentence
+// Round 10, "Nina calls you" (docs/CALL.md): Nina's voice. ElevenLabs speaks only when it is chosen
+// in Settings → Check-ins with Nina and allowed there (one step: choosing it asks for its own
+// consent), a key is saved (the shared Binisoft key – another app's key is no consent) and Nina
+// picked a voice and a speech model from the account's lists (NinaCore `CallVoiceChoice`,
+// `ElevenLabsVoice.picks`); else the device's voice speaks. Each sentence
 // is fetched once: the sound is kept in Caches by `ElevenLabsVoice.Speech.fileName`, so "Done –
 // it's in your diary." never costs characters twice. Whenever ElevenLabs can't answer in time, the
 // device's voice says the line; a problem that would hit every line (a wrong key, no characters
@@ -154,7 +156,7 @@ final class CallVoice: NSObject {
         }
     }
 
-    /// Every cached sentence: when the ElevenLabs key is removed or its consent switched off.
+    /// Every cached sentence: when the ElevenLabs key is removed or this device's voice is chosen.
     nonisolated static func clearCache() {
         guard let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else { return }
         try? FileManager.default.removeItem(at: caches.appendingPathComponent("NinaVoice", isDirectory: true))

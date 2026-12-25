@@ -276,8 +276,8 @@ struct FoodLibraryView: View {
         }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             Button("Log", systemImage: "plus") {
-                app.log(record, amount: record.initialAmount(language: app.language), day: app.selectedDay,
-                        meal: app.suggestedMeal().id)
+                app.logOntoPlan(record, amount: record.initialAmount(language: app.language), day: app.selectedDay,
+                                meal: app.suggestedMeal().id)
             }
             .tint(NinaColor.actionFill)
         }
@@ -450,7 +450,8 @@ struct FoodActions: View {
                 .disabled(true)
         }
         Button("Log \(Fmt.amount(record.initialAmount(language: app.language)))", systemImage: "plus") {
-            app.log(record, amount: record.initialAmount(language: app.language), day: app.selectedDay, meal: app.suggestedMeal().id)
+            app.logOntoPlan(record, amount: record.initialAmount(language: app.language), day: app.selectedDay,
+                            meal: app.suggestedMeal().id)
         }
         Button(record.isFavorite ? "Remove from Favorites" : "Add to Favorites", systemImage: record.isFavorite ? "star.slash" : "star") {
             app.toggleFavorite(record)

@@ -25,7 +25,7 @@ a coach card on top. Each step ticks itself off once the practice page shows it 
 
 ## Steps
 
-The catalog is `Packages/NinaCore/Sources/NinaCore/NinaTour.swift` (version 13), the chapters
+The catalog is `Packages/NinaCore/Sources/NinaCore/NinaTour.swift` (version 14), the chapters
 `NinaTour+Chapters.swift`. Every step has its own Mac text (click, right-click, menus and shortcuts
 instead of tap and touch and hold); the iPhone texts have at most two sentences.
 
@@ -105,6 +105,7 @@ instead of tap and touch and hold); the iPhone texts have at most two sentences.
 | leanCoach | 13 | the coach card under the summary: day type and what's next; the arrow opens it in place (all checks, week average, Ask Nina, Body Progress); the meals follow right after | – (Continue) |
 | nutritionScore | 13 | the nutrition score 0–100 on the Your day card; tap for its parts and the most room; Progress → Nutrition shows the weeks (Mac: Nutrition, ⌘5; Settings → General → Show nutrition score) | – (Continue) |
 | heraScore | 13 | Hera gets the day's nutrition score on this device, nothing from Apple Health; Settings → Hera → Deliver to Hera (Mac: Settings → Data → Hera; Thalia's day files carry more values for Hera) | – (Continue) |
+| checkInAlarm | 14 | Settings → Check-ins with Nina → Ring like an alarm: the evening check-in rings also on silent and in a Focus, on the Lock Screen and Apple Watch; Talk to Nina starts it at once; logging the meals cancels it (Mac: points to the iPhone and iPad) | – (Continue) |
 | everywhere | 1 | sync, watch, widgets, Health | – (Continue) |
 | finish | 1 | where to replay | – (Done) |
 
@@ -113,8 +114,13 @@ The chapters add four steps of their own, outside the catalog (never in "What's 
 **basicsDone** and **coachDone** end Basics and The Coach and offer the next chapter. Everywhere
 ends with finish.
 
-People who finished version 12 (1.8.0) get "What's new" with the nine version 13 steps of round 10,
-in the order of the table (logField … heraScore), all read-only (Continue): on iPhone and iPad the
+People who finished version 13 (1.9.0) get "What's new" with the one version 14 step: checkInAlarm
+(read-only, Continue) – the evening check-in can ring like an alarm (AlarmKit, iPhone and iPad). It
+is the last new step in the catalog, so "What's new" shows it after the version 13 steps; in
+Everywhere it follows eveningCheckIn.
+
+People who finished version 12 (1.8.0) get "What's new" with the nine version 13 steps of round 10
+and checkInAlarm, in the order of the table (logField … heraScore, checkInAlarm), all read-only (Continue): on iPhone and iPad the
 practice page has Today's log field with 📷 and 🎙, as Today has it (nothing is sent from there), but
 no check-in or score. In the chapters, leanCoach opens The Coach and nutritionScore follows yourDay;
 logField, startInField, reviewBeforeAdding, photoLog, talkToNina and eveningCheckIn
@@ -129,7 +135,7 @@ the next meal only, previews in the chat), and so did the iPhone texts of recent
 and quickAddSmarter (the meal sits above the field at the bottom now; the Mac texts stay).
 
 People who finished version 10 (1.6.0) get "What's new" with the 22 version 11 steps of rounds 7
-and 8, in the order of the table (heroBand … aiSummaries), then omniLog and the version 13 steps. planFood is hands-on (on the
+and 8, in the order of the table (heroBand … aiSummaries), then omniLog, the version 13 steps and checkInAlarm. planFood is hands-on (on the
 practice page, Log Food's meal menu picks Tomorrow – the practice page itself stays on today); the
 others are read-only (Continue). usualMeal, watchPages and siri are older steps shown again with
 new texts. Folded into these steps instead of steps of their own: the meal menu (usualMeal), the

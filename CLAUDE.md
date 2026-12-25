@@ -201,6 +201,13 @@ click below and the occasional account step you ask for.
     on device only, `CallVoice`: ElevenLabs only with its own consent and key, else the device voice, `CallRequest`,
     `CallTranscriptFile`, `AppModel+Call`; ElevenLabs sound in Caches/NinaVoice, swept after a day), `Services/ElevenLabsKeychain.swift`, `Services/Notifications+Call.swift`,
     `Settings/CallSettings.swift`, `AppSheet.call(reason:)`/`.callSettings`, `nina://call`; the Mac opens Log Food.
+    The check-in can ring like an alarm (tour version 14): AlarmKit in `Services/CallAlarms.swift` (iOS only,
+    `TalkToNinaAlarmIntent`, records in `nina.call.alarms`) with NinaCore `Call/CallAlarmPlan`, `CallSettings.ringsAsAlarm`;
+    ElevenLabs is one step (consent alert, voice and model picked by `ElevenLabsVoice.picks`).
+  - Owner answers (round 10): a nina:// QR code in the meal camera always shows a card with Open first
+    (`PhotoRoute`, `NinaLink.inWords`); an unknown barcode asks for a label photo that keeps it
+    (`PhotoRoute.Step.labelPhoto`); a food logged where the same food is planned eats that plan (NinaCore
+    `PlannedMatch`, `NinaStore.eatPlannedFood`, `AppModel.logOntoPlan`).
   - Screenshot fixes: NinaCore `RingCentre` (the watch ring's middle, sized to its innermost ring) with
     `Watch/Sources/WatchRing.swift`; `LogTarget.barCompact` (the field's short prompt); `DaySummary.Input.nextDayIsToday`.
   - Screens: `quicklog-review(-meals)`, `today-coach-open`, `today-typing`, `today-score`, `score-detail`, `score-week`,

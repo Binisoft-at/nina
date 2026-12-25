@@ -1432,7 +1432,7 @@ struct FoodSearchView: View {
         switch mode {
         case .log:
             guard !isClosing else { return }
-            app.log(record, amount: amount, day: day, meal: meal, time: typedTime, status: statusToPass)
+            app.logOntoPlan(record, amount: amount, day: day, meal: meal, time: typedTime, status: statusToPass)
             added += 1
             if closesAfterAdd, !keepsOpen { closeAfterAdding() }
         case .pick(let onPick):
@@ -1716,8 +1716,8 @@ struct FoodSearchView: View {
     /// the haptic had a moment).
     private func logAndClose(_ record: FoodRecord) {
         guard !isClosing else { return }
-        app.log(record, amount: record.initialAmount(language: app.language), day: day, meal: meal, time: typedTime,
-                status: statusToPass)
+        app.logOntoPlan(record, amount: record.initialAmount(language: app.language), day: day, meal: meal, time: typedTime,
+                        status: statusToPass)
         added += 1
         closeAfterAdding()
     }

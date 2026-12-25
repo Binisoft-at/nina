@@ -4,7 +4,8 @@ import Testing
 
 /// Round 10: the food camera's flow – whether Nina may read a photo here (an older consent asks
 /// again), the live camera's codes (act once, notes that don't flicker, a code turned away from),
-/// the sheet's steps and fallbacks, and the photo's temp files. Codes and values are made up.
+/// the sheet's steps and fallbacks (a link's card before it opens, the photo of a label for a
+/// barcode nobody knows), and the photo's temp files. Codes and values are made up.
 @Suite("Photo log flow")
 struct PhotoLogFlowTests {
     static let label = NutritionLabelText.Reading(per100: NutrientValues([.energy: 250, .fat: 9, .carbs: 31, .protein: 10]),
@@ -62,10 +63,20 @@ struct PhotoLogFlowTests {
         #expect(live.saw([product, other], at: start.addingTimeInterval(2)) == .act(other))
     }
 
-    @Test func aShowOnlyLinkOpensAndOneThatChangesDataIsOnlyNamed() {
+    @Test func aShowOnlyLinkShowsItsCardAndOneThatChangesDataIsOnlyNamed() {
         var live = PhotoLiveCodes()
         let today = FoodCode.read("nina://today", symbology: .qr)
+        // Acted on once – its card shows, with Open; nothing opens without that tap.
         #expect(live.saw([today], at: start) == .act(today))
+        #expect(live.saw([today], at: start.addingTimeInterval(0.1)) == .none)
+        let flow = PhotoLogFlow(live: today)
+        #expect(flow.stage == .link(.today(day: nil)))
+        #expect(PhotoRoute.headline(flow.step) == "A Nina link")
+        #expect(flow.message == "Opens Today.")
+        #expect(PhotoLogFlow.openLink == "Open")
+        // "Take Another Photo" on the card: the same code in view doesn't bring the card back.
+        live.resume(ignoring: today)
+        #expect(live.saw([today], at: start.addingTimeInterval(1)) == .none)
         var other = PhotoLiveCodes()
         let water = FoodCode.read("nina://water?ml=250", symbology: .qr)
         guard case .closedLink = water else {
@@ -158,10 +169,115 @@ struct PhotoLogFlowTests {
         #expect(!flow.hasPhoto)
         #expect(flow.stage == .lookingUp("9501101542112"))
         #expect(!flow.offersNina)
-        #expect(flow.moveOn(because: "Open Food Facts doesn't know this barcode") == .search)
+        // Nobody knows it: a photo of its label next (no Nina without a photo), then search.
+        #expect(flow.moveOn(because: "Open Food Facts doesn't know this barcode") == .labelPhoto("9501101542112"))
+        #expect(flow.note == "Open Food Facts doesn't know this barcode")
+        #expect(!flow.offersNina)
+        #expect(flow.moveOn() == .search)
         #expect(flow.note == "Open Food Facts doesn't know this barcode")
         let link = PhotoLogFlow(live: FoodCode.read("nina://today", symbology: .qr))
         #expect(link.stage == .link(.today(day: nil)))
+        #expect(link.route.steps == [.link(.today(day: nil)), .search])
+    }
+
+    // MARK: A barcode nobody knows: the photo of its label
+
+    @Test func anUnknownLiveBarcodeAsksForTheLabelAndCarriesTheCode() {
+        let code = "9501101542112"
+        var live = PhotoLogFlow(live: .product(code))
+        let note = PhotoLogFlow.lookupNote("Open Food Facts doesn't know \(code) yet.", next: .labelPhoto(code))
+        #expect(note == "Open Food Facts doesn't know \(code) yet.")
+        #expect(live.moveOn(because: note) == .labelPhoto(code))
+        #expect(PhotoLogFlow.title(for: live.stage) == "Barcode")
+        #expect(live.message?.hasPrefix("Open Food Facts doesn't know \(code) yet. Photograph the nutrition table") == true)
+        // The photo of the label (no barcode on it): the label's card keeps the carried barcode,
+        // so the food saved from it is found by that code at the next scan.
+        let labelPhoto = PhotoLogFlow(route: PhotoRoute.plan(codes: [], label: Self.label, ai: .ready), labelFor: code)
+        #expect(labelPhoto.hasPhoto)
+        #expect(labelPhoto.barcode == code)
+        #expect(labelPhoto.stage == .card(.label(Self.label, barcode: code)))
+        guard case .card(let card) = labelPhoto.stage else {
+            Issue.record("expected the label's card")
+            return
+        }
+        #expect(card.draftToSave(name: "Test crackers")?.barcode == code)
+        #expect(labelPhoto.offersNina)
+    }
+
+    @Test func theSameBarcodeOnTheLabelPhotoIsntLookedUpAgain() {
+        let code = "012345678905"
+        let codes = [PhotoRoute.Code(.product("0012345678905"), area: 0.05)]
+        let flow = PhotoLogFlow(route: PhotoRoute.plan(codes: codes, label: Self.label, ai: .ready), labelFor: code)
+        // The same product in its EAN-13 form: straight to the label, the photo's form kept.
+        #expect(flow.route.steps == [.label(Self.label), .ai, .search])
+        #expect(flow.barcode == "0012345678905")
+        #expect(PhotoLogFlow.sameBarcode("0012345678905", code))
+        #expect(PhotoLogFlow.sameBarcode(code, code))
+        #expect(!PhotoLogFlow.sameBarcode(code, "9501101542112"))
+    }
+
+    @Test func anotherBarcodeOnTheLabelPhotoWins() {
+        let carried = "9501101542112"
+        let codes = [PhotoRoute.Code(.product("4006381333931"), area: 0.05)]
+        var flow = PhotoLogFlow(route: PhotoRoute.plan(codes: codes, label: Self.label, ai: .ready), labelFor: carried)
+        // That package's own code is looked up first; unknown too, its label keeps that code.
+        #expect(flow.stage == .lookingUp("4006381333931"))
+        #expect(flow.barcode == "4006381333931")
+        #expect(flow.moveOn() == .card(.label(Self.label, barcode: "4006381333931")))
+    }
+
+    @Test func aLabelPhotoWithoutALabelAsksAgain() {
+        let code = "9501101542112"
+        let ready = PhotoLogFlow(route: PhotoRoute.plan(codes: [], label: nil, ai: .ready), labelFor: code)
+        #expect(ready.route.steps == [.labelPhoto(code), .ai, .search])
+        #expect(ready.note == PhotoLogFlow.noLabelRead)
+        #expect(ready.offersNina)
+        #expect(ready.barcode == code)
+        // The same barcode alone on it, a QR code that isn't food, Nina off: the ask again, then search.
+        let again = PhotoLogFlow(route: PhotoRoute.plan(codes: [PhotoRoute.Code(.product(code), area: 0.05),
+                                                                PhotoRoute.Code(.other(host: "example.com"), area: 0.2)],
+                                                        label: nil, ai: .off), labelFor: code)
+        #expect(again.route.steps == [.labelPhoto(code), .search])
+        #expect(!again.offersNina)
+        // Without a code to carry, a photo like that goes the usual way.
+        #expect(PhotoLogFlow(route: PhotoRoute.plan(codes: [], label: nil, ai: .ready), labelFor: "").stage == .nina)
+    }
+
+    @Test func aStillWithBarcodeAndLabelIsUnchanged() {
+        let route = PhotoRoute.plan(codes: [PhotoRoute.Code(.product("9501101542112"), area: 0.05)], label: Self.label, ai: .ready)
+        #expect(!route.steps.contains(.labelPhoto("9501101542112")))
+        let flow = PhotoLogFlow(route: route)
+        #expect(flow == PhotoLogFlow(route: route, ignoring: [], labelFor: nil))
+        #expect(flow.route == route)
+        #expect(flow.note == nil)
+    }
+
+    @Test func codesTurnedAwayFromArentOfferedAgainOnAStill() {
+        // A link whose card the person left ("Take Another Photo"): the next still goes on to Nina.
+        let today = FoodCode.link(.today(day: nil))
+        let link = PhotoLogFlow(route: PhotoRoute.plan(codes: [PhotoRoute.Code(today, area: 0.05)], label: nil, ai: .ready),
+                                ignoring: [today])
+        #expect(link.stage == .nina)
+        // A product: its lookup and its label ask go; a label on the photo still keeps its code.
+        let product = FoodCode.product("9501101542112")
+        let alone = PhotoLogFlow(route: PhotoRoute.plan(codes: [PhotoRoute.Code(product, area: 0.05)], label: nil, ai: .ready),
+                                 ignoring: [product])
+        #expect(alone.route.steps == [.ai, .search])
+        let withLabel = PhotoLogFlow(route: PhotoRoute.plan(codes: [PhotoRoute.Code(product, area: 0.05)], label: Self.label, ai: .ready),
+                                     ignoring: [product])
+        #expect(withLabel.stage == .card(.label(Self.label, barcode: "9501101542112")))
+    }
+
+    @Test func theDemoScreensStartWhereTheySay() {
+        #expect(PhotoLogDemo(screen: "photo-link") == .link)
+        #expect(PhotoLogDemo(screen: "photo-unknown") == .unknown)
+        #expect(PhotoLogDemo.link.flow?.stage == .link(.today(day: nil)))
+        #expect(PhotoLogDemo.link.flow?.message == "Opens Today.")
+        let unknown = PhotoLogDemo.unknown.flow
+        #expect(unknown?.stage == .labelPhoto(PhotoLogDemo.productCode))
+        #expect(unknown?.note == PhotoLogDemo.unknownLookupText)
+        #expect(unknown?.barcode == PhotoLogDemo.productCode)
+        #expect(PhotoLogDemo.code.flow == nil)
     }
 
     @Test func withoutNinaTheRouteGoesToSearch() {
@@ -188,6 +304,8 @@ struct PhotoLogFlowTests {
         #expect(PhotoLogFlow.title(for: .nina) == PhotoLogFlow.title)
         #expect(PhotoLogFlow.title(for: .search) == PhotoLogFlow.title)
         #expect(PhotoLogFlow.title(for: .lookingUp("9501101542112")) == "Barcode")
+        #expect(PhotoLogFlow.title(for: .labelPhoto("9501101542112")) == "Barcode")
+        #expect(PhotoLogFlow.title(for: .link(.today(day: nil))) == PhotoLogFlow.title)
         let product = PhotoFoodCard.product(FoodDraft(name: "Test oat drink", unit: .milliliter,
                                                       nutrients: NutrientValues([.energy: 59, .carbs: 6.6])))
         #expect(PhotoLogFlow.title(for: .card(product)) == "Barcode")
@@ -222,7 +340,9 @@ struct PhotoLogFlowTests {
     @Test func theWordsStayKind() {
         let texts = [PhotoLogFlow.takePhotoInstead, PhotoLogFlow.choosePhotoInstead, PhotoLogFlow.cameraHint,
                      PhotoLogFlow.pickerHint, PhotoLogFlow.slowText, PhotoLogFlow.unreadablePhoto, PhotoLogFlow.photoTooLarge,
-                     PhotoLogFlow.reviewReady, PhotoLogFlow.requestText, NutriScore.about]
+                     PhotoLogFlow.reviewReady, PhotoLogFlow.requestText, NutriScore.about, PhotoLogFlow.labelPhotoTitle,
+                     PhotoLogFlow.labelChooseTitle, PhotoLogFlow.labelHint, PhotoLogFlow.labelPickerHint, PhotoLogFlow.noLabelRead,
+                     PhotoRoute.headline(.labelPhoto("9501101542112")), PhotoRoute.detail(.labelPhoto("9501101542112")) ?? ""]
         for text in texts {
             #expect(!text.isEmpty)
             let lower = text.lowercased()

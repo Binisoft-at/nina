@@ -103,6 +103,77 @@ struct ElevenLabsVoiceTests {
         #expect(ElevenLabsVoice.voice(picked: nil, from: []) == nil)
     }
 
+    @Test func whereAVoiceComesFromAndWhatItSpeaks() throws {
+        let json = #"""
+        {"voices":[
+          {"voice_id":"VoiceStd1","name":"Ada","category":"premade","labels":{"gender":"female","language":"en"}},
+          {"voice_id":"VoiceLib2","name":"Bea","category":"professional","labels":{"gender":"female"},
+           "verified_languages":[{"language":"de","locale":"de-AT"},{"language":"en"},{"language":"DE"}]},
+          {"voice_id":"VoiceOwn3","name":"Cleo","category":"cloned","labels":{"gender":"female","language":"German"}},
+          {"voice_id":"VoiceGen4","name":"Dan","category":"generated","labels":{"gender":"male","language":"de_DE"}},
+          {"voice_id":"VoiceOld5","name":"Eve","labels":{"language":"not a language"}}
+        ]}
+        """#
+        let voices = try #require(ElevenLabsVoice.voices(Data(json.utf8)))
+        #expect(voices.map(\.source) == [.standard, .added, .clone, .added, .standard])
+        #expect(voices.map(\.languages) == [["en"], ["de", "en"], ["de"], ["de"], []])
+        #expect(voices[1].speaks(.german) && !voices[0].speaks(.german) && !voices[4].speaks(.english))
+        #expect(ElevenLabsVoice.languageCode("de-AT") == "de")
+        #expect(ElevenLabsVoice.languageCode("English") == "en")
+        #expect(ElevenLabsVoice.languageCode("deu") == nil)
+        #expect(ElevenLabsVoice.languageCode("") == nil)
+    }
+
+    @Test func ninaPicksAVoiceByHerself() {
+        let english = ElevenLabsVoice.Voice(id: "VoiceStd1", name: "Ada", gender: .female, languages: ["en"])
+        let library = ElevenLabsVoice.Voice(id: "VoiceLib2", name: "Bea", gender: .female, source: .added, languages: ["de", "en"])
+        let clone = ElevenLabsVoice.Voice(id: "VoiceOwn3", name: "Cleo", gender: .female, source: .clone, languages: ["de"])
+        let male = ElevenLabsVoice.Voice(id: "VoiceGen4", name: "Dan", gender: .male, source: .added, languages: ["de"])
+        let standard = ElevenLabsVoice.Voice(id: "VoiceStd5", name: "Eva", gender: .female, languages: ["de"])
+        let all = [english, library, clone, male, standard]
+        // German: a female voice for German, one the person added before ElevenLabs' own.
+        #expect(ElevenLabsVoice.voice(picked: nil, from: all, for: .german)?.id == "VoiceLib2")
+        #expect(ElevenLabsVoice.voice(picked: nil, from: [english, clone, male, standard], for: .german)?.id == "VoiceStd5")
+        // The language comes before Nina being "she"; a clone (often the person's own voice) only
+        // when nothing else is there.
+        #expect(ElevenLabsVoice.voice(picked: nil, from: [english, clone, male], for: .german)?.id == "VoiceGen4")
+        #expect(ElevenLabsVoice.voice(picked: nil, from: [english, clone], for: .german)?.id == "VoiceStd1")
+        #expect(ElevenLabsVoice.voice(picked: nil, from: [clone], for: .german)?.id == "VoiceOwn3")
+        // English: the voices listed for English, then the same order.
+        #expect(ElevenLabsVoice.voice(picked: nil, from: [english, library], for: .english)?.id == "VoiceLib2")
+        #expect(ElevenLabsVoice.voice(picked: nil, from: [english, standard], for: .english)?.id == "VoiceStd1")
+        // Nothing known about any of them: the first female voice, then the first.
+        let plainA = ElevenLabsVoice.Voice(id: "VoiceA", name: "A")
+        let plainB = ElevenLabsVoice.Voice(id: "VoiceB", name: "B", gender: .female)
+        #expect(ElevenLabsVoice.voice(picked: nil, from: [plainA, plainB], for: .german)?.id == "VoiceB")
+        #expect(ElevenLabsVoice.voice(picked: nil, from: [plainA], for: .german)?.id == "VoiceA")
+        // A voice the person picked stays, whatever it is.
+        #expect(ElevenLabsVoice.voice(picked: "VoiceOwn3", from: all, for: .german)?.id == "VoiceOwn3")
+    }
+
+    @Test func picksFillInWhatIsMissing() {
+        let voices = [ElevenLabsVoice.Voice(id: "VoiceStd1", name: "Ada", gender: .female, languages: ["de"]),
+                      ElevenLabsVoice.Voice(id: "VoiceStd2", name: "Bob", gender: .male, languages: ["de"])]
+        let models = [ElevenLabsVoice.Model(id: "model_rich_a", languages: ["en", "de"], costFactor: 1),
+                      ElevenLabsVoice.Model(id: "model_quick_b", languages: ["en", "de"], costFactor: 1, isLowLatency: true),
+                      ElevenLabsVoice.Model(id: "model_en_c", languages: ["en"], costFactor: 0.5)]
+        // Nothing picked yet ("Choose" is never needed): Nina's own picks.
+        #expect(ElevenLabsVoice.picks(voiceID: "", modelID: " ", voices: voices, models: models, language: .german)
+            == .init(voiceID: "VoiceStd1", modelID: "model_quick_b"))
+        // What the person picked stays while it fits.
+        #expect(ElevenLabsVoice.picks(voiceID: "VoiceStd2", modelID: "model_rich_a", voices: voices, models: models, language: .german)
+            == .init(voiceID: "VoiceStd2", modelID: "model_rich_a"))
+        // An English-only model doesn't speak a German check-in; a voice that's gone is replaced.
+        #expect(ElevenLabsVoice.picks(voiceID: "VoiceGone", modelID: "model_en_c", voices: voices, models: models, language: .german)
+            == .init(voiceID: "VoiceStd1", modelID: "model_quick_b"))
+        // Nothing fits: say why (the device's voice speaks).
+        let noModel = ElevenLabsVoice.picks(voiceID: "", modelID: "", voices: voices, models: [models[2]], language: .german)
+        #expect(noModel == .init(voiceID: "VoiceStd1", modelID: "", problem: .noModel))
+        let noVoice = ElevenLabsVoice.picks(voiceID: "VoiceStd1", modelID: "", voices: [], models: models, language: .german)
+        #expect(noVoice == .init(voiceID: "", modelID: "model_quick_b", problem: .noVoice))
+        #expect(!ElevenLabsVoice.Problem.noModel.text.isEmpty)
+    }
+
     @Test func modelsFromTheAccount() throws {
         let json = #"""
         [
@@ -119,6 +190,7 @@ struct ElevenLabsVoiceTests {
         """#
         let models = try #require(ElevenLabsVoice.models(Data(json.utf8)))
         #expect(models.map(\.id) == ["model_slow_a", "model_fast_b", "model_en_c", "model_alpha_d", "model_sts_e"])
+        #expect(models.allSatisfy { !$0.isLowLatency })
         #expect(models[0].characterLimit == 5_000)
         #expect(models[1].characterLimit == ElevenLabsVoice.defaultCharacterLimit)
         #expect(models[0].canUseStyle && !models[1].canUseStyle)
@@ -131,6 +203,65 @@ struct ElevenLabsVoiceTests {
         #expect(ElevenLabsVoice.model(picked: "model_en_c", from: models, for: .german)?.id == "model_fast_b")
         #expect(ElevenLabsVoice.model(picked: nil, from: [], for: .german) == nil)
         #expect(ElevenLabsVoice.models(Data(#"{"detail":"x"}"#.utf8)) == nil)
+    }
+
+    @Test func aModelMarkedQuickComesFirst() throws {
+        let json = #"""
+        [
+          {"model_id":"model_cheap_a","can_do_text_to_speech":true,"token_cost_factor":0.5,"concurrency_group":"standard",
+           "languages":[{"language_id":"de"}]},
+          {"model_id":"model_quick_b","can_do_text_to_speech":true,"token_cost_factor":1.0,"concurrency_group":"turbo",
+           "languages":[{"language_id":"de-AT"}]},
+          {"model_id":"model_quick_c","can_do_text_to_speech":true,"token_cost_factor":0.5,"concurrency_group":"TURBO",
+           "languages":[{"language_id":"en"}]}
+        ]
+        """#
+        let models = try #require(ElevenLabsVoice.models(Data(json.utf8)))
+        #expect(models.map(\.isLowLatency) == [false, true, true])
+        // The quick one first, though it costs more; the cost decides among the rest.
+        #expect(ElevenLabsVoice.speechModels(models, for: .german).map(\.id) == ["model_quick_b", "model_cheap_a"])
+        #expect(ElevenLabsVoice.model(picked: nil, from: models, for: .english)?.id == "model_quick_c")
+    }
+
+    // MARK: The consent
+
+    @Test func choosingElevenLabsAsksOnceAndAgainWhenTheTextChanges() {
+        // Nothing stored, or 1.9.0's switch off: no consent.
+        #expect(CallVoiceChoice.consentedVersion(nil) == 0)
+        #expect(!CallVoiceChoice.isConsented(nil))
+        #expect(!CallVoiceChoice.isConsented(false))
+        #expect(!CallVoiceChoice.isConsented("yes"))
+        // 1.9.0's switch on was version 1; Allow stores the version asked now.
+        #expect(CallVoiceChoice.consentedVersion(true) == 1)
+        #expect(CallVoiceChoice.consentedVersion(CallVoiceChoice.consentVersion) == CallVoiceChoice.consentVersion)
+        #expect(CallVoiceChoice.isConsented(CallVoiceChoice.consentVersion))
+        #expect(CallVoiceChoice.consentedVersion(-3) == 0)
+        #expect(CallVoiceChoice.consentedVersion(Double.nan) == 0)
+        // A yes to an older text doesn't count once what is sent changes.
+        #expect(!CallVoiceChoice.isConsented(CallVoiceChoice.consentVersion - 1))
+        // The question names what goes there and what never does, and the shared key.
+        let message = CallVoiceChoice.consentMessage(hasKey: true)
+        #expect(CallVoiceChoice.consentTitle.contains("ElevenLabs"))
+        #expect(message.contains("sentences") && message.contains("Never your voice") && message.contains("Apple Health"))
+        #expect(message.contains("already saved"))
+        #expect(CallVoiceChoice.consentMessage(hasKey: false).contains("paste your ElevenLabs key"))
+    }
+
+    @Test func theNoteSaysWhatIsStillMissing() {
+        var settings = CallSettings(usesElevenLabs: true)
+        #expect(CallVoiceChoice.note(settings, consented: false, hasKey: true).hasPrefix("Allow sending"))
+        #expect(CallVoiceChoice.note(settings, consented: true, hasKey: false).hasPrefix("Add your ElevenLabs key"))
+        // Consent and key there, the lists not in yet: Nina picks – no "Choose" step.
+        #expect(CallVoiceChoice.note(settings, consented: true, hasKey: true).hasPrefix("Nina picks a voice"))
+        #expect(CallVoiceChoice.choice(settings, consented: true, hasKey: true) == .device)
+        settings.voiceID = "VoiceStd1"
+        settings.modelID = "model_quick_b"
+        #expect(CallVoiceChoice.note(settings, consented: true, hasKey: true).isEmpty)
+        #expect(CallVoiceChoice.choice(settings, consented: true, hasKey: true) == .elevenLabs(voice: "VoiceStd1", model: "model_quick_b"))
+        // This device's voice: nothing to say, nothing sent – the picks and the consent stay.
+        settings.usesElevenLabs = false
+        #expect(CallVoiceChoice.note(settings, consented: true, hasKey: true).isEmpty)
+        #expect(CallVoiceChoice.choice(settings, consented: true, hasKey: true) == .device)
     }
 
     @Test func theMonthsCharacters() throws {
@@ -175,6 +306,7 @@ struct ElevenLabsVoiceTests {
 
     @Test func saysWhatIsSent() {
         #expect(ElevenLabsVoice.sent.contains { $0.contains("sentences Nina says") })
+        #expect(ElevenLabsVoice.sent.contains { $0.contains("voice and speech model Nina uses") })
         #expect(ElevenLabsVoice.notSent.contains { $0.hasPrefix("Your voice") })
         #expect(ElevenLabsVoice.notSent.contains("Apple Health values"))
         #expect(ElevenLabsVoice.notSent.contains("Photos"))
