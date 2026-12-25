@@ -26,6 +26,15 @@ extension AppModel {
         sidebar = .today
         selectedDay = today
         guard launch.isDemo else { return }
+        if ["today-end", "today-morning", "today-scrolled"].contains(screen),
+           let rest = store.settings.plan.defaultDayType {
+            // The same shots on every weekday: today is the plan's default type (Rest), not Gym
+            // (fixed Mon/Wed/Fri) or a picked tennis day, so the list keeps its length (the
+            // scroll target is reached) and the Health workout card, offered on a default-type
+            // day only, shows.
+            store.setDayType(day: today, typeID: rest.id)
+            refresh(reason: "demo")
+        }
         switch screen {
         case "today-morning":
             // Today's food goes (the days before stay, so the usual meals show).

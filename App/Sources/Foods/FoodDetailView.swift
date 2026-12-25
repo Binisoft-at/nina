@@ -106,6 +106,9 @@ struct FoodDetailView: View {
                 }
             }
             .padding(.vertical, NinaSpace.xs)
+            // The row's line starts at the card's edge, under the first chip (it followed that
+            // chip's text and looked indented).
+            .alignmentGuide(.listRowSeparatorLeading) { (_: ViewDimensions) -> CGFloat in 0 }
             VStack(alignment: .leading, spacing: NinaSpace.m) {
                 energyLine(food)
                 EnergySplitBar(values: food.nutrients)

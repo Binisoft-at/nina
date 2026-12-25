@@ -78,6 +78,9 @@ struct ImportPromptButtons: View {
             .disabled(shareItem.isEmpty)
             Spacer(minLength: 0)
         }
+        // The row's line starts at the card's edge, under the button (it followed the button's
+        // title, past its icon, and looked indented).
+        .alignmentGuide(.listRowSeparatorLeading) { (_: ViewDimensions) -> CGFloat in 0 }
         .sensoryFeedback(NinaHaptic.success, trigger: copied) { _, now in now }
     }
 }
@@ -96,6 +99,9 @@ struct ImportFormatChips: View {
             }
         }
         .padding(.vertical, NinaSpace.xxs)
+        // The row's line starts at the card's edge, under the first chip (it followed that chip's
+        // text and looked indented).
+        .alignmentGuide(.listRowSeparatorLeading) { (_: ViewDimensions) -> CGFloat in 0 }
         .sensoryFeedback(NinaHaptic.selection, trigger: kind)
     }
 }

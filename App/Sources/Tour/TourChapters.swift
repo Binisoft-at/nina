@@ -205,32 +205,38 @@ struct TourChapterCard: View {
         .padding(.bottom, NinaSpace.xs)
     }
 
-    /// The instructions in full where they fit; where the card is short of height (the
-    /// accessibility sizes over the practice page's two-row log bar) they scroll inside the card,
-    /// so the buttons below keep their two lines (a chapter over its step count) instead of being
-    /// cut. Where they fit nothing changes.
+    /// The instructions in full. At the accessibility sizes, where the card is short of height
+    /// (over the practice page's two-row log bar), they scroll inside the card where they don't
+    /// fit, so the buttons below keep their two lines (a chapter over its step count) instead of
+    /// being cut. The other sizes keep the plain text: there the scrolling one was picked at
+    /// exactly the text's height and faded a last line that fit.
+    @ViewBuilder
     private var instructions: some View {
-        ViewThatFits(in: .vertical) {
-            instructionsText
-            ScrollView {
+        if typeSize.isAccessibilitySize {
+            ViewThatFits(in: .vertical) {
                 instructionsText
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            .scrollIndicators(.visible)
-            // The last line fades out, so a cut sentence looks unfinished; at the end the text
-            // scrolls clear of the fade.
-            .contentMargins(.bottom, fadeHeight, for: .scrollContent)
-            .mask {
-                VStack(spacing: 0) {
-                    Rectangle()
-                    LinearGradient(colors: [Color.black, Color.black.opacity(0)], startPoint: .top,
-                                   endPoint: .bottom)
-                        .frame(height: fadeHeight)
+                ScrollView {
+                    instructionsText
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollIndicators(.visible)
+                // The last line fades out, so a cut sentence looks unfinished; at the end the text
+                // scrolls clear of the fade.
+                .contentMargins(.bottom, fadeHeight, for: .scrollContent)
+                .mask {
+                    VStack(spacing: 0) {
+                        Rectangle()
+                        LinearGradient(colors: [Color.black, Color.black.opacity(0)], startPoint: .top,
+                                       endPoint: .bottom)
+                            .frame(height: fadeHeight)
+                    }
+                }
+                .scrollIndicatorsFlash(onAppear: true)
+                .id(index)
             }
-            .scrollIndicatorsFlash(onAppear: true)
-            .id(index)
+        } else {
+            instructionsText
         }
     }
 
@@ -312,8 +318,8 @@ struct TourChapterCard: View {
 
     // MARK: The welcome step
 
-    /// The labels keep their full height (two lines at the accessibility sizes): a card short of
-    /// room takes it from the instructions, which scroll, never from a label ("The Coach…").
+    /// The labels keep their full height (two lines at the accessibility sizes, where a card short
+    /// of room takes it from the instructions, which scroll), never cut to one line ("The Coach…").
     private var startChoices: some View {
         VStack(alignment: .leading, spacing: NinaSpace.s) {
             Button(action: onContinue) {

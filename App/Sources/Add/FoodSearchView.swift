@@ -1816,8 +1816,10 @@ struct FoodSearchView: View {
     }
 
     /// The line under the destination. While the strip gives way (the accessibility sizes, a short
-    /// sheet), a quick add's total joins it: "Return adds all 3 · 336 kcal".
+    /// sheet), a quick add's total joins it: "Return adds all 3 · 336 kcal". None for Nina's words
+    /// while the strip shows: its "Nina logs this" chip and her row (or the lines) above say it already.
     private func composerHint(_ route: OmniRoute) -> String? {
+        if showsStrip, Self.goesToNina(route) { return nil }
         guard let hint = route.hint(topName: hintName(route)) else { return nil }
         switch route {
         case .logAll, .logFound:

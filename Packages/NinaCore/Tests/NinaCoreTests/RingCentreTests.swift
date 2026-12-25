@@ -4,20 +4,23 @@ import Testing
 
 /// The middle of the watch's Today ring (round 10): the stack stays inside the innermost ring at
 /// every ring size, keeps its usual sizes where there is room, drops the emoji before the
-/// number has to shrink much, and says "left" where "kcal left" would be too small to read.
+/// number has to shrink much, and says "left" where "kcal left" would be too small to read –
+/// with the number drawn larger than the words, the stack a little low where that helps.
 @Suite("Ring centre")
 struct RingCentreTests {
-    /// Every line's letters, shrunk as far as they may, lie inside the ring (less its margin).
+    /// Every line's letters, shrunk as far as they may, lie inside the ring (less its margin),
+    /// the stack `offset` below the centre.
     static func staysInside(_ centre: RingCentre, inner: Double, number: String, bonus: String?) -> Bool {
         let radius = inner / 2 - max(1.5, inner * 0.04)
-        var top = -centre.height / 2
+        var top = -centre.height / 2 + centre.offset
         for line in centre.lines {
             let ems: Double
             let ink: Double
             let shrink: Double
             switch line.part {
             case .emoji: (ems, ink, shrink) = (1.25, 1, 1)
-            case .number: (ems, ink, shrink) = (RingCentre.ems(number), 0.8, 0.75)
+            // With "left" the number doesn't shrink within its line.
+            case .number: (ems, ink, shrink) = (RingCentre.ems(number), 0.8, centre.shortWords ? 1 : 0.75)
             case .words: (ems, ink, shrink) = (centre.shortWords ? RingCentre.shortWordsEms : RingCentre.longWordsEms, 0.8, 0.75)
             case .bonus: (ems, ink, shrink) = (RingCentre.ems(bonus ?? "") + 1.4, 0.8, 0.75)
             }
@@ -49,12 +52,17 @@ struct RingCentreTests {
         #expect(dimmed.words.size == RingCentre.wordsSize)
         #expect(dimmed.emoji == nil)
         #expect(dimmed.bonus == nil)
+        #expect(dimmed.offset == 0)
         // Bright, with the day type: the emoji stays, everything a little smaller at most.
         let bright = RingCentre.fit(inner: 66, number: "890", hasEmoji: true)
         let emoji = bright.emoji
         #expect(emoji != nil)
         #expect(bright.number.size >= 20 * RingCentre.keptShare)
         #expect(bright.lines.map(\.part) == [.emoji, .number, .words])
+        // The number at its usual size: the words keep theirs too, centred, as before.
+        #expect(bright.number.size == 20)
+        #expect(bright.words.size == RingCentre.wordsSize)
+        #expect(bright.offset == 0)
         #expect(Self.staysInside(bright, inner: 66, number: "890", bonus: nil))
     }
 
@@ -81,6 +89,10 @@ struct RingCentreTests {
                     #expect(centre.number.size <= max(20, inner * 0.3))
                     // "kcal left" only where it is drawn at a readable size.
                     #expect(centre.shortWords || centre.wordsDrawnSize >= RingCentre.smallestWords)
+                    // With "left" the number is never drawn smaller than the words; "kcal left" stays centred.
+                    #expect(!centre.shortWords || centre.numberDrawnSize >= centre.wordsDrawnSize - 0.001)
+                    #expect(centre.shortWords || centre.offset == 0)
+                    #expect(abs(centre.offset) <= inner * 0.12 + 0.001)
                 }
             }
         }
@@ -89,15 +101,30 @@ struct RingCentreTests {
     @Test func aSmallRingSaysLeftInReadableWords() {
         // The watch's Today page (about 42 pt inside) and the workout page (about 38 pt): "kcal
         // left" would be drawn at about 7 pt, so the middle says "left", and the number gets the room.
-        for inner in [41.6, 37.7] {
+        // Sizes as drawn: the words' and the number's own sizes, or less where their line is narrower.
+        for (inner, smallest) in [(41.6, 15.0), (37.7, 13.5)] {
             let centre = RingCentre.fit(inner: inner, number: "890", hasEmoji: true)
             #expect(centre.shortWords)
             #expect(centre.lines.map(\.part) == [.number, .words])
-            #expect(centre.words.size >= 11)
-            #expect(centre.number.size >= 15)
+            #expect(centre.wordsDrawnSize >= RingCentre.smallestWords)
+            #expect(centre.numberDrawnSize >= smallest, "\(inner) pt: \(centre.numberDrawnSize)")
             #expect(Self.staysInside(centre, inner: inner, number: "890", bonus: nil))
             let plain = RingCentre.fit(inner: inner, number: "890", hasEmoji: false)
             #expect(plain.shortWords, "\(inner) pt")
+        }
+        // Four digits, most of a day: the number stays the hero – larger than "left", the stack a
+        // little below the centre where the ring is wider.
+        for (inner, smallest) in [(41.6, 12.0), (37.7, 10.5)] {
+            for number in ["1,190", "2,140"] {
+                let centre = RingCentre.fit(inner: inner, number: number, hasEmoji: true)
+                #expect(centre.shortWords)
+                #expect(centre.lines.map(\.part) == [.number, .words])
+                #expect(centre.numberDrawnSize >= smallest, "\(inner) pt, \(number): \(centre.numberDrawnSize)")
+                #expect(centre.numberDrawnSize > centre.wordsDrawnSize)
+                #expect(centre.wordsDrawnSize >= RingCentre.smallestWords)
+                #expect(centre.offset > 0)
+                #expect(Self.staysInside(centre, inner: inner, number: number, bonus: nil), "\(inner) pt, \(number)")
+            }
         }
         // Room for the long words at a readable size: "kcal left" as before.
         let roomy = RingCentre.fit(inner: 74, number: "890", bonus: "+310", hasEmoji: true)

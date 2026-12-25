@@ -9,7 +9,11 @@ import Foundation
 // the words shrink together until they fit. Each line gets the ring's inside at its far edge as
 // its widest, so a long number shrinks within the ring rather than over it. Where "kcal left"
 // would be drawn below `smallestWords` (a small ring, Up next under it, larger text), the middle
-// says just "left" / "over" – the ring is the kcal ring – and the number gets the room.
+// says just "left" / "over" – the ring is the kcal ring – and the number gets the room: the words
+// stay at `smallestWords` (larger only where the number loses nothing by it), the number is sized
+// by what is drawn (it may not shrink within its line), and the stack may sit a little below the
+// centre (`offset`, up or down, nearest first) so a long number gets the ring's wider middle –
+// whichever offset draws the number largest.
 
 /// The layout of the middle of a ring, in points.
 public struct RingCentre: Equatable, Sendable {
@@ -32,6 +36,8 @@ public struct RingCentre: Equatable, Sendable {
     public var emoji: Line?
     /// "890".
     public var number: Line
+    /// How many ems the number takes (`ems`).
+    public var numberEms: Double
     /// "kcal left" / "kcal over" – or "left" / "over" with `shortWords`.
     public var words: Line
     /// "+310 🔥" from activity (nil: no room, or none).
@@ -39,6 +45,8 @@ public struct RingCentre: Equatable, Sendable {
     /// "left" / "over" instead of "kcal left" / "kcal over": the long words would be drawn below
     /// `smallestWords`.
     public var shortWords = false
+    /// How far below the ring's centre the stack's centre sits (pt, negative: above; 0 with "kcal left").
+    public var offset = 0.0
 
     /// The lines from the top.
     public var lines: [Line] {
@@ -59,6 +67,11 @@ public struct RingCentre: Equatable, Sendable {
     /// than they are at that size (the text shrinks to its line).
     public var wordsDrawnSize: Double {
         min(words.size, words.width / (shortWords ? Self.shortWordsEms : Self.longWordsEms))
+    }
+
+    /// The size the number is drawn at, the same way.
+    public var numberDrawnSize: Double {
+        numberEms > 0 ? min(number.size, number.width / numberEms) : number.size
     }
 
     /// A line's height per point of font size.
@@ -85,27 +98,52 @@ public struct RingCentre: Equatable, Sendable {
         let bonusPart = bonus.map { (text: String) -> Spec in
             Spec(part: .bonus, size: wordsSize, ems: ems(text) + 1.4, ink: 0.8, shrink: 0.75)
         }
-        /// The first look that fits at `keptShare` or more, with words `wordsEms` wide.
-        func pick(wordsEms: Double) -> RingCentre {
-            let wordsPart = Spec(part: .words, size: wordsSize, ems: wordsEms, ink: 0.8, shrink: 0.75)
+        /// The first look that fits at `keptShare` or more, each at the one of `offsets` that
+        /// draws the number largest (of equals, the least).
+        func pick(number numberPart: Spec, words wordsPart: Spec, offsets: [Double] = [0]) -> RingCentre {
             var looks: [[Spec]] = []
             if hasEmoji { looks.append([emojiPart, numberPart, wordsPart] + (bonusPart.map { [$0] } ?? [])) }
             if let bonusPart { looks.append([numberPart, wordsPart, bonusPart]) }
             looks.append([numberPart, wordsPart])
             for (index, look) in looks.enumerated() {
-                let scale = largestScale(look, inner: inner)
-                if scale >= keptShare || index == looks.count - 1 {
-                    return centre(layout(look, inner: inner, scale: scale).lines, number: numberPart, words: wordsPart)
+                var best: (centre: RingCentre, scale: Double)?
+                for offset in offsets {
+                    let scale = largestScale(look, inner: inner, offset: offset)
+                    var placed = centre(layout(look, inner: inner, scale: scale, offset: offset).lines,
+                                        number: numberPart, words: wordsPart)
+                    placed.offset = offset
+                    if let best, placed.numberDrawnSize <= best.centre.numberDrawnSize + 0.01 { continue }
+                    best = (placed, scale)
                 }
+                if let best, best.scale >= keptShare || index == looks.count - 1 { return best.centre }
             }
             // Not reached: the last look is always taken.
             return centre(layout([numberPart, wordsPart], inner: inner, scale: 1).lines, number: numberPart, words: wordsPart)
         }
-        let long = pick(wordsEms: longWordsEms)
+        let long = pick(number: numberPart, words: Spec(part: .words, size: wordsSize, ems: longWordsEms, ink: 0.8, shrink: 0.75))
         if long.wordsDrawnSize >= smallestWords { return long }
-        var short = pick(wordsEms: shortWordsEms)
-        short.shortWords = true
-        return short
+        // "left": the number sized by what is drawn (it doesn't shrink within its line), the stack
+        // up to 12 % of the inside off the centre. The words at `smallestWords`, the number gets
+        // the rest …
+        let wholeNumber = Spec(part: .number, size: numberPart.size, ems: numberPart.ems, ink: 0.8, shrink: 1)
+        // Up or down, nearest first: of equal numbers the least move wins.
+        let offsets = [0] + (1...6).flatMap { (step: Int) -> [Double] in
+            [inner * 0.02 * Double(step), -inner * 0.02 * Double(step)]
+        }
+        var small = pick(number: wholeNumber, words: Spec(part: .words, size: smallestWords, ems: shortWordsEms,
+                                                          ink: 0.8, shrink: 1, fixed: true), offsets: offsets)
+        small.shortWords = true
+        // … or the number and the words at one share of their usual sizes: where that draws the
+        // number as large and the words larger, or the ring is too small for the words at
+        // `smallestWords` under a larger number.
+        // (Centred: on the smallest rings a moved stack would only trade the words' size for the
+        // number's.)
+        var together = pick(number: wholeNumber, words: Spec(part: .words, size: wordsSize, ems: shortWordsEms,
+                                                             ink: 0.8, shrink: 0.75))
+        together.shortWords = true
+        let roomForBoth = together.wordsDrawnSize >= smallestWords
+            && together.numberDrawnSize >= small.numberDrawnSize - 0.01
+        return roomForBoth || small.numberDrawnSize < smallestWords ? together : small
     }
 
     /// Roughly how many ems `text` takes: digits and signs 0.62, separators 0.32.
@@ -116,23 +154,30 @@ public struct RingCentre: Equatable, Sendable {
     }
 
     /// One line before it is placed: its usual size, its width in ems, the share of its height
-    /// the letters take (the rest is leading) and how far it may shrink within its width.
+    /// the letters take (the rest is leading), how far it may shrink within its width and whether
+    /// it keeps its size at every scale (the short words).
     struct Spec {
         var part: Part
         var size: Double
         var ems: Double
         var ink: Double
         var shrink: Double
+        var fixed = false
+
+        func size(at scale: Double) -> Double {
+            fixed ? size : size * scale
+        }
     }
 
-    /// The largest share (at most 1) of the usual sizes at which every line fits.
-    static func largestScale(_ look: [Spec], inner: Double) -> Double {
-        if layout(look, inner: inner, scale: 1).fits { return 1 }
+    /// The largest share (at most 1) of the usual sizes at which every line fits, the stack
+    /// `offset` below the centre.
+    static func largestScale(_ look: [Spec], inner: Double, offset: Double = 0) -> Double {
+        if layout(look, inner: inner, scale: 1, offset: offset).fits { return 1 }
         var low = 0.2
         var high = 1.0
         for _ in 0..<24 {
             let middle = (low + high) / 2
-            if layout(look, inner: inner, scale: middle).fits {
+            if layout(look, inner: inner, scale: middle, offset: offset).fits {
                 low = middle
             } else {
                 high = middle
@@ -141,17 +186,18 @@ public struct RingCentre: Equatable, Sendable {
         return low
     }
 
-    /// The lines stacked around the ring's centre at `scale`, each as wide as the ring's inside
-    /// at its letters' far edge; `fits` when every line's text (shrunk as far as it may) does.
-    static func layout(_ look: [Spec], inner: Double, scale: Double) -> (lines: [Line], fits: Bool) {
+    /// The lines stacked around a point `offset` below the ring's centre at `scale`, each as wide
+    /// as the ring's inside at its letters' far edge; `fits` when every line's text (shrunk as far
+    /// as it may) does.
+    static func layout(_ look: [Spec], inner: Double, scale: Double, offset: Double = 0) -> (lines: [Line], fits: Bool) {
         let gap = max(1.5, inner * 0.04)
         let radius = inner / 2 - gap
-        let total = look.map { $0.size * scale * lineHeight }.reduce(0, +)
-        var top = -total / 2
+        let total = look.map { $0.size(at: scale) * lineHeight }.reduce(0, +)
+        var top = -total / 2 + offset
         var fits = radius > 0
         var lines: [Line] = []
         for spec in look {
-            let size = spec.size * scale
+            let size = spec.size(at: scale)
             let height = size * lineHeight
             let leading = (height - size * spec.ink) / 2
             let far = max(abs(top + leading), abs(top + height - leading))
@@ -170,7 +216,7 @@ public struct RingCentre: Equatable, Sendable {
             lines.first { $0.part == spec.part }
                 ?? Line(part: spec.part, size: spec.size, height: spec.size * lineHeight, width: 0)
         }
-        return RingCentre(emoji: lines.first { $0.part == .emoji }, number: placed(number), words: placed(words),
-                          bonus: lines.first { $0.part == .bonus })
+        return RingCentre(emoji: lines.first { $0.part == .emoji }, number: placed(number), numberEms: number.ems,
+                          words: placed(words), bonus: lines.first { $0.part == .bonus })
     }
 }

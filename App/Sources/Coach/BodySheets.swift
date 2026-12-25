@@ -274,6 +274,9 @@ struct WeighInSheet: View {
         let loaded = BodySheetWeighInContext.load(app: app, editing: entry)
         context = loaded
         guard entry == nil else { return }
+        // The demo weighs in at its fixed time of day (`AppModel.now`), so whether it counts in
+        // the average doesn't change with the time the CI Mac runs.
+        if app.launch.isDemo { time = app.now }
         if let pending = app.pendingWeighIn {
             app.pendingWeighIn = nil
             let value = (pending * 10).rounded() / 10

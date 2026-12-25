@@ -607,6 +607,9 @@ struct MeasureSheet: View {
         let firstTime = !guideSeen && !isDemo && !app.isSandbox
         showsGuide = firstTime
         if !app.isSandbox { guideSeen = true }
+        // The demo measures at its fixed time of day (`AppModel.now`), so the conditions in the
+        // shots don't change with the time the CI Mac runs.
+        if record == nil, isDemo { time = app.now }
         setAutomaticConditions(loaded)
         if record == nil {
             let first = BodySheetPager(sites: loaded.sites(for: current)).firstPage(showsGuide: firstTime)

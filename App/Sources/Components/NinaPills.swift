@@ -555,9 +555,14 @@ struct NinaPageBar<Page: Hashable & Identifiable>: ViewModifier {
         // its own frame only, so scrolled cards go cleanly out of sight behind the tabs (the edge
         // effect alone left a sharp line half-cut by the tabs). The closure form keeps the fill
         // there: a fill that reached up under the navigation bar (`.ignoresSafeArea`, or the
-        // ShapeStyle `.background(_:)`) painted over the large title.
+        // ShapeStyle `.background(_:)`) painted over the large title. Above the inset the
+        // navigation bar's own background hides scrolled cards: clear at rest (visibility left
+        // automatic, so the large title stays as it is), the page colour once the page scrolls.
         content
             .animation(nil, value: selection)
+            #if os(iOS)
+            .toolbarBackground(NinaColor.screen, for: .navigationBar)
+            #endif
             .safeAreaInset(edge: .top, spacing: 0) {
                 #if os(iOS)
                 switcher

@@ -417,7 +417,9 @@ struct ImportView: View {
     /// Side by side; at the accessibility text sizes, or where they don't fit on one line, stacked,
     /// so "Choose File…" never breaks mid-word. The text size decides first; below it ViewThatFits
     /// measures the row with one-line titles (`lineLimit(1)`). No `fixedSize()` on the buttons: in
-    /// the List row it turned "Choose File…" into a tall, narrow capsule with only its icon.
+    /// the List row it turned "Choose File…" into a tall, narrow capsule with only its icon. Side by
+    /// side the pair is one height: the row takes its tallest button's height (only vertically) and
+    /// the labels fill it (`importPairHeight`) – the clipboard symbol is taller than the document.
     @ViewBuilder
     private var importButtons: some View {
         if typeSize.isAccessibilitySize {
@@ -431,6 +433,7 @@ struct ImportView: View {
                     previewButton
                 }
                 .lineLimit(1)
+                .fixedSize(horizontal: false, vertical: true)
                 stackedImportButtons
             }
         }
@@ -456,6 +459,7 @@ struct ImportView: View {
             showFilePicker = true
         } label: {
             NinaButtonLabel("Choose File…", symbol: "doc")
+                .importPairHeight()
         }
         .ninaCardAction()
     }
@@ -472,11 +476,13 @@ struct ImportView: View {
         !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    /// For any of Nina's files – the AI's answer or one exported and edited (the quick
+    /// Import CSV sheet takes either).
     private var importFooter: String {
         #if os(macOS)
-        return "Paste the answer or drop the file the AI made on this window. You see a preview first; everything is read on this Mac."
+        return "Click Paste, or choose a CSV file or drop it on this window – your AI's answer or one you edited. You see a preview first; everything is read on this Mac."
         #else
-        return "Tap Paste, or choose the file the AI made. You see a preview first; everything is read on this device."
+        return "Tap Paste, or choose a CSV file – your AI's answer or one you edited. You see a preview first; everything is read on this device."
         #endif
     }
 
@@ -1421,6 +1427,7 @@ struct ImportPasteButton: View {
                 // accent, so the dimmed Paste had a green icon beside a grey title.
                 Button {} label: {
                     NinaButtonLabel("Paste", symbol: "doc.on.clipboard")
+                        .importPairHeight()
                 }
                 .ninaCardAction()
                 .disabled(true)
@@ -1450,4 +1457,18 @@ struct ImportPasteButton: View {
         canPaste = UIPasteboard.general.hasStrings
     }
     #endif
+}
+
+private extension View {
+    /// iPhone and iPad: a button label that fills its row's height, so Paste and Choose File… side
+    /// by side are one height (where the row isn't fixed to its height, the label keeps its own).
+    /// The Mac keeps its buttons' own height.
+    @ViewBuilder
+    func importPairHeight() -> some View {
+        #if os(iOS)
+        self.frame(maxHeight: .infinity)
+        #else
+        self
+        #endif
+    }
 }

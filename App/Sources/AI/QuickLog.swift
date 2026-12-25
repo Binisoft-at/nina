@@ -1048,18 +1048,22 @@ final class QuickLog {
     private func seedDemoReport(app: AppModel, day: DayKey, meal: String) {
         let store = app.store
         let language = app.settings.language
+        // The demo's time of day (`AppModel.demoMinutes`), not the CI Mac's clock: Nina's entries
+        // always sort after the demo breakfast.
+        let clock = app.demoMinutes.map(ClockTime.text)
         // Made-up values: a plum cake slice from the bakery.
         let foods = [AIAssistant.ProposalInput.Food(key: "zwetschkenfleck", name: "Zwetschkenfleck", nameDE: "Zwetschkenfleck",
                                                     per100: NutrientValues([.energy: 260, .protein: 5, .carbs: 38, .fat: 9, .fiber: 2, .sugar: 20]),
                                                     servings: [Serving(en: "piece", de: "Stück", amount: 120)])]
         var entries = [AIAssistant.ProposalInput.Entry(day: day.rawValue, meal: meal,
                                                        item: .init(food: AIProposal.newPrefix + "zwetschkenfleck", amount: 1, unit: "piece"),
-                                                       status: .eaten)]
+                                                       status: .eaten, time: clock)]
         var names = ["Zwetschkenfleck vom Bäcker"]
         // One of the demo's own foods.
         if let own = app.library.records.first(where: { $0.ref.kind == .food && $0.unit != .serving }) {
             let amount = own.servings.first.map { (1.0, $0.en) } ?? (own.usualAmount > 0 ? own.usualAmount : 100, own.unit.symbol)
-            entries.append(.init(day: day.rawValue, meal: meal, item: .init(food: own.ref.rawValue, amount: amount.0, unit: amount.1), status: .eaten))
+            entries.append(.init(day: day.rawValue, meal: meal, item: .init(food: own.ref.rawValue, amount: amount.0, unit: amount.1),
+                                 status: .eaten, time: clock))
             names.append(own.displayName(language))
         }
         // Something already at that meal, typed again: a repeat.
@@ -1067,7 +1071,8 @@ final class QuickLog {
            app.library.record(again.ref) != nil {
             let unit = again.base == .serving ? "serving" : again.base.symbol
             let amount = again.base == .serving ? again.quantity : again.totalAmount
-            entries.append(.init(day: day.rawValue, meal: meal, item: .init(food: again.foodRef, amount: amount, unit: unit), status: .eaten))
+            entries.append(.init(day: day.rawValue, meal: meal, item: .init(food: again.foodRef, amount: amount, unit: unit),
+                                 status: .eaten, time: clock))
             names.append(again.displayName)
         }
         let input = AIAssistant.ProposalInput(note: "I counted the Zwetschkenfleck as one piece of 120 g.", foods: foods, entries: entries)

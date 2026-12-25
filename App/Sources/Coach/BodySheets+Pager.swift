@@ -25,6 +25,7 @@ struct BodySheetSitePage: View {
     var focus: FocusState<BodySheetMeasureFocus?>.Binding
     /// Opens the start page (conditions, time, note).
     let showStart: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         ScrollView {
@@ -50,29 +51,46 @@ struct BodySheetSitePage: View {
 
     // MARK: Header
 
-    /// "2 of 6" and the conditions, then one segment per site (filled once measured).
+    /// "2 of 6" and the conditions, then one segment per site (filled once measured). At
+    /// accessibility text sizes the conditions go under "2 of 6" and wrap, so they're never cut.
     private var header: some View {
         VStack(alignment: .leading, spacing: NinaSpace.s) {
-            HStack(spacing: NinaSpace.s) {
-                if sites.count > 1 {
-                    Text(positionText)
-                        .font(NinaFont.label)
-                        .foregroundStyle(.secondary)
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: NinaSpace.xs) {
+                    if sites.count > 1 { position }
+                    conditionsButton
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                Spacer(minLength: NinaSpace.s)
-                Button(action: showStart) {
-                    Label(conditions, systemImage: "checklist")
-                        .font(NinaFont.note)
+                // One site (no "1 of 6", no dots): still at the leading edge, not centred.
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack(spacing: NinaSpace.s) {
+                    if sites.count > 1 { position }
+                    Spacer(minLength: NinaSpace.s)
+                    conditionsButton
                         .lineLimit(1)
                 }
-                .ninaLink()
-                .accessibilityLabel("Conditions: \(conditions)")
-                .accessibilityHint("Shows the measuring guide, conditions, time and note.")
             }
             if sites.count > 1 {
                 BodySheetPagerDots(sites: sites, current: state.site, measured: measured)
             }
         }
+    }
+
+    private var position: some View {
+        Text(positionText)
+            .font(NinaFont.label)
+            .foregroundStyle(.secondary)
+    }
+
+    private var conditionsButton: some View {
+        Button(action: showStart) {
+            Label(conditions, systemImage: "checklist")
+                .font(NinaFont.note)
+        }
+        .ninaLink()
+        .accessibilityLabel("Conditions: \(conditions)")
+        .accessibilityHint("Shows the measuring guide, conditions, time and note.")
     }
 
     /// "2 of 6"
