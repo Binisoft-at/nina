@@ -32,6 +32,7 @@ struct WeighInSheet: View {
     @State private var isSaved = false
     @State private var lastSaveTap = Date.distantPast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(entry: WeightEntry?) {
         self.entry = entry
@@ -79,7 +80,8 @@ struct WeighInSheet: View {
             .onAppear(perform: load)
             .sensoryFeedback(NinaHaptic.warning, trigger: warnings)
         }
-        .presentationDetents([.medium, .large])
+        // At the accessibility sizes the medium height cut the "More" row in half: full height.
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
         .ninaEntrySheet()
         .sheetFrame(minWidth: 420, minHeight: 440)
     }

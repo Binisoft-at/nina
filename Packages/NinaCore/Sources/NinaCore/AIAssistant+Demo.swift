@@ -136,7 +136,7 @@ extension AIAssistant {
                 AIBlock.toolResult(id: demoProposalID, proposalResult(outcome, calendar: calendar)),
             ]),
             AIMessage(role: .assistant, content: [AIBlock.text("""
-                Here's a plan for **\(shortDay(first, calendar: calendar))** and the day after – both land close to \
+                Here's a plan for **\(demoDayName(first, calendar: calendar))** and the day after – both land close to \
                 2,400 kcal with about 160 g protein. The shake is new, so its values are an estimate. \
                 Untick anything you don't want, then choose **Confirm**.
                 """)]),
@@ -144,5 +144,14 @@ extension AIAssistant {
         for message in messages { chat.append(message, now: now) }
         if let proposal = outcome.proposal { chat.store(proposal) }
         return chat
+    }
+
+    /// The demo answer's day as the preview card above it writes it (the app's `Fmt.weekdayDay`:
+    /// "Sat, Dec 26" in English), with no-break spaces so it never breaks across lines. Not
+    /// `shortDay` ("Sat 26 Dec"): that is the fixed form for the AI. Real answers are the AI's own.
+    static func demoDayName(_ day: DayKey, calendar: Calendar, locale: Locale = .autoupdatingCurrent) -> String {
+        let style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+            .weekday(.abbreviated).day().month(.abbreviated)
+        return day.date(calendar: calendar).formatted(style).replacingOccurrences(of: " ", with: "\u{00A0}")
     }
 }

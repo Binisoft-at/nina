@@ -92,15 +92,16 @@ struct RingCentreTests {
                     // With "left" the number is never drawn smaller than the words; "kcal left" stays centred.
                     #expect(!centre.shortWords || centre.numberDrawnSize >= centre.wordsDrawnSize - 0.001)
                     #expect(centre.shortWords || centre.offset == 0)
-                    #expect(abs(centre.offset) <= inner * 0.12 + 0.001)
+                    // Never far off the centre: further than 6 % of the inside, the stack sat visibly low.
+                    #expect(abs(centre.offset) <= inner * 0.06 + 0.001)
                 }
             }
         }
     }
 
     @Test func aSmallRingSaysLeftInReadableWords() {
-        // The watch's Today page (about 42 pt inside) and the workout page (about 38 pt): "kcal
-        // left" would be drawn at about 7 pt, so the middle says "left", and the number gets the room.
+        // The watch's Today page (about 42 pt inside) and a smaller ring (about 38 pt): "kcal left"
+        // would be drawn at about 7 pt, so the middle says "left", and the number gets the room.
         // Sizes as drawn: the words' and the number's own sizes, or less where their line is narrower.
         for (inner, smallest) in [(41.6, 15.0), (37.7, 13.5)] {
             let centre = RingCentre.fit(inner: inner, number: "890", hasEmoji: true)
@@ -113,8 +114,9 @@ struct RingCentreTests {
             #expect(plain.shortWords, "\(inner) pt")
         }
         // Four digits, most of a day: the number stays the hero – larger than "left", the stack a
-        // little below the centre where the ring is wider.
-        for (inner, smallest) in [(41.6, 12.0), (37.7, 10.5)] {
+        // little below the centre where the ring is wider. 40 pt: the large-text page (the workout
+        // page about 41 pt), whose rings below 64 pt are drawn thinner (WatchRing) for a larger inside.
+        for (inner, smallest) in [(41.6, 12.0), (40.0, 11.5), (37.7, 10.5)] {
             for number in ["1,190", "2,140"] {
                 let centre = RingCentre.fit(inner: inner, number: number, hasEmoji: true)
                 #expect(centre.shortWords)

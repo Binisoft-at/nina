@@ -12,8 +12,8 @@ import Foundation
 // says just "left" / "over" – the ring is the kcal ring – and the number gets the room: the words
 // stay at `smallestWords` (larger only where the number loses nothing by it), the number is sized
 // by what is drawn (it may not shrink within its line), and the stack may sit a little below the
-// centre (`offset`, up or down, nearest first) so a long number gets the ring's wider middle –
-// whichever offset draws the number largest.
+// centre (`offset`, up or down, nearest first, at most 6 % of the inside) so a long number gets
+// the ring's wider middle – whichever offset draws the number largest.
 
 /// The layout of the middle of a ring, in points.
 public struct RingCentre: Equatable, Sendable {
@@ -123,11 +123,11 @@ public struct RingCentre: Equatable, Sendable {
         let long = pick(number: numberPart, words: Spec(part: .words, size: wordsSize, ems: longWordsEms, ink: 0.8, shrink: 0.75))
         if long.wordsDrawnSize >= smallestWords { return long }
         // "left": the number sized by what is drawn (it doesn't shrink within its line), the stack
-        // up to 12 % of the inside off the centre. The words at `smallestWords`, the number gets
-        // the rest …
+        // up to 6 % of the inside off the centre (further, it sat visibly low for a fraction of a
+        // point more number). The words at `smallestWords`, the number gets the rest …
         let wholeNumber = Spec(part: .number, size: numberPart.size, ems: numberPart.ems, ink: 0.8, shrink: 1)
         // Up or down, nearest first: of equal numbers the least move wins.
-        let offsets = [0] + (1...6).flatMap { (step: Int) -> [Double] in
+        let offsets = [0] + (1...3).flatMap { (step: Int) -> [Double] in
             [inner * 0.02 * Double(step), -inner * 0.02 * Double(step)]
         }
         var small = pick(number: wholeNumber, words: Spec(part: .words, size: smallestWords, ems: shortWordsEms,

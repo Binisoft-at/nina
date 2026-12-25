@@ -310,6 +310,10 @@ private struct MealAdjustRow: View {
             }
         }
         .padding(.bottom, NinaSpace.xs)
+        // The row's line starts at the row's edge at every text size. It followed the row's
+        // leftmost text: the numbers line at the row's edge at the usual sizes, but at the large
+        // sizes (numbers indented under the name) the badge's emoji, a few points into the badge.
+        .alignmentGuide(.listRowSeparatorLeading) { (_: ViewDimensions) -> CGFloat in 0 }
     }
 
     private var sideBySide: some View {

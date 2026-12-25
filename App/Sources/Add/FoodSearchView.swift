@@ -1166,9 +1166,9 @@ struct FoodSearchView: View {
     }
 
     /// How to change a line, and what Return does – also with lines not found. In the composer
-    /// only how to change a line: its hint under the meal says what Return does. The Mac likewise
-    /// while its hint says "Return adds all 3" (with lines not found the footer still says they stay
-    /// in the search field).
+    /// only how to change a line: its strip's ↵ chip (or, where the strip gives way, its hint under
+    /// the meal) says what Return does. The Mac likewise while its hint says "Return adds all 3"
+    /// (with lines not found the footer still says they stay in the search field).
     private var quickFooter: String {
         #if os(macOS)
         let isMac = true
@@ -1816,10 +1816,10 @@ struct FoodSearchView: View {
     }
 
     /// The line under the destination. While the strip gives way (the accessibility sizes, a short
-    /// sheet), a quick add's total joins it: "Return adds all 3 · 336 kcal". None for Nina's words
-    /// while the strip shows: its "Nina logs this" chip and her row (or the lines) above say it already.
+    /// sheet), a quick add's total joins it: "Return adds all 3 · 336 kcal". While the strip shows,
+    /// none where its ↵ chip says it already (`stripSaysReturn`).
     private func composerHint(_ route: OmniRoute) -> String? {
-        if showsStrip, Self.goesToNina(route) { return nil }
+        if showsStrip, stripSaysReturn(route) { return nil }
         guard let hint = route.hint(topName: hintName(route)) else { return nil }
         switch route {
         case .logAll, .logFound:
@@ -1828,6 +1828,19 @@ struct FoodSearchView: View {
             return "\(hint) \u{00B7} \(Fmt.energy(energy))"
         default:
             return hint
+        }
+    }
+
+    /// The strip's ↵ chip says all the hint would: "Add 3 · 336 kcal ↵" (not "Return adds all 3"),
+    /// "🍌 Banana · 1 medium · 105 ↵" (while there is a top food), "Create “…” ↵" (with "No food
+    /// called …" above), "Ask Nina ↵", and for Nina's words her "Nina logs this" chip and her row
+    /// (or the lines) above. Some found and some not keeps its hint: "Return adds 2 – 1 not in Nina
+    /// yet" says what the chip doesn't.
+    private func stripSaysReturn(_ route: OmniRoute) -> Bool {
+        switch route {
+        case .nina, .logAll, .create, .chat: return true
+        case .logTop: return topRecord != nil
+        case .logFound, .wait, .none: return false
         }
     }
 

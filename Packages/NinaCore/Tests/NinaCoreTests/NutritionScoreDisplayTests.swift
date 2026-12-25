@@ -184,12 +184,16 @@ struct NutritionScoreDisplayTests {
     }
 
     @Test func theWeekLineCountsDaysInPlainWords() {
+        // "5 of 7 days scored" wraps as one (no-break spaces).
+        let joined = { (text: String) -> String in text.replacingOccurrences(of: " ", with: "\u{00A0}") }
         // A Tuesday: one finished day this week.
         #expect(NutritionScoreCopy.weekLine(NutritionWeek(value: nil, scoredDays: 0, days: 1))
-            == "0 of 1 day scored – a week's score needs 4")
+            == joined("0 of 1 day scored") + " – a week's score needs 4")
         #expect(NutritionScoreCopy.weekLine(NutritionWeek(value: nil, scoredDays: 2, days: 3))
-            == "2 of 3 days scored – a week's score needs 4")
-        #expect(NutritionScoreCopy.weekLine(NutritionWeek(value: 71.6, scoredDays: 5, days: 7)) == "Week 72 · Good · 5 of 7 days scored")
+            == joined("2 of 3 days scored") + " – a week's score needs 4")
+        // The week's score, not a week number ("Week 72" read like one).
+        #expect(NutritionScoreCopy.weekLine(NutritionWeek(value: 71.6, scoredDays: 5, days: 7))
+            == "Week score 72 · Good · " + joined("5 of 7 days scored"))
     }
 
     @Test func aDayTheEngineDidntJudgeHasNoGroups() {

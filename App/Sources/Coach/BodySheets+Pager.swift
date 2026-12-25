@@ -32,8 +32,10 @@ struct BodySheetSitePage: View {
             VStack(spacing: NinaSpace.l) {
                 header
                 heading
+                // Smaller at accessibility text sizes: the bigger text needs the room, so the
+                // reading and "Same as Last Time" stay above Skip / Next.
                 BodySheetFigure(site: state.site)
-                    .frame(height: 150)
+                    .frame(height: typeSize.isAccessibilitySize ? 96 : 150)
                 readingCard
                 if let estimate {
                     BodySheetEstimateCard(line: estimate, formula: $formula)
@@ -52,29 +54,44 @@ struct BodySheetSitePage: View {
     // MARK: Header
 
     /// "2 of 6" and the conditions, then one segment per site (filled once measured). At
-    /// accessibility text sizes the conditions go under "2 of 6" and wrap, so they're never cut.
+    /// accessibility text sizes they stay on one line when the conditions fit ("Later in the
+    /// day"), which keeps the reading card above Skip / Next; when they don't, the conditions go
+    /// under "2 of 6" and wrap, so they're never cut.
     private var header: some View {
         VStack(alignment: .leading, spacing: NinaSpace.s) {
             if typeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: NinaSpace.xs) {
-                    if sites.count > 1 { position }
-                    conditionsButton
-                        .fixedSize(horizontal: false, vertical: true)
+                ViewThatFits(in: .horizontal) {
+                    headerLine
+                    headerStack
                 }
-                // One site (no "1 of 6", no dots): still at the leading edge, not centred.
-                .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                HStack(spacing: NinaSpace.s) {
-                    if sites.count > 1 { position }
-                    Spacer(minLength: NinaSpace.s)
-                    conditionsButton
-                        .lineLimit(1)
-                }
+                headerLine
             }
             if sites.count > 1 {
                 BodySheetPagerDots(sites: sites, current: state.site, measured: measured)
             }
         }
+    }
+
+    /// "2 of 6" on the left, the conditions on the right, on one line.
+    private var headerLine: some View {
+        HStack(spacing: NinaSpace.s) {
+            if sites.count > 1 { position }
+            Spacer(minLength: NinaSpace.s)
+            conditionsButton
+                .lineLimit(1)
+        }
+    }
+
+    /// The conditions under "2 of 6", wrapping (large text, when they don't fit beside it).
+    private var headerStack: some View {
+        VStack(alignment: .leading, spacing: NinaSpace.xs) {
+            if sites.count > 1 { position }
+            conditionsButton
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        // One site (no "1 of 6", no dots): still at the leading edge, not centred.
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var position: some View {

@@ -135,7 +135,10 @@ final class HealthBodyReader {
     /// `dismissed`: the keys of this device's "Not now" taps.
     func workoutSuggestion(settings: NinaSettings, day: DayKey, dismissed: Set<String>, now: Date = Date()) -> WorkoutSuggestion? {
         guard isOn(.workouts), !workouts.isEmpty else { return nil }
-        return HealthWorkouts.suggestion(plan: settings.plan, day: day, today: settings.today(now: now), now: now,
+        // The demo's workout (`fillDemo`, 6:00 to 7:00) has always ended: the demo screens run
+        // at 7:30 or later, whatever the CI Mac's clock says. Real use keeps the clock.
+        let clock = isDemo ? max(now, workouts.map(\.end).max() ?? now) : now
+        return HealthWorkouts.suggestion(plan: settings.plan, day: day, today: settings.today(now: clock), now: clock,
                                          marks: settings.dayTypeMarks, workouts: workouts,
                                          fallback: settings.legacyTargets(for: day), dayStartHour: settings.dayStartHour,
                                          dismissed: dismissed)
@@ -293,8 +296,8 @@ final class HealthBodyReader {
     // MARK: Demo
 
     /// Made-up values for `-Demo` screenshots: a smart scale every week, a waist app and a tennis
-    /// workout that ended an hour ago. They fit the demo profile (171 cm, about 67 kg at 21 % body
-    /// fat, so about 53 kg lean) and its tape (waist in the low seventies).
+    /// workout this morning. They fit the demo profile (171 cm, about 67 kg at 21 % body fat, so
+    /// about 53 kg lean) and its tape (waist in the low seventies).
     private func fillDemo() {
         let now = Date()
         let day: TimeInterval = 24 * 3600
@@ -309,6 +312,10 @@ final class HealthBodyReader {
         }
         heightSamples = [HealthBodySample(date: now.addingTimeInterval(-90 * day), value: 171, sourceID: "com.apple.Health",
                                           sourceName: "Health")]
-        workouts = [HealthWorkout(activity: "tennis", start: now.addingTimeInterval(-7200), end: now.addingTimeInterval(-3600))]
+        // Tennis from 6:00 to 7:00 today, before the time of day every demo screen runs at (7:30 or
+        // later, `AppModel.demoMinutes`). An hour before the CI Mac's clock put it on yesterday
+        // when CI ran after midnight, and Today lost its workout card.
+        let today = DayKey(date: now)
+        workouts = [HealthWorkout(activity: "tennis", start: today.date(minutes: 6 * 60), end: today.date(minutes: 7 * 60))]
     }
 }

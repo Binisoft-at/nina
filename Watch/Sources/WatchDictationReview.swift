@@ -112,7 +112,8 @@ struct WatchQuickConfirmView: View {
     }
 
     /// Under the lines: the day after them ("→ 250 left", on a line of its own so the arrow never
-    /// stays behind at the end of a line), and a hint while a line needs a look.
+    /// stays behind at the end of a line), and a hint while a line needs a look. `DayEffect` takes
+    /// the header's total and Today's left as shown (rounded), so the three numbers add up.
     @ViewBuilder
     private func footer(_ matches: [QuickMatch]) -> some View {
         if matches.isEmpty {

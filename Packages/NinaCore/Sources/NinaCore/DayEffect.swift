@@ -3,12 +3,14 @@ import Foundation
 /// What logging an amount does to the day's calories (round 7): "→ 710 left" or "→ 120 over", as
 /// the watch's amount screen and dictation show it before Add, and the Undo bar after.
 public struct DayEffect: Equatable, Sendable {
-    /// What's left of the budget after the food (negative: over), in kcal.
+    /// What's left of the budget after the food (negative: over), in whole kcal: the remaining as
+    /// shown minus the food's kcal as shown, so "95 kcal → 1,095 left" adds up with Today's
+    /// "1,190 left" (from the exact values, 1,190.4 − 94.5 showed "1,096").
     public let left: Double
 
     /// `remaining`: the budget left before (target + activity bonus − eaten); `adding`: the food's kcal.
     public init(remaining: Double, adding energy: Double) {
-        left = remaining - max(0, energy)
+        left = remaining.rounded() - max(0, energy).rounded()
     }
 
     /// Over the budget once rounded ("0 left" is not over).

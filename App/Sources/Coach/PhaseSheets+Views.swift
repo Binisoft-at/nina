@@ -33,6 +33,9 @@ struct PhaseGoalCards: View {
             }
         }
         .padding(.vertical, NinaSpace.xs)
+        // The row's line starts at the card's edge, under the first card (it followed the
+        // "Gain" word inside that card and looked indented).
+        .alignmentGuide(.listRowSeparatorLeading) { (_: ViewDimensions) -> CGFloat in 0 }
         .sensoryFeedback(NinaHaptic.selection, trigger: taps)
     }
 

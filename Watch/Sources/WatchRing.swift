@@ -26,6 +26,17 @@ struct WatchRingHero: View {
     /// The third ring only from this diameter on (a 40 mm watch at large text has less room).
     static let thirdRingDiameter: CGFloat = 120
 
+    /// The bright rings' line as a share of the diameter: 7.5 % from 64 pt (Today), thinning
+    /// evenly to 6.5 % at 56 pt and below – with Up next under it or at larger text, so the number
+    /// in the middle gets a little more room, without a jump while the ring changes size. `face`
+    /// draws with it and `inset` measures with it, so the two stay in step.
+    static func lineShare(diameter: CGFloat) -> CGFloat {
+        let thin: CGFloat = 0.065
+        let usual: CGFloat = 0.075
+        let progress = min(1, max(0, (diameter - 56) / 8))
+        return thin + (usual - thin) * progress
+    }
+
     var body: some View {
         GeometryReader { (proxy: GeometryProxy) in
             let diameter = min(proxy.size.width, proxy.size.height)
@@ -65,7 +76,8 @@ struct WatchRingHero: View {
             if isDimmed {
                 WatchDimmedRings(rings: rings, line: line, spacing: 2)
             } else {
-                ConcentricRings(rings, lineShare: 0.075, spacingShare: 2 / line, gapColor: NinaColor.forestDeep)
+                ConcentricRings(rings, lineShare: Self.lineShare(diameter: diameter), spacingShare: 2 / line,
+                                gapColor: NinaColor.forestDeep)
                     .scaleEffect(1 + 0.04 * glow)
                     // The one-time glow; no shadow at rest.
                     .shadow(color: NinaColor.lime.opacity(0.55 * glow), radius: 10 * glow)
@@ -76,11 +88,11 @@ struct WatchRingHero: View {
     }
 
     /// The rings' width from the edge to the inside of the innermost one, as they are drawn:
-    /// dimmed `line` wide and 2 pt apart; bright, `ConcentricRings` draws 7.5 % of the side with
-    /// 2/`line` of that between them (less than `line` on a small ring).
+    /// dimmed `line` wide and 2 pt apart; bright, `ConcentricRings` draws `lineShare` of the side
+    /// (7.5 % from 64 pt, down to 6.5 % at 56 pt) with 2/`line` of that between them (less than `line` on a small ring).
     private func inset(rings: RingSet, line: CGFloat, diameter: CGFloat) -> CGFloat {
         let count = CGFloat(rings.rings.count)
-        let drawn = isDimmed ? line : max(2, diameter * 0.075)
+        let drawn = isDimmed ? line : max(2, diameter * Self.lineShare(diameter: diameter))
         let spacing = isDimmed ? 2 : drawn * 2 / line
         return count * drawn + max(0, count - 1) * spacing
     }

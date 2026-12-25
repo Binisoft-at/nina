@@ -229,9 +229,12 @@ struct ImportView: View {
                 .listRowSeparator(.hidden)
             #else
             // The strip brings its own row background: a surface on each row, none on the Section.
+            // No separator under it: the strip's colour edge is the line (the list's own line
+            // started under the title and showed as a pale stripe on the green in dark mode).
             ImportAIPackageStrip()
                 .listRowInsets(EdgeInsets())
                 .ninaRowSurface { NinaColor.forestGradient }
+                .listRowSeparator(.hidden)
             #endif
             Text("Ask for a plan or add photos of labels and meals → your AI → import its answer.")
                 .font(NinaFont.row)
@@ -396,6 +399,9 @@ struct ImportView: View {
                     .buttonStyle(.borderless)
                     .foregroundStyle(.secondary)
             }
+            // The row's line starts at the card's edge, like every other line on the sheet (it
+            // followed the file name, past the document icon, and looked indented).
+            .alignmentGuide(.listRowSeparatorLeading) { (_: ViewDimensions) -> CGFloat in 0 }
         } else {
             TextField(pastePrompt, text: $text, axis: .vertical)
                 .lineLimit(3...12)
@@ -477,12 +483,13 @@ struct ImportView: View {
     }
 
     /// For any of Nina's files – the AI's answer or one exported and edited (the quick
-    /// Import CSV sheet takes either).
+    /// Import CSV sheet takes either). On iPhone it stays two lines at the default text size, so
+    /// the last card of the quick sheet stays clear of the Import bar.
     private var importFooter: String {
         #if os(macOS)
-        return "Click Paste, or choose a CSV file or drop it on this window – your AI's answer or one you edited. You see a preview first; everything is read on this Mac."
+        return "Click Paste, choose a CSV file or drop one on this window – an AI's answer or one you edited. You see a preview first; it's all read on this Mac."
         #else
-        return "Tap Paste, or choose a CSV file – your AI's answer or one you edited. You see a preview first; everything is read on this device."
+        return "Paste or choose a CSV – an AI's answer or one you edited. It's read on this device, with a preview first."
         #endif
     }
 

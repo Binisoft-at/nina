@@ -48,6 +48,10 @@ private struct LogPlannedRow: View {
         if typeSize.isAccessibilitySize {
             HStack(alignment: .top, spacing: NinaSpace.m) {
                 badge
+                    // The line starts with the name, as in NinaFoodRow, not inside the badge.
+                    .alignmentGuide(.listRowSeparatorLeading) { (dimensions: ViewDimensions) -> CGFloat in
+                        dimensions[HorizontalAlignment.trailing] + NinaSpace.m
+                    }
                 VStack(alignment: .leading, spacing: NinaSpace.xs) {
                     Text(entry.displayName)
                         .font(NinaFont.row)

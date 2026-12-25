@@ -100,6 +100,7 @@ struct PhotoLogCameraView: View {
         .padding(.horizontal, NinaSpace.l)
         .padding(.vertical, NinaSpace.s)
         .background(.regularMaterial, in: .capsule)
+        .cameraChrome()
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.updatesFrequently)
     }
@@ -114,12 +115,15 @@ struct PhotoLogCameraView: View {
                 .padding(.horizontal, NinaSpace.m)
                 .padding(.vertical, NinaSpace.xs)
                 .background(.regularMaterial, in: .capsule)
+                .cameraChrome()
             HStack(alignment: .center) {
                 PhotosPicker(selection: $pickerItem, matching: .images) {
+                    // Only the button's face: the Photos picker it opens keeps the app's look.
                     Image(systemName: "photo.on.rectangle")
                         .font(.title3.weight(.semibold))
                         .frame(width: 52, height: 52)
                         .background(.regularMaterial, in: .circle)
+                        .cameraChrome()
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Choose a Photo")
@@ -157,6 +161,14 @@ struct PhotoLogCameraView: View {
         .disabled(isTaking || (!isRunning && sample == nil))
         .accessibilityLabel("Take Photo")
         .accessibilityHint("Nina reads a barcode or a label on the device; a meal goes to Nina.")
+    }
+}
+
+private extension View {
+    /// The note, the hint and the Photos button are dark in light mode too, as in the system
+    /// Camera: a light material vanished on a bright scene (a white plate).
+    func cameraChrome() -> some View {
+        environment(\.colorScheme, .dark)
     }
 }
 

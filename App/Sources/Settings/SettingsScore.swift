@@ -25,7 +25,6 @@ struct SettingsScoreSection: View {
                 SettingsTileRow(NutritionScoreCopy.settingTitle, symbol: "gauge.with.needle", hue: .food)
                 #endif
             }
-            .tint(NinaColor.actionFill)
         } header: {
             Text(NutritionScoreCopy.scoreName)
                 .info(NutritionScoreCopy.scoreName, NutritionScoreCopy.about)

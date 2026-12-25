@@ -14,7 +14,6 @@ struct HeraSettingsSection: View {
             Toggle(isOn: Binding(get: { hera.delivers }, set: { hera.setDeliver($0) })) {
                 SettingsTileRow("Deliver to Hera", symbol: "heart.text.square.fill", hue: .app, detail: hera.statusText)
             }
-            .tint(NinaColor.actionFill)
             .disabled(!hera.scoreShown)
         } header: {
             Text("Hera")

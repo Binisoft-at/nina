@@ -35,10 +35,27 @@ struct MealChoiceTests {
         let over = DayEffect(remaining: 60, adding: 180)
         #expect(over.isOver)
         #expect(over.text(plain) == "120 over")
-        // Just under zero after rounding is "0 left", not over.
-        #expect(!DayEffect(remaining: 180.3, adding: 180.6).isOver)
+        // Zero once rounded is "0 left", not over.
+        let zero = DayEffect(remaining: 180.3, adding: 180.4)
+        #expect(!zero.isOver)
+        #expect(zero.text(plain) == "0 left")
         // Already over: more over.
         #expect(DayEffect(remaining: -100, adding: 50).text(plain) == "150 over")
+    }
+
+    @Test func whatsLeftAddsUpWithTheNumbersShown() {
+        let plain: (Double) -> String = { NumberText.plain($0, decimals: 0) }
+        // Today shows "1,190 left", the amount "95 kcal" (94.5): 1,190 − 95, not 1,095.9 rounded.
+        #expect(DayEffect(remaining: 1190.4, adding: 94.5).text(plain) == "1095 left")
+        // Dictation: "To Dinner · 210 kcal" (209.5) → 980 left.
+        #expect(DayEffect(remaining: 1190.4, adding: 209.5).text(plain) == "980 left")
+        // Just over: "50 left" and "51 kcal" are 1 over, though the exact values were 0.2 over.
+        let over = DayEffect(remaining: 50.4, adding: 50.6)
+        #expect(over.isOver)
+        #expect(over.text(plain) == "1 over")
+        #expect(over.left == -1)
+        // Over already, as shown: "100 over" (−100.4) and "20 kcal" (20.4) → 120 over.
+        #expect(DayEffect(remaining: -100.4, adding: 20.4).text(plain) == "120 over")
     }
 
     @Test func macrosForTheAmount() {

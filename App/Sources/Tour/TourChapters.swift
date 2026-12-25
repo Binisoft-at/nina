@@ -183,8 +183,6 @@ struct TourChapterCard: View {
     /// Compact in an iPhone held sideways: the card is a fixed inset with little height to spare.
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     #endif
-    /// The fade under instructions that scroll: about one line of the text (as `TourStepCard`).
-    @ScaledMetric(relativeTo: .subheadline) private var fadeHeight: CGFloat = NinaSpace.l
 
     var body: some View {
         VStack(alignment: .leading, spacing: NinaSpace.s) {
@@ -208,33 +206,12 @@ struct TourChapterCard: View {
     /// The instructions in full. At the accessibility sizes, where the card is short of height
     /// (over the practice page's two-row log bar), they scroll inside the card where they don't
     /// fit, so the buttons below keep their two lines (a chapter over its step count) instead of
-    /// being cut. The other sizes keep the plain text: there the scrolling one was picked at
-    /// exactly the text's height and faded a last line that fit.
+    /// being cut; only text that really goes on fades its last line. The other sizes keep the
+    /// plain text: there the scrolling one was picked at exactly the text's height.
     @ViewBuilder
     private var instructions: some View {
         if typeSize.isAccessibilitySize {
-            ViewThatFits(in: .vertical) {
-                instructionsText
-                ScrollView {
-                    instructionsText
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .scrollBounceBehavior(.basedOnSize)
-                .scrollIndicators(.visible)
-                // The last line fades out, so a cut sentence looks unfinished; at the end the text
-                // scrolls clear of the fade.
-                .contentMargins(.bottom, fadeHeight, for: .scrollContent)
-                .mask {
-                    VStack(spacing: 0) {
-                        Rectangle()
-                        LinearGradient(colors: [Color.black, Color.black.opacity(0)], startPoint: .top,
-                                       endPoint: .bottom)
-                            .frame(height: fadeHeight)
-                    }
-                }
-                .scrollIndicatorsFlash(onAppear: true)
-                .id(index)
-            }
+            TourScrollingInstructions(text: step.instructions, index: index)
         } else {
             instructionsText
         }
@@ -414,6 +391,70 @@ private struct TourInstructionsLimit: Layout {
     }
 }
 
+/// The instructions on the large-text cards (`TourChapterCard`, `TourStepCard`): the plain text
+/// where it fits, else scrolling inside the card. Only text that really goes on fades its last
+/// line (so a cut sentence looks unfinished) and gets room under it to scroll clear of the fade.
+/// The scrolling one is also picked when the card offers a hair less than the text's height
+/// (rounding); then nothing is out of sight, and it draws like the plain text, without the fade
+/// on a last line that is all there.
+private struct TourScrollingInstructions: View {
+    let text: String
+    /// The step: each one starts at the top.
+    let index: Int
+
+    /// The fade under instructions that scroll: about one line of the text.
+    @ScaledMetric(relativeTo: .subheadline) private var fadeHeight: CGFloat = NinaSpace.l
+    /// The text's own height and the scroll view's. Neither changes with the room under the text,
+    /// so showing or hiding the fade can't flip the answer back.
+    @State private var textHeight: CGFloat = 0
+    @State private var boxHeight: CGFloat = 0
+
+    /// More than a point of the text is out of sight.
+    private var overflows: Bool { textHeight > boxHeight + 1 }
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            plainText
+            ScrollView {
+                plainText
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .onGeometryChange(for: CGFloat.self) { proxy in
+                        proxy.size.height
+                    } action: { height in
+                        textHeight = height
+                    }
+            }
+            .onGeometryChange(for: CGFloat.self) { proxy in
+                proxy.size.height
+            } action: { height in
+                boxHeight = height
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicators(.visible)
+            // The last line fades out, so a cut sentence looks unfinished; at the end the text
+            // scrolls clear of the fade.
+            .contentMargins(.bottom, overflows ? fadeHeight : 0, for: .scrollContent)
+            .mask {
+                VStack(spacing: 0) {
+                    Rectangle()
+                    LinearGradient(colors: [Color.black, Color.black.opacity(overflows ? 0 : 1)],
+                                   startPoint: .top, endPoint: .bottom)
+                        .frame(height: fadeHeight)
+                }
+            }
+            // Shows that the text goes on; each step starts at the top.
+            .scrollIndicatorsFlash(onAppear: true)
+            .id(index)
+        }
+    }
+
+    private var plainText: some View {
+        Text(text)
+            .font(.subheadline)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 /// The kit's step card (`TourCoachCard`) at the accessibility text sizes: the same glass, symbol,
 /// "Step 8 of 41", fold and ✕, with the title under them on as many lines as it needs, and the
 /// progress bar over Back and the main button so "Continue" is never cut. The main button goes
@@ -436,37 +477,13 @@ struct TourStepCard: View {
 
     @State private var isFolded = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// The fade under instructions that scroll: about one line of the text.
-    @ScaledMetric(relativeTo: .subheadline) private var fadeHeight: CGFloat = NinaSpace.l
 
     var body: some View {
         VStack(alignment: .leading, spacing: NinaSpace.s) {
             header
             if !isFolded {
                 TourInstructionsLimit(limit: maxInstructionsHeight) {
-                    ViewThatFits(in: .vertical) {
-                        instructionsText
-                        ScrollView {
-                            instructionsText
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        .scrollBounceBehavior(.basedOnSize)
-                        .scrollIndicators(.visible)
-                        // The last line fades out, so a cut sentence looks unfinished; at the end
-                        // the text scrolls clear of the fade.
-                        .contentMargins(.bottom, fadeHeight, for: .scrollContent)
-                        .mask {
-                            VStack(spacing: 0) {
-                                Rectangle()
-                                LinearGradient(colors: [Color.black, Color.black.opacity(0)], startPoint: .top,
-                                               endPoint: .bottom)
-                                    .frame(height: fadeHeight)
-                            }
-                        }
-                        // Shows that the text goes on; each step starts at the top.
-                        .scrollIndicatorsFlash(onAppear: true)
-                        .id(index)
-                    }
+                    TourScrollingInstructions(text: instructions, index: index)
                 }
                 .transition(.opacity)
                 ProgressView(value: Double(index + 1), total: Double(max(count, 1)))
@@ -492,12 +509,6 @@ struct TourStepCard: View {
         .padding(.bottom, NinaSpace.xs)
         .sensoryFeedback(NinaHaptic.success, trigger: isMet) { _, new in new }
         .animation(NinaMotion.pick(NinaMotion.snappy, reduceMotion: reduceMotion), value: index)
-    }
-
-    private var instructionsText: some View {
-        Text(instructions)
-            .font(.subheadline)
-            .fixedSize(horizontal: false, vertical: true)
     }
 
     /// The symbol, fold and ✕ on top, the title under them across the card's whole width (as

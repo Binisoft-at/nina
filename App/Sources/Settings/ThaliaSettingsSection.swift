@@ -14,7 +14,6 @@ struct ThaliaSettingsSection: View {
             Toggle(isOn: Binding(get: { thalia.isOn }, set: { thalia.setDeliver($0) })) {
                 SettingsTileRow("An Thalia liefern", symbol: "arrow.up.forward.app.fill", hue: .app, detail: thalia.statusText)
             }
-            .tint(NinaColor.actionFill)
         } header: {
             Text("Thalia")
                 .info(SettingsInfo.thalia.title, SettingsInfo.thalia.text)

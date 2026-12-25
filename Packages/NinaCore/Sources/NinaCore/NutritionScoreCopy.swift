@@ -278,14 +278,16 @@ public enum NutritionScoreCopy {
 
     // MARK: Week
 
-    /// "Week 72 · Good · 5 of 7 days scored", or "3 of 7 days scored – a week's score needs 4"
-    /// ("0 of 1 day scored" on a Tuesday).
+    /// "Week score 72 · Good · 5 of 7 days scored", or "3 of 7 days scored – a week's score needs 4"
+    /// ("0 of 1 day scored" on a Tuesday). "Week score", not "Week 72": that read like the week's
+    /// number (Body counts plan weeks, "week 4 of 15"). "5 of 7 days scored" is joined with
+    /// no-break spaces, so a wrap never splits it ("· 4 of 4" / "days scored").
     public static func weekLine(_ week: NutritionWeek) -> String {
-        let scored = scoredDays(week)
+        let scored = scoredDays(week).replacingOccurrences(of: " ", with: "\u{00A0}")
         guard let value = week.rounded, let band = week.band else {
             return scored + " – a week's score needs \(NutritionWeek.minimumDays)"
         }
-        return "Week \(value) · \(title(band)) · \(scored)"
+        return "Week score \(value) · \(title(band)) · \(scored)"
     }
 
     // MARK: Hera

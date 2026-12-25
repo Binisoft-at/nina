@@ -280,6 +280,11 @@ struct NinaFoodRow<Badge: View>: View {
     var body: some View {
         HStack(alignment: .center, spacing: NinaSpace.m) {
             badge
+                // The row's line starts with the name, as on Today, not a few points into the
+                // badge (where its emoji glyph begins).
+                .alignmentGuide(.listRowSeparatorLeading) { (dimensions: ViewDimensions) -> CGFloat in
+                    dimensions[HorizontalAlignment.trailing] + NinaSpace.m
+                }
             VStack(alignment: .leading, spacing: NinaSpace.xxs) {
                 if typeSize.isAccessibilitySize {
                     name

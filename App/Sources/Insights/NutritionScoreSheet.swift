@@ -136,9 +136,10 @@ struct NutritionScoreSheet: View {
             Section {
                 EmptyView()
             } footer: {
+                // No extra .secondary: the footer is already drawn secondary,
+                // and a second one made it too faint to read.
                 Text(NutritionScoreCopy.footer)
                     .font(NinaFont.note)
-                    .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -180,7 +181,7 @@ struct NutritionScoreSheet: View {
         .ninaRowSurface()
     }
 
-    /// The day's week, once it has days: "Week 72 · Good · 5 of 7 days scored".
+    /// The day's week, once it has days: "Week score 72 · Good · 5 of 7 days scored".
     private func weekLine(_ loaded: Loaded) -> String? {
         guard loaded.week.days > 0 || loaded.week.scoredDays > 0 else { return nil }
         return NutritionScoreCopy.weekLine(loaded.week)

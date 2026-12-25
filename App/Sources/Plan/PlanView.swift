@@ -612,7 +612,6 @@ private struct RoutineRow: View {
             Spacer(minLength: NinaSpace.s)
             Toggle("Active", isOn: Binding(get: { rule.isActive }, set: { app.setActive(rule, $0) }))
                 .labelsHidden()
-                .tint(NinaColor.actionFill)
                 .accessibilityLabel("\(rule.title) active")
         }
     }

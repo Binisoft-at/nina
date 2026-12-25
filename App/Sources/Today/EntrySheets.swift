@@ -620,7 +620,6 @@ struct DayNutritionView: View {
                     Toggle(isOn: incompleteLog) {
                         Label("Not Everything Is Logged", systemImage: "exclamationmark.circle")
                     }
-                    .tint(NinaColor.actionFill)
                     // A switch on the Mac too (a List there drew a pale checkbox).
                     .toggleStyle(.switch)
                 }
