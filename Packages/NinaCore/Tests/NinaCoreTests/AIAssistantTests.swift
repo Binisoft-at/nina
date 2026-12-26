@@ -103,7 +103,8 @@ struct AIAssistantToolTests {
     @Test func toolsAreFixedAndSchemasStable() {
         #expect(AIAssistant.Tool.allCases.map(\.rawValue)
             == ["get_profile_and_plan", "get_days", "get_history_summary", "search_foods",
-               "get_markers", "get_patterns", "get_day_summary", "get_nutrition_score", "propose_changes"])
+               "get_markers", "get_patterns", "get_day_summary", "get_nutrition_score", "propose_changes",
+               "get_frequent_foods", "remember", "forget"])
         for tool in AIAssistant.Tool.allCases {
             let schema = AIAssistant.schema(of: tool)
             #expect(schema.jsonString == AIAssistant.schema(of: tool).jsonString)

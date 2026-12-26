@@ -24,14 +24,35 @@ public enum NutritionScoreCopy {
         case .saturatedFat: names = ("Saturated fat", "Gesättigte Fette")
         case .sodium: names = ("Salt", "Salz")
         case .fatQuality: names = ("Healthy fats", "Gesunde Fette")
+        case .micronutrients: names = ("Vitamins & minerals", "Vitamine & Mineralstoffe")
         case .vegetables: names = ("Vegetables", "Gemüse")
         case .fruit: names = ("Fruit", "Obst")
         case .wholeGrains: names = ("Whole grains", "Vollkorn")
         case .nutsLegumes: names = ("Nuts and beans", "Nüsse und Hülsenfrüchte")
         case .redMeat: names = ("Red and processed meat", "Rotes Fleisch und Wurst")
         case .diversity: names = ("Variety of plants", "Pflanzenvielfalt")
+        case .variety: names = ("Variety", "Abwechslung")
         }
         return language == .german ? names.de : names.en
+    }
+
+    /// A vitamin's or mineral's name: "Vitamin D", "Folate" (Nina's nutrient names).
+    public static func name(_ micronutrient: NutritionScoreInput.Micronutrient) -> String {
+        Nutrient(rawValue: micronutrient.rawValue)?.title ?? micronutrient.rawValue
+    }
+
+    /// A food group of the variety part, as part of a sentence: "beans & lentils".
+    public static func name(_ group: FoodPattern.FoodGroup) -> String {
+        switch group {
+        case .grains: "grains"
+        case .pulses: "beans & lentils"
+        case .nutsSeeds: "nuts & seeds"
+        case .dairy: "dairy"
+        case .meatFish: "meat & fish"
+        case .eggs: "eggs"
+        case .vegetables: "vegetables"
+        case .fruit: "fruit"
+        }
     }
 
     public static func title(_ group: NutritionScore.Group) -> String {
@@ -141,7 +162,24 @@ public enum NutritionScoreCopy {
     /// nil when nothing has room worth a tip.
     public static func roomLine(_ score: NutritionScore) -> String? {
         guard let part = score.mostRoom, let key = part.roomKey else { return nil }
-        return "\(title(part.id)): \(value(part)) – " + lowercasedFirst(room(key))
+        return "\(title(part.id)): \(roomValue(part, key: key, of: score)) – " + lowercasedFirst(room(key))
+    }
+
+    /// What the room line names: the tip's vitamin or mineral ("folate at 55 %"), the variety's
+    /// weaker half ("3 food groups", "14 different foods in 7 days"), else the part's value.
+    static func roomValue(_ part: NutritionScore.Part, key: String, of score: NutritionScore) -> String {
+        switch part.id {
+        case .micronutrients:
+            let raw = key.split(separator: ".").dropFirst().first.map(String.init) ?? ""
+            guard let id = NutritionScoreInput.Micronutrient(rawValue: raw),
+                  let micro = score.micronutrients.first(where: { $0.id == id }), let share = micro.share else { return value(part) }
+            return "\(lowercasedFirst(name(id))) at \(percent(share))"
+        case .variety:
+            if key == "variety.groups", let groups = score.variety?.groups { return groupCount(groups) }
+            return value(part)
+        default:
+            return value(part, of: score)
+        }
     }
 
     /// What was measured, in plain units: "1,850 of 2,000 kcal", "22 g", "11 % of calories".
@@ -170,7 +208,72 @@ public enum NutritionScoreCopy {
         case .diversity:
             let count = Int(part.amount.rounded())
             return count == 1 ? "1 plant" : "\(count) plants"
+        case .micronutrients:
+            let known = Int(part.amount.rounded())
+            let total = Int((part.goal ?? part.amount).rounded())
+            return "\(percent(part.measured)) of the reference on average · \(known) of \(total) known"
+        case .variety:
+            let count = Int(part.amount.rounded())
+            return (count == 1 ? "1 different food" : "\(count) different foods") + " in 7 days"
         }
+    }
+
+    /// `value(_:)` with what the part alone can't say: the variety's food groups ("4 food groups
+    /// · 23 different foods in 7 days"; today "so far", or "on a usual day" while today has fewer).
+    public static func value(_ part: NutritionScore.Part, of score: NutritionScore) -> String {
+        guard part.id == .variety, let variety = score.variety, let groups = variety.groups else { return value(part) }
+        let when = variety.isUsualDay ? " on a usual day" : score.state == .soFar ? " so far" : ""
+        return groupCount(groups) + when + " · " + value(part)
+    }
+
+    /// A second line under a part, when it has one: the vitamins and minerals that are low and
+    /// the ones too few foods list ("Low: vitamin D 25 %, folate 55 % · Unknown: zinc"), or the
+    /// food groups that would add one to the day ("Fruit, beans & lentils or eggs would add a group.").
+    public static func detail(_ part: NutritionScore.Part, of score: NutritionScore) -> String? {
+        switch part.id {
+        case .micronutrients:
+            return micronutrientLine(score)
+        case .variety:
+            guard let variety = score.variety, let own = variety.dayGroups, Double(own.count) < FoodPattern.fullGroups
+            else { return nil }
+            let missing = groupPriority.filter { variety.missingGroups.contains($0) }.prefix(3).map(name)
+            guard !missing.isEmpty else { return nil }
+            return sentence(listed(missing, joiner: "or") + " would add a group")
+        default:
+            return nil
+        }
+    }
+
+    /// "Low: vitamin D 25 %, folate 55 % · Unknown: zinc, vitamin B12"; nil when none is low or unknown.
+    public static func micronutrientLine(_ score: NutritionScore) -> String? {
+        let low = score.lowMicronutrients.map { "\(lowercasedFirst(name($0.id))) \(percent($0.share ?? 0))" }
+        let unknown = score.unknownMicronutrients.map { lowercasedFirst(name($0.id)) }
+        var parts: [String] = []
+        if !low.isEmpty { parts.append("Low: " + low.joined(separator: ", ")) }
+        if !unknown.isEmpty { parts.append("Unknown: " + unknown.joined(separator: ", ")) }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    /// The order missing food groups are named in (plants first: they bring the most of what a
+    /// day lacks most often).
+    static let groupPriority: [FoodPattern.FoodGroup] = [.vegetables, .fruit, .pulses, .nutsSeeds, .grains, .dairy, .eggs, .meatFish]
+
+    /// "4 food groups", "1 food group" (a usual day's mean rounded).
+    static func groupCount(_ groups: Double) -> String {
+        let count = Int(groups.rounded())
+        return count == 1 ? "1 food group" : "\(count) food groups"
+    }
+
+    /// "84 %" of a share (0.84).
+    static func percent(_ share: Double) -> String {
+        DisplayNumber.plain((share.isFinite ? share : 0) * 100, decimals: 0) + " %"
+    }
+
+    /// "a", "a or b", "a, b or c".
+    static func listed(_ items: [String], joiner: String) -> String {
+        guard let last = items.last else { return "" }
+        guard items.count > 1 else { return last }
+        return items.dropLast().joined(separator: ", ") + " \(joiner) " + last
     }
 
     /// Why a part isn't in today's score: "Training fuel: rest day".
@@ -189,6 +292,7 @@ public enum NutritionScoreCopy {
         case .fewFacts: "your foods don't list it"
         case .fewDays: "no data yet – it needs 3 logged days in the week"
         case .fewFoodGroups: "most of the week's foods don't say their food group or weight"
+        case .fewMicronutrients: "too few foods list vitamins and minerals (unknown, not low)"
         }
     }
 
@@ -226,6 +330,33 @@ public enum NutritionScoreCopy {
         "redMeat": ("Fish, poultry or beans are an easy swap now and then.",
                     "Fisch, Geflügel oder Hülsenfrüchte sind ab und zu ein leichter Tausch."),
         "diversity": ("Try one plant this week that you rarely eat.", "Probier diese Woche eine Pflanze, die du selten isst."),
+        "micronutrients": ("Vegetables, fruit, beans, nuts and whole grains bring most vitamins and minerals.",
+                           "Gemüse, Obst, Hülsenfrüchte, Nüsse und Vollkorn bringen viele Vitamine und Mineralstoffe."),
+        "micronutrients.vitaminC": ("Peppers, citrus fruit, berries or broccoli bring vitamin C.",
+                                    "Paprika, Zitrusfrüchte, Beeren oder Brokkoli bringen Vitamin C."),
+        "micronutrients.vitaminD": ("Oily fish and eggs bring some vitamin D – most of it is made in sunlight.",
+                                    "Fetter Fisch und Eier bringen etwas Vitamin D – das meiste entsteht im Sonnenlicht."),
+        "micronutrients.vitaminE": ("Nuts, seeds and plant oils such as rapeseed oil bring vitamin E.",
+                                    "Nüsse, Samen und Pflanzenöle wie Rapsöl bringen Vitamin E."),
+        "micronutrients.vitaminB12": ("Fish, eggs, dairy or fortified foods bring vitamin B12.",
+                                      "Fisch, Eier, Milchprodukte oder angereicherte Lebensmittel bringen Vitamin B12."),
+        "micronutrients.folate": ("Leafy greens, beans, lentils or oranges bring folate.",
+                                  "Blattgemüse, Bohnen, Linsen oder Orangen bringen Folat."),
+        "micronutrients.calcium": ("Yogurt, cheese, tofu or a calcium-rich mineral water bring calcium.",
+                                   "Joghurt, Käse, Tofu oder calciumreiches Mineralwasser bringen Calcium."),
+        "micronutrients.iron": ("Lentils, beans, oats or meat bring iron – vitamin C with them helps.",
+                                "Linsen, Bohnen, Haferflocken oder Fleisch bringen Eisen – Vitamin C dazu hilft."),
+        "micronutrients.magnesium": ("Nuts, seeds, whole grains and beans bring magnesium.",
+                                     "Nüsse, Samen, Vollkorn und Hülsenfrüchte bringen Magnesium."),
+        "micronutrients.zinc": ("Meat, cheese, oats, nuts or lentils bring zinc.", "Fleisch, Käse, Haferflocken, Nüsse oder Linsen bringen Zink."),
+        "micronutrients.potassium": ("Vegetables, potatoes, beans and fruit such as bananas bring potassium.",
+                                     "Gemüse, Erdäpfel, Hülsenfrüchte und Obst wie Bananen bringen Kalium."),
+        "variety": ("Swap one usual food this week for one you haven't had in a while.",
+                    "Tausch diese Woche ein gewohntes Lebensmittel gegen eines, das du lange nicht hattest."),
+        "variety.foods": ("Swap one usual food this week for one you haven't had in a while.",
+                          "Tausch diese Woche ein gewohntes Lebensmittel gegen eines, das du lange nicht hattest."),
+        "variety.groups": ("Grains, vegetables, fruit, dairy and a protein food make a varied day.",
+                           "Getreide, Gemüse, Obst, Milchprodukte und etwas Eiweißreiches ergeben einen bunten Tag."),
     ]
 
     // MARK: ⓘ
@@ -233,8 +364,8 @@ public enum NutritionScoreCopy {
     /// What the score is, for its ⓘ: how it works (`howItWorksText`), then what counts and the sources.
     public static let about = howItWorksText + """
          Only what you log in Nina counts, never Apple Health. It is built on HEI-2020, AHEI-2010, ISSN 2017, \
-        ACSM/AND/DC 2016, Schoenfeld & Aragon 2018, WHO 2023 and EFSA; how they are put together is Nina's own choice, \
-        and it is not a medical instrument.
+        ACSM/AND/DC 2016, Schoenfeld & Aragon 2018, WHO 2023, EFSA and FAO 2021; how they are put together is Nina's \
+        own choice, and it is not a medical instrument.
         """
 
     /// A part's ⓘ: what it looks at, the line for all points and where it comes from.
@@ -270,6 +401,10 @@ public enum NutritionScoreCopy {
             "Red meat (113 g a portion) and sausages and cold cuts (43 g): none gives all points, 1.5 portions a day none. Source: AHEI-2010."
         case .diversity:
             "Different plants in 7 days – vegetables, fruit, beans, nuts and whole grains: 30 give all points, 5 none. Source: the American Gut Project's 30 plants a week."
+        case .micronutrients:
+            "Ten vitamins and minerals – vitamins C, D, E and B12, folate, calcium, iron, magnesium, zinc and potassium – against EFSA's reference for your sex and age. Each counts up to its reference: 70 % gives 85 of 100, the reference all, more adds nothing. One counts when foods with 60 % of the day's calories list it; with fewer than 5 of them the part is left out – unknown, not low. Today reads them at the day's pace. Source: EFSA Dietary Reference Values (2017)."
+        case .variety:
+            "Two halves. The day's food groups – grains and potatoes, beans and lentils, nuts and seeds, dairy, meat and fish, eggs, vegetables, fruit, 15 g each: 5 give all points, 1 none; today counts its groups so far, never fewer than a usual day's. Different foods in 7 days: 20 give all points, 5 none. Source: FAO's Minimum Dietary Diversity for Women (2021); the 20 foods are Nina's own line."
         }
     }
 

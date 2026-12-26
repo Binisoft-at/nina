@@ -167,4 +167,20 @@ extension AIAssistant {
         kept.replaceSubrange(space...space, with: " ")
         return kept
     }
+
+    /// Build 85: the demo's memory (Settings → AI → What Nina Remembers in the demo): made-up notes,
+    /// added over the last weeks before `now`.
+    public static func demoMemory(now: Date) -> AIMemory {
+        let day = 24.0 * 3600
+        return AIMemory(notes: [
+            AIMemory.Note(id: "m1", text: "Wants to lose about 4 kg by summer while keeping protein high.", kind: .goal,
+                          added: now.addingTimeInterval(-40 * day)),
+            AIMemory.Note(id: "m2", text: "Doesn't like mushrooms; loves berries and Greek yoghurt.", kind: .preference,
+                          added: now.addingTimeInterval(-33 * day)),
+            AIMemory.Note(id: "m3", text: "Trains Monday, Wednesday and Friday evenings.", kind: .routine,
+                          added: now.addingTimeInterval(-21 * day)),
+            AIMemory.Note(id: "m4", text: "Wants estimated vitamins and minerals for every food Nina adds or fills in.",
+                          kind: .preference, added: now.addingTimeInterval(-2 * day)),
+        ])
+    }
 }

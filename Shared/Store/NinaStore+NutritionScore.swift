@@ -11,15 +11,18 @@ import NinaCore
 /// deliveries (Hera's `score.json`, Thalia's `nutrition_score`), so every place shows the same number.
 extension NinaStore {
     /// Who and what the score is for: today on the diary clock, the plan, the meal order, goals,
-    /// sex for the whole-grain line, and own foods tagged whole grain.
+    /// sex for the whole-grain line, sex and age for the vitamins' and minerals' references (as the
+    /// markers read them), and own foods tagged whole grain.
     func nutritionScoreContext(settings: NinaSettings? = nil, now: Date = Date()) -> NutritionScoreGlue.Context {
         let settings = settings ?? self.settings
         let profile = profile()
         let sex = Sex(rawValue: profile?.sex ?? "") ?? .unspecified
+        let birthYear = profile?.birthYear ?? 0
+        let age = birthYear > 0 ? GoalCalculator.age(birthYear: birthYear, now: now, calendar: calendar) : nil
         let wholeGrain = Set(foods().filter { NutritionFoodGroups.isWholeGrainTag($0.tagList) }.map { FoodRef.food($0.uuid) })
         return NutritionScoreGlue.Context(today: settings.today(now: now, calendar: calendar), plan: settings.plan,
                                           mealSlots: settings.meals.map(\.id),
-                                          hasGoals: profile != nil || settings.plan.isSetUp, sex: sex,
+                                          hasGoals: profile != nil || settings.plan.isSetUp, sex: sex, age: age,
                                           wholeGrainFoods: wholeGrain, calendar: calendar)
     }
 

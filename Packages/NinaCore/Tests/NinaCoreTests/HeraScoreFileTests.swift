@@ -22,11 +22,14 @@ private let vienna = TimeZone(identifier: "Europe/Vienna") ?? .current
 private func fixtureScores() -> [DayKey: NutritionScore] {
     let yesterday = heraToday.adding(days: -1, calendar: utc)
     let pattern = FoodPattern(loggedDays: 7, tellingShare: 0.85, vegetableGrams: 180, fruitGrams: 160, wholeGrainGrams: 45,
-                              nutLegumeServings: 0.5, redMeatServings: 0.3, differentPlants: 22)
+                              nutLegumeServings: 0.5, redMeatServings: 0.3, differentPlants: 22, differentFoods: 17,
+                              dayGroups: [.grains, .dairy, .meatFish, .vegetables], usualGroups: 4.4)
     let final = NutritionScoreEngine.score(scoreDay(energy: 2_150, protein: 128, fibre: 24, sugar: 70, saturated: 22, mono: 30, poly: 14,
-                                                    sodium: 2_600, alcohol: 10, meals: .init(reached: 3, count: 4), pattern: pattern))
+                                                    sodium: 2_600, alcohol: 10, meals: .init(reached: 3, count: 4), pattern: pattern,
+                                                    micros: 0.8))
     let running = NutritionScoreEngine.score(scoreDay(.running, energy: 900, protein: 52, fibre: 9, sugar: 30, saturated: 10, mono: 12,
-                                                      poly: 6, sodium: 1_300, meals: .init(reached: 1, count: 4), pattern: pattern))
+                                                      poly: 6, sodium: 1_300, meals: .init(reached: 1, count: 4), pattern: pattern,
+                                                      micros: 0.3))
     return [yesterday: final, heraToday: running]
 }
 

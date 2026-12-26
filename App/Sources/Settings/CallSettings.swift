@@ -32,6 +32,8 @@ struct CallSettingsView: View {
     @State private var asksConsent = false
     @State private var account = CallVoiceAccount()
     @State private var preview: CallVoice?
+    /// Why "Hear Nina" fell back to the device's voice (a key without a permission, characters used up …).
+    @State private var previewProblem: String?
     @State private var loaded = false
     /// Nina's alarms aren't allowed on this device (Ring like an alarm says where to allow them).
     @State private var alarmsDenied = false
@@ -216,6 +218,11 @@ struct CallSettingsView: View {
                 Label("Hear Nina", systemImage: "play.circle")
             }
             .ninaLink()
+            if settings.usesElevenLabs, let previewProblem {
+                Text(previewProblem)
+                    .font(NinaFont.rowDetail)
+                    .foregroundStyle(NinaColor.alertInk)
+            }
         } header: {
             Text("Nina's voice")
         } footer: {
@@ -288,11 +295,16 @@ struct CallSettingsView: View {
                     Text(voice.detail.isEmpty ? voice.name : "\(voice.name) · \(voice.detail)").tag(voice.id)
                 }
             }
-            Picker("Speech model", selection: Binding(get: { settings.modelID }, set: { id in change { $0.modelID = id } })) {
-                if settings.modelID.isEmpty { Text("Choose").tag("") }
-                ForEach(ElevenLabsVoice.speechModels(account.models, for: language)) { model in
-                    Text(model.name).tag(model.id)
+            if account.modelsReadable {
+                Picker("Speech model", selection: Binding(get: { settings.modelID }, set: { id in change { $0.modelID = id } })) {
+                    if settings.modelID.isEmpty { Text("Choose").tag("") }
+                    ForEach(ElevenLabsVoice.speechModels(account.models, for: language)) { model in
+                        Text(model.name).tag(model.id)
+                    }
                 }
+            } else {
+                // The key may not read the model list: ElevenLabs' own default model speaks.
+                LabeledContent("Speech model", value: "ElevenLabs' default")
             }
             if let problem = picks.problem {
                 Text(problem.text)
@@ -305,7 +317,7 @@ struct CallSettingsView: View {
     /// Nina's picks with the lists on screen (what is stored when they differ: `applyPicks`).
     private var picks: ElevenLabsVoice.Picks {
         ElevenLabsVoice.picks(voiceID: settings.voiceID, modelID: settings.modelID, voices: account.voices,
-                              models: account.models, language: language)
+                              models: account.models, language: language, modelsReadable: account.modelsReadable)
     }
 
     // MARK: Doing
@@ -453,7 +465,9 @@ struct CallSettingsView: View {
             choice = CallVoiceChoice.choice(settings, consented: consented, hasKey: !(key ?? "").isEmpty)
         }
         voice.configure(choice, key: key)
+        previewProblem = nil
         voice.onVoiceFailed = { [weak voice] in
+            previewProblem = voice?.lastProblem?.text
             voice?.useDeviceVoice()
             voice?.speak(CallScript.line(.done, language: language))
         }
@@ -479,6 +493,9 @@ struct CallVoiceAccount {
     var isLoading = false
     /// Both lists came in (Nina's picks can be made).
     var isLoaded = false
+    /// False when the key may not read the model list ("Models" permission): the account's default
+    /// model speaks, and Nina only needs "Text to Speech" and "Voices".
+    var modelsReadable = true
     var problem: String?
 
     static func load(key: String) async -> CallVoiceAccount {
@@ -495,12 +512,17 @@ struct CallVoiceAccount {
                 return account
             }
             let (modelData, modelStatus) = try await CallVoice.send(modelsRequest)
-            if let problem = ElevenLabsVoice.Problem.from(status: modelStatus, body: modelData) {
+            switch ElevenLabsVoice.Problem.from(status: modelStatus, body: modelData) {
+            case nil:
+                account.models = ElevenLabsVoice.models(modelData) ?? []
+            case .missingPermission?:
+                // Without "Models" the account's default model speaks – no need to ask for more.
+                account.modelsReadable = false
+            case let problem?:
                 account.problem = problem.text
                 return account
             }
             account.voices = ElevenLabsVoice.voices(voiceData) ?? []
-            account.models = ElevenLabsVoice.models(modelData) ?? []
             account.isLoaded = true
             if account.voices.isEmpty { account.problem = ElevenLabsVoice.Problem.noVoice.text }
         } catch {

@@ -56,8 +56,9 @@ extension CallFlow {
             }
         }
 
-        /// Typing works instead. Not without AI or with a rejected key: typed words need Nina too
-        /// (the screen offers Settings → AI, and Log Food logs what the library finds).
+        /// Typing works instead. Not without AI or with a rejected key: typed food needs Nina too
+        /// (the screen offers Settings → AI, and Log Food logs what the library finds) – questions
+        /// about the day still get their answer from the diary, typed or said (Build 85).
         public var offersKeyboard: Bool {
             switch self {
             case .aiNotReady, .keyRejected: false
@@ -85,6 +86,8 @@ extension CallFlow {
         case finished
         /// A stale check-in: everything was logged meanwhile.
         case allDone
+        /// Build 85: a question the diary can't answer went to Ask Nina (`Effect.openAskNina`).
+        case toAskNina
     }
 
     public enum Phase: Equatable, Sendable {
@@ -129,6 +132,11 @@ extension CallFlow {
         /// Keep the screen awake while the check-in runs.
         case keepAwake(Bool)
         case end(Ending)
+        /// Build 85: a question – the app answers it from the diary (`CallQuestion.answer`) and
+        /// sends `.questionAnswered`.
+        case answerQuestion(String)
+        /// The question goes to Ask Nina once the check-in has closed (it ends right after).
+        case openAskNina(String)
     }
 
     public enum Event: Equatable, Sendable {
@@ -172,6 +180,8 @@ extension CallFlow {
         case voiceFailed
         /// The clock (the app ticks about twice a second while listening or working).
         case tick
+        /// The answer to `.answerQuestion` from the diary; nil when only Ask Nina can answer it.
+        case questionAnswered(CallLine?)
     }
 
     /// Seconds.

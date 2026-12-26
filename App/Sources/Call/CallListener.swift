@@ -40,7 +40,9 @@ final class SpeechHearing: CallHearing {
     var onLevel: ((Double) -> Void)?
     var onFailed: ((CallFlow.Problem) -> Void)?
 
-    private let engine = AVAudioEngine()
+    /// A fresh one for every turn (`start`): its microphone format is the hardware's as it is now,
+    /// not the one before Nina spoke or the audio route changed (AirPods in or out).
+    private var engine = AVAudioEngine()
     private var recognizer: SFSpeechRecognizer?
     /// The running recognition's request, fed from the audio thread.
     private let box = RequestBox()
@@ -83,9 +85,16 @@ final class SpeechHearing: CallHearing {
             return
         }
         self.recognizer = recognizer
+        // `stop()` above took the tap off the last turn's engine.
+        engine = AVAudioEngine()
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
-        guard format.sampleRate > 0, format.channelCount > 0 else {
+        let hardware = input.inputFormat(forBus: 0)
+        // A tap with 0 Hz, no channels or a rate the hardware no longer has stops the app (an
+        // exception Swift can't catch): the check-in shows its microphone problem instead.
+        guard CallMicrophone.canTap(Self.plain(format), hardware: Self.plain(hardware)) else {
+            AppLog.warning("Check-in: no usable microphone format (\(Int(format.sampleRate)) Hz × \(format.channelCount), "
+                           + "hardware \(Int(hardware.sampleRate)) Hz × \(hardware.channelCount))", category: "call")
             onFailed?(.noMicrophone)
             return
         }
@@ -167,6 +176,11 @@ final class SpeechHearing: CallHearing {
         task?.cancel()
         task = nil
         onLevel?(0)
+    }
+
+    /// An audio format as NinaCore's plain values.
+    private static func plain(_ format: AVAudioFormat) -> CallMicrophone.Format {
+        CallMicrophone.Format(sampleRate: format.sampleRate, channels: Int(format.channelCount))
     }
 
     /// The microphone's tap (the audio thread): the buffer goes to the recognition, its level to `level`.

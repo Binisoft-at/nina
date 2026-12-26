@@ -10,6 +10,15 @@ import NinaCore
 // offers the usual foods as one-tap chips under it. An empty past day is one card: a copy row
 // (`DayCopyRow`), then every meal's header without "Nothing logged" (`EmptyDaySection`, DayParts).
 // VoiceOver reads the header as a heading: "Dinner, 640 kcal, 3 items".
+// Build 85: a card with something under its header folds – the chevron at its end, or a tap on the
+// header itself (`MealCardFold`, MealGroupRow.swift); "3 items" counts rows, so a logged saved meal
+// is one item (`MealRows.counts`).
+
+/// Folding a meal card on this device (`MealSection`, `TodayFolds`).
+struct MealCardFold {
+    let isCollapsed: Bool
+    let toggle: () -> Void
+}
 
 /// The first row of a meal's section.
 struct MealCardHeader: View {
@@ -26,6 +35,11 @@ struct MealCardHeader: View {
     /// "Nothing logged" / "Nothing planned" under the name of an empty meal; off in an empty past
     /// day's one card (`EmptyDaySection`), which says it once.
     var showsEmptyText = true
+    /// The card's rows counted (a logged saved meal is one item, `MealRows.counts`); nil counts
+    /// the entries.
+    var counts: MealRows.Counts? = nil
+    /// The card folds (something is under the header); nil: it doesn't.
+    var fold: MealCardFold? = nil
 
     @Environment(AppModel.self) private var app
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -33,6 +47,13 @@ struct MealCardHeader: View {
     private var eaten: [LogEntry] { entries.filter(\.isEaten) }
     private var planned: [LogEntry] { entries.filter(\.isPlanned) }
     private var eatenEnergy: Double { eaten.map(\.energy).reduce(0, +) }
+    /// "2 items": rows with eaten food (`counts`), else eaten entries.
+    private var eatenCount: Int { counts?.eaten ?? eaten.count }
+    /// "1 planned".
+    private var plannedCount: Int { counts?.planned ?? planned.count }
+
+    /// The chevron's room in the row (its tap area is the row's height).
+    private static let foldWidth: CGFloat = 24
 
     /// One row (round 9: the protein meter under it is gone – the pill says it).
     var body: some View {
@@ -52,11 +73,43 @@ struct MealCardHeader: View {
             if !planned.isEmpty {
                 eatenButton
             }
-            addMenu
+            // The fold chevron right after ⊕ (no gap of the row's own: the header stays one line
+            // on an iPhone with the kcal and "✓ Eaten" there too).
+            HStack(spacing: 0) {
+                addMenu
+                if let fold {
+                    foldButton(fold)
+                }
+            }
         }
         .padding(.vertical, NinaSpace.xxs)
         .textCase(nil)
+        // Build 85: a tap on the header itself (not on its name, pill, ✓ or ⊕) folds the card too.
+        .contentShape(.rect)
+        .onTapGesture {
+            fold?.toggle()
+        }
         .accessibilityElement(children: .contain)
+    }
+
+    /// Folds the card to its header, or opens it: down while folded, up while open (as the coach
+    /// card's chevron). VoiceOver: "Breakfast, Expanded, button".
+    private func foldButton(_ fold: MealCardFold) -> some View {
+        Button(action: fold.toggle) {
+            Image(systemName: "chevron.down")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .rotationEffect(.degrees(fold.isCollapsed ? 0 : 180))
+                .frame(width: MealCardHeader.foldWidth, height: NinaSpace.hitTarget)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.borderless)
+        .fixedSize()
+        .padding(.trailing, -NinaSpace.xs)
+        .accessibilityLabel(slot.name)
+        .accessibilityValue(fold.isCollapsed ? "Collapsed" : "Expanded")
+        .accessibilityHint(fold.isCollapsed ? "Expands the meal" : "Collapses the meal")
+        .help(fold.isCollapsed ? "Expand \(slot.name)" : "Collapse \(slot.name)")
     }
 
     // MARK: Parts
@@ -102,6 +155,11 @@ struct MealCardHeader: View {
         .accessibilityLabel(spokenTitle)
         .accessibilityAddTraits(.isHeader)
         .accessibilityHint("Shows what you can do with this meal")
+        .accessibilityActions {
+            if let fold {
+                Button(fold.isCollapsed ? "Expand" : "Collapse", action: fold.toggle)
+            }
+        }
     }
 
     /// "3 items · P 34 g", "2 planned", "Nothing logged"; with a protein minimum the pill instead of
@@ -151,8 +209,8 @@ struct MealCardHeader: View {
 
     private var subtitleParts: [String] {
         var parts: [String] = []
-        if !eaten.isEmpty { parts.append(eaten.count == 1 ? "1 item" : "\(eaten.count) items") }
-        if !planned.isEmpty { parts.append("\(planned.count) planned") }
+        if eatenCount > 0 { parts.append(eatenCount == 1 ? "1 item" : "\(eatenCount) items") }
+        if plannedCount > 0 { parts.append("\(plannedCount) planned") }
         let grams = eaten.map { $0.values.protein }.reduce(0, +)
         if !showsPill, grams >= 0.5 { parts.append("P \(Fmt.number(grams.rounded())) g") }
         if let emptyText { parts.append(emptyText) }
@@ -188,12 +246,13 @@ struct MealCardHeader: View {
     private var spokenTitle: String {
         var parts = [slot.name]
         if eatenEnergy > 0 { parts.append(Fmt.energy(eatenEnergy)) }
-        if !eaten.isEmpty { parts.append(eaten.count == 1 ? "1 item" : "\(eaten.count) items") }
-        if !planned.isEmpty { parts.append("\(planned.count) planned") }
+        if eatenCount > 0 { parts.append(eatenCount == 1 ? "1 item" : "\(eatenCount) items") }
+        if plannedCount > 0 { parts.append("\(plannedCount) planned") }
         if entries.isEmpty {
             let empty = MealCardContent.emptySubtitle(day: day, today: app.today) ?? "Nothing logged yet"
             parts.append(empty.lowercased())
         }
+        if fold?.isCollapsed == true { parts.append("collapsed") }
         return parts.joined(separator: ", ")
     }
 

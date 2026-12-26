@@ -18,9 +18,11 @@ extension UTType {
     static let ninaDiaryEntry = UTType(exportedAs: NinaEntryDrag.typeIdentifier, conformingTo: .data)
 }
 
-/// One dragged diary entry.
+/// One dragged diary entry – or a logged saved meal's row (build 85): all its foods at once.
 struct NinaEntryDrag: Codable, Transferable {
     let id: UUID
+    /// The other foods of a saved meal's row (nil for one entry; optional, so an older drag reads).
+    var more: [UUID]? = nil
     /// "Banana · 105 kcal" – what other apps get.
     let text: String
 
@@ -28,6 +30,16 @@ struct NinaEntryDrag: Codable, Transferable {
         id = entry.uuid
         text = "\(entry.displayName) · \(Fmt.energy(entry.energy))"
     }
+
+    /// A saved meal's row: its foods, named by the meal for other apps ("Usual breakfast · 512 kcal").
+    init(entries: [LogEntry], text: String) {
+        id = entries.first?.uuid ?? UUID()
+        more = entries.dropFirst().map(\.uuid)
+        self.text = text
+    }
+
+    /// Every entry it carries.
+    var ids: [UUID] { [id] + (more ?? []) }
 
     /// The bundle identifier plus ".diary-entry", as the Info.plists declare it (identifiers live in
     /// Config/Base.xcconfig only; an app always has a bundle identifier).
@@ -54,7 +66,7 @@ struct NinaEntryDrag: Codable, Transferable {
 extension AppModel {
     /// The live entries behind dragged items, each once, in diary order.
     func todayDraggedEntries(_ drags: [NinaEntryDrag]) -> [LogEntry] {
-        let ids = Array(Set(drags.map(\.id)))
+        let ids = Array(Set(drags.flatMap(\.ids)))
         guard !ids.isEmpty else { return [] }
         let descriptor = FetchDescriptor<LogEntry>(
             predicate: #Predicate<LogEntry> { ids.contains($0.uuid) && $0.deletedAt == nil },

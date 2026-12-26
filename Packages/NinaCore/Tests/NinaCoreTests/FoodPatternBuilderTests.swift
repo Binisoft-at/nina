@@ -147,6 +147,88 @@ struct FoodPatternBuilderTests {
         #expect(two?.hasEnoughDays == false)
     }
 
+    // MARK: Variety (score version 2)
+
+    @Test func theDaysFoodGroupsNeedFifteenGramsButNoWeight() {
+        let groups = FoodPatternBuilder.day([
+            groupEntry("usda:20038", .cereals, grams: 50),                       // oats: grains
+            groupEntry("nina:milch-1-5", .dairy, grams: 200, unit: .milliliter),  // milk: dairy
+            groupEntry("usda:11297", .vegetables, grams: 5),                     // parsley: under 15 g
+            groupEntry("usda:11367", .vegetables, grams: 200),                   // potatoes: grains, as in FAO's list
+            groupEntry("usda:12108", .nuts, grams: 30),                          // coconut: no group
+            groupEntry("nina:linzer-torte", .sweets, grams: 80, kcal: 300),      // sweets: no group, but it tells
+            groupEntry("food:6A1E2F7B-7A2C-4D0B-9C1D-2B9C3E4F5A6B", .eggs, grams: 1, unit: .serving), // an egg in servings
+            groupEntry("recipe:6A1E2F7B-7A2C-4D0B-9C1D-2B9C3E4F5A6B", .vegetables, grams: 300, kcal: 300), // a recipe tells nothing
+            groupEntry("", .fruit, grams: 0, kcal: 150),                         // a quick entry neither
+            groupEntry("nina:gulasch", .dishes, grams: 300, kcal: 400),          // nor a dish
+        ])
+        #expect(groups.groups == [.grains, .dairy, .eggs])
+        // Different foods: the foods of the groups, parsley included – not coconut, sweets, recipes or dishes.
+        #expect(groups.foods == ["usda:20038", "nina:milch-1-5", "usda:11297", "usda:11367",
+                                 "food:6A1E2F7B-7A2C-4D0B-9C1D-2B9C3E4F5A6B"])
+        #expect(groups.energy == 1_750)
+        // The entries that say their group, with or without a weight: all but the recipe, the quick entry and the dish
+        // (900 of 1,750 kcal – not enough for the day's groups).
+        #expect(groups.groupEnergy == 900)
+        #expect(!groups.tellsGroups)
+        // Servings tell no weight for the week's grams.
+        #expect(groups.tellingEnergy == 800)
+    }
+
+    @Test func eachCategoryInItsVarietyGroup() {
+        func group(_ ref: String, _ category: FoodCategory, name: String = "Food") -> FoodPattern.FoodGroup? {
+            FoodPatternBuilder.varietyGroup(groupEntry(ref, category, grams: 100, name: name))
+        }
+        #expect(group("usda:18075", .bread) == .grains)
+        #expect(group("usda:20445", .grains) == .grains)
+        #expect(group("usda:16070", .legumes) == .pulses)
+        #expect(group("usda:16426", .plantProtein) == .pulses)   // tofu
+        #expect(group("usda:48052", .plantProtein) == nil)       // wheat gluten
+        #expect(group("usda:12061", .nuts) == .nutsSeeds)
+        #expect(group("usda:01009", .cheese) == .dairy)
+        #expect(group("usda:15076", .fish) == .meatFish)
+        #expect(group("nina:extrawurst", .sausages) == .meatFish)
+        #expect(group("usda:05062", .poultry) == .meatFish)
+        #expect(group("usda:11090", .vegetables) == .vegetables)
+        #expect(group("usda:11508", .vegetables) == .vegetables) // sweet potato
+        #expect(group("usda:09003", .fruit) == .fruit)
+        #expect(group("usda:19034", .snacks) == .grains)         // a whole-grain snack
+        #expect(group("usda:19000", .snacks) == nil)
+        for category in [FoodCategory.fats, .sweets, .beverages, .alcohol, .condiments, .spices, .dishes, .fastFood, .other] {
+            #expect(group("usda:00000", category) == nil, "\(category)")
+        }
+    }
+
+    @Test func thePatternCarriesTheDaysGroupsAUsualDayAndTheWeeksFoods() {
+        func day(_ groups: [FoodPattern.FoodGroup: Double], foods: Set<String>, tells: Bool = true) -> FoodPatternBuilder.DayGroups {
+            FoodPatternBuilder.DayGroups(energy: 2_000, tellingEnergy: 1_600, groupEnergy: tells ? 1_600 : 1_000,
+                                         groupGrams: groups, foods: foods)
+        }
+        let days = [
+            day([.grains: 100, .dairy: 200, .fruit: 150, .vegetables: 200], foods: ["a", "b", "c"]),
+            day([.grains: 100, .meatFish: 120], foods: ["a", "d"]),
+            // Mostly dishes: its groups don't count for a usual day.
+            day([.grains: 100], foods: ["e"], tells: false),
+        ]
+        // A past day: the last of the days.
+        let past = FoodPatternBuilder.pattern(days, scored: days[1])
+        #expect(past?.dayGroups == [.grains, .meatFish])
+        #expect(past?.usualGroups == 3)
+        #expect(past?.differentFoods == 5)
+        // A day whose foods don't say their group has none.
+        #expect(FoodPatternBuilder.pattern(days, scored: days[2])?.dayGroups == nil)
+        // Today: its foods so far add to the 7 days before.
+        let today = day([.eggs: 60, .fruit: 10], foods: ["a", "x", "y"])
+        let running = FoodPatternBuilder.pattern(days, scored: today, isRunning: true)
+        #expect(running?.dayGroups == [.eggs])
+        #expect(running?.differentFoods == 7)
+        // Without a scored day: no day groups (Hera's pattern reads the same as before).
+        #expect(FoodPatternBuilder.pattern(days)?.dayGroups == nil)
+        #expect(FoodPatternBuilder.pattern(days)?.differentFoods == 5)
+        // Groups need 15 g.
+        #expect(day([.fruit: 14.9, .eggs: 15], foods: []).groups == [.eggs])
+    }
+
     @Test func theCuratedListsNameRealCatalogFoods() {
         let catalog = Dictionary(FoodCatalog.bundled.foods.map { ($0.ref.rawValue, $0.category) }, uniquingKeysWith: { first, _ in first })
         for id in NutritionFoodGroups.wholeGrain.keys {

@@ -62,6 +62,8 @@ enum AskNinaApply {
         var resized: [Resized] = []
         /// Quick log: one row per logged thing – the found lines first, then Nina's – for the report.
         var logged: [AIQuickLog.Logged] = []
+        /// Build 85: values filled in for foods already in the library (Undo puts them back).
+        var fills = FoodFillUndo()
         /// "Oats (Fri 15 Mar, Breakfast)": already there by then, or its food is gone.
         var skipped: [String] = []
         var toastText = ""
@@ -71,6 +73,7 @@ enum AskNinaApply {
         /// Nothing new was added (all of it was there by then).
         var isEmpty: Bool {
             foods.isEmpty && recipes.isEmpty && entries.isEmpty && water.isEmpty && plans.isEmpty && confirmed.isEmpty
+                && fills.isEmpty
         }
 
         /// Something was added and the save went through: the buddy may nod (`AskNina.nodDue`).
@@ -107,6 +110,21 @@ enum AskNinaApply {
         var madeNew = Set<String>()
         var quick: QuickLogApply?
         if case .quickLog(let request) = mode { quick = request }
+        /// Build 85: foods that got values filled in, as they are now (entries of this batch log them
+        /// with the new values). Only from the chat's preview.
+        var filled: [String: FoodRecord] = [:]
+        if quick == nil, !proposal.appliedFills.isEmpty {
+            let fills = proposal.appliedFills.compactMap { fill -> (record: FoodRecord, values: NutrientValues)? in
+                guard let record = app.library.record(FoodRef(fill.food)) else {
+                    applied.skipped.append("the values for \(fill.name)")
+                    return nil
+                }
+                return (record, fill.values)
+            }
+            let result = store.fillNutrients(fills, saveNow: false)
+            applied.fills = result.undo
+            filled = result.records
+        }
         /// Each day's entries before this batch (quick log's repeats are measured against them).
         var before: [DayKey: [AIAssistant.ProposalWorld.Existing]] = [:]
         func existing(on day: DayKey) -> [AIAssistant.ProposalWorld.Existing] {
@@ -161,12 +179,13 @@ enum AskNinaApply {
                 made[key] = known
                 continue
             }
-            // Round 10: the category Nina named ("Other" without one). A quick-log food is "✦ Estimate"
+            // Round 10: the category Nina named ("Other" without one). A food Nina estimated is "✦ Estimate"
             // (`FoodSource.ai`) until edited – values the person typed in the review count as edited.
+            // Build 85: in the chat's preview too.
             let draft = FoodDraft(name: food.name, nameDE: food.nameDE, brand: food.brand, category: food.category ?? .other,
                                   unit: food.unit, nutrients: food.per100, servings: food.servings,
                                   notes: food.isEstimate ? estimateNote : foodNote)
-            let saved = quick != nil ? store.saveFood(draft, source: food.isEstimate ? .ai : .custom) : store.saveFood(draft)
+            let saved = store.saveFood(draft, source: food.isEstimate ? .ai : .custom)
             applied.foods.append(saved)
             made[key] = saved.record
             madeNew.insert(key)
@@ -174,7 +193,7 @@ enum AskNinaApply {
 
         for meal in proposal.meals where proposal.includes(meal: meal.id) {
             let lines = meal.parts.compactMap { part -> RecipeLine? in
-                guard let record = made[part.food] ?? app.library.record(FoodRef(part.food)) else { return nil }
+                guard let record = made[part.food] ?? filled[part.food] ?? app.library.record(FoodRef(part.food)) else { return nil }
                 return RecipeLine(record: record, amount: part.amount.text, language: language)
             }
             guard !lines.isEmpty else { continue }
@@ -198,7 +217,7 @@ enum AskNinaApply {
                         applied.skipped.append(label)
                         continue
                     }
-                    guard let record = made[item.food] ?? app.library.record(FoodRef(item.food)) else {
+                    guard let record = made[item.food] ?? filled[item.food] ?? app.library.record(FoodRef(item.food)) else {
                         applied.skipped.append(label)
                         continue
                     }
@@ -297,7 +316,7 @@ enum AskNinaApply {
         app.refresh()
         applied.toastText = toast(applied)
         let what = quick == nil ? "confirmed" : "quick log saved"
-        AppLog.info("Ask Nina: \(what) \(applied.entries.count) entries, \(applied.foods.count) foods, \(applied.recipes.count) meals, \(applied.water.count) water", category: "ai")
+        AppLog.info("Ask Nina: \(what) \(applied.entries.count) entries, \(applied.foods.count) foods, \(applied.recipes.count) meals, \(applied.water.count) water, \(applied.fills.values) values filled in", category: "ai")
         return applied
     }
 
@@ -341,6 +360,11 @@ enum AskNinaApply {
         if !applied.recipes.isEmpty { parts.append(applied.recipes.count == 1 ? "1 new meal" : "\(applied.recipes.count) new meals") }
         let water = applied.water.reduce(0) { $0 + $1.amount }
         if water > 0 { parts.append(Fmt.milliliters(water) + " water") }
+        let foods = applied.fills.changes.count
+        if foods > 0 {
+            let values = applied.fills.values
+            parts.append("\(values) \(values == 1 ? "value" : "values") for \(foods == 1 ? "1 food" : "\(foods) foods")")
+        }
         guard !parts.isEmpty else { return applied.plans.isEmpty ? "Nothing new to save" : "Eaten as planned" }
         let list = parts.count == 1 ? parts[0] : parts.dropLast().joined(separator: ", ") + " and " + parts[parts.count - 1]
         return "Saved " + list
@@ -356,6 +380,8 @@ enum AskNinaApply {
         // The review's amounts first; the status Undo below saves them with the rest.
         for change in applied.resized.reversed() { change.restore(in: store) }
         if let states = applied.confirmedStates { store.undo(states) } else if !applied.resized.isEmpty { store.save() }
+        // Build 85: the foods' values and notes as they were (an own version made for it goes).
+        if !applied.fills.isEmpty { store.undo(applied.fills) }
         store.purge(applied.entries)
         store.purge(applied.water)
         store.purge(applied.recipes)

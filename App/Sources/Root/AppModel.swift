@@ -1641,6 +1641,10 @@ final class AppModel {
             #endif
         case "aisettings":
             sheet = .aiSettings
+        // Round 11: Settings → AI → What Nina Remembers with made-up notes (`AIAssistant.demoMemory`).
+        case "ai-memory":
+            AISettingsView.demoOpensMemory = true
+            sheet = .aiSettings
         // Round 8: the "Your day" card (and its detail) with a made-up evening summary from Ask
         // Nina – nothing is sent (NinaCore `AIDayNote.demoText`).
         case "daysummary:ai":

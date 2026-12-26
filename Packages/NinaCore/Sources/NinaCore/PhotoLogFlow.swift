@@ -48,7 +48,9 @@ extension PhotoRoute.AIState {
 /// link that only shows something is acted on once (the product's lookup, the link's card – the
 /// link itself opens only with a tap on Open); any other code shows its note while it is in view
 /// (and `hintFor` after); a code the person turned away from ("Not right? Take a photo instead",
-/// "Take Another Photo", "Take a Photo of the Label") is ignored from then on.
+/// "Take Another Photo", "Take a Photo of the Label") is ignored from then on. The camera hands
+/// on only codes read steadily (`BarcodeScan.LiveFeed`: twice in a row), and the note shown stays
+/// while its code is in view – two codes in the picture don't swap it from frame to frame.
 public struct PhotoLiveCodes: Equatable, Sendable {
     public enum Action: Equatable, Sendable {
         case none
@@ -86,11 +88,19 @@ public struct PhotoLiveCodes: Equatable, Sendable {
             hintSeenAt = nil
             return .act(code)
         }
-        if let other = FoodCode.best(fresh) {
-            let changed = other != hint
-            hint = other
+        if let best = FoodCode.best(fresh) {
+            // The note shown stays while its code is still in the picture, unless a code that
+            // counts for more joins it: two codes in view don't swap the note from frame to frame.
+            let shown: FoodCode
+            if let hint, fresh.contains(hint), best.rank <= hint.rank {
+                shown = hint
+            } else {
+                shown = best
+            }
+            let changed = shown != hint
+            hint = shown
             hintSeenAt = now
-            return changed ? .hint(other) : .none
+            return changed ? .hint(shown) : .none
         }
         return tick(at: now)
     }

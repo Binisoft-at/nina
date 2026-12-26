@@ -467,11 +467,26 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
 
     // MARK: Delegate
 
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        [.banner, .sound, .list]
+    // Both answers to the system go through its completion handler, the one for a tap or a button
+    // on the main thread. Build 85 closed when a notification was opened (no crash log); the
+    // likely cause: the `async` forms of these methods finished – being nonisolated – on a
+    // background thread, so the system's completion handler ran there too, and UIKit stops an app
+    // for that when the tap brings it to the front ("Call must be made on main thread").
+
+    /// A notification while Nina is in front: shown as a banner too (answered right away, on the
+    /// queue the system asks on; nothing of Nina's is touched).
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                            withCompletionHandler completionHandler: @escaping @Sendable (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .sound, .list])
     }
 
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+    /// A tap on a notification or one of its buttons. The response is read here, on the queue the
+    /// system calls on, into plain values (it never crosses to the main actor); Nina's part runs on
+    /// the main actor, and the system's completion handler is called there – on the main thread,
+    /// once – when it is done.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                            withCompletionHandler completionHandler: @escaping @Sendable () -> Void) {
+        let done = RunOnce(completionHandler)
         let action = response.actionIdentifier
         let info = response.notification.request.content.userInfo
         let ids = (info["entries"] as? [String]) ?? []
@@ -485,12 +500,15 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
         // water and the workout notification.
         let system = SystemNotificationResponse(action: action, category: category, text: text, meal: meal, day: day, url: url,
                                                 logged: (info["logged"] as? [String]) ?? [], workout: info["workout"] as? String)
-        if await NotificationScheduler.shared.handleSystem(system) { return }
-        await MainActor.run {
+        Task { @MainActor in
+            // The system's completion handler on the main thread, also when Nina's part returns early.
+            defer { done.run() }
+            let scheduler = NotificationScheduler.shared
+            if await scheduler.handleSystem(system) { return }
             if coach != nil {
-                NotificationScheduler.shared.handleCoach(action: action, text: text, url: url, day: day)
+                scheduler.handleCoach(action: action, text: text, url: url, day: day)
             } else {
-                NotificationScheduler.shared.handle(action: action, entryIDs: ids, meal: meal, day: day, category: category)
+                scheduler.handle(action: action, entryIDs: ids, meal: meal, day: day, category: category)
             }
         }
     }

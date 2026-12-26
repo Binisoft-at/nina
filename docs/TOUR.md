@@ -25,7 +25,7 @@ a coach card on top. Each step ticks itself off once the practice page shows it 
 
 ## Steps
 
-The catalog is `Packages/NinaCore/Sources/NinaCore/NinaTour.swift` (version 14), the chapters
+The catalog is `Packages/NinaCore/Sources/NinaCore/NinaTour.swift` (version 15), the chapters
 `NinaTour+Chapters.swift`. Every step has its own Mac text (click, right-click, menus and shortcuts
 instead of tap and touch and hold); the iPhone texts have at most two sentences.
 
@@ -106,6 +106,10 @@ instead of tap and touch and hold); the iPhone texts have at most two sentences.
 | nutritionScore | 13 | the nutrition score 0–100 on the Your day card; tap for its parts and the most room; Progress → Nutrition shows the weeks (Mac: Nutrition, ⌘5; Settings → General → Show nutrition score) | – (Continue) |
 | heraScore | 13 | Hera gets the day's nutrition score on this device, nothing from Apple Health; Settings → Hera → Deliver to Hera (Mac: Settings → Data → Hera; Thalia's day files carry more values for Hera) | – (Continue) |
 | checkInAlarm | 14 | Settings → Check-ins with Nina → Ring like an alarm: the evening check-in rings also on silent and in a Focus, on the Lock Screen and Apple Watch; Talk to Nina starts it at once; logging the meals cancels it (Mac: points to the iPhone and iPad) | – (Continue) |
+| foldMeals | 15 | tap a meal's header or chevron to fold it; a saved meal logged in one go is one row – its chevron shows the foods, a tap edits them (Mac: click the chevron, double-click to edit) | – (Continue) |
+| talkInAskNina | 15 | 🎙 next to Ask Nina's field: talk, a pause sends, Nina answers out loud and listens again; yes adds a preview, no changes it; Talk to Nina and the evening check-in open it (Mac: type in Ask Nina, ⌘J) | – (Continue) |
+| ninaRemembers | 15 | Ask Nina keeps short notes for later chats – Settings → AI → What Nina Remembers shows and deletes them; she fills in missing vitamins and minerals after you confirm | – (Continue) |
+| scoreVariety | 15 | the nutrition score counts Vitamins & minerals (only when enough of the day's foods list them – a missing value is never a zero) and Variety (food groups and different foods); tap the score for each part | – (Continue) |
 | everywhere | 1 | sync, watch, widgets, Health | – (Continue) |
 | finish | 1 | where to replay | – (Done) |
 
@@ -113,6 +117,12 @@ The chapters add four steps of their own, outside the catalog (never in "What's 
 **coachIntro** and **everywhereIntro** open The Coach and Everywhere when they run on their own;
 **basicsDone** and **coachDone** end Basics and The Coach and offer the next chapter. Everywhere
 ends with finish.
+
+People who finished version 14 (Build 85) get "What's new" with the four version 15 steps of round
+11, in the order of the table (foldMeals, talkInAskNina, ninaRemembers, scoreVariety), all
+read-only (Continue). In the chapters, foldMeals follows usualMeal, talkInAskNina follows
+talkToNina and ninaRemembers follows aiSummaries in Everywhere; scoreVariety follows
+nutritionScore in The Coach.
 
 People who finished version 13 (1.9.0) get "What's new" with the one version 14 step: checkInAlarm
 (read-only, Continue) – the evening check-in can ring like an alarm (AlarmKit, iPhone and iPad). It

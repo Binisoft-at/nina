@@ -8,6 +8,10 @@ import NinaCore
 // (NinaCore `CallFlow.Origin`): a link – `nina://call`, or a tap on the check-in notification
 // itself – shows the Start screen and never opens the microphone by itself; "Talk to Nina" on the
 // notification and the app's own 🎙 start at once.
+//
+// Build 85: with Ask Nina ready, Talk to Nina opens Ask Nina in voice mode instead – one screen
+// to type or talk (`AskNinaVoice`, `talkInAskNina`); the check-in screen is the fallback without
+// Ask Nina, and there it answers questions about the day from the diary (NinaCore `CallQuestion`).
 
 /// How the next check-in screen was reached (set by `startCall`, taken once by `CallSheet`).
 @MainActor
@@ -55,6 +59,8 @@ enum CallDemo: String, CaseIterable {
     case review = "call-review"
     /// No microphone permission: the keyboard and Settings.
     case error = "call-error"
+    /// Build 85: the fallback without Ask Nina, answering "How many calories do I have left?".
+    case question = "call-question"
 }
 
 extension AppModel {
@@ -63,6 +69,8 @@ extension AppModel {
     func startCall(reason: String?, origin: CallFlow.Origin = .button) {
         #if os(iOS)
         if case .call? = sheet { return }
+        // Build 85: one screen to type or talk – Ask Nina in voice mode, when it's ready.
+        if talkInAskNina(reason: reason, origin: origin) { return }
         CallLaunch.set(origin)
         // A link's reason is anyone's text: the log names only the known ones.
         let why = reason.map { CallPlan.Reason(rawValue: $0)?.rawValue ?? "other" }
@@ -73,13 +81,23 @@ extension AppModel {
         #endif
     }
 
-    /// `-DemoScreen call-ready`, `call-listening`, `call-review`, `call-error` and `call-settings`
-    /// (iPhone and iPad); false for any other screen, and on the Mac.
+    /// `-DemoScreen call-ready`, `call-listening`, `call-review`, `call-error`, `call-question`,
+    /// `call-settings` and `ask-voice` (iPhone and iPad); false for any other screen, and on the Mac.
     func demoScreenCall(_ screen: String) -> Bool {
         #if os(iOS)
         guard launch.isDemo else { return false }
         if screen == "call-settings" {
             sheet = .callSettings
+            return true
+        }
+        if screen == "ask-voice" {
+            // Build 85: the evening check-in in Ask Nina – the opening said, Nina listening to
+            // made-up words (no microphone, no network).
+            demoMinutes = CallSettings.defaultMinutes
+            AskNina.demoStartsEmpty = true
+            AskNinaVoice.demoHears = true
+            AskNinaVoice.demo.enqueue(.talk(origin: .notification, reason: nil), app: self)
+            sheet = .aiChat
             return true
         }
         guard let demo = CallDemo(rawValue: screen) else { return false }

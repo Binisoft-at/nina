@@ -225,9 +225,9 @@ struct CallReviewTests {
         #expect(flow.phase == .typing && !flow.canTalk)
         var tapped = flow
         #expect(tapped.handle(.talkTapped, now: start.addingTimeInterval(4)).isEmpty)
-        // Without AI neither talking nor typing reaches Nina.
+        // Without AI talking and typing reach no AI – they answer questions from the diary (Build 85).
         var noAI = CallFlow(origin: .button, language: .english)
         _ = noAI.handle(.appeared(opening: opening, stillNeeded: true, problem: .aiNotReady), now: start)
-        #expect(!noAI.canTalk && !noAI.canType)
+        #expect(noAI.canTalk && noAI.canType && noAI.answersQuestionsOnly)
     }
 }

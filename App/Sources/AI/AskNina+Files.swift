@@ -6,10 +6,15 @@ import NinaCore
 /// chat and a small list (newest first). Kept out of iCloud and of device backups
 /// (`DeviceOnlyFile`); Settings → AI → Delete Chat History removes the folder. The demo keeps
 /// nothing.
+///
+/// Build 85: what Nina remembers (NinaCore `AIMemory`) is one more device-only file, in a folder of
+/// its own (Device only/Nina Memory), so Delete Chat History leaves it; Settings → AI → What Nina
+/// remembers deletes notes.
 struct AskNinaFiles {
     /// Older chats beyond this are deleted.
     static let keep = 50
     static let folderName = "Ask Nina"
+    static let memoryFolderName = "Nina Memory"
 
     let isDemo: Bool
 
@@ -17,6 +22,21 @@ struct AskNinaFiles {
 
     private func file(_ id: UUID) -> DeviceOnlyFile<AIChat> {
         DeviceOnlyFile(name: Self.folderName + "/" + id.uuidString + ".json")
+    }
+
+    private var memoryFile: DeviceOnlyFile<AIMemory> { DeviceOnlyFile(name: Self.memoryFolderName + "/memory.json") }
+
+    /// What Nina Remembers (empty in the demo, which shows its own).
+    func memory() -> AIMemory {
+        guard !isDemo else { return AIMemory() }
+        return memoryFile.read() ?? AIMemory()
+    }
+
+    /// Kept also when empty: the note ids go on counting.
+    func save(memory: AIMemory) {
+        guard !isDemo else { return }
+        memoryFile.write(memory)
+        AppLog.info("Ask Nina: memory saved, \(memory.notes.count) notes", category: "ai")
     }
 
     /// The chats, newest first.

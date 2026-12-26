@@ -8,6 +8,26 @@ your diary until you say **yes** or tap **Add**, and you can change anything fir
 It is not a phone call: no phone number, no server. It runs in the Nina app on your iPhone (and
 iPad). It needs Ask Nina set up (docs/AI.md), because the AI turns your words into meals.
 
+## One screen to type or talk (since round 11)
+
+When Ask Nina is set up, **Talk to Nina opens Ask Nina** in voice mode (iPhone and iPad) – the
+same screen where you type. Tap **🎙** next to the field (it takes the place of Send while the field
+is empty) and just talk: a short pause sends what you said, Nina answers out loud and listens
+again. Say **yes** to add a preview she shows, **no** to leave it, or "no, it was half" to change
+it. Eight seconds of silence, typing in the field, **Stop**, or leaving the screen ends voice mode.
+
+- The evening check-in's **Talk to Nina** (notification or alarm) starts a new chat: Nina says
+  what is still open ("Dinner isn't logged yet – what did you have?") and listens.
+- Today's 🎙 and Nina's own menu continue the chat you're in.
+- A **`nina://call`** link opens Ask Nina and waits for your 🎙 tap – a link never starts the
+  microphone by itself.
+- Questions are fine – "how many calories do I have left?", "what should I eat tonight?" – Nina
+  answers them like any other question in Ask Nina.
+
+Without Ask Nina set up, Talk to Nina still opens the check-in screen below. There it answers the
+day's questions from your diary on the device ("You have 743 kcal left today.", protein left,
+what you ate, a meal, the meals still open) and says that logging by voice needs Ask Nina.
+
 ## Where it is
 
 - **Talk to Nina** (🎙 in Today's bar at the bottom) starts a check-in right away.
@@ -120,13 +140,21 @@ Nina speaks with the iPhone's own voice. If you like, she can speak with a voice
 
 1. Settings → Check-ins with Nina → **Voice: ElevenLabs**.
 2. Nina asks once, right there: **Send Nina's sentences to ElevenLabs?** – with what goes there
-   (the sentences she says, with the meal names, foods and kcal she reads back) and what never
-   does (your voice, Apple Health values, photos). Tap **Allow**. Nothing is sent before that, and
+   (the sentences she says out loud, in a check-in and in Ask Nina's voice mode, with the meal
+   names, foods and kcal she reads back) and what never does (your voice, Apple Health values,
+   photos). Since round 11 this includes Ask Nina's spoken answers, so a yes from Build 85 is asked
+   once more. While Settings → AI → Share Apple Health values is on, Ask Nina's answers are spoken
+   by the device's voice, never ElevenLabs. Tap **Allow**. Nothing is sent before that, and
    a key that Hera or Maria saved doesn't switch it on by itself – only your **Allow** does.
    **Cancel** keeps the iPhone's voice.
 3. If you saved the key in Hera or Maria, Nina takes it over (**Key: Saved**) – nothing to paste.
-   Otherwise create one at [elevenlabs.io → API Keys](https://elevenlabs.io/app/settings/api-keys)
-   with *Text to Speech*, *Voices*, *Models* and *User* access, paste it and tap **Save Key**.
+   Otherwise create one at ElevenLabs (Developers → API Keys,
+   [elevenlabs.io/app/developers/api-keys](https://elevenlabs.io/app/developers/api-keys)), paste it
+   and tap **Save Key**. A key with restrictions needs at least *Text to Speech* and *Voices* (Read);
+   *Models* (Read) lets Nina pick the speech model, without it ElevenLabs' default model speaks.
+   When a permission is missing, Settings names it under **Voices** or **Hear Nina** – allow it for
+   the key at ElevenLabs, or make a new key without restrictions, then **Remove Key** and paste the
+   new one (the key is shared, so Hera and Maria get it too).
 4. Nina picks a **Voice** and a **Speech model** from your ElevenLabs account by herself as soon as
    the lists load – nothing to choose, nothing fixed in the app:
    - the voice: one that ElevenLabs lists for the check-in's language, a female one first (Nina is

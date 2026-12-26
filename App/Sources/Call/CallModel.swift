@@ -46,6 +46,8 @@ final class CallModel {
     @ObservationIgnored private var closed = false
     @ObservationIgnored private var queue: [CallFlow.Event] = []
     @ObservationIgnored private var handling = false
+    /// Build 85: a question only Ask Nina can answer – it opens there once this screen has closed.
+    @ObservationIgnored private var handOver: (words: String, talking: Bool)?
 
     init(app: AppModel, reason: String?, origin: CallFlow.Origin, demo: CallDemo?) {
         self.app = app
@@ -113,7 +115,14 @@ final class CallModel {
 
     /// What stops the check-in before it starts: no AI, no microphone, no speech recognition here.
     private func startProblem() -> CallFlow.Problem? {
-        if isDemo { return demo == .error ? .noMicrophone : nil }
+        if isDemo {
+            switch demo {
+            case .error: return .noMicrophone
+            // Build 85: the fallback check-in – Ask Nina isn't set up, questions still get answers.
+            case .question: return .aiNotReady
+            default: return nil
+            }
+        }
         guard CallRequest.canWorkOutMeals(app) else { return .aiNotReady }
         if let problem = CallPermissions.problem { return problem }
         if !SpeechHearing.canHear(language) { return .noSpeechRecognition }
@@ -208,16 +217,40 @@ final class CallModel {
                 keyboardShown = true
             case .keepAwake(let on):
                 if !isDemo { UIApplication.shared.isIdleTimerDisabled = on }
+            case .answerQuestion(let words):
+                // Build 85: "how many calories do I have left?" is answered from the diary.
+                queue.append(.questionAnswered(answer(words)))
+            case .openAskNina(let words):
+                handOver = (words, !keyboardShown)
             case .end:
                 close()
                 isClosed = true
+                if let handOver, !isDemo {
+                    self.handOver = nil
+                    app.continueInAskNina(handOver.words, talking: handOver.talking)
+                }
             }
         }
     }
 
+    /// Build 85: a question answered from today's diary (NinaCore `CallQuestion`) – kcal and
+    /// protein left, what's logged, a meal, what's open; nil when only Ask Nina can answer it.
+    private func answer(_ words: String) -> CallLine? {
+        let store = app.store
+        let today = app.today
+        let script = CallDiaryReads.scriptInput(store, settings: app.settings, language: language, today: today, now: app.now)
+        let input = CallQuestion.Input(script: script, today: today, entries: CallDiaryReads.entries(store, on: today))
+        let line = CallQuestion.answer(words, input: input, calendar: store.calendar)
+        AppLog.info("Check-in: a question (\(line == nil ? "for Ask Nina" : "answered from the diary"))", category: "call")
+        return line
+    }
+
     // MARK: Listening
 
-    /// The microphone, after the system's questions (asked once, the first time it's needed).
+    /// The microphone, after the system's questions (asked once, the first time it's needed), and
+    /// only while Nina is the active app (NinaCore `CallMicrophone`): right after a notification or
+    /// the alarm opened her, or a question was answered, she waits a moment; still not active, the
+    /// turn goes to the keyboard, as when she goes to the background.
     private func listen() {
         guard !isDemo else { return }
         Task { [weak self] in
@@ -225,8 +258,36 @@ final class CallModel {
             guard let self, !self.closed, self.flow.isListening else { return }
             guard answers.microphone == .granted else { return self.send(.listenFailed(.noMicrophone)) }
             guard answers.speech == .granted else { return self.send(.listenFailed(.noSpeechRecognition)) }
+            guard await CallModel.untilActive() else {
+                guard !self.closed, self.flow.isListening else { return }
+                AppLog.notice("Check-in: Nina wasn't the active app – the keyboard instead of the microphone", category: "call")
+                return self.chooseKeyboard()
+            }
+            guard !self.closed, self.flow.isListening else { return }
             guard self.audio.activate() else { return self.send(.listenFailed(.noMicrophone)) }
             self.hearing.start(language: self.language, hints: self.hints)
+        }
+    }
+
+    /// Waits until Nina is the active app (`CallMicrophone.activeWait` at most); false when she
+    /// still isn't.
+    private static func untilActive() async -> Bool {
+        let started = Date()
+        while !Task.isCancelled {
+            switch CallMicrophone.step(appState, waited: Date().timeIntervalSince(started)) {
+            case .listen: return true
+            case .keyboard: return false
+            case .wait: try? await Task.sleep(for: .seconds(CallMicrophone.checkEvery))
+            }
+        }
+        return false
+    }
+
+    private static var appState: CallMicrophone.AppState {
+        switch UIApplication.shared.applicationState {
+        case .active: .active
+        case .inactive: .inactive
+        default: .background
         }
     }
 
@@ -360,6 +421,19 @@ final class CallModel {
             send(.finishedSpeaking)
             send(.heard(AIQuickLog.demoTranscript(language), isFinal: true))
             send(.doneTapped)
+        case .question:
+            // Build 85: the owner's question, typed into the check-in without Ask Nina set up.
+            send(.finishedSpeaking)
+            send(.keyboardTapped)
+            send(.typed(Self.demoQuestion(language)))
+        }
+    }
+
+    /// The `call-question` words.
+    static func demoQuestion(_ language: CallLanguage) -> String {
+        switch language {
+        case .english: "How many calories do I have left?"
+        case .german: "Wie viele Kalorien habe ich noch?"
         }
     }
 

@@ -36,7 +36,7 @@ enum CallDiaryReads {
         store.entries(on: day).map { entry in
             let values = entry.values
             return CallDiary.Entry(meal: entry.meal, status: EntryStatus(rawValue: entry.status) ?? .eaten, energy: values.energy,
-                                   protein: values.protein)
+                                   protein: values.protein, name: entry.name)
         }
     }
 

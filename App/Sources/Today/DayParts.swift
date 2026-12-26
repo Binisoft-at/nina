@@ -256,6 +256,11 @@ private struct WeekStripDay: View {
 /// it is the header alone ("Nothing logged" on a past day, "Nothing planned" ahead) – only the
 /// next meal on today offers the usual saved meal and foods as one-tap chips (`MealEmptyRow`).
 /// Entries dropped here move to this meal and day.
+///
+/// Build 85: a saved meal logged in one go is one row (`MealGroupRow`; its foods open under it),
+/// and the card folds to its header (the chevron, or a tap on the header – per meal on this
+/// device, `TodayFolds`); Nina's rows stay under a folded header, and her "Show" opens it. The rows
+/// are worked out once per draw of the card (`MealRows.rows`), not per row.
 struct MealSection: View {
     let slot: MealSlot
     let day: DayKey
@@ -263,7 +268,8 @@ struct MealSection: View {
     /// The meal's protein against the plan's minimum; nil = no pill (no minimum, the meal doesn't
     /// count, or nothing logged there yet).
     var protein: ProteinMeals.Meal? = nil
-    /// The saved meals for the + menu (queried once by the day, `DayView`).
+    /// The saved meals for the + menu and the names of logged ones (queried once by the day,
+    /// `DayView`).
     var savedMeals: [Recipe] = []
     /// The one-tap suggestions while the meal is empty (today's next meal only, `MealSuggestions`).
     var suggestions: [TodayMealSuggestion] = []
@@ -274,53 +280,140 @@ struct MealSection: View {
 
     @Environment(AppModel.self) private var app
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        let folds = TodayFolds.current(app)
+        let items = TodayMealRows.items(entries)
+        let rows = MealRows.rows(items)
+        let chips = showsChips
+        let canFold = MealCollapse.canCollapse(hasEntries: !entries.isEmpty, showsChips: chips)
+        let isCollapsed = canFold && folds.isCollapsed(slot.id)
         Section {
             MealCardHeader(slot: slot, day: day, entries: entries, protein: protein, savedMeals: savedMeals,
-                           hasSuggestions: entries.isEmpty && !suggestions.isEmpty, hideSuggestions: hideSuggestions)
+                           hasSuggestions: entries.isEmpty && !suggestions.isEmpty, hideSuggestions: hideSuggestions,
+                           counts: MealRows.counts(rows, items: items),
+                           fold: canFold ? MealCardFold(isCollapsed: isCollapsed, toggle: { toggleMeal(folds) }) : nil)
                 .selectionDisabled()
                 .listRowSeparator(.hidden)
                 .dropDestination(for: NinaEntryDrag.self) { drags, _ in
                     app.todayDrop(drags, on: day, meal: slot.id)
                 }
+                // On a fold or an unfold (the device's choice, not a meal emptied meanwhile).
+                .sensoryFeedback(NinaHaptic.selection, trigger: folds.isCollapsed(slot.id))
+                // Nina's "Show" for this meal (`AppModel.todayScrollTarget`): a folded card opens.
+                .onChange(of: app.todayScrollTarget, initial: true) { _, target in
+                    guard target == slot.id, folds.isCollapsed(slot.id) else { return }
+                    folds.setCollapsed(slot.id, false)
+                }
                 .ninaRowSurface()
                 // The meal's scroll target (`DayView.mealID`: today-morning, Nina's "Show").
                 .id(DayView.mealID(slot.id))
-            // Each row takes its card itself, not the Section: an entry row may bring its own
-            // background (`.diaryHighlight(_:)`, which then replaces its `.ninaRowSurface()`).
-            ForEach(entries) { entry in
-                EntryRow(entry: entry) { app.confirm([entry]) }
-                    .tag(entry.uuid)
-                    .draggable(NinaEntryDrag(entry: entry))
-                    .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                        if entry.isPlanned {
-                            Button("Eaten", systemImage: "checkmark") { app.confirm([entry]) }
-                                .tint(NinaColor.actionFill)
-                        } else {
-                            Button("Again", systemImage: "arrow.clockwise") { app.logAgain([entry]) }
-                                .tint(NinaColor.actionFill)
-                        }
-                    }
-                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                        Button("Delete", systemImage: "trash", role: .destructive) { app.trash([entry]) }
-                        Button("Edit", systemImage: "slider.horizontal.3") { app.sheet = .editEntry(entry) }
-                            .tint(.gray)
-                    }
-                    .ninaRowSurface()
+            if !isCollapsed {
+                // Each row takes its card itself, not the Section: an entry row may bring its own
+                // background (`.diaryHighlight(_:)`, which then replaces its `.ninaRowSurface()`).
+                ForEach(rows) { (row: MealRows.Row) in
+                    mealRow(row, folds: folds)
+                }
+                .dropDestination(for: NinaEntryDrag.self) { drags, _ in
+                    moveDropped(drags)
+                }
             }
-            .dropDestination(for: NinaEntryDrag.self) { drags, _ in
-                moveDropped(drags)
-            }
-            // Nina logging into this meal, her report, or what went wrong (QuickLogRow.swift).
+            // Nina logging into this meal, her report, or what went wrong (QuickLogRow.swift) –
+            // under a folded header too: what she is doing never hides.
             QuickLogRows(day: day, meal: slot.id)
-            if showsChips {
+            if chips, !isCollapsed {
                 // Edge to edge of the card: the chips' row has its own margins.
                 MealEmptyRow(slot: slot, day: day, suggestions: suggestions, hideSuggestions: hideSuggestions)
                     .selectionDisabled()
                     .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                     .ninaRowSurface()
             }
+        }
+    }
+
+    /// One row of the card: an entry, or a logged saved meal with its foods under it while open.
+    @ViewBuilder
+    private func mealRow(_ row: MealRows.Row, folds: TodayFolds) -> some View {
+        switch row {
+        case .entry(let index, _):
+            if entries.indices.contains(index) {
+                entryRow(entries[index], inGroup: false)
+            }
+        case .group(let group):
+            let model = TodayMealGroup(group: group, entries: entries, savedMeals: savedMeals)
+            let isOpen = folds.isOpen(group.key)
+            groupRow(model, isOpen: isOpen, folds: folds)
+            if isOpen {
+                ForEach(model.parts) { (part: LogEntry) in
+                    entryRow(part, inGroup: true)
+                }
+            }
+        }
+    }
+
+    /// An entry: tap to edit (the list's primary action), the dashed circle to eat a planned one,
+    /// swipe for Eaten / Again, Edit and Delete, drag to another meal or day. A food of an opened
+    /// saved meal moves in under its row.
+    private func entryRow(_ entry: LogEntry, inGroup: Bool) -> some View {
+        EntryRow(entry: entry) { app.confirm([entry]) }
+            .padding(.leading, inGroup ? MealGroupRow.indent : 0)
+            .tag(entry.uuid)
+            .draggable(NinaEntryDrag(entry: entry))
+            .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                if entry.isPlanned {
+                    Button("Eaten", systemImage: "checkmark") { app.confirm([entry]) }
+                        .tint(NinaColor.actionFill)
+                } else {
+                    Button("Again", systemImage: "arrow.clockwise") { app.logAgain([entry]) }
+                        .tint(NinaColor.actionFill)
+                }
+            }
+            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                Button("Delete", systemImage: "trash", role: .destructive) { app.trash([entry]) }
+                Button("Edit", systemImage: "slider.horizontal.3") { app.sheet = .editEntry(entry) }
+                    .tint(.gray)
+            }
+            .ninaRowSurface()
+    }
+
+    /// A logged saved meal: tap for Edit Meal (the list's primary action, `DayView`), the chevron
+    /// for its foods, swipe for Eaten (what is still planned) / Again, Edit and Delete – each for all
+    /// its foods at once, with one toast and one Undo; drag it as a whole.
+    private func groupRow(_ model: TodayMealGroup, isOpen: Bool, folds: TodayFolds) -> some View {
+        MealGroupRow(group: model, isOpen: isOpen,
+                     toggle: { toggleGroup(model.group.key, folds: folds) },
+                     confirm: { app.confirm(model.planned, name: model.title) })
+            .tag(model.group.rowID)
+            .draggable(model.drag)
+            .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                if !model.planned.isEmpty {
+                    Button("Eaten", systemImage: "checkmark") { app.confirm(model.planned, name: model.title) }
+                        .tint(NinaColor.actionFill)
+                } else {
+                    Button("Again", systemImage: "arrow.clockwise") { app.logSavedMealAgain(model.parts, name: model.title) }
+                        .tint(NinaColor.actionFill)
+                }
+            }
+            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                Button("Delete", systemImage: "trash", role: .destructive) { app.trashSavedMeal(model.parts, name: model.title) }
+                Button("Edit", systemImage: "slider.horizontal.3") { app.editMeal(model.parts) }
+                    .tint(.gray)
+            }
+            .ninaRowSurface()
+    }
+
+    private func toggleMeal(_ folds: TodayFolds) {
+        let id = slot.id
+        NinaMotion.animate(NinaMotion.snappy, reduceMotion: reduceMotion) {
+            folds.setCollapsed(id, !folds.isCollapsed(id))
+        }
+    }
+
+    private func toggleGroup(_ key: String, folds: TodayFolds) {
+        let today = app.today
+        NinaMotion.animate(NinaMotion.snappy, reduceMotion: reduceMotion) {
+            folds.setOpen(key, !folds.isOpen(key), today: today)
         }
     }
 

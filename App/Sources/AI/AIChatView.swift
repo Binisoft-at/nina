@@ -12,6 +12,10 @@ import NinaCore
 ///
 /// Until the key, the consent and a model are there, the kit's setup card asks for the next step
 /// right here. With "Use AI in Nina" off, the page says so and nothing is sent.
+///
+/// Build 85: one screen to type or talk – on iPhone and iPad the 🎙 next to the field turns voice
+/// mode on (`AskNinaVoice`), and Talk to Nina opens this screen in voice mode; a check-in's opening
+/// line is Nina's first message here. The Mac has no voice mode.
 struct AIChatView: View {
     /// In a sheet: a Close button (the Mac's page has none).
     var inSheet = true
@@ -47,13 +51,14 @@ struct AIChatView: View {
         .onAppear {
             ask.service.reload()
             ask.loadIfNeeded(today: app.today)
-            if !ask.draft.isEmpty { fieldFocused = true }
+            if !ask.draft.isEmpty, !AIChatVoiceHooks.isTalking(app) { fieldFocused = true }
         }
         .onChange(of: ask.focusRequest) { _, _ in fieldFocused = true }
         .onChange(of: scenePhase) { _, phase in
             // Another Binisoft app may have added or removed the key meanwhile.
             if phase == .active { ask.service.reload() }
         }
+        .modifier(AIChatVoiceHooks(ask: ask, fieldFocused: fieldFocused))
     }
 
     // MARK: The chat
@@ -67,7 +72,8 @@ struct AIChatView: View {
                 // A plain stack: chats are short, and a lazy one at the bottom anchor showed an empty
                 // page at the large text sizes (and opened the Mac's page mid-conversation).
                 VStack(alignment: .leading, spacing: NinaSpace.l) {
-                    if lines.isEmpty, !ask.isRunning, !needsSetup {
+                    let lead = AIChatVoiceHooks.lead(app, chat: ask.chat)
+                    if lines.isEmpty, !ask.isRunning, !needsSetup, lead == nil {
                         // Nina greets a new chat (compact or full; quiet: the plain heading).
                         // Round 10: the coach card's question first (`AskNinaLead`).
                         AIChatWelcome(presence: presence, isListening: fieldFocused,
@@ -75,6 +81,10 @@ struct AIChatView: View {
                             AskNinaLead.shared.clear()
                             ask.send(text, app: app)
                         }
+                    }
+                    if let lead {
+                        // Build 85: the check-in's opening, said aloud – Nina's first message.
+                        AIAnswerText(text: lead.caption)
                     }
                     ForEach(lines) { line in
                         AIChatRow(line: line, ask: ask)
@@ -190,8 +200,20 @@ struct AIChatInputBar: View {
 
     var body: some View {
         let draft = ask.draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        VStack(spacing: NinaSpace.s) {
+            #if os(iOS)
+            AIVoiceStrip()
+            #endif
+            row(draft)
+        }
+        .padding(.horizontal, NinaSpace.l)
+        .padding(.vertical, NinaSpace.s)
+        .readableWidth(NinaSpace.diaryWidth)
+    }
+
+    private func row(_ draft: String) -> some View {
         HStack(alignment: .bottom, spacing: NinaSpace.s) {
-            TextField("Ask Nina…", text: Binding(get: { ask.draft }, set: { ask.draft = $0 }), axis: .vertical)
+            TextField("Ask Nina…", text: Binding(get: { ask.draft }, set: { typed($0) }), axis: .vertical)
                 .lineLimit(1...6)
                 .textFieldStyle(.plain)
                 .font(NinaFont.row)
@@ -212,6 +234,10 @@ struct AIChatInputBar: View {
                 .ninaPressable()
                 .accessibilityLabel("Stop")
                 .keyboardShortcut(".", modifiers: .command)
+            } else if showsMic(draft) {
+                #if os(iOS)
+                micButton
+                #endif
             } else {
                 let isOff = draft.isEmpty || isDisabled
                 Button(action: send) {
@@ -223,10 +249,52 @@ struct AIChatInputBar: View {
                 .keyboardShortcut(.return, modifiers: .command)
             }
         }
-        .padding(.horizontal, NinaSpace.l)
-        .padding(.vertical, NinaSpace.s)
-        .readableWidth(NinaSpace.diaryWidth)
     }
+
+    /// The person's own edits (never the words voice mode puts in): voice mode makes way.
+    private func typed(_ text: String) {
+        guard text != ask.draft else { return }
+        #if os(iOS)
+        AskNinaVoice.current(app).typing()
+        #endif
+        ask.draft = text
+    }
+
+    /// The 🎙 instead of Send while the field is empty (iPhone, iPad), and while voice mode runs.
+    private func showsMic(_ draft: String) -> Bool {
+        #if os(iOS)
+        guard !isDisabled, ask.isDemo || ask.canSend else { return false }
+        let flow = AskNinaVoice.current(app).flow
+        return draft.isEmpty || flow.isOn || flow.phase == .ready
+        #else
+        return false
+        #endif
+    }
+
+    #if os(iOS)
+    /// Talk: starts voice mode; while Nina speaks it stops her and listens; while she listens it
+    /// sends what was said (nothing said: voice mode ends).
+    private var micButton: some View {
+        let voice = AskNinaVoice.current(app)
+        let label: String
+        if voice.flow.isListening {
+            label = voice.flow.transcript.isEmpty ? "Stop listening" : "Send what you said"
+        } else if voice.flow.speaking != nil {
+            label = "Talk now"
+        } else {
+            label = "Talk to Nina"
+        }
+        return Button {
+            focus.wrappedValue = false
+            voice.micTapped(ask: ask, app: app)
+        } label: {
+            roundLabel(voice.flow.isListening ? "waveform" : "mic.fill", isOff: false)
+        }
+        .ninaPressable()
+        .accessibilityLabel(label)
+        .sensoryFeedback(NinaHaptic.selection, trigger: voice.flow.isListening)
+    }
+    #endif
 
     /// Send and Stop: white on a plain `actionFill` circle the field's height, as the log composer's
     /// send button (the glass button's own padding made it 12 pt taller than the field); faded

@@ -145,9 +145,9 @@ struct PhotoLogSheet: View {
     private var cameraPage: some View {
         #if os(iOS)
         if BarcodeCamera.isAvailable || sample != nil {
-            PhotoLogCameraView(capture: camera.capture, isRunning: camera.isRunning, access: camera.access, hint: hint,
-                               sample: sample, isTaking: camera.isTaking, prompt: cameraPrompt, pickerItem: $pickerItem,
-                               onShutter: shutter)
+            PhotoLogCameraView(capture: camera.capture, isRunning: camera.isRunning, access: camera.access,
+                               failed: camera.failed, hint: hint, sample: sample, isTaking: camera.isTaking,
+                               prompt: cameraPrompt, pickerItem: $pickerItem, onShutter: shutter)
         } else {
             PhotoLogPickerPage(pickerItem: $pickerItem, prompt: pickerPrompt) { data in Task { await readStill(data) } }
         }
@@ -306,11 +306,13 @@ struct PhotoLogSheet: View {
         still = data
         preview = nil
         stage = .reading
+        let began = Date()
         guard let reading = await PhotoLogStill.read(data) else {
             still = nil
             photoProblem = PhotoLogFlow.unreadablePhoto
             return
         }
+        AppLog.debug("Food camera: photo read on the device in \(CameraTiming.ms(Date().timeIntervalSince(began)))", category: "perf")
         preview = reading.preview
         AppLog.info(reading.logLine, category: "ai")
         // A product or a link the person turned away from ("Not right?", "Take Another Photo") isn't
@@ -528,10 +530,12 @@ struct PhotoLogSheet: View {
             return
         }
         Task {
+            let pressed = Date()
             guard let data = await camera.takePhoto() else {
                 app.toasts.show("Couldn't take the photo – try again", symbol: "camera")
                 return
             }
+            AppLog.debug("Food camera: photo taken in \(CameraTiming.ms(Date().timeIntervalSince(pressed)))", category: "perf")
             await readStill(data)
         }
     }
@@ -539,7 +543,8 @@ struct PhotoLogSheet: View {
 }
 
 /// The live camera's codes (`PhotoLiveCodes`), kept out of SwiftUI's state: the camera reports
-/// every frame with a code in view, and only a changed note (`PhotoLogSheet.hint`) needs drawing.
+/// steady codes a few times a second while they are in view, and only a changed note
+/// (`PhotoLogSheet.hint`) needs drawing.
 private final class PhotoLiveBox {
     var codes = PhotoLiveCodes()
 }

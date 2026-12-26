@@ -328,12 +328,9 @@ struct AIChatWelcome: View {
         var id: String { text }
     }
 
-    static let suggestions = [
-        Suggestion(text: "How did my week go?", symbol: "calendar"),
-        Suggestion(text: "Plan tomorrow like my plan says", symbol: "calendar.badge.plus"),
-        Suggestion(text: "Fill today's missing meals", symbol: "fork.knife"),
-        Suggestion(text: "Am I eating enough protein?", symbol: "bolt.heart"),
-    ]
+    /// Build 85: a buddy's starters – the day, a meal idea, what's missing, logging (NinaCore
+    /// `AIAssistant.starters`).
+    static let suggestions = AIAssistant.starters.map { Suggestion(text: $0.text, symbol: $0.symbol) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: NinaSpace.l) {
@@ -419,9 +416,9 @@ struct AIChatWelcome: View {
 
 enum AIChatWelcomeText {
     /// Quiet: what Ask Nina can do (about Nina, not in her voice).
-    static let about = "Ask about your diary, your plan and your progress – or let Nina plan meals. Nothing is saved until you confirm it."
+    static let about = AIAssistant.welcomeAbout
     /// Compact and full: Nina's hello …
-    static let hello = "Hi, I'm Nina, your nutrition buddy."
+    static let hello = AIAssistant.welcomeHello
     /// … and what to ask her, in her words.
-    static let whatToAsk = "Ask me about your diary, your plan and your progress – or let me plan meals. Nothing is saved until you confirm it."
+    static let whatToAsk = AIAssistant.welcomeText
 }

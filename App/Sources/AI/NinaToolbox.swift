@@ -18,7 +18,26 @@ struct NinaToolbox: AIToolbox {
 
     init(app: AppModel, ask: AskNina, chatID: UUID) {
         tools = Self.lookups(app: app, ask: ask) + Self.insights(app: app, ask: ask)
-            + [Self.proposeTool(app: app, ask: ask, chatID: chatID)]
+            + [Self.proposeTool(app: app, ask: ask, chatID: chatID)] + Self.memoryTools(app: app, ask: ask)
+    }
+
+    /// Build 85, after propose_changes (the order of `AIAssistant.Tool`): the foods logged most, and
+    /// Nina's memory – `remember` and `forget` save at once and run one after the other.
+    static func memoryTools(app: AppModel, ask: AskNina) -> [any AITool] {
+        [
+            AIFunctionTool(name: AIAssistant.Tool.getFrequentFoods.rawValue, description: AIAssistant.description(of: .getFrequentFoods),
+                           inputSchema: AIAssistant.schema(of: .getFrequentFoods)) { call in
+                await frequentFoods(call.input, app: app)
+            },
+            AIFunctionTool(name: AIAssistant.Tool.remember.rawValue, description: AIAssistant.description(of: .remember),
+                           inputSchema: AIAssistant.schema(of: .remember), runsConcurrently: false) { call in
+                await ask.runRemember(call.input)
+            },
+            AIFunctionTool(name: AIAssistant.Tool.forget.rawValue, description: AIAssistant.description(of: .forget),
+                           inputSchema: AIAssistant.schema(of: .forget), runsConcurrently: false) { call in
+                await ask.runForget(call.input)
+            },
+        ]
     }
 
     /// The tools that only read.
@@ -241,6 +260,21 @@ struct NinaToolbox: AIToolbox {
             }
             return .json(AIAssistant.foods(matches, query: search.query, language: app.settings.language))
         }
+    }
+
+    /// get_frequent_foods: the foods and saved meals logged most in the library's usage window (the
+    /// last 180 days), with the tracked values each food lacks.
+    @MainActor
+    static func frequentFoods(_ input: AIJSON, app: AppModel) async -> AIToolResult {
+        await app.library.ready()
+        let request = AIAssistant.frequentRequest(input)
+        let library = app.library
+        let foods = library.usage.compactMap { ref, use -> AIAssistant.FrequentFood? in
+            guard use.count > 0, let record = library.record(ref) else { return nil }
+            return AIAssistant.FrequentFood(match: AIAssistant.FoodMatch(record: record, kind: kind(of: record, app: app)), count: use.count)
+        }
+        return .json(AIAssistant.frequentFoods(foods, limit: request.limit, missingOnly: request.missingOnly,
+                                               language: app.settings.language))
     }
 
     /// Log Food's quick log (`QuickLog`, NinaCore `AIQuickLog`): for each line Nina has to find or

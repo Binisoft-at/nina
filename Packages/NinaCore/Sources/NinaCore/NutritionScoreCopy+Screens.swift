@@ -106,6 +106,7 @@ extension NutritionScoreCopy {
         case .fewFacts: "Your foods don't list these."
         case .fewDays: "No data yet – these need 3 logged days in the week."
         case .fewFoodGroups: "Most of the week's foods don't say their food group or weight."
+        case .fewMicronutrients: "Too few foods list vitamins and minerals – unknown, not low."
         }
     }
 
@@ -140,13 +141,13 @@ extension NutritionScoreCopy {
     /// Its text: the ⓘ's first part, without the sources, Apple Health and "not a medical
     /// instrument" – the sheet's footer says those right under it.
     public static let howItWorksText = "The nutrition score rates a day from 0 to 100: 40 points for how it fits your plan "
-        + "(calories, protein, protein per meal, training fuel) and 60 for the food itself (fiber, sugar, fats and salt, "
-        + "and over 7 days vegetables, fruit, whole grains, nuts and beans, red meat and the variety of plants). Parts "
-        + "your log can't tell are left out and the others count more – missing data never counts as 0. Today gets a "
-        + "score once a third of your target is logged; the plan parts count when the day is over."
+        + "(calories, protein, protein per meal, training fuel) and 60 for the food itself (fiber, sugar, fats, salt, "
+        + "vitamins and minerals, and over 7 days vegetables, fruit, whole grains, nuts and beans, red meat and the variety "
+        + "of plants and foods). Parts your log can't tell are left out and the others count more – missing data never "
+        + "counts as 0. Today gets a score once a third of your target is logged; the plan parts count when the day is over."
 
     /// Under the sheet.
-    public static let footer = "Built on published nutrition research (HEI-2020, AHEI-2010, ISSN, ACSM, WHO, EFSA); how the parts are weighed is Nina's own choice. Only what you log in Nina counts. Not a medical instrument."
+    public static let footer = "Built on published nutrition research (HEI-2020, AHEI-2010, ISSN, ACSM, WHO, EFSA, FAO); how the parts are weighed is Nina's own choice. Only what you log in Nina counts. Not a medical instrument."
 
     // MARK: Insights
 

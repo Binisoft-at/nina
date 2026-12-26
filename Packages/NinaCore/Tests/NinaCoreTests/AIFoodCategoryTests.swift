@@ -17,7 +17,11 @@ struct AIFoodCategoryTests {
         #expect(category["enum"]?.arrayValue?.compactMap(\.stringValue) == FoodCategory.allCases.map(\.rawValue))
         // Optional: the required list stays as it was.
         #expect(food["required"]?.arrayValue?.compactMap(\.stringValue) == ["key", "name", "per_100"])
-        #expect(AIAssistant.schema(of: .proposeChanges) == AIAssistant.proposalSchema)
+        // The chat's propose_changes is the same schema with food_fills after it (Build 85).
+        let chat = try #require(AIAssistant.schema(of: .proposeChanges)["properties"]?.members)
+        let shared = try #require(AIAssistant.proposalSchema["properties"]?.members)
+        #expect(Array(chat.dropLast()) == shared)
+        #expect(chat.last?.key == "food_fills")
     }
 
     @Test func readingACategory() {
@@ -101,11 +105,11 @@ struct AIFoodCategoryTests {
         #expect(text.contains("\"category\""))
         #expect(AIAssistant.system.joined(separator: "\n").contains("its category when one fits"))
         // Changed on purpose: raise `promptVersion` and pin the new fingerprint.
-        #expect(AIQuickLog.promptVersion == 2)
+        #expect(AIQuickLog.promptVersion == 3)
         let fingerprint = ExchangeHash.hex(text)
         #expect(fingerprint == Self.quickLogFingerprint, "quick log prompt changed: \(fingerprint), \(text.utf8.count) bytes")
     }
 
-    /// `ExchangeHash.hex(AIQuickLog.systemText)` of prompt version 2.
-    static let quickLogFingerprint = "7a6babdd30feec0e"
+    /// `ExchangeHash.hex(AIQuickLog.systemText)` of prompt version 3.
+    static let quickLogFingerprint = "23433738ad273ec9"
 }

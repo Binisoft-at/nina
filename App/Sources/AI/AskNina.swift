@@ -66,6 +66,10 @@ final class AskNina {
     /// The preview whose Confirm just saved something: its card's buddy nods once
     /// (`takeNod(for:)`).
     private(set) var nodDue: String?
+    /// Build 85: what Nina remembers between chats (NinaCore `AIMemory`, device only). It goes into
+    /// each conversation as the system block after the fixed prompt; `remember` and `forget` change
+    /// it, Settings → AI → What Nina Remembers lists it.
+    private(set) var memory = AIMemory()
 
     @ObservationIgnored private let files: AskNinaFiles
     @ObservationIgnored private var conversation: AIConversation?
@@ -73,6 +77,12 @@ final class AskNina {
     /// The question and notes of the running turn (put back when nothing was answered).
     @ObservationIgnored private var sent: (question: String?, notes: [String])?
     @ObservationIgnored private var isLoaded = false
+    @ObservationIgnored private var isMemoryLoaded = false
+    /// "This chat is full": the next question folds all but the last turn (`AIChat.foldIfNeeded`).
+    @ObservationIgnored private var foldsNext = false
+    /// A note was deleted in Settings: the next question starts the conversation again, with the
+    /// memory as it is now.
+    @ObservationIgnored private var memoryOutdated = false
 
     init(demo: Bool) {
         isDemo = demo
@@ -83,6 +93,8 @@ final class AskNina {
                                 defaults: UserDefaults(suiteName: "at.binisoft.nina.demo.ai") ?? .standard,
                                 identifiers: AppIdentifiers(info: [:]), transport: AskNinaDemoTransport())
             chat = AskNina.demoChat(today: DayKey.today())
+            memory = AIAssistant.demoMemory(now: Date())
+            isMemoryLoaded = true
         } else {
             service = AIService(appName: AIAssistant.appName, consentVersion: AIAssistant.consentVersion)
             chat = AIChat()
@@ -131,6 +143,7 @@ final class AskNina {
         }
         guard !isLoaded else { return }
         isLoaded = true
+        loadMemoryIfNeeded()
         chats = files.index()
         // The chat used last comes back when it is from the last 12 hours; otherwise a new one.
         if let last = chats.first, Date().timeIntervalSince(last.updated) < 12 * 3600, let saved = files.chat(last.id) {
@@ -149,6 +162,18 @@ final class AskNina {
             return
         }
         guard AskNina.isOn(app) else { return }
+        // Build 85: a long chat sends its older turns as a short record (NinaCore `AIChatFold`):
+        // the conversation starts again from the folded history.
+        if chat.foldIfNeeded(force: foldsNext) {
+            conversation = nil
+            save()
+            AppLog.info("Ask Nina: folded \(chat.foldedCount) messages of a long chat", category: "ai")
+        }
+        foldsNext = false
+        if memoryOutdated {
+            memoryOutdated = false
+            conversation = nil
+        }
         guard let prepared = prepare(app: app) else { return }
         draft = ""
         let notes = chat.pendingNotes
@@ -207,11 +232,15 @@ final class AskNina {
         // for Continue or Try Again.
         guard AskNina.isOn(app) else { return nil }
         do {
-            let settings = try service.conversationSettings(system: AIAssistant.system)
+            // The fixed prompt, then the memory as its own block (Build 85): a running conversation
+            // keeps the blocks it started with, so its cached prefix stays the same.
+            loadMemoryIfNeeded()
+            let system = AIAssistant.systemBlocks(memory: memory)
+            let settings = try service.conversationSettings(system: system)
             if let conversation { return (conversation, settings) }
-            let made = try service.makeConversation(system: AIAssistant.system,
+            let made = try service.makeConversation(system: system,
                                                     toolbox: NinaToolbox(app: app, ask: self, chatID: chat.id),
-                                                    history: chat.messages)
+                                                    history: chat.requestHistory())
             conversation = made
             return (made, settings)
         } catch {
@@ -313,8 +342,12 @@ final class AskNina {
         default:
             ending = result.ending
         }
-        // A conversation that no longer fits is done; the chat stays to read.
-        if result.ending == .contextFull { conversation = nil }
+        // A conversation that no longer fits is done; the chat stays to read, and the next question
+        // folds all but its last turn (Build 85), so it can go on.
+        if result.ending == .contextFull {
+            conversation = nil
+            foldsNext = true
+        }
         revision += 1
         save()
     }
@@ -383,6 +416,72 @@ final class AskNina {
         chats = files.index()
     }
 
+    // MARK: Memory (Build 85)
+
+    private func loadMemoryIfNeeded() {
+        guard !isMemoryLoaded else { return }
+        isMemoryLoaded = true
+        memory = files.memory()
+    }
+
+    private func keep(_ next: AIMemory) {
+        guard next != memory else { return }
+        memory = next
+        files.save(memory: next)
+    }
+
+    /// The `remember` tool: saves the note at once (the chat's chip says so).
+    func runRemember(_ input: AIJSON) -> AIToolResult {
+        guard !isDemo else { return .error("The demo keeps no notes.") }
+        loadMemoryIfNeeded()
+        var next = memory
+        let result = AIAssistant.remember(input, in: &next)
+        keep(next)
+        return result
+    }
+
+    /// The `forget` tool.
+    func runForget(_ input: AIJSON) -> AIToolResult {
+        guard !isDemo else { return .error("The demo keeps no notes.") }
+        loadMemoryIfNeeded()
+        var next = memory
+        let result = AIAssistant.forget(input, in: &next)
+        keep(next)
+        return result
+    }
+
+    /// Settings → What Nina Remembers: a swipe deletes one note; returns the memory before (Undo).
+    func deleteNote(_ id: String) -> AIMemory? {
+        guard !isDemo else { return nil }
+        loadMemoryIfNeeded()
+        let before = memory
+        var next = memory
+        guard next.forget(id) != nil else { return nil }
+        keep(next)
+        memoryOutdated = true
+        return before
+    }
+
+    /// Forget All; returns the memory before (Undo).
+    func deleteAllNotes() -> AIMemory? {
+        guard !isDemo else { return nil }
+        loadMemoryIfNeeded()
+        let before = memory
+        guard !before.isEmpty else { return nil }
+        var next = memory
+        next.forgetAll()
+        keep(next)
+        memoryOutdated = true
+        return before
+    }
+
+    /// Undo of a delete: the memory as it was.
+    func restoreMemory(_ before: AIMemory) {
+        guard !isDemo else { return }
+        keep(before)
+        memoryOutdated = true
+    }
+
     // MARK: Previews
 
     /// A preview from `propose_changes` (NinaToolbox): shown in the chat it was made in.
@@ -395,6 +494,11 @@ final class AskNina {
 
     func proposal(_ id: String) -> AIProposal? {
         chat.proposal(id)
+    }
+
+    /// The chat's newest preview that waits for Confirm or Not Now (Talk to Nina reads it out).
+    var pendingProposal: AIProposal? {
+        chat.proposals.last { $0.state == .pending }
     }
 
     /// A toggle in a preview card.

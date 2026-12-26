@@ -21,8 +21,9 @@ struct BarcodeLookupView: View {
     /// Counts scanned codes, for the success tap.
     @State private var scans = 0
     #if os(iOS)
-    @State private var capture: BarcodeCapture?
-    @State private var cameraRuns = false
+    /// This sheet's hold on the app's barcode camera (`BarcodeCapture.scanner`), from its first run.
+    @State private var cameraOwner: Int?
+    @State private var cameraFailed = false
     @State private var cameraAccess = BarcodeCameraAccess.current
     #endif
 
@@ -78,8 +79,7 @@ struct BarcodeLookupView: View {
             #if os(iOS)
             .task(id: CameraRun(wanted: wantsCamera, id: scanID)) { await runCamera(wantsCamera) }
             .onDisappear {
-                capture?.stop()
-                cameraRuns = false
+                stopCamera()
             }
             #endif
         }
@@ -89,7 +89,7 @@ struct BarcodeLookupView: View {
     #if os(iOS)
     private var scannerSection: some View {
         Section {
-            BarcodeCameraView(capture: capture, isRunning: cameraRuns, access: cameraAccess)
+            BarcodeCameraView(capture: capture, access: cameraAccess, failed: cameraFailed)
                 .frame(height: 260)
                 .clipShape(.rect(cornerRadius: 18, style: .continuous))
                 .listRowInsets(EdgeInsets())
@@ -109,27 +109,36 @@ struct BarcodeLookupView: View {
         let id: UUID
     }
 
+    /// The app's barcode camera (set up once, kept between sheets); nil without one.
+    private var capture: BarcodeCapture? {
+        BarcodeCamera.isAvailable ? BarcodeCapture.scanner : nil
+    }
+
     /// Asks for the camera the first time, then starts it (or stops it when it isn't wanted).
     private func runCamera(_ wanted: Bool) async {
         guard wanted else {
-            capture?.stop()
-            cameraRuns = false
+            stopCamera()
             return
         }
         if cameraAccess == .unknown { cameraAccess = await BarcodeCameraAccess.ask() }
-        guard cameraAccess == .granted, !Task.isCancelled else { return }
-        let camera = capture ?? BarcodeCapture()
-        capture = camera
+        guard cameraAccess == .granted, !Task.isCancelled, let camera = capture else { return }
+        let owner = cameraOwner ?? camera.claim()
+        cameraOwner = owner
         camera.onFound = { payload in
             code = payload
             scans += 1
             Task { await lookup(payload) }
         }
-        let started = await camera.start()
+        let started = await camera.start(for: owner)
         // A newer run (Scan Again, a code read, the sheet closing) has taken over.
         guard !Task.isCancelled else { return }
-        cameraRuns = started
+        cameraFailed = !started
         AppLog.info("Barcode camera: \(started ? "running" : "couldn't start")", category: "barcode")
+    }
+
+    /// Stops the camera – while this sheet still holds it.
+    private func stopCamera() {
+        if let cameraOwner { capture?.stop(for: cameraOwner) }
     }
     #endif
 

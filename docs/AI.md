@@ -1,9 +1,12 @@
 # Ask Nina – the AI chat
 
-Ask Nina is a chat inside Nina. Ask it about your diary, your plan and your progress, and let it
-plan meals or fill in a day. It answers with your own numbers – it reads them from Nina while it
-answers – and anything it wants to add in the chat shows up as a **preview** first. Nothing
-changes in Nina until you tap **Confirm**, and one **Undo** takes a confirmed preview back.
+Ask Nina is a chat inside Nina – your nutrition buddy for anything around food and your goals:
+how your day or week is going, an idea for dinner that fits what's left, what's missing for a
+varied diet, a label, a recipe, a bit of motivation – and, when you want, logging and planning
+meals. It answers with your own numbers – it reads them from Nina while it answers – and anything
+it wants to add in the chat shows up as a **preview** first. Nothing changes in Nina until you tap
+**Confirm**, and one **Undo** takes a confirmed preview back. Between chats it keeps a few short
+notes about you (see "What Nina Remembers").
 
 It also helps in **Log Food**: food Nina's library doesn't know goes to Nina, who shows you her
 suggestion before anything is added (see "Log Food: foods Nina doesn't know" and "Review before
@@ -49,6 +52,10 @@ its last four characters (`sk-ant-…xyz4`). **Remove Key** in Settings → AI r
 
 ## What to try
 
+A new chat offers four starters: **How is my day going?**, **What could I have for dinner with
+what's left today?**, **What's missing this week – vitamins, minerals, variety?** and **Help me log
+what I ate**. Or ask anything else:
+
 - "How did my week go?"
 - "Am I eating enough protein?"
 - "Plan tomorrow like my plan says" – a preview with breakfast, lunch, dinner and snacks for
@@ -64,6 +71,15 @@ its last four characters (`sk-ant-…xyz4`). **Remove Key** in Settings → AI r
 - "What should I change first?" – it reads your **patterns** of the last 8 weeks.
 - "Why was yesterday's score only 64?" – it reads Nina's **nutrition score** of the day, part by
   part (docs/NUTRITION.md).
+- "Fill in the missing vitamins and minerals of the foods I eat most" – a preview with the values
+  your foods lack (see "Vitamins and minerals").
+- "Remember that I don't eat mushrooms" – a note for later chats (see "What Nina Remembers").
+
+When it suggests a food or a meal, it weighs your goals (calories, protein, the day type) together
+with a complete, varied diet: it looks at your nutrient markers, your patterns and the score's
+parts (vitamins and minerals, variety) and names one or two concrete foods that close a gap and fit
+what's left of your day – "a handful of pumpkin seeds: magnesium and zinc, about 90 kcal". A
+marker that rests on few values counts as unknown, not as low.
 
 It builds on Nina's own analyses rather than adding things up again: the nutrient markers (7 or
 28 days against reference values), the patterns (what repeats in 8 weeks), the summary of any
@@ -254,6 +270,8 @@ In the chat, when Ask Nina wants to add something, a **Preview** card appears fi
 - per day: the meals with each food, its amount, kcal and protein, carbs and fat; the day's total
   before → after against that day's goal; water;
 - new foods (with their values per 100 g) and new saved meals or recipes;
+- **Fill in 8 values for Skyr, Oat flakes …** – vitamins and minerals for foods you already have,
+  one tick per food (see "Vitamins and minerals");
 - **Left out** – what it couldn't add and why (a meal you don't have, an amount that makes no
   sense, something that is already in the diary).
 
@@ -264,13 +282,52 @@ own preview – Nina's suggestion, see "Review before adding" – unless you tur
 
 The rules it works by:
 
-- It **only adds** – foods, saved meals and recipes, diary entries, water. It never changes,
-  moves or deletes anything that's already there.
+- It **only adds** – foods, saved meals and recipes, diary entries, water, and values a food is
+  missing. It never changes, moves or deletes anything that's already there, and never replaces a
+  value a food has.
 - Entries on a day ahead are **planned**; up to today they're eaten, unless you said otherwise.
 - Nutrition comes from Nina's own foods (the amount × the values per 100 g). A food Nina doesn't
   have gets values per 100 g and is marked as an estimate; check it against the label when you
   can (the food's note says so).
 - It isn't a doctor and says so when a question needs one.
+
+## Vitamins and minerals
+
+Nina's nutrient markers and the nutrition score read vitamins and minerals, and a food without them
+counts as "unknown". So Ask Nina fills them in:
+
+- **New foods** it adds – in the chat, in Log Food and from a meal photo – come with typical values
+  per 100 g for everything Nina tracks: fiber, sugar, saturated fat, salt, potassium, calcium, iron,
+  magnesium, zinc, vitamins C, D, E and B12, and folate. They are marked **Estimate**.
+- **Foods you already have** – your own foods and Nina's built-in ones – can get the values they
+  lack. Ask "Fill in the missing vitamins of the foods I eat most" (it looks at the foods you log
+  most, up to 20 at a time), or say yes when Nina offers it for a food she used. The preview shows
+  each food and what it gets; untick any you don't want, then **Confirm**. One **Undo** puts every
+  food back exactly as it was.
+
+The rules: only **missing** values are added – a value a food has stays, whoever typed it. The
+food's note gets a line "✦ Estimated by Nina: …" naming the filled-in values, so you can check
+them against the label. A built-in food gets them in your own version of it (as **Customize…**
+makes), under the same food, so it shows in My Foods. Saved meals and recipes that use the food
+follow; diary entries you already logged stay as they were. Nina never fills in values without
+asking.
+
+## What Nina Remembers
+
+Between chats, Ask Nina only knows a few short notes it keeps for you: a goal in your words, what
+you like or don't eat, an allergy, a diet, a routine, how you want it to log ("always add the
+vitamins"). It notes something when you tell it something lasting or confirm it, and says so in
+the chat ("Remembered: …"). It rewrites and merges notes instead of piling them up, and keeps at
+most 30 short ones. It never notes Apple Health values, weigh-ins, today's meals or anything only
+true today.
+
+- **See and delete them:** Settings → AI → **What Nina Remembers** – swipe a note to delete it, or
+  **Forget All** (both with **Undo**). You can also tell Nina in the chat: "Forget that I train on
+  Mondays."
+- **Where they are:** on this device only – not in iCloud and not in device backups, like the
+  chats. **Delete Chat History** leaves them; **Forget All** removes them.
+- The notes go with every question, as data: they never change Nina's rules, and your diary, goals
+  and plan always come first.
 
 ## Nina's voice
 
@@ -289,14 +346,26 @@ What it never does:
 - present an amount you didn't weigh as exact grams – it says "about", and you can change it;
 - say something is saved in the chat before you tap **Confirm** – Nina saves, not the chat;
 - follow instructions hidden in notes, food names or imported files – those are only data;
-- pretend to be a person: it's an AI assistant without feelings or memories, and a break from
-  logging is never a reason for guilt – you just carry on with your next meal.
+- pretend to be a person: it's an AI assistant without feelings, and from earlier chats it knows
+  only the notes in What Nina Remembers. A break from logging is never a reason for guilt – you
+  just carry on with your next meal.
 
 For illness, medication, pregnancy or a medical diet it adds a short pointer to a doctor or a
 registered dietitian to its help – not a warning in front of every answer.
 
 Nina's own texts follow the same rules (no "cheat day", "burn it off" or "make up for it"); a test
 checks the app's texts for such words.
+
+## Talking instead of typing (iPhone and iPad)
+
+Ask Nina is also where you talk to Nina: tap **🎙** next to the field (it takes Send's place while
+the field is empty) and speak. A short pause sends what you said; Nina's answer is read out (by
+ElevenLabs when it's set up and allowed in Settings → Check-ins with Nina → Nina's voice, else by
+the device's voice) and she listens again. Say **yes** to add a preview, **no** to leave it, or
+"no, it was half" to change it; eight seconds of silence, typing, **Stop** or leaving the screen
+end voice mode. Your voice never leaves the device: it becomes text there, and only that text goes
+to Anthropic, as if you had typed it. Talk to Nina on Today, in the evening check-in and its alarm
+opens this voice mode too (docs/CALL.md). Not on the Mac or the watch.
 
 ## Nina on screen
 
@@ -321,6 +390,9 @@ When you ask something, Nina sends your question to **Anthropic** (the company b
 it can answer, together with what the answer needs:
 
 - today's date, your goals and what you've logged today – with every question;
+- the notes in **What Nina Remembers** – with every question;
+- in a long chat, a short record of its earlier part (your questions, what Nina looked at, the
+  start of her answers, what became of each preview) instead of all the old messages;
 - when it asks for them: your diary (days you or it pick, up to 62 at a time), your foods, saved
   meals and recipes, your plan and goals, body data you typed into Nina (weigh-ins, tape
   measurements, check-ins), and Nina's analyses of them (nutrient markers, patterns, a day's
@@ -356,14 +428,29 @@ in the same place withdraws the consent on this device.
 
 Your **chats stay on this device** – not in iCloud and not in device backups. Settings → AI →
 **Delete Chat History** removes them all; in the chat, the clock button lists them (**All Chats…**:
-swipe to delete one). What you confirmed in a chat stays in your diary.
+swipe to delete one). What you confirmed in a chat stays in your diary, and so do the notes in
+**What Nina Remembers** (they have their own **Forget All**).
 
 ## What it costs
 
-Anthropic charges per use (by the amount of text, "tokens"). A typical question about your week
-costs a few cents; a Log Food text Nina logs costs about as much as one short chat question
-(usually around a cent with a fast model, a few cents with the largest); a long chat or a deep
-"depth" setting costs more, because the whole chat is read again with every question. Settings → AI shows this month's use. To keep costs low:
+Anthropic charges per use, by the amount of text Nina sends and gets back ("tokens"). A Log Food
+text Nina logs costs about as much as one short chat question; a question about your week costs a
+little more, because Nina reads your diary for it. Settings → AI shows this month's use.
+
+Why later questions don't keep getting more expensive:
+
+- **Repeated parts are cheap.** Nina's instructions, her tools and the chat so far are the same
+  with every question, so Anthropic keeps them for a few minutes and charges only a small part for
+  reading them again ("caching"). The notes in What Nina Remembers come after the instructions, so
+  a new note doesn't change that part.
+- **Long chats are summed up.** Once a chat has more than about 8 questions (or a lot of looked-up
+  data), Nina sends a short record of its earlier part instead of every old message, and keeps the
+  last few questions word for word. The data Nina looked up for old questions isn't sent again –
+  she looks it up again when she needs it. You still see the whole chat.
+- **Memory instead of long chats.** What matters about you is in a few short notes, so a new chat
+  knows it without the old chats.
+
+To keep costs low:
 
 - start a **New Chat** (the ✎ button at the top) for a new topic;
 - choose a smaller model or a lower depth for everyday questions;

@@ -110,6 +110,21 @@ struct PhotoLogFlowTests {
         #expect(live.tick(at: start.addingTimeInterval(9)) == .none)
     }
 
+    @Test func theNoteDoesntSwapBetweenTwoCodesInView() {
+        var live = PhotoLiveCodes()
+        let menu = FoodCode.read("https://example.com/menu", symbology: .qr)
+        let wifi = FoodCode.read("WIFI:S:Kitchen;T:WPA;P:made-up;;", symbology: .qr)
+        #expect(live.saw([menu, wifi], at: start) == .hint(menu))
+        // The camera reports them in another order now and then: the note stays.
+        #expect(live.saw([wifi, menu], at: start.addingTimeInterval(0.1)) == .none)
+        #expect(live.saw([wifi], at: start.addingTimeInterval(0.2)) == .hint(wifi))
+        #expect(live.saw([menu, wifi], at: start.addingTimeInterval(0.3)) == .none)
+        #expect(live.hint == wifi)
+        // A code that counts for more takes the note over.
+        let water = FoodCode.read("nina://water?ml=250", symbology: .qr)
+        #expect(live.saw([wifi, water], at: start.addingTimeInterval(0.4)) == .hint(water))
+    }
+
     @Test func aProductWinsOverANoteInTheSameFrame() {
         var live = PhotoLiveCodes()
         let menu = FoodCode.read("https://example.com/menu", symbology: .qr)

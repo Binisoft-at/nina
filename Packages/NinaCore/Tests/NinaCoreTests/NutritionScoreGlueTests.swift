@@ -4,7 +4,8 @@ import Testing
 
 // The nutrition score from Nina's diary and plan: protein per meal counted like Today's meal pills,
 // the energy and protein parts in step with Adherence and Your day's verdict, the 7-day window of
-// the food groups, the week, and a year of scores in well under a second. Made-up diary data.
+// the food groups and the variety, the vitamins and minerals with their share of the day and the
+// references for sex and age, the week, and a year of scores in well under a second. Made-up diary data.
 
 private var utc: Calendar {
     var calendar = Calendar(identifier: .gregorian)
@@ -166,6 +167,42 @@ struct NutritionScoreGlueTests {
         let some = NutritionScoreGlue.scores(days: list, entries: entries.map { NutritionDay.Entry($0) }, context: context,
                                              from: days[1], through: days[0])
         #expect(some.keys.sorted() == [days[1], days[0]])
+        // Variety: yesterday its own groups and the window's 2 foods; today its groups so far (meat),
+        // never fewer than a usual day's 2 (the incomplete day doesn't count), its foods added.
+        #expect(yesterday?.variety?.dayGroups == [.grains, .vegetables])
+        #expect(yesterday?.variety?.differentFoods == 2)
+        #expect(today?.variety?.dayGroups == [.meatFish])
+        #expect(today?.variety?.usualGroups == 2)
+        #expect(today?.variety?.groups == 2 && today?.variety?.isUsualDay == true)
+        #expect(today?.variety?.differentFoods == 3)
+    }
+
+    @Test func vitaminsAndMineralsCarryTheirShareAndTheReferencesForSexAndAge() {
+        let yesterday = glueToday.adding(days: -1, calendar: utc)
+        let noon = Date(timeIntervalSince1970: 1_900_000_000)
+        // 1,500 kcal from a food that lists iron and folate, 500 kcal from a quick entry that lists nothing.
+        let listed = EntryFacts(day: yesterday, meal: "lunch", nutrients: NutrientValues([.energy: 1_500, .iron: 9, .folate: 250]),
+                                foodRef: FoodRef("usda:11090"), name: "Food", category: .vegetables, time: noon, amount: 300)
+        let quick = EntryFacts(day: yesterday, meal: "lunch", nutrients: NutrientValues([.energy: 500]), name: "Quick", time: noon)
+        let day = glueDay(yesterday, [listed, quick])
+        let woman = NutritionScoreGlue.Context(today: glueToday, sex: .female, age: 30, calendar: utc)
+        let input = NutritionScoreGlue.input(day, pattern: nil, context: woman)
+        #expect(input.micronutrients[.iron] == NutritionScoreInput.Amount(9, share: 0.75))
+        #expect(input.micronutrients[.folate] == NutritionScoreInput.Amount(250, share: 0.75))
+        #expect(input.micronutrients[.zinc] == nil)
+        #expect(input.references.count == NutritionScoreInput.Micronutrient.allCases.count)
+        #expect(input.references == NutritionScoreGlue.references(sex: .female, age: 30))
+        #expect(input.references[.iron] == 16)
+        // After 50 the lower iron reference; an age of 0 is no age.
+        let older = NutritionScoreGlue.Context(today: glueToday, sex: .female, age: 55, calendar: utc)
+        #expect(NutritionScoreGlue.input(day, pattern: nil, context: older).references[.iron] == 11)
+        #expect(NutritionScoreGlue.Context(today: glueToday, age: 0, calendar: utc).age == nil)
+        // Iron: 9 mg from 75 % of the kcal is 12 mg for the day – 75 % of 16. Two known: not scored.
+        let score = NutritionScoreEngine.score(input)
+        let iron = score.micronutrients.first { $0.id == .iron }
+        #expect(abs((iron?.share ?? 0) - 0.75) < 1e-9)
+        #expect(score.skip(.micronutrients) == .fewMicronutrients)
+        #expect(score.unknownMicronutrients.count == 8)
     }
 
     @Test func wholeGrainLineForWomenAndOwnTaggedFoods() {

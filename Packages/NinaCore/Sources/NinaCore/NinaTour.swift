@@ -33,7 +33,7 @@ public struct NinaTourSnapshot: Equatable, Sendable {
 /// The iPhone texts have at most two sentences; the Mac texts may say more (menus and shortcuts).
 /// `swift test` checks the catalog and the chapters.
 public enum NinaTour {
-    public static let version = 14
+    public static let version = 15
 
     public static let catalog = TourCatalog<NinaTourSnapshot>.standard(
         appName: "Nina",
@@ -497,6 +497,33 @@ public enum NinaTour {
                 id: "checkInAlarm", since: 14, symbol: "alarm", title: "A check-in that rings like an alarm",
                 body: "Settings → Check-ins with Nina → Ring like an alarm: the evening check-in rings also on silent and in a Focus, on your Lock Screen and Apple Watch. Talk to Nina starts it right away, and it's cancelled once your meals are logged.",
                 macBody: "On your iPhone or iPad, Settings → Check-ins with Nina → Ring like an alarm makes the evening check-in ring like an alarm – also on silent and in a Focus, on the Lock Screen and a paired Apple Watch. Talk to Nina on the alarm opens the check-in right away, and logging your meals before then cancels it.",
+                goal: .none
+            ),
+            // Version 15 (round 11): folding meals and saved meals as one row, talking in Ask Nina,
+            // Nina's notes and filled-in vitamins, and the score's vitamins and variety. In the
+            // catalog after the version 14 step ("What's new" order); the chapters place them.
+            TourStep(
+                id: "foldMeals", since: 15, symbol: "chevron.down.circle", title: "Fold a meal, open a saved meal",
+                body: "Tap a meal's header or its chevron to fold it to one line. A saved meal you log is one row \u{2013} tap its chevron to see its foods, or tap the row to edit them.",
+                macBody: "Click a meal's chevron to fold it to one line. A saved meal you log is one row \u{2013} click its chevron to see its foods, or double-click it to edit them.",
+                goal: .none
+            ),
+            TourStep(
+                id: "talkInAskNina", since: 15, symbol: "mic", title: "Type or talk, one screen",
+                body: "In Ask Nina, tap 🎙 next to the field and just talk \u{2013} a pause sends, Nina answers out loud and listens again. Say yes to add a preview or no to change it; Talk to Nina on Today and the evening check-in open it too.",
+                macBody: "On your iPhone and iPad, Ask Nina is also where you talk: tap 🎙 next to the field, and Nina answers out loud. On the Mac, type to her in Ask Nina (⌘J) \u{2013} the same chat, for questions and for logging.",
+                goal: .none
+            ),
+            TourStep(
+                id: "ninaRemembers", since: 15, symbol: "brain", title: "Nina remembers \u{2013} and fills in vitamins",
+                body: "Ask Nina keeps a few short notes about you for later chats \u{2013} see or delete them in Settings \u{2192} AI \u{2192} What Nina Remembers. She can also fill in the vitamins and minerals your foods are missing; you confirm first.",
+                macBody: "Ask Nina (⌘J) keeps a few short notes about you for later chats \u{2013} see or delete them in Settings (⌘,) \u{2192} AI \u{2192} What Nina Remembers. Ask her to fill in the vitamins and minerals your foods are missing; nothing changes until you confirm.",
+                goal: .none
+            ),
+            TourStep(
+                id: "scoreVariety", since: 15, symbol: "leaf", title: "Vitamins, minerals and variety",
+                body: "Your nutrition score now counts Vitamins & minerals and Variety too \u{2013} a vitamin or mineral only counts when enough of the day's foods list it, so a missing value is never a zero. Tap the score to see what each part needs.",
+                macBody: "Your nutrition score now counts Vitamins & minerals and Variety too. A vitamin or mineral only counts when enough of the day's foods list it \u{2013} a missing value is never a zero. Click the score on Today or in Nutrition to see what each part needs.",
                 goal: .none
             ),
             TourStep(

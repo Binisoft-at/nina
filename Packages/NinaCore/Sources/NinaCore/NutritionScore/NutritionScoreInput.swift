@@ -1,9 +1,10 @@
 import Foundation
 
 /// One day for `NutritionScoreEngine`, in plain numbers: what was eaten (with how much of the
-/// energy came from foods that list each nutrient), the plan's targets for the day (never the
-/// Health activity bonus), whether it is a training day, and the 7 days' food groups. Only eaten
-/// food counts; nothing from Apple Health goes in, so the score is the same on every device.
+/// energy came from foods that list each nutrient), the vitamins and minerals with their reference
+/// values, the plan's targets for the day (never the Health activity bonus), whether it is a
+/// training day, and the 7 days' food groups. Only eaten food counts; nothing from Apple Health
+/// goes in, so the score is the same on every device.
 public struct NutritionScoreInput: Equatable, Sendable {
     /// Where the day stands.
     public enum Timing: String, CaseIterable, Sendable {
@@ -20,8 +21,23 @@ public struct NutritionScoreInput: Equatable, Sendable {
         case protein, carbs, fibre, sugar, freeSugar, saturatedFat, monoFat, polyFat, sodium, alcohol
     }
 
+    /// The vitamins and minerals of the "Vitamins & minerals" part (raw values are Nina's nutrient
+    /// and marker ids). Amounts in mg; vitamin D, B12 and folate in µg.
+    public enum Micronutrient: String, CaseIterable, Sendable {
+        case vitaminC, vitaminD, vitaminE, vitaminB12, folate
+        case calcium, iron, magnesium, zinc, potassium
+
+        public var isVitamin: Bool {
+            switch self {
+            case .vitaminC, .vitaminD, .vitaminE, .vitaminB12, .folate: true
+            case .calcium, .iron, .magnesium, .zinc, .potassium: false
+            }
+        }
+    }
+
     /// A nutrient's total (g; sodium mg) and the share of the day's kcal from foods that list it
-    /// (0…1). Below 80 % the nutrient counts as unknown: an unknown value would look like a low one.
+    /// (0…1). Below 80 % the nutrient counts as unknown: an unknown value would look like a low one
+    /// (vitamins and minerals: below 60 %, the markers' line).
     public struct Amount: Equatable, Sendable {
         public var value: Double
         public var share: Double
@@ -82,10 +98,16 @@ public struct NutritionScoreInput: Equatable, Sendable {
     public var pattern: FoodPattern?
     /// g of whole grain a day for all points (AHEI-2010: 75 for women, else 90).
     public var wholeGrainGoal: Double
+    /// The day's vitamins and minerals (a missing one: no food lists it).
+    public var micronutrients: [Micronutrient: Amount]
+    /// At least this much of each a day (EFSA's reference for the person's sex and age, in the
+    /// amount's unit). One without a reference isn't judged; none at all leaves the part out.
+    public var references: [Micronutrient: Double]
 
     public init(timing: Timing, isMarkedIncomplete: Bool = false, energy: Double, nutrients: [Nutrient: Amount] = [:],
                 targets: Targets, hasGoals: Bool = true, isPaused: Bool = false, isTrainingDay: Bool = false,
-                proteinMeals: ProteinMealCount? = nil, pattern: FoodPattern? = nil, wholeGrainGoal: Double = 90) {
+                proteinMeals: ProteinMealCount? = nil, pattern: FoodPattern? = nil, wholeGrainGoal: Double = 90,
+                micronutrients: [Micronutrient: Amount] = [:], references: [Micronutrient: Double] = [:]) {
         self.timing = timing
         self.isMarkedIncomplete = isMarkedIncomplete
         self.energy = energy
@@ -97,5 +119,7 @@ public struct NutritionScoreInput: Equatable, Sendable {
         self.proteinMeals = proteinMeals
         self.pattern = pattern
         self.wholeGrainGoal = wholeGrainGoal
+        self.micronutrients = micronutrients
+        self.references = references
     }
 }

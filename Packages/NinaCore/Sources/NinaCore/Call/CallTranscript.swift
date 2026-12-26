@@ -96,7 +96,8 @@ public enum CallVoiceChoice: Equatable, Sendable {
 
     /// The version of what Nina asks before anything goes to ElevenLabs. Raise it when what is
     /// sent changes: an older yes then counts as no, and choosing ElevenLabs asks again.
-    public static let consentVersion = 1
+    /// 2 (round 11): Ask Nina's spoken answers go there too, not only the check-in's sentences.
+    public static let consentVersion = 2
 
     /// The version a stored consent value agreed to (0: none).
     public static func consentedVersion(_ stored: Any?) -> Int {
@@ -116,8 +117,9 @@ public enum CallVoiceChoice: Equatable, Sendable {
     public static let consentTitle = "Send Nina's sentences to ElevenLabs?"
 
     public static func consentMessage(hasKey: Bool) -> String {
-        var text = "ElevenLabs then speaks for Nina: it gets the sentences she says in a check-in – with the meal names, "
-            + "foods and kcal she reads back. Never your voice, Apple Health values or photos."
+        var text = "ElevenLabs then speaks for Nina: it gets the sentences she says out loud – in a check-in and when you "
+            + "talk with her in Ask Nina – with the meal names, foods and kcal she reads back. Never your voice, Apple "
+            + "Health values or photos."
         text += hasKey
             ? " Nina uses the ElevenLabs key that's already saved – the one your Binisoft apps share."
             : " Then paste your ElevenLabs key."

@@ -7,9 +7,23 @@ import NinaCore
 // demo screens run at the demos' fixed 12:30 (`demoMinutes`) with made-up data; nothing is sent.
 
 extension AppModel {
-    /// Opens the food camera for `day` and `meal` (nil: the meal of the hour, as the bar).
+    /// Opens the food camera for `day` and `meal` (nil: the meal of the hour, as the bar). The
+    /// camera starts at once – while a sheet that was open closes (`present` waits for it) and this
+    /// one slides in – so the picture is there when the sheet shows (`BarcodeCapture.warmUp`: only
+    /// with camera access given already; it stops again if no sheet takes it over).
     func openPhotoLog(day: DayKey, meal: String?) {
+        #if os(iOS)
+        if !launch.isDemo { BarcodeCapture.food.warmUp() }
+        #endif
         present(.photoLog(day: day, meal: meal))
+    }
+
+    /// The barcode sheet the same way: its camera starts while the sheet that was open closes.
+    func openBarcodeScanner(day: DayKey, meal: String?) {
+        #if os(iOS)
+        if !launch.isDemo { BarcodeCapture.scanner.warmUp() }
+        #endif
+        present(.scanBarcode(day: day, meal: meal))
     }
 
     /// An image dropped on Log Food (the Mac): the food camera reads it as if it had been chosen.

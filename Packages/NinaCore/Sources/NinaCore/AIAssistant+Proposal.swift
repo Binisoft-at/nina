@@ -244,9 +244,12 @@ public struct AIProposal: Codable, Equatable, Sendable, Identifiable {
     public var state: State
     /// After Confirm: "Saved 6 entries on Thu 24 Dec and Fri 25 Dec."
     public var outcome: String
+    /// Build 85: missing values filled in for foods already in the library (`AIAssistant+Fill`).
+    /// Optional in the file, so chats stored before still read; use `fills`.
+    public var foodFills: [FoodFill]?
 
     public init(id: String, note: String = "", foods: [NewFood] = [], meals: [NewMeal] = [], days: [Day] = [],
-                notes: [String] = [], state: State = .pending, outcome: String = "") {
+                notes: [String] = [], state: State = .pending, outcome: String = "", fills: [FoodFill] = []) {
         self.id = id
         self.note = note
         self.foods = foods
@@ -255,6 +258,13 @@ public struct AIProposal: Codable, Equatable, Sendable, Identifiable {
         self.notes = notes
         self.state = state
         self.outcome = outcome
+        foodFills = fills.isEmpty ? nil : fills
+    }
+
+    /// The food fills (none in chats stored before Build 85).
+    public var fills: [FoodFill] {
+        get { foodFills ?? [] }
+        set { foodFills = newValue.isEmpty ? nil : newValue }
     }
 
     // MARK: Keys of the proposal's own foods and meals
@@ -310,8 +320,11 @@ public struct AIProposal: Codable, Equatable, Sendable, Identifiable {
         public var days: [DayKey]
         /// Items, foods, meals and water left unticked.
         public var leftOut: [String]
+        /// Foods whose missing values are filled in, and how many values in all.
+        public var fills: Int = 0
+        public var filledValues: Int = 0
 
-        public var isEmpty: Bool { foods == 0 && meals == 0 && entries == 0 && water == 0 }
+        public var isEmpty: Bool { foods == 0 && meals == 0 && entries == 0 && water == 0 && fills == 0 }
     }
 
     public func selection(calendar: Calendar = .current) -> Selection {
@@ -338,13 +351,17 @@ public struct AIProposal: Codable, Equatable, Sendable, Identifiable {
         let meals = self.meals.filter { includes(meal: $0.id) }
         leftOut += self.foods.filter { !$0.isIncluded }.map(\.name)
         leftOut += self.meals.filter { !includes(meal: $0.id) }.map(\.name)
-        return Selection(foods: foods.count, meals: meals.count, entries: entries, water: water, days: days, leftOut: leftOut)
+        leftOut += fills.filter { !$0.isIncluded }.map { "the values for \($0.name)" }
+        let filled = appliedFills
+        return Selection(foods: foods.count, meals: meals.count, entries: entries, water: water, days: days, leftOut: leftOut,
+                         fills: filled.count, filledValues: filled.reduce(0) { $0 + $1.values.known.count })
     }
 
     /// Ticks or unticks an item, a new food, a new meal or a water entry by id.
     public mutating func setIncluded(_ id: String, _ isIncluded: Bool) {
         if let index = foods.firstIndex(where: { $0.id == id }) { foods[index].isIncluded = isIncluded }
         if let index = meals.firstIndex(where: { $0.id == id }) { meals[index].isIncluded = isIncluded }
+        if let index = fills.firstIndex(where: { $0.id == id }) { fills[index].isIncluded = isIncluded }
         for dayIndex in days.indices {
             for groupIndex in days[dayIndex].groups.indices {
                 for itemIndex in days[dayIndex].groups[groupIndex].items.indices
@@ -360,7 +377,7 @@ public struct AIProposal: Codable, Equatable, Sendable, Identifiable {
 
     /// The proposal holds nothing at all.
     public var isEmpty: Bool {
-        foods.isEmpty && meals.isEmpty && days.allSatisfy { $0.groups.isEmpty && $0.water.isEmpty }
+        foods.isEmpty && meals.isEmpty && fills.isEmpty && days.allSatisfy { $0.groups.isEmpty && $0.water.isEmpty }
     }
 }
 
@@ -455,13 +472,18 @@ extension AIAssistant {
         public var meals: [Meal]
         public var entries: [Entry]
         public var water: [Water]
+        /// Build 85: `food_fills` – missing values for foods already in the library (chat only;
+        /// quick log's schema has none).
+        public var fills: [Fill]
 
-        public init(note: String = "", foods: [Food] = [], meals: [Meal] = [], entries: [Entry] = [], water: [Water] = []) {
+        public init(note: String = "", foods: [Food] = [], meals: [Meal] = [], entries: [Entry] = [], water: [Water] = [],
+                    fills: [Fill] = []) {
             self.note = note
             self.foods = foods
             self.meals = meals
             self.entries = entries
             self.water = water
+            self.fills = fills
         }
 
         /// Reads the tool's input.
@@ -503,6 +525,14 @@ extension AIAssistant {
             water = (input["water"]?.arrayValue ?? []).map { value in
                 Water(day: text(value["day"]), milliliters: value["ml"]?.doubleValue ?? 0)
             }
+            fills = (input["food_fills"]?.arrayValue ?? []).map { value in
+                var per100 = NutrientValues()
+                for member in value["per_100"]?.members ?? [] {
+                    guard let nutrient = AIAssistant.nutrient(forKey: member.key), let number = member.value.doubleValue else { continue }
+                    per100[nutrient] = number
+                }
+                return Fill(food: text(value["food"]), per100: per100)
+            }
         }
 
         /// The ids of existing foods the proposal names (not its own keys): the app looks them up.
@@ -510,7 +540,7 @@ extension AIAssistant {
             let own = Set(foods.map(\.key) + meals.map(\.key))
             var seen = Set<String>()
             var result: [String] = []
-            for id in entries.map(\.item.food) + meals.flatMap({ $0.items.map(\.food) })
+            for id in entries.map(\.item.food) + meals.flatMap({ $0.items.map(\.food) }) + fills.map(\.food)
             where !id.isEmpty && !own.contains(id) && !id.hasPrefix(AIProposal.newPrefix) {
                 if seen.insert(id).inserted { result.append(id) }
             }
@@ -767,7 +797,11 @@ extension AIAssistant {
             copy.groups.sort { (order[$0.meal] ?? Int.max) < (order[$1.meal] ?? Int.max) }
             return copy
         }
-        let proposal = AIProposal(id: id, note: input.note, foods: foods, meals: meals, days: sortedDays, notes: notes)
+        // Missing values of foods already in the library (only what is empty).
+        let checked = checkedFills(input.fills, world: world)
+        notes += checked.notes
+        let proposal = AIProposal(id: id, note: input.note, foods: foods, meals: meals, days: sortedDays, notes: notes,
+                                  fills: checked.fills)
         if proposal.isEmpty {
             return ProposalOutcome(proposal: nil, notes: notes.isEmpty ? ["The proposal holds nothing to add."] : notes)
         }
@@ -961,6 +995,14 @@ extension AIAssistant {
                 ])
             })))
         }
+        if !proposal.fills.isEmpty {
+            members.append(AIJSON.Member("fills", .array(proposal.fills.map { fill in
+                .object([
+                    AIJSON.Member("food", .string(fill.name)),
+                    AIJSON.Member("adds", .array(fill.values.known.map { .string(key(for: $0)) })),
+                ])
+            })))
+        }
         if !outcome.notes.isEmpty {
             members.append(AIJSON.Member("notes", .array(outcome.notes.map { .string($0) })))
         }
@@ -981,11 +1023,17 @@ extension AIAssistant {
         if selection.foods > 0 { parts.append("\(selection.foods) new \(selection.foods == 1 ? "food" : "foods")") }
         if selection.meals > 0 { parts.append("\(selection.meals) new \(selection.meals == 1 ? "meal" : "meals")") }
         if selection.water > 0 { parts.append("\(NumberText.plain(selection.water, decimals: 0)) ml water") }
-        var text = parts.isEmpty ? "nothing" : parts.joined(separator: ", ")
+        var text = parts.joined(separator: ", ")
         if !selection.days.isEmpty, selection.entries > 0 || selection.water > 0 {
             text += " on " + dayList(selection.days, calendar: calendar, dayName: dayName)
         }
-        return text
+        if selection.fills > 0 {
+            // Build 85: "8 values filled in for 2 foods" (after the days, which it isn't on).
+            let filled = "\(selection.filledValues) \(selection.filledValues == 1 ? "value" : "values") filled in for "
+                + "\(selection.fills) \(selection.fills == 1 ? "food" : "foods")"
+            text += text.isEmpty ? filled : ", " + filled
+        }
+        return text.isEmpty ? "nothing" : text
     }
 
     /// "Thu 24 Dec", "Thu 24 Dec and Fri 25 Dec", "Mon 21 Dec, Tue 22 Dec and Wed 23 Dec",

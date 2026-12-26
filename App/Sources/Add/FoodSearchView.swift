@@ -1217,7 +1217,7 @@ struct FoodSearchView: View {
 
     /// The barcode sheet for this meal and day (iPhone and iPad: the camera; Mac: type the code).
     private func scan() {
-        app.present(.scanBarcode(day: day, meal: meal))
+        app.openBarcodeScanner(day: day, meal: meal)
     }
 
     /// Round 10: the food camera for this meal and day (`PhotoLogSheet`; the sheet swaps).

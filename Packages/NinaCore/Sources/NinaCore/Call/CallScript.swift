@@ -16,6 +16,9 @@ public struct CallLine: Equatable, Hashable, Sendable {
     public enum Kind: String, Sendable, CaseIterable {
         case opening, listen, retry, working, slow, readback, confirmAgain, askChange, done, goodbye, cancelled
         case allDone, notFood, problem
+        /// Build 85: an answer to a question from the diary (`CallQuestion`), and Ask Nina's reply
+        /// read out in voice mode (`VoiceChatFlow`).
+        case answer, reply
     }
 
     public var kind: Kind
@@ -280,8 +283,9 @@ public enum CallScript {
                           : "Looks like today is all logged already – thanks! Nothing to do."
         case .notFood:
             text = german ? "Ich hab da kein Essen herausgehört. Nochmal?" : "I didn't hear any food in that. Try once more?"
-        case .opening, .readback, .problem:
-            // Built from the day (`opening`, `readback`) or the problem (`problem`).
+        case .opening, .readback, .problem, .answer, .reply:
+            // Built from the day (`opening`, `readback`, `answer`), the problem (`problem`) or Ask
+            // Nina's answer (`reply`).
             text = german ? "Hallo, hier ist Nina." : "Hi, it's Nina."
         }
         return CallLine(kind, text, language: language)

@@ -237,8 +237,12 @@ struct ElevenLabsVoiceTests {
         #expect(CallVoiceChoice.isConsented(CallVoiceChoice.consentVersion))
         #expect(CallVoiceChoice.consentedVersion(-3) == 0)
         #expect(CallVoiceChoice.consentedVersion(Double.nan) == 0)
-        // A yes to an older text doesn't count once what is sent changes.
+        // A yes to an older text doesn't count once what is sent changes – 1.9.0's yes (check-ins
+        // only) is asked again now that Ask Nina's spoken answers go there too.
         #expect(!CallVoiceChoice.isConsented(CallVoiceChoice.consentVersion - 1))
+        #expect(CallVoiceChoice.consentVersion == 2)
+        #expect(!CallVoiceChoice.isConsented(true))
+        #expect(CallVoiceChoice.consentMessage(hasKey: true).contains("Ask Nina"))
         // The question names what goes there and what never does, and the shared key.
         let message = CallVoiceChoice.consentMessage(hasKey: true)
         #expect(CallVoiceChoice.consentTitle.contains("ElevenLabs"))
@@ -287,7 +291,7 @@ struct ElevenLabsVoiceTests {
         #expect(problem(200, "{}") == nil)
         #expect(problem(401, #"{"detail":{"status":"quota_exceeded"}}"#) == .usedUp)
         #expect(problem(401) == .wrongKey)
-        #expect(problem(401, #"{"detail":{"status":"missing_permissions"}}"#) == .missingPermission)
+        #expect(problem(401, #"{"detail":{"status":"missing_permissions"}}"#) == .missingPermission(""))
         #expect(problem(402) == .voiceNotAllowed)
         #expect(problem(403) == .voiceNotAllowed)
         #expect(problem(404) == .voiceMissing)
@@ -302,6 +306,52 @@ struct ElevenLabsVoiceTests {
         #expect(ElevenLabsVoice.Problem.usedUp.stopsEverything)
         #expect(ElevenLabsVoice.Problem.wrongKey.stopsEverything)
         #expect(ElevenLabsVoice.Problem.other(422).text.contains("422"))
+    }
+
+    @Test func aKeyWithoutAPermissionSaysWhichOne() {
+        func problem(_ body: String) -> ElevenLabsVoice.Problem? {
+            ElevenLabsVoice.Problem.from(status: 401, body: Data(body.utf8))
+        }
+        let voices = #"{"detail":{"status":"missing_permissions","message":"The API key you used is missing the permission voices_read to execute this operation."}}"#
+        #expect(problem(voices) == .missingPermission("voices_read"))
+        #expect(problem(#"{"detail":{"status":"missing_permissions","message":"missing the permission text_to_speech"}}"#)
+            == .missingPermission("text_to_speech"))
+        // A permission Nina doesn't know by name is still read from the sentence.
+        #expect(problem(#"{"detail":{"status":"missing_permissions","message":"missing permission speech_history_read"}}"#)
+            == .missingPermission("speech_history_read"))
+        let voicesText = ElevenLabsVoice.Problem.missingPermission("voices_read").text
+        #expect(voicesText.contains("\u{201C}Voices\u{201D}") && voicesText.contains("API Keys"))
+        #expect(ElevenLabsVoice.Problem.missingPermission("text_to_speech").text.contains("Text to Speech"))
+        // Unknown: what Nina needs at least.
+        let unknown = ElevenLabsVoice.Problem.missingPermission("").text
+        #expect(unknown.contains("Text to Speech") && unknown.contains("Voices"))
+        #expect(!unknown.contains("User"))
+        #expect(ElevenLabsVoice.Problem.missingPermission("voices_read").stopsEverything)
+    }
+
+    @Test func withoutTheModelListTheAccountsDefaultModelSpeaks() throws {
+        let voices = [ElevenLabsVoice.Voice(id: "VoiceStd1", name: "Ada", gender: .female, languages: ["de"])]
+        // The key may not read the models ("Models" permission): a voice is enough.
+        let picks = ElevenLabsVoice.picks(voiceID: "", modelID: "", voices: voices, models: [], language: .german,
+                                          modelsReadable: false)
+        #expect(picks == .init(voiceID: "VoiceStd1", modelID: ElevenLabsVoice.accountDefaultModel))
+        #expect(ElevenLabsVoice.picks(voiceID: "", modelID: "", voices: [], models: [], language: .german,
+                                      modelsReadable: false).problem == .noVoice)
+        // The check-in then speaks with it – and names no model in the request.
+        var settings = CallSettings()
+        settings.usesElevenLabs = true
+        settings.voiceID = picks.voiceID
+        settings.modelID = picks.modelID
+        #expect(CallVoiceChoice.choice(settings, consented: true, hasKey: true)
+            == .elevenLabs(voice: "VoiceStd1", model: ElevenLabsVoice.accountDefaultModel))
+        let speech = ElevenLabsVoice.Speech(text: "Hi", voice: "VoiceStd1", model: ElevenLabsVoice.Model(id: ElevenLabsVoice.accountDefaultModel))
+        let body = speech.body.jsonString
+        #expect(!body.contains("model_id") && !body.contains(ElevenLabsVoice.accountDefaultModel))
+        #expect(speech.request(apiKey: "k") != nil)
+        // Once the list can be read, Nina picks a real model again.
+        let models = [ElevenLabsVoice.Model(id: "model_rich_a", languages: ["en", "de"])]
+        #expect(ElevenLabsVoice.picks(voiceID: "VoiceStd1", modelID: ElevenLabsVoice.accountDefaultModel, voices: voices,
+                                      models: models, language: .german).modelID == "model_rich_a")
     }
 
     @Test func saysWhatIsSent() {

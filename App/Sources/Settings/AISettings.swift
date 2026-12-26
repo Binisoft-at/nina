@@ -18,6 +18,9 @@ struct AISettingsView: View {
     @State private var flippedEvening: Bool?
     @State private var flippedQuickLog: Bool?
     @State private var flippedReview: Bool?
+    /// Screenshot demo `ai-memory`: What Nina Remembers is open over these settings.
+    @MainActor static var demoOpensMemory = false
+    @State private var showsMemory = AISettingsView.demoOpensMemory
 
     var body: some View {
         // The real settings, also from the tour's practice page; only the screenshot demo shows
@@ -62,6 +65,17 @@ struct AISettingsView: View {
                 }
                 .ninaRowSurface()
                 Section {
+                    // Build 85: the notes Ask Nina keeps between chats (their own list, kept when the
+                    // chats are deleted).
+                    NavigationLink {
+                        AIMemoryList(ask: ask)
+                    } label: {
+                        LabeledContent {
+                            Text(ask.memory.isEmpty ? "None" : "\(ask.memory.notes.count)")
+                        } label: {
+                            Label("What Nina Remembers", systemImage: "brain")
+                        }
+                    }
                     let canDelete = !(ask.chats.isEmpty && ask.chat.isEmpty && notes.notes.isEmpty)
                     Button("Delete Chat History", role: .destructive) { confirmDelete = true }
                         .disabled(!canDelete)
@@ -92,6 +106,7 @@ struct AISettingsView: View {
         .formStyle(.grouped)
         .ninaListSurface()
         .navigationTitle("AI")
+        .navigationDestination(isPresented: $showsMemory) { AIMemoryList(ask: ask) }
         .confirmationDialog("Delete all chats?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete Chat History", role: .destructive) {
                 ask.deleteAll()
@@ -100,7 +115,7 @@ struct AISettingsView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Every Ask Nina chat and evening summary on this \(AIPackageText.device) goes for good. What you confirmed in a chat stays in your diary.")
+            Text("Every Ask Nina chat and evening summary on this \(AIPackageText.device) goes for good. What you confirmed in a chat stays in your diary, and so do the notes in What Nina Remembers.")
         }
         .onAppear {
             ask.service.reload()
@@ -123,6 +138,6 @@ struct AISettingsView: View {
         "When something you type isn't in your foods or the built-in foods, Nina estimates its values and shows you her suggestion first: change amounts, values or the meal, then Add – or add it all to another meal with one \(TodayInfo.tap). One Undo takes it all back."
     }
     static let quickLogAtOnceFooter = "When something you type isn't in your foods or the built-in foods, Nina estimates its values, logs it at once and tells you what was added. One Undo takes it all back."
-    static let chatsFooter = "Chats and evening summaries are kept on this device only – not in iCloud and not in device backups."
+    static let chatsFooter = "Chats, evening summaries and what Nina remembers are kept on this device only – not in iCloud and not in device backups. A long chat sends Nina a short record of its start instead of every message, so later questions stay quick."
     static let healthNote = "“Share Apple Health values” adds weigh-ins and active energy read from Apple Health to what Ask Nina sees. Off, Ask Nina only sees what you typed or said into Nina. Progress photos are never sent; a meal photo only when you send one, without its location or other photo data. “Evening summary with AI” has Ask Nina write the “Your day” card once each evening after 7 pm – one short request with that day's numbers, your markers and your plan. When you log more, tap Update for a new one."
 }

@@ -21,7 +21,7 @@ from it has no score from Nina. Sample, byte for byte the file Nina writes for i
 it): `Packages/NinaCore/Tests/NinaCoreTests/Fixtures/hera-score.json`. Shortened:
 
 ```json
-{"v":1,"source":"nina","appVersion":"1.9.0","writtenAt":"2030-03-14T08:00:00+01:00","scoreVersion":1,"scores":[
+{"v":1,"source":"nina","appVersion":"1.9.0","writtenAt":"2030-03-14T08:00:00+01:00","scoreVersion":2,"scores":[
 {"kind":"nutrition","day":"2030-03-13","value":80,"confidence":"high","parts":[{"id":"energy","value":100,"weight":15,"en":"Calories","de":"Kalorien"}, …]},
 {"kind":"nutrition","day":"2030-03-14","value":71,"confidence":"low","isRunning":true,"parts":[…],"tip":{"en":"98 g protein to go today – eggs, yogurt, fish or tofu fit well.","de":"Heute noch 98 g Eiweiß – Eier, Topfen, Fisch oder Tofu passen gut.","url":"nina://score?day=2030-03-14"}}
 ]}
@@ -33,7 +33,7 @@ it): `Packages/NinaCore/Tests/NinaCoreTests/Fixtures/hera-score.json`. Shortened
 | `source` | `nina` |
 | `appVersion` | Nina's version |
 | `writtenAt` | when this device wrote it, ISO 8601 with the offset, whole seconds |
-| `scoreVersion` | 1; rises when the calculation changes (then every day is new) |
+| `scoreVersion` | 2 since round 11 (1 before: without Vitamins & minerals and Variety); rises when the calculation changes (then every day is new) |
 | `scores[].kind` | `nutrition` |
 | `scores[].day` | Nina's diary day (it follows "Day starts at") |
 | `scores[].value` | 0–100, a whole number, higher is better |
@@ -44,8 +44,9 @@ it): `Packages/NinaCore/Tests/NinaCoreTests/Fixtures/hera-score.json`. Shortened
 
 - **Part ids**: `energy`, `protein`, `proteinMeals`, `trainingFuel`, `fibre`, `sugar`,
   `saturatedFat`, `sodium`, `fatQuality`, `vegetables`, `fruit`, `wholeGrains`, `nutsLegumes`,
-  `redMeat`, `diversity` – the same as Hera's `NutritionPart` where both have one; Hera shows any
-  part with its names and weight.
+  `redMeat`, `diversity`, and since score version 2 `micronutrients` (Vitamins & minerals) and
+  `variety` (Variety) – the same as Hera's `NutritionPart` where both have one; Hera shows any
+  part with its names and weight. The format (`v` 1, the keys and their order) didn't change.
 - **The last 62 days**, sorted by day; at most one entry per kind and day. A day without enough
   logged has no entry – never a 0.
 - Keys in this fixed order, no spaces, one score per line: every device writes the same bytes for the same diary.

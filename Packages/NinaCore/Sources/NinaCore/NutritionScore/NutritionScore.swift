@@ -6,25 +6,27 @@ import Foundation
 // `NutritionScoreCopy`. Owner doc: docs/NUTRITION.md.
 
 /// One day's nutrition score, 0–100: how the day fits the plan (energy, protein, protein per meal,
-/// training fuel – 40 points) and the food itself (fiber, sugar, fats and salt over the day; the
-/// food groups over 7 days – 60 points). A part that can't be judged drops out and the others
-/// count more; missing data never counts as 0. Alcohol takes a few points off.
+/// training fuel – 40 points) and the food itself (fiber, sugar, fats, salt, vitamins and minerals
+/// over the day; the food groups and the variety over 7 days – 60 points). A part that can't be
+/// judged drops out and the others count more; missing data never counts as 0. Alcohol takes a few
+/// points off.
 public struct NutritionScore: Equatable, Sendable {
     /// The parts. Raw values are Hera's `NutritionPart` ids where both apps have the part, so the
-    /// exchange (`HeraScoreFile`) and Hera use the same names; `proteinMeals` and `trainingFuel`
-    /// are Nina's own.
+    /// exchange (`HeraScoreFile`) and Hera use the same names; `proteinMeals`, `trainingFuel`,
+    /// `micronutrients` (vitamins and minerals) and `variety` (food groups and different foods, from
+    /// score version 2) are Nina's own.
     public enum PartID: String, CaseIterable, Codable, Sendable, Identifiable {
         case energy, protein, proteinMeals, trainingFuel
-        case fibre, sugar, saturatedFat, sodium, fatQuality
-        case vegetables, fruit, wholeGrains, nutsLegumes, redMeat, diversity
+        case fibre, sugar, saturatedFat, sodium, fatQuality, micronutrients
+        case vegetables, fruit, wholeGrains, nutsLegumes, redMeat, diversity, variety
 
         public var id: String { rawValue }
 
         public var group: Group {
             switch self {
             case .energy, .protein, .proteinMeals, .trainingFuel: .plan
-            case .fibre, .sugar, .saturatedFat, .sodium, .fatQuality: .nutrients
-            case .vegetables, .fruit, .wholeGrains, .nutsLegumes, .redMeat, .diversity: .foods
+            case .fibre, .sugar, .saturatedFat, .sodium, .fatQuality, .micronutrients: .nutrients
+            case .vegetables, .fruit, .wholeGrains, .nutsLegumes, .redMeat, .diversity, .variety: .foods
             }
         }
 
@@ -122,6 +124,9 @@ public struct NutritionScore: Equatable, Sendable {
         case fewDays
         /// Under 60 % of the 7 days' kcal come from foods with a food group and a weight.
         case fewFoodGroups
+        /// Vitamins and minerals: fewer than 5 of them are listed by foods carrying 60 % of the
+        /// day's kcal – unknown, not low.
+        case fewMicronutrients
     }
 
     /// One judged part.
@@ -138,11 +143,13 @@ public struct NutritionScore: Equatable, Sendable {
         /// What the curve read: kcal off the target (energy), eaten ÷ target (protein, training
         /// fuel), protein meals (protein per meal), g per 1,000 kcal (fiber), % of the energy
         /// (sugar, saturated fat), mg per 1,000 kcal after the training allowance (salt),
-        /// unsaturated ÷ saturated fat, g a day (vegetables, fruit, whole grains), portions a day
-        /// (nuts and beans, red meat), different plants in 7 days.
+        /// unsaturated ÷ saturated fat, the known vitamins' and minerals' mean share of their
+        /// reference (0–1, each capped at 1), g a day (vegetables, fruit, whole grains), portions a
+        /// day (nuts and beans, red meat), different plants in 7 days, different foods in 7 days
+        /// (variety; its food groups are in `NutritionScore.variety`).
         public var measured: Double
         /// The plain amount: kcal, g or mg of the day (scaled up for foods without the value),
-        /// meals, or the 7 days' daily average.
+        /// meals, the 7 days' daily average, the vitamins and minerals known, or different foods.
         public var amount: Double
         /// Where all points start, in the amount's unit (for a limit: the most that still gives
         /// all points); nil when there is no such amount (red meat: the fewer the better).
@@ -179,6 +186,73 @@ public struct NutritionScore: Equatable, Sendable {
         }
     }
 
+    /// One vitamin or mineral of the "Vitamins & minerals" part (every one with a reference, known
+    /// or not, so the sheet and Ask Nina can say which are low and which unknown).
+    public struct Micronutrient: Equatable, Sendable, Identifiable {
+        public var id: NutritionScoreInput.Micronutrient
+        /// What the part read, in the reference's unit (mg; vitamin D, B12 and folate µg): the
+        /// day's amount scaled up for the foods that don't list it – today at the day's pace, up to
+        /// the kcal target. nil: unknown (too few foods list it), never 0.
+        public var amount: Double?
+        /// At least this much a day (EFSA, for the person's sex and age).
+        public var reference: Double
+        /// 0…1: share of the day's kcal from foods that list it.
+        public var known: Double
+        /// 0–100 (`ScoreCurve.micronutrient`); nil when unknown.
+        public var quality: Double?
+
+        public init(id: NutritionScoreInput.Micronutrient, amount: Double?, reference: Double, known: Double, quality: Double?) {
+            self.id = id
+            self.amount = amount
+            self.reference = reference
+            self.known = known
+            self.quality = quality
+        }
+
+        /// amount ÷ reference, not capped; nil when unknown.
+        public var share: Double? {
+            guard let amount, reference > 0 else { return nil }
+            return amount / reference
+        }
+
+        public var isKnown: Bool { amount != nil }
+
+        /// Under 70 % of the reference (the markers' "clearly low" line).
+        public var isLow: Bool { (share ?? 1) < NutritionScoreEngine.micronutrientLowShare - 1e-9 }
+    }
+
+    /// The food groups and different foods behind the "Variety" part.
+    public struct Variety: Equatable, Sendable {
+        /// The day's food groups (today: so far), in `FoodPattern.FoodGroup` order; nil when the
+        /// day's foods don't say their group.
+        public var dayGroups: [FoodPattern.FoodGroup]?
+        /// Food groups on a usual day of the 7 days (their mean); nil without such days.
+        public var usualGroups: Double?
+        /// The groups the part read: the day's – today never fewer than a usual day's, since a
+        /// running day can only gain; nil when neither is known.
+        public var groups: Double?
+        /// Today: `groups` is the usual day's (today has fewer so far).
+        public var isUsualDay: Bool
+        /// Different foods in the 7 days (today: and today's so far).
+        public var differentFoods: Double
+
+        public init(dayGroups: [FoodPattern.FoodGroup]?, usualGroups: Double?, groups: Double?, isUsualDay: Bool,
+                    differentFoods: Double) {
+            self.dayGroups = dayGroups
+            self.usualGroups = usualGroups
+            self.groups = groups
+            self.isUsualDay = isUsualDay
+            self.differentFoods = differentFoods
+        }
+
+        /// The groups the day doesn't have (yet), in `FoodPattern.FoodGroup` order; empty when
+        /// the day's groups aren't known.
+        public var missingGroups: [FoodPattern.FoodGroup] {
+            guard let dayGroups else { return [] }
+            return FoodPattern.FoodGroup.allCases.filter { !dayGroups.contains($0) }
+        }
+    }
+
     /// What is left of the plan's targets today (the same targets the score uses: never the
     /// Health activity bonus). nil values: no such target.
     public struct Left: Equatable, Sendable {
@@ -210,12 +284,18 @@ public struct NutritionScore: Equatable, Sendable {
     public var needed: Double?
     /// Today: what is left of the plan's targets.
     public var left: Left?
+    /// Every vitamin and mineral with a reference, known or not (`NutritionScoreInput.Micronutrient`
+    /// order); empty on a day the engine didn't judge.
+    public var micronutrients: [Micronutrient]
+    /// The food groups and different foods, when the variety part was judged.
+    public var variety: Variety?
     /// `NutritionScoreEngine.version` of the calculation.
     public var version: Int
 
     public init(state: State, value: Double? = nil, parts: [Part] = [], notJudged: [NotJudged] = [], coverage: Double = 0,
                 alcoholGrams: Double = 0, alcoholPoints: Double = 0, energy: Double = 0, needed: Double? = nil,
-                left: Left? = nil, version: Int = NutritionScoreEngine.version) {
+                left: Left? = nil, micronutrients: [Micronutrient] = [], variety: Variety? = nil,
+                version: Int = NutritionScoreEngine.version) {
         self.state = state
         self.value = value
         self.parts = parts
@@ -226,6 +306,8 @@ public struct NutritionScore: Equatable, Sendable {
         self.energy = energy
         self.needed = needed
         self.left = left
+        self.micronutrients = micronutrients
+        self.variety = variety
         self.version = version
     }
 
@@ -248,6 +330,14 @@ public struct NutritionScore: Equatable, Sendable {
     public func part(_ id: PartID) -> Part? { parts.first { $0.id == id } }
 
     public func skip(_ id: PartID) -> Skip? { notJudged.first { $0.id == id }?.reason }
+
+    /// The vitamins and minerals clearly short today (under 70 % of the reference), lowest first.
+    public var lowMicronutrients: [Micronutrient] {
+        micronutrients.filter { $0.isKnown && $0.isLow }.sorted { ($0.share ?? 0) < ($1.share ?? 0) }
+    }
+
+    /// The vitamins and minerals too few of the day's foods list: unknown, not low.
+    public var unknownMicronutrients: [Micronutrient] { micronutrients.filter { !$0.isKnown } }
 
     /// The part with the most points left on the table, if it has a tip (quality under 85).
     public var mostRoom: Part? { mostRoom { _ in true } }

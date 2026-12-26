@@ -227,9 +227,16 @@ private struct CallScreen: View {
         model.keyboardShown || flow.phase == .typing
     }
 
+    /// Build 85: without Ask Nina the check-in answers questions only ("How many calories do I
+    /// have left?"); food needs the AI.
+    private static func placeholder(_ flow: CallFlow) -> String {
+        if flow.answersQuestionsOnly { return "Ask what's left today" }
+        return flow.hasReview ? "What should change?" : "What did you eat?"
+    }
+
     private var field: some View {
         HStack(alignment: .bottom, spacing: NinaSpace.s) {
-            TextField(flow.hasReview ? "What should change?" : "What did you eat?", text: $model.typed, axis: .vertical)
+            TextField(Self.placeholder(flow), text: $model.typed, axis: .vertical)
                 .lineLimit(1...4)
                 .focused($fieldFocused)
                 .submitLabel(.send)
@@ -256,7 +263,7 @@ enum CallScreenText {
         case .greeting: return "Nina is speaking"
         case .listening(.correction): return "Listening – what should change?"
         case .listening: return "Listening…"
-        case .typing: return "Type what you ate"
+        case .typing: return flow.answersQuestionsOnly ? "Type a question" : "Type what you ate"
         case .working(slow: let slow): return slow ? "Still working it out…" : "Nina is working it out…"
         case .review(confirming: true): return "Say yes to add it – or tap Add"
         case .review: return "Tap Add – or tell Nina what to change"

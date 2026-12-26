@@ -254,9 +254,10 @@ extension CallScreenText {
         case .noSpeechRecognition:
             "Allow Speech Recognition for Nina in the Settings app → Nina, and turn on Dictation for your language in Settings → General → Keyboard. Or type instead."
         case .aiNotReady:
-            "Check-ins use the AI you set up in Nina: add your key and choose a model in Settings → AI."
+            "Logging by voice uses the AI you set up in Nina: add your key and choose a model in Settings → AI. "
+                + "You can still ask what's left today – tap Talk or type a question."
         case .keyRejected:
-            "Check your key and its credit in Settings → AI."
+            "Check your key and its credit in Settings → AI. You can still ask what's left today – tap Talk or type a question."
         case .offline:
             "Nina needs a connection to work out your meals. Nothing was added."
         case .timedOut:

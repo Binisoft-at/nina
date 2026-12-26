@@ -124,8 +124,9 @@ struct DayView: View {
         return result
     }
 
+    /// The selected entries; a logged saved meal's row stands for all its foods (build 85).
     private var selectedEntries: [LogEntry] {
-        entries.filter { selection.contains($0.uuid) }
+        TodayMealRows.entries(for: selection, in: entries)
     }
 
     /// Protein by meal for the meal-header pills; nil without a protein rule. Worked out once per
@@ -191,7 +192,9 @@ struct DayView: View {
                 width = newWidth
             }
             .onChange(of: entries.map(\.uuid)) { _, ids in
-                selection = selection.intersection(ids)
+                // A logged saved meal's row keeps its tag while it is there (`MealRows.Group.rowID`).
+                guard !selection.isEmpty else { return }
+                selection = selection.intersection(Set(ids).union(TodayMealRows.groupTags(entries)))
             }
             #if os(iOS)
             // Edit → Delete Selected Entries (⌘⌫) and Copy Selected to Today on an iPad's keyboard.
@@ -226,12 +229,13 @@ struct DayView: View {
                         // `daysummary:ai`: the whole Your day card, with its new pattern;
                         // `quicklog`: Nina's report; `quicklog-error`: the meal with the failed row;
                         // `quicklog-working`: the meal with Nina's working row (names, Stop);
-                        // `today-coach-open` at the accessibility sizes: the opened coach card.
+                        // `today-coach-open` at the accessibility sizes: the opened coach card;
+                        // `today-groups` (build 85): Breakfast with its saved meal open, Lunch folded.
                         switch app.launch.screen {
                         case "today-end":
                             try? await Task.sleep(for: .milliseconds(600))
                             proxy.scrollTo(DayView.footerID, anchor: .bottom)
-                        case "today-morning":
+                        case "today-morning", "today-groups":
                             try? await Task.sleep(for: .milliseconds(600))
                             proxy.scrollTo(DayView.mealID(slots.first?.id ?? MealSlot.breakfast.id), anchor: .top)
                         case "today-scrolled":
@@ -305,8 +309,14 @@ struct DayView: View {
         .contextMenu(forSelectionType: UUID.self) { ids in
             selectionMenu(ids)
         } primaryAction: { ids in
-            guard ids.count == 1, let id = ids.first, let entry = entries.first(where: { $0.uuid == id }) else { return }
-            app.sheet = .editEntry(entry)
+            guard ids.count == 1, let id = ids.first else { return }
+            if let entry = entries.first(where: { $0.uuid == id }) {
+                app.sheet = .editEntry(entry)
+            } else if let parts = TodayMealRows.groupParts(entries)[id], parts.count >= 2 {
+                // A logged saved meal's row (build 85): Edit Meal – its foods' amounts, one left
+                // out today, one added (MealAdjustSheet).
+                app.editMeal(parts)
+            }
         }
         // VoiceOver: the last change's Undo, for 2 minutes after its message (also ⋯ → Undo).
         .accessibilityActions {
@@ -809,12 +819,22 @@ struct DayView: View {
 
     // MARK: Menus
 
+    /// A logged saved meal's row stands for all its foods (build 85).
     @ViewBuilder
     private func selectionMenu(_ ids: Set<UUID>) -> some View {
-        let chosen = entries.filter { ids.contains($0.uuid) }
+        let chosen = TodayMealRows.entries(for: ids, in: entries)
         if !chosen.isEmpty {
-            EntryActions(entries: chosen, day: day, together: loggedTogether(chosen))
+            EntryActions(entries: chosen, day: day, together: loggedTogether(chosen), savedMeal: savedMealName(chosen))
         }
+    }
+
+    /// The name of the logged saved meal the chosen entries are – all of its foods in its meal, as
+    /// its row on Today (build 85): "Log Again Now" and "Delete" act on it as one; nil otherwise.
+    private func savedMealName(_ chosen: [LogEntry]) -> String? {
+        let groups = MealRows.groups(TodayMealRows.items(chosen))
+        guard groups.count == 1, let group = groups.first, group.parts.count == chosen.count,
+              TodayMealRows.groupParts(entries)[group.rowID]?.count == chosen.count else { return nil }
+        return TodayMealGroup(group: group, entries: chosen, savedMeals: savedMeals).title
     }
 
     /// The meal the chosen entries were logged together with (a saved meal in one tap, a quick
@@ -947,7 +967,8 @@ struct DayView: View {
         if editMode.isEditing, !selection.isEmpty {
             ToolbarItem(placement: .bottomBar) {
                 Menu {
-                    EntryActions(entries: selectedEntries, day: day, together: loggedTogether(selectedEntries))
+                    EntryActions(entries: selectedEntries, day: day, together: loggedTogether(selectedEntries),
+                                 savedMeal: savedMealName(selectedEntries))
                 } label: {
                     Label("\(selection.count) Selected", systemImage: "checklist")
                 }
@@ -1154,6 +1175,9 @@ struct EntryActions: View {
     let day: DayKey
     /// The meal these entries were logged together with (two or more foods): "Edit Meal…".
     var together: [LogEntry] = []
+    /// The logged saved meal these entries are, as one row (build 85): its name – "Log Again Now"
+    /// logs it again as one meal, "Delete Meal" takes all of it with one toast.
+    var savedMeal: String? = nil
 
     @Environment(AppModel.self) private var app
 
@@ -1166,9 +1190,15 @@ struct EntryActions: View {
             Button("Edit Meal…", systemImage: "slider.horizontal.3") { app.editMeal(together) }
         }
         if !planned.isEmpty {
-            Button("Mark as Eaten", systemImage: "checkmark.circle") { app.confirm(planned) }
+            Button("Mark as Eaten", systemImage: "checkmark.circle") { app.confirm(planned, name: savedMeal) }
         }
-        Button("Log Again Now", systemImage: "arrow.clockwise") { app.logAgain(entries) }
+        Button("Log Again Now", systemImage: "arrow.clockwise") {
+            if let savedMeal {
+                app.logSavedMealAgain(entries, name: savedMeal)
+            } else {
+                app.logAgain(entries)
+            }
+        }
         Menu("Move to Meal", systemImage: "arrow.left.arrow.right") {
             ForEach(app.settings.meals) { slot in
                 Button("\(slot.emoji) \(slot.name)") { app.move(entries, to: slot.id) }
@@ -1191,8 +1221,14 @@ struct EntryActions: View {
             Button("Mark as Planned", systemImage: "circle.dashed") { app.setStatus(entries, .planned) }
         }
         Divider()
-        Button(entries.count == 1 ? "Delete" : "Delete \(entries.count) Entries", systemImage: "trash", role: .destructive) {
-            app.trash(entries)
+        if let savedMeal {
+            Button("Delete Meal", systemImage: "trash", role: .destructive) {
+                app.trashSavedMeal(entries, name: savedMeal)
+            }
+        } else {
+            Button(entries.count == 1 ? "Delete" : "Delete \(entries.count) Entries", systemImage: "trash", role: .destructive) {
+                app.trash(entries)
+            }
         }
     }
 }

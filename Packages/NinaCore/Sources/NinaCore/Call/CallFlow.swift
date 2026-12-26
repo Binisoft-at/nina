@@ -10,6 +10,11 @@ import Foundation
 // `.stopListening`), a tap anywhere stops her and the turn moves on. A turn ends after a short
 // silence, on Done, on "that's all" / "das war's", or after 90 s. Nothing is ever added without a
 // "yes" or a tap on Add; a link alone never starts the microphone (it opens the Start screen).
+//
+// Build 85: a question ("how many calories do I have left?") is a question, not food
+// (`CallQuestion`): the app answers it from the diary (`.answerQuestion` → `.questionAnswered`).
+// Without AI – the check-in screen is the fallback when Ask Nina isn't set up – talking and typing
+// still work for such questions; food then gets the line about setting up AI.
 
 /// One check-in, from the Start screen to the end.
 public struct CallFlow: Equatable, Sendable {
@@ -37,8 +42,11 @@ public struct CallFlow: Equatable, Sendable {
     private var micOn = false
     /// No microphone or speech recognition: the check-in goes on with the keyboard.
     private var micProblem: Problem?
-    /// No AI or a rejected key: neither talking nor typing can reach Nina (Settings → AI helps).
-    private var aiBlocked = false
+    /// No AI or a rejected key: nothing reaches Nina (Settings → AI helps); questions the diary can
+    /// answer still get their answer.
+    private var aiProblem: Problem?
+    /// A question waits for its answer (`.questionAnswered`): its words and where the check-in goes on.
+    private var question: (words: String, then: Purpose)?
     /// The keyboard was chosen: Nina doesn't open the microphone after she speaks.
     private var keyboardChosen = false
     private var afterSpeech: Purpose?
@@ -61,7 +69,8 @@ public struct CallFlow: Equatable, Sendable {
             && lhs.speaking == rhs.speaking
             && lhs.usesSystemVoice == rhs.usesSystemVoice && lhs.transcript == rhs.transcript && lhs.lastSent == rhs.lastSent
             && lhs.hasReview == rhs.hasReview && lhs.micOn == rhs.micOn && lhs.micProblem == rhs.micProblem
-            && lhs.keyboardChosen == rhs.keyboardChosen && lhs.aiBlocked == rhs.aiBlocked
+            && lhs.keyboardChosen == rhs.keyboardChosen && lhs.aiProblem == rhs.aiProblem
+            && lhs.question?.words == rhs.question?.words && lhs.question?.then == rhs.question?.then
     }
 
     /// The check-in answers a ring (its notification, or a link that carries the ring's reason):
@@ -78,21 +87,24 @@ public struct CallFlow: Equatable, Sendable {
     /// without a microphone or speech recognition).
     public var listensAfterSpeaking: Bool { micProblem == nil && !keyboardChosen }
 
+    /// Nina can't be reached (no AI, a rejected key): only questions the diary answers work.
+    public var answersQuestionsOnly: Bool { aiProblem != nil }
+
     /// The screen's Talk button would open the microphone now: a microphone and speech
-    /// recognition, Nina reachable, the microphone off, and a step that listens (round 10, C2:
-    /// Talk is greyed out otherwise – it would do nothing).
+    /// recognition, the microphone off, and a step that listens (round 10, C2: Talk is greyed out
+    /// otherwise – it would do nothing). Without AI it listens for a question (Build 85).
     public var canTalk: Bool {
-        guard prepared != nil, micProblem == nil, !aiBlocked, !micOn else { return false }
+        guard prepared != nil, micProblem == nil, !micOn else { return false }
         switch phase {
         case .ready, .ended, .adding, .working, .editing: return false
         default: return true
         }
     }
 
-    /// The screen's keyboard button would show the field now (not before Start, not while Nina
-    /// can't be reached at all).
+    /// The screen's keyboard button would show the field now (not before Start; without AI for a
+    /// question).
     public var canType: Bool {
-        guard prepared != nil, !aiBlocked else { return false }
+        guard prepared != nil else { return false }
         switch phase {
         case .ready, .ended, .adding, .working, .editing: return false
         default: return true
@@ -164,7 +176,7 @@ public struct CallFlow: Equatable, Sendable {
         case .keyboardTapped:
             return toKeyboard()
         case .talkTapped:
-            guard micProblem == nil, !aiBlocked else { return [] }
+            guard micProblem == nil else { return [] }
             switch phase {
             case .ended, .adding, .working, .editing: return []
             default: break
@@ -181,9 +193,14 @@ public struct CallFlow: Equatable, Sendable {
             return fail(problem)
         case .typed(let text):
             let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !words.isEmpty, !aiBlocked else { return [] }
+            guard !words.isEmpty else { return [] }
             switch phase {
             case .typing, .listening, .problem, .done, .greeting, .review:
+                if CallQuestion.isQuestion(words) {
+                    return ask(words, then: hasReview ? .confirm : (phase == .done ? .more : .meals))
+                }
+                // Without AI food can't be worked out: Nina says so again.
+                if let aiProblem { return fail(aiProblem) }
                 // Typed while a review waits: a change to it, asked again as one text.
                 if hasReview { return work(lastSent + "\n" + CallWords.correctionLead(language) + words, now: now, replacing: true) }
                 return work(words, now: now, replacing: false)
@@ -256,9 +273,49 @@ public struct CallFlow: Equatable, Sendable {
             usesSystemVoice = true
             guard let line = speaking else { return [.useSystemVoice] }
             return [.useSystemVoice, .speak(line)]
+        case .questionAnswered(let line):
+            guard let question else { return [] }
+            self.question = nil
+            if let line { return answered(line, then: question.then) }
+            if let aiProblem {
+                // Nothing in the diary answers it, and Ask Nina isn't set up.
+                phase = .problem(aiProblem)
+                return say(CallQuestion.needsAskNina(language))
+            }
+            // Ask Nina answers it: the check-in hands the question over and ends.
+            var effects = silence()
+            if case .working = phase { effects.append(.cancelNina) }
+            phase = .ended(.toAskNina)
+            effects += [.openAskNina(question.words), .keepAwake(false), .end(.toAskNina)]
+            return effects
         case .tick:
             return tick(now: now)
         }
+    }
+
+    // MARK: Questions
+
+    /// A question: the app looks for the answer in the diary (`.answerQuestion`); afterwards the
+    /// check-in goes on with `then` – without AI the microphone stays off (Talk asks the next one).
+    private mutating func ask(_ words: String, then purpose: Purpose) -> [Effect] {
+        var effects = silence()
+        question = (words, purpose)
+        retries = 0
+        effects.append(.answerQuestion(words))
+        return effects
+    }
+
+    private mutating func answered(_ line: CallLine, then purpose: Purpose) -> [Effect] {
+        if let aiProblem {
+            phase = .problem(aiProblem)
+            return say(line)
+        }
+        switch purpose {
+        case .meals, .correction: phase = .listening(purpose)
+        case .confirm: phase = .review(confirming: false)
+        case .more: phase = .done
+        }
+        return say(line, then: purpose)
     }
 
     // MARK: Steps
@@ -380,6 +437,17 @@ public struct CallFlow: Equatable, Sendable {
         transcript = ""
         lastHeard = nil
         listenStarted = nil
+        if purpose != .confirm, CallQuestion.isQuestion(said) { return ask(said, then: purpose) }
+        if let aiProblem {
+            // Without AI: a question gets its answer above; anything else the line about AI again,
+            // nothing said goes back to the problem quietly.
+            guard CallWords.hasContent(said, language: language) else {
+                phase = .problem(aiProblem)
+                return stopMic()
+            }
+            if purpose == .confirm, CallQuestion.isQuestion(said) { return ask(said, then: purpose) }
+            return fail(aiProblem)
+        }
         switch purpose {
         case .meals, .correction:
             guard CallWords.hasContent(said, language: language) else {
@@ -412,6 +480,8 @@ public struct CallFlow: Equatable, Sendable {
                 let change = CallWords.withoutAnswerWords(said, language: language)
                 return work(lastSent + "\n" + CallWords.correctionLead(language) + change, now: now, replacing: true)
             case .unclear:
+                // "How many calories are left?" while the review waits: answered, the review stays.
+                if CallQuestion.isQuestion(said) { return ask(said, then: .confirm) }
                 if CallWords.hasContent(said, language: language) {
                     // More food or a change ("and a coffee"): asked again as one text.
                     return work(lastSent + "\n" + CallWords.correctionLead(language) + said, now: now, replacing: true)
@@ -476,7 +546,7 @@ public struct CallFlow: Equatable, Sendable {
 
     private mutating func fail(_ problem: Problem) -> [Effect] {
         var effects = silence()
-        if !problem.offersKeyboard { aiBlocked = true }
+        if !problem.offersKeyboard { aiProblem = problem }
         phase = .problem(problem)
         effects += say(CallScript.problem(problem, language: language))
         return effects
@@ -484,11 +554,10 @@ public struct CallFlow: Equatable, Sendable {
 
     private mutating func toKeyboard() -> [Effect] {
         switch phase {
-        // Not before Start (a link's Start screen) and not while Nina can't be reached at all.
+        // Not before Start (a link's Start screen). Without AI the keyboard asks questions.
         case .ready, .ended, .adding, .working, .editing: return []
         default: break
         }
-        guard !aiBlocked else { return [] }
         var effects = silence()
         keyboardChosen = true
         // A review stays on screen (typed words change it); otherwise the keyboard takes the turn.

@@ -229,12 +229,18 @@ extension ElevenLabsVoice {
         }
     }
 
-    public static func picks(voiceID: String, modelID: String, voices: [Voice], models: [Model], language: CallLanguage) -> Picks {
+    /// `modelsReadable` false: the key may not read the model list (no "Models" permission) –
+    /// the account's default model speaks (`accountDefaultModel`), and only a missing voice is a problem.
+    public static func picks(voiceID: String, modelID: String, voices: [Voice], models: [Model], language: CallLanguage,
+                             modelsReadable: Bool = true) -> Picks {
         func picked(_ id: String) -> String? {
             let trimmed = id.trimmingCharacters(in: .whitespacesAndNewlines)
             return trimmed.isEmpty ? nil : trimmed
         }
         let voice = self.voice(picked: picked(voiceID), from: voices, for: language)
+        guard modelsReadable else {
+            return Picks(voiceID: voice?.id ?? "", modelID: accountDefaultModel, problem: voice == nil ? .noVoice : nil)
+        }
         let model = self.model(picked: picked(modelID), from: models, for: language)
         let problem: Problem? = voice == nil ? .noVoice : (model == nil ? .noModel : nil)
         return Picks(voiceID: voice?.id ?? "", modelID: model?.id ?? "", problem: problem)

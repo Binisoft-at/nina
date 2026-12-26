@@ -17,7 +17,7 @@ struct AIPhotoLogTests {
         let url = try #require(Bundle.module.url(forResource: "Fixtures", withExtension: nil))
         let fixture = try String(contentsOf: url.appendingPathComponent("ai-photo-system.txt"), encoding: .utf8)
         #expect(AIPhotoLog.template == fixture, "Bump AIPhotoLog.version and update Fixtures/ai-photo-system.txt with the prompt")
-        #expect(AIPhotoLog.version == 2)
+        #expect(AIPhotoLog.version == 3)
         #expect(AIPhotoLog.system == [AIPhotoLog.systemText])
         #expect(AIPhotoLog.systemText == fixture.replacingOccurrences(of: "{{schema}}", with: AIAssistant.proposalSchema.jsonString))
         #expect(!AIPhotoLog.systemText.contains("{{schema}}"))
@@ -41,7 +41,7 @@ struct AIPhotoLogTests {
         // Its own prompt, not quick log's.
         #expect(AIPhotoLog.systemText != AIQuickLog.systemText)
         #expect(AIPhotoLog.effort == .medium)
-        #expect(AIPhotoLog.maxTokens == 4_000)
+        #expect(AIPhotoLog.maxTokens == 6_000)
         #expect(AIPhotoLog.softLimit == .seconds(15))
         #expect(AIPhotoLog.giveUpAfter == .seconds(45))
         #expect(AIPhotoLog.maxEntries == 12)

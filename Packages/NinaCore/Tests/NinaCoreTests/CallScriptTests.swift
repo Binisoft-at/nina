@@ -95,7 +95,7 @@ struct CallScriptTests {
     }
 
     @Test func everyLineHasBothLanguages() {
-        for kind in CallLine.Kind.allCases where ![.opening, .readback, .problem].contains(kind) {
+        for kind in CallLine.Kind.allCases where ![.opening, .readback, .problem, .answer, .reply].contains(kind) {
             let english = CallScript.line(kind, language: .english)
             let german = CallScript.line(kind, language: .german)
             #expect(!english.caption.isEmpty && !german.caption.isEmpty, "\(kind)")

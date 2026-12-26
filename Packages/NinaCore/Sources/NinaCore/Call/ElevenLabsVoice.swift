@@ -28,6 +28,10 @@ public enum ElevenLabsVoice {
     public static let format = "mp3_44100_128"
     /// A shorter answer is no audio but an error text.
     public static let smallestAudio = 512
+    /// Stands for "the account's default speech model" when the key may not read the model list
+    /// (no "Models" permission): the request then names no model and ElevenLabs uses its default.
+    /// Not a model id – it is never sent.
+    public static let accountDefaultModel = "account-default"
     /// Characters of one request when the model says nothing (a check-in line is far shorter).
     public static let defaultCharacterLimit = 2_500
     /// Seconds one request may take before the device's voice says the line instead.
@@ -89,7 +93,9 @@ public enum ElevenLabsVoice {
             ]
             if model.canUseStyle { voiceSettings["style"] = .number(settings.style) }
             if model.canUseSpeakerBoost { voiceSettings["use_speaker_boost"] = .bool(settings.speakerBoost) }
-            return .object(["text": .string(text), "model_id": .string(model.id), "voice_settings": .object(voiceSettings)])
+            var members: [String: AIJSON] = ["text": .string(text), "voice_settings": .object(voiceSettings)]
+            if model.id != ElevenLabsVoice.accountDefaultModel { members["model_id"] = .string(model.id) }
+            return .object(members)
         }
 
         /// nil when the key is empty, the voice id can't be part of an address, or the text is empty
@@ -164,7 +170,10 @@ public enum ElevenLabsVoice {
 
     /// What can go wrong, in words that say what to do. The device's voice always steps in.
     public enum Problem: Error, Equatable, Sendable {
-        case noKey, wrongKey, missingPermission, usedUp, voiceNotAllowed, voiceMissing, noVoice, noModel, busy, offline
+        case noKey, wrongKey, usedUp, voiceNotAllowed, voiceMissing, noVoice, noModel, busy, offline
+        /// The key works but lacks a permission: ElevenLabs' name for it ("voices_read",
+        /// "text_to_speech"; "" when the answer doesn't say).
+        case missingPermission(String)
         case timedOut, noAudio, tooLong
         case other(Int)
 
@@ -175,7 +184,7 @@ public enum ElevenLabsVoice {
                 return audio && body.count < smallestAudio ? .noAudio : nil
             }
             if text.contains("quota_exceeded") { return .usedUp }
-            if text.contains("missing_permissions") { return .missingPermission }
+            if text.contains("missing_permissions") { return .missingPermission(permission(in: text)) }
             switch status {
             case 401: return .wrongKey
             case 402, 403: return .voiceNotAllowed
@@ -189,9 +198,8 @@ public enum ElevenLabsVoice {
             switch self {
             case .noKey: "There is no ElevenLabs key on this device yet."
             case .wrongKey: "ElevenLabs doesn't accept this key. Copy it once more, or create a new one."
-            case .missingPermission:
-                "The key works, but it isn't allowed to do this. Switch on \u{201C}Text to Speech\u{201D}, \u{201C}Voices\u{201D}, "
-                    + "\u{201C}Models\u{201D} and \u{201C}User\u{201D} for it at ElevenLabs."
+            case .missingPermission(let permission):
+                Self.permissionText(permission)
             case .usedUp: "Your ElevenLabs characters for this month are used up. Your device's voice speaks until they renew."
             case .voiceNotAllowed: "This voice isn't part of your ElevenLabs plan. Choose another one."
             case .voiceMissing: "ElevenLabs doesn't know this voice any more. Choose another one."
@@ -203,6 +211,37 @@ public enum ElevenLabsVoice {
             case .noAudio: "ElevenLabs sent no sound. Your device's voice speaks for now."
             case .tooLong: "That sentence is too long for ElevenLabs. Your device's voice says it."
             case .other(let code): "ElevenLabs couldn't do this (error \(code))."
+            }
+        }
+
+        /// The permissions Nina needs, as ElevenLabs names them in an answer, in the order they're asked.
+        public static let knownPermissions = ["text_to_speech", "voices_read", "models_read", "user_read"]
+
+        /// Which permission an answer says is missing ("" when it names none Nina knows).
+        static func permission(in text: String) -> String {
+            if let known = knownPermissions.first(where: { text.contains($0) }) { return known }
+            guard let range = text.range(of: #"permission[s]?\s+([a-z_]+)"#, options: .regularExpression) else { return "" }
+            let word = text[range].split(separator: " ").last.map(String.init) ?? ""
+            return word.contains("_") ? word : ""
+        }
+
+        /// What to switch on at ElevenLabs for `permission` – named the way ElevenLabs' key page
+        /// shows it. Making a new key without restrictions always works too.
+        public static func permissionText(_ permission: String) -> String {
+            let fix = " At ElevenLabs, open the key under Developers \u{2192} API Keys and allow it, or make a new key "
+                + "without restrictions and paste it here."
+            switch permission {
+            case "voices_read":
+                return "This ElevenLabs key may not read your voices (\u{201C}Voices\u{201D}: Read)." + fix
+            case "text_to_speech":
+                return "This ElevenLabs key may not speak (\u{201C}Text to Speech\u{201D})." + fix
+            case "models_read":
+                return "This ElevenLabs key may not read the speech models (\u{201C}Models\u{201D}: Read)." + fix
+            case "user_read":
+                return "This ElevenLabs key may not read your account (\u{201C}User\u{201D}: Read)." + fix
+            default:
+                return "The key works, but it isn't allowed to do this. Nina needs \u{201C}Text to Speech\u{201D} and "
+                    + "\u{201C}Voices\u{201D} (Read)." + fix
             }
         }
 
@@ -219,7 +258,7 @@ public enum ElevenLabsVoice {
 
     /// What goes to ElevenLabs.
     public static let sent: [String] = [
-        "The sentences Nina says in a check-in – with the meal names, foods and kcal she reads back",
+        "The sentences Nina says out loud – in a check-in and when you talk with her in Ask Nina – with the meal names, foods and kcal she reads back",
         "The voice and speech model Nina uses (from your account; you can change them)",
     ]
 

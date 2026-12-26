@@ -227,6 +227,15 @@ struct NutritionScorePartRowView: View {
                 Text(value)
                     .font(NinaFont.rowDetail)
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            // Vitamins & minerals: which are low and which unknown; Variety: the groups that
+            // would add one to the day.
+            if let detail = row.detail {
+                Text(detail)
+                    .font(NinaFont.rowDetail)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if let tip = row.tip {
                 Text(tip)

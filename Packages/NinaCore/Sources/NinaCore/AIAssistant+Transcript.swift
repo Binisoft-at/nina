@@ -17,9 +17,13 @@ public struct AIChat: Codable, Equatable, Sendable, Identifiable {
     public var proposals: [AIProposal]
     /// Notes for the assistant ("Confirmed: …") that go with the next question.
     public var pendingNotes: [String]
+    /// Build 85: the chat's first messages, summed up for the assistant (`AIChatFold`): sent as a
+    /// short <so_far> record instead of those messages. The screen still shows every message.
+    /// Optional, so chats stored before still read.
+    public var fold: AIChatFold?
 
     public init(id: UUID = UUID(), title: String = "", created: Date = Date(), messages: [AIMessage] = [],
-                proposals: [AIProposal] = [], pendingNotes: [String] = []) {
+                proposals: [AIProposal] = [], pendingNotes: [String] = [], fold: AIChatFold? = nil) {
         self.id = id
         self.title = title
         self.created = created
@@ -27,6 +31,7 @@ public struct AIChat: Codable, Equatable, Sendable, Identifiable {
         self.messages = messages
         self.proposals = proposals
         self.pendingNotes = pendingNotes
+        self.fold = fold
     }
 
     public var isEmpty: Bool { messages.isEmpty }
@@ -128,7 +133,7 @@ extension AIAssistant {
         guard message.role == .user, !message.isToolResultsOnly else { return nil }
         let texts = message.content.compactMap { block -> String? in
             guard block.blockType == "text", let text = block["text"]?.stringValue else { return nil }
-            if text.hasPrefix(contextTag) || text.hasPrefix(noteTag) { return nil }
+            if text.hasPrefix(contextTag) || text.hasPrefix(noteTag) || text.hasPrefix(AIChatFold.tag) { return nil }
             return text
         }
         let joined = texts.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)

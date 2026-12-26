@@ -95,4 +95,16 @@ public struct ScoreCurve: Equatable, Sendable {
 
     /// Different plants in 7 days (the "30 plants a week" idea of the American Gut Project).
     public static let diversity = ScoreCurve((5, 0), (30, 100))
+
+    /// A vitamin or mineral, eaten ÷ its reference (Nina's own, score version 2): gentle near the
+    /// top – 70 % gives 85 (EFSA's average requirement is about 80 % of the reference intake, so
+    /// most people are covered there), the reference all points, more adds nothing (capped).
+    public static let micronutrient = ScoreCurve((0, 0), (0.7, 85), (1, 100))
+
+    /// Food groups of a day (FAO's Minimum Dietary Diversity: 5 groups is a varied day): one
+    /// group gives nothing, five all points.
+    public static let foodGroups = ScoreCurve((1, 0), (FoodPattern.fullGroups, 100))
+
+    /// Different foods in 7 days: 5 give nothing, 20 all points (Nina's own line).
+    public static let differentFoods = ScoreCurve((5, 0), (FoodPattern.fullFoods, 100))
 }

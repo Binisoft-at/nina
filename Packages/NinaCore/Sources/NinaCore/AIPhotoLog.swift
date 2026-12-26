@@ -20,8 +20,9 @@ public enum AIPhotoLog {
 
     /// Judging portions from a picture needs a little more thought than typed text.
     public static let effort: AIEffort = .medium
-    /// One JSON object for a plate of food.
-    public static let maxTokens = 4_000
+    /// One JSON object for a plate of food. Build 85: 6,000 (was 4,000) – new foods carry their
+    /// vitamins and minerals too.
+    public static let maxTokens = 6_000
     /// After this the row says "Still working…" (the photo has to travel first).
     public static let softLimit: Duration = .seconds(15)
     /// After this the request is cancelled ("Nina took too long").
@@ -30,8 +31,9 @@ public enum AIPhotoLog {
     public static let candidateLimit = 24
     /// Most entries one photo may add (the rest become notes).
     public static let maxEntries = 12
-    /// Bump with any change of `systemText` (and the fixture with it).
-    public static let version = 2
+    /// Bump with any change of `systemText` (and the fixture with it). 3 (Build 85): new foods carry
+    /// the tracked vitamins and minerals too.
+    public static let version = 3
     /// The <candidates> block's line: there is no typed line to match, only the photo.
     public static let candidatesLine = "the photo"
 
@@ -59,8 +61,9 @@ public enum AIPhotoLog {
     person's own foods, saved meals and what they often eat at this meal: when one is the same food (same kind; \
     brand and preparation fit), use its id. Only when none fits, add the food to foods: a short key, the name in \
     the food-name language from <context> with name_de, its category when one fits, typical values per 100 g \
-    or 100 ml as prepared (energy, protein, carbs and fat; fiber, sugar and salt when known; cooking fat and \
-    sauce in the dish's values), estimate true, and one natural portion in servings; then log it by its key. Amounts: your best estimate of \
+    or 100 ml as prepared, from food tables (energy, protein, carbs and fat, and always fiber, sugar, saturated \
+    fat, sodium, potassium, calcium, iron, magnesium, zinc, vitamins C, D, E, B12 and folate – 0 where the food \
+    has none; cooking fat and sauce in the dish's values), estimate true, and one natural portion in servings; then log it by its key. Amounts: your best estimate of \
     what is in the photo, in g (ml for drinks) – judge the size by the plate, the cutlery, a hand or the \
     packaging; a candidate's portion name ("slice", "piece") only for whole ones you can count. A package with a \
     readable brand: name the brand. Day and meal: the target in <context>, unless <text> names another; meal is \

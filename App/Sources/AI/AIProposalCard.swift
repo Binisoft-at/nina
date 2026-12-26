@@ -31,6 +31,9 @@ struct AIProposalCard: View {
             if !proposal.foods.isEmpty || !proposal.meals.isEmpty {
                 newThings
             }
+            if !proposal.fills.isEmpty {
+                fills
+            }
             if !proposal.notes.isEmpty {
                 leftOut
             }
@@ -106,6 +109,37 @@ struct AIProposalCard: View {
                     }
                 }
             }
+        }
+        .ninaInner()
+    }
+
+    // MARK: Values filled in (Build 85)
+
+    /// "Fill in 8 values for Skyr, Oats and 2 more foods": one tick per food, what it gets per 100 g.
+    /// Only values the food lacks; the ones it has stay.
+    private var fills: some View {
+        VStack(alignment: .leading, spacing: NinaSpace.s) {
+            Text(AIAssistant.fillsTitle(proposal.fills) ?? "")
+                .font(NinaFont.label)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(proposal.fills) { fill in
+                AIProposalTick(isOn: fill.isIncluded, isEnabled: isPending, label: fill.name) {
+                    ask.setIncluded(fill.id, !fill.isIncluded, in: proposal.id)
+                } content: {
+                    VStack(alignment: .leading, spacing: NinaSpace.xxs) {
+                        AIProposalName(name: fill.brand.isEmpty ? fill.name : fill.name + " · " + fill.brand, isEstimate: true)
+                        Text("Per 100 \(fill.unit.symbol): " + AIAssistant.fillDetail(fill.values))
+                            .font(NinaFont.note)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            Text("Only missing values are added – what the foods have stays as it is.")
+                .font(NinaFont.note)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .ninaInner()
     }

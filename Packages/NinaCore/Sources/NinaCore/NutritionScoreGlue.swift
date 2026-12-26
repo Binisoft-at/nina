@@ -9,7 +9,10 @@ import Foundation
 /// - Protein per meal is judged only when the plan sets a minimum per meal, with Today's meal-pill
 ///   rule (`ProteinMeals.Rule`: the plan's meals or every meal slot, `effectiveCount`), no weight.
 /// - The food groups read the scored day and the 6 days before it; today they read the 7 days
-///   before (today is still being eaten). Days marked incomplete are left out.
+///   before (today is still being eaten) – the variety part also today's groups and foods so far,
+///   which can only add. Days marked incomplete are left out.
+/// - Vitamins and minerals are measured against the markers' references (`NutrientMarkers`, EFSA)
+///   for the profile's sex and age.
 public enum NutritionScoreGlue {
     /// What the score needs beyond the days.
     public struct Context: Sendable {
@@ -20,20 +23,24 @@ public enum NutritionScoreGlue {
         public var mealSlots: [String]
         /// Goals are set (a profile with targets, or a plan); without them the plan parts aren't judged.
         public var hasGoals: Bool
-        /// For the whole-grain line (75 g for women, else 90 g).
+        /// For the whole-grain line (75 g for women, else 90 g) and the vitamins' and minerals'
+        /// references.
         public var sex: Sex
+        /// Years, for the references of calcium and iron; nil = unknown (adult values).
+        public var age: Int?
         /// Own foods tagged whole grain (`NutritionFoodGroups.isWholeGrainTag`).
         public var wholeGrainFoods: Set<FoodRef>
         public var calendar: Calendar
 
         public init(today: DayKey, plan: CoachPlan = CoachPlan(), mealSlots: [String] = MealSlot.defaults.map(\.id),
-                    hasGoals: Bool = true, sex: Sex = .unspecified, wholeGrainFoods: Set<FoodRef> = [],
+                    hasGoals: Bool = true, sex: Sex = .unspecified, age: Int? = nil, wholeGrainFoods: Set<FoodRef> = [],
                     calendar: Calendar = .current) {
             self.today = today
             self.plan = plan
             self.mealSlots = mealSlots
             self.hasGoals = hasGoals
             self.sex = sex
+            self.age = age.flatMap { $0 > 0 ? $0 : nil }
             self.wholeGrainFoods = wholeGrainFoods
             self.calendar = calendar
         }
@@ -77,7 +84,8 @@ public enum NutritionScoreGlue {
             if let start, day.day < start { continue }
             if let end, day.day > end { continue }
             let window = self.window(for: day.day, today: context.today, calendar: context.calendar)
-            let pattern = FoodPatternBuilder.pattern(window.compactMap(dayGroups))
+            let pattern = FoodPatternBuilder.pattern(window.compactMap(dayGroups), scored: dayGroups(day.day),
+                                                     isRunning: day.day == context.today)
             result[day.day] = NutritionScoreEngine.score(input(day, pattern: pattern, context: context), weights: weights)
         }
         return result
@@ -103,11 +111,33 @@ public enum NutritionScoreGlue {
             nutrients[key] = NutritionScoreInput.Amount(value, share: day.coverage(nutrient))
         }
         let targets = NutritionScoreInput.Targets(energy: day.targets.energy, protein: day.targets.protein, carbs: day.targets.carbs)
+        var micronutrients: [NutritionScoreInput.Micronutrient: NutritionScoreInput.Amount] = [:]
+        for (key, nutrient) in micronutrientMap {
+            guard let value = day.eaten[nutrient] else { continue }
+            micronutrients[key] = NutritionScoreInput.Amount(value, share: day.coverage(nutrient))
+        }
         return NutritionScoreInput(timing: timing, isMarkedIncomplete: day.isIncomplete, energy: day.energy, nutrients: nutrients,
                                    targets: targets, hasGoals: context.hasGoals, isPaused: day.isPaused,
                                    isTrainingDay: day.isTrainingDay, proteinMeals: proteinMeals(day, context: context),
-                                   pattern: pattern, wholeGrainGoal: context.sex == .female ? 75 : 90)
+                                   pattern: pattern, wholeGrainGoal: context.sex == .female ? 75 : 90,
+                                   micronutrients: micronutrients, references: references(sex: context.sex, age: context.age))
     }
+
+    /// The vitamins' and minerals' references (the markers' minimums, EFSA) for a sex and an age.
+    public static func references(sex: Sex, age: Int?) -> [NutritionScoreInput.Micronutrient: Double] {
+        let person = NutrientMarkers.Person(sex: sex, age: age)
+        var references: [NutritionScoreInput.Micronutrient: Double] = [:]
+        for (key, _) in micronutrientMap {
+            guard let marker = NutrientMarkers.MarkerID(rawValue: key.rawValue),
+                  let minimum = NutrientMarkers.reference(for: marker, person: person)?.min else { continue }
+            references[key] = minimum
+        }
+        return references
+    }
+
+    /// The score's vitamins and minerals and Nina's nutrients (the same raw values).
+    static let micronutrientMap: [(NutritionScoreInput.Micronutrient, Nutrient)] =
+        NutritionScoreInput.Micronutrient.allCases.compactMap { key in Nutrient(rawValue: key.rawValue).map { (key, $0) } }
 
     /// Protein meals under Today's meal-pill rule, only when the plan sets a minimum per meal.
     public static func proteinMeals(_ day: NutritionDay, context: Context) -> NutritionScoreInput.ProteinMealCount? {

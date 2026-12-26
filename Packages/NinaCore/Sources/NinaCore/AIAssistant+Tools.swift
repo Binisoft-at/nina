@@ -53,13 +53,22 @@ extension AIAssistant {
         case .proposeChanges:
             """
             Call this to add anything to Nina: new foods, new saved meals or recipes, diary entries \
-            and water. Nothing is saved yet: the app shows the person a preview, and they confirm or \
+            and water – and to fill in values that foods already in the library lack (food_fills). \
+            Nothing is saved yet: the app shows the person a preview, and they confirm or \
             decline it there; this tool returns at once with the totals of the preview and any \
             problems. It only adds – it can't change or delete what exists, and entries already \
             logged at the same meal on the same day are left out. Use food ids from search_foods or \
             get_days; define a food in "foods" only when the library has nothing that fits, and refer \
-            to it by its key. Days must be within 30 days back and 60 days ahead.
+            to it by its key. Days must be within 30 days back and 60 days ahead. food_fills only \
+            fills empty values (fiber, sugar, saturated fat, salt, vitamins and minerals) of up to 20 \
+            own or built-in foods; a value the food has is never changed.
             """
+        case .getFrequentFoods:
+            frequentFoodsDescription
+        case .remember:
+            rememberDescription
+        case .forget:
+            forgetDescription
         }
     }
 
@@ -94,8 +103,27 @@ extension AIAssistant {
         case .getNutritionScore:
             nutritionScoreSchema
         case .proposeChanges:
-            proposalSchema
+            chatProposalSchema
+        case .getFrequentFoods:
+            frequentFoodsSchema
+        case .remember:
+            rememberSchema
+        case .forget:
+            forgetSchema
         }
+    }
+
+    /// propose_changes in the chat: the proposal and, after it, `food_fills` (Build 85). Quick log
+    /// and meal photos keep `proposalSchema` (they never fill in values).
+    static var chatProposalSchema: AIJSON {
+        guard case .object(var members) = proposalSchema,
+              let index = members.firstIndex(where: { $0.key == "properties" }),
+              case .object(var properties) = members[index].value else { return proposalSchema }
+        properties.append(AIJSON.Member("food_fills", arraySchema(fillSchema,
+            description: "Missing values for foods already in the library (own or built-in): only values the food doesn't have yet, per 100 g or 100 ml.",
+            maxItems: maxFills)))
+        members[index].value = .object(properties)
+        return .object(members)
     }
 
     static var proposalSchema: AIJSON {
@@ -343,6 +371,14 @@ extension AIAssistant {
             return "Checked a nutrition score"
         case .proposeChanges:
             return "Prepared a preview"
+        case .getFrequentFoods:
+            return "Looked at the foods you log most"
+        case .remember:
+            let text = AIMemory.cleaned(input["text"]?.stringValue ?? "")
+            guard !text.isEmpty else { return "Remembered a note" }
+            return "Remembered: " + (text.count > 48 ? String(text.prefix(47)).trimmingCharacters(in: .whitespaces) + "…" : text)
+        case .forget:
+            return "Forgot a note"
         case nil:
             // A tool added later: its name in words ("get_week_review" → "Week review").
             var words = name.split(separator: "_").map(String.init)
@@ -364,6 +400,9 @@ extension AIAssistant {
         case .getDaySummary: "moon.stars"
         case .getNutritionScore: "gauge.with.needle"
         case .proposeChanges: "list.bullet.clipboard"
+        case .getFrequentFoods: "chart.bar"
+        case .remember: "brain"
+        case .forget: "brain"
         case nil: "sparkle.magnifyingglass"
         }
     }

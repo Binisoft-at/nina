@@ -20,6 +20,8 @@ final class CallVoice: NSObject {
     var onFinished: (() -> Void)?
     /// ElevenLabs won't work for the rest of the check-in: the flow switches to the device's voice.
     var onVoiceFailed: (() -> Void)?
+    /// Why ElevenLabs last didn't speak (Settings shows it under "Hear Nina"); nil after it spoke.
+    private(set) var lastProblem: ElevenLabsVoice.Problem?
 
     private let synthesizer = AVSpeechSynthesizer()
     private var player: AVAudioPlayer?
@@ -66,8 +68,10 @@ final class CallVoice: NSObject {
             guard let self, !Task.isCancelled, self.line == current else { return }
             switch result {
             case .success(let file):
+                self.lastProblem = nil
                 self.play(file, line: current, fallback: callLine)
             case .failure(let problem):
+                self.lastProblem = problem
                 AppLog.notice("Check-in: ElevenLabs didn't speak (\(Self.logName(problem)))", category: "call")
                 if problem.stopsEverything {
                     self.choice = .device

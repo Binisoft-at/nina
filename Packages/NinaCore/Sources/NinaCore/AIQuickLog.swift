@@ -17,8 +17,9 @@ public enum AIQuickLog {
 
     /// A short answer: low effort is plenty.
     public static let effort: AIEffort = .low
-    /// One JSON object for a few foods.
-    public static let maxTokens = 4_000
+    /// One JSON object for a few foods. Build 85: 6,000 (was 4,000) – a new food carries 14 more
+    /// values (vitamins and minerals), so 8 new foods still fit. Only what is written is charged.
+    public static let maxTokens = 6_000
     /// After this the row says "Still working…".
     public static let softLimit: Duration = .seconds(12)
     /// After this the request is cancelled ("Nina took too long").
@@ -36,8 +37,9 @@ public enum AIQuickLog {
     public static let system: [String] = [systemText]
 
     /// Raised whenever `systemText` changes on purpose (its fingerprint is pinned in the tests).
-    /// 2 (round 10): new foods name their category.
-    public static let promptVersion = 2
+    /// 2 (round 10): new foods name their category. 3 (Build 85): new foods carry the tracked
+    /// vitamins and minerals too.
+    public static let promptVersion = 3
 
     static let systemText: String = {
         let schema = AIAssistant.proposalSchema.jsonString
@@ -51,8 +53,9 @@ public enum AIQuickLog {
         itself exactly as listed, so never put them in entries. For a line in <candidates>, use a candidate's id \
         when it is the same food (same kind; brand and preparation fit); usual_amount is one normal portion. Only \
         when no candidate fits, add the food to foods: a short key, the name in the food-name language from \
-        <context> with name_de, its category when one fits, typical values per 100 g or 100 ml (energy, protein, \
-        carbs and fat; fiber, sugar and salt when known), estimate true and one natural portion in servings; then \
+        <context> with name_de, its category when one fits, typical values per 100 g or 100 ml from food tables \
+        (energy, protein, carbs and fat, and always fiber, sugar, saturated fat, sodium, potassium, calcium, iron, \
+        magnesium, zinc, vitamins C, D, E, B12 and folate – 0 where the food has none), estimate true and one natural portion in servings; then \
         log it by its key. Amounts: the person's number and unit, else the candidate's usual_amount, else one \
         typical portion; use unit "serving" or a portion's name only when the food has it. Day and meal: the \
         target in <context>, unless the \

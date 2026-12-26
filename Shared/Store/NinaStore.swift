@@ -443,6 +443,16 @@ struct NinaStore {
         let copies = planKeys(forCopying: entries, to: day, planned: status == .planned)
         var created: [LogEntry] = []
         let group = UUID().uuidString
+        // A saved meal logged in one go stays one row when two or more of its foods are copied to the
+        // same meal: they get a fresh group id that still names the meal (`SavedMealUse.groupID`).
+        var mealGroups: [String: String] = [:]
+        let mealGroupCounts = Dictionary(grouping: copies.compactMap { (source, _) -> String? in
+            SavedMealUse.mealRef(groupID: source.groupID) == nil ? nil : source.groupID + "\u{1F}" + (meal ?? source.meal)
+        }, by: { $0 }).mapValues(\.count)
+        for (key, count) in mealGroupCounts where count > 1 {
+            let groupID = String(key[..<(key.firstIndex(of: "\u{1F}") ?? key.endIndex)])
+            if let id = SavedMealUse.mealRef(groupID: groupID)?.uuid { mealGroups[key] = SavedMealUse.groupID(meal: id) }
+        }
         for (index, (source, planKey)) in copies.enumerated() {
             let target = meal ?? source.meal
             let entry = LogEntry(day: day, time: defaultTime(on: day, meal: target, settings: settings), meal: target, name: source.name)
@@ -458,7 +468,7 @@ struct NinaStore {
             entry.tags = source.tags
             entry.status = status.rawValue
             entry.source = "copy"
-            entry.groupID = copies.count > 1 ? group : ""
+            entry.groupID = mealGroups[source.groupID + "\u{1F}" + target] ?? (copies.count > 1 ? group : "")
             entry.planKey = planKey
             entry.sortOrder = Date().timeIntervalSinceReferenceDate + Double(index) / 100
             context.insert(entry)

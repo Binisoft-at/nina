@@ -256,6 +256,24 @@ extension NinaStore {
                            saveNow: saveNow)
     }
 
+    // MARK: A logged meal again
+
+    /// A logged saved meal copied as a whole ("Again" on its row on Today, build 85): its foods
+    /// copied as any copy is (`copy`: the meal's time on that day, a routine's plan key), then one
+    /// new group id that names the saved meal, so the copies are one row again and count as one
+    /// more use of it (`SavedMealUse`). Foods of no saved meal are copied as they are. Saves.
+    @discardableResult
+    func copySavedMeal(_ parts: [LogEntry], to day: DayKey, meal: String? = nil, status: EntryStatus = .eaten) -> [LogEntry] {
+        let copies = copy(parts, to: day, meal: meal, status: status)
+        let mealID = parts.lazy.compactMap { (entry: LogEntry) -> UUID? in SavedMealUse.mealRef(groupID: entry.groupID)?.uuid }.first
+        guard let mealID, !copies.isEmpty else { return copies }
+        let group = SavedMealUse.groupID(meal: mealID)
+        for entry in copies { entry.groupID = group }
+        if status == .eaten, let saved = recipe(mealID) { saved.lastUsedAt = Date() }
+        save()
+        return copies
+    }
+
     // MARK: A meal already planned
 
     /// The entries of the saved meal `recipeID` still planned for `day` at `meal`: those its

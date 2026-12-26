@@ -667,7 +667,7 @@ extension AIAssistant {
     public static func foods(_ matches: [FoodMatch], query: String, language: FoodLanguage) -> AIJSON {
         var members: [AIJSON.Member] = [
             AIJSON.Member("query", .string(query)),
-            AIJSON.Member("matches", .array(matches.map { foodJSON($0, language: language) })),
+            AIJSON.Member("matches", .array(matches.map { foodJSON($0, language: language, showsMissing: true) })),
         ]
         if matches.isEmpty {
             members.append(AIJSON.Member("hint", "Nothing found. Try another name (English or German), a simpler word, or define the food in propose_changes."))
@@ -681,7 +681,9 @@ extension AIAssistant {
         matches.map { foodJSON($0, language: language) }
     }
 
-    static func foodJSON(_ match: FoodMatch, language: FoodLanguage) -> AIJSON {
+    /// `showsMissing` (search_foods, Build 85): the tracked values the food lacks, so Nina can offer
+    /// to fill them in (quick log's candidates leave it out).
+    static func foodJSON(_ match: FoodMatch, language: FoodLanguage, showsMissing: Bool = false) -> AIJSON {
         let record = match.record
         var fields: [AIJSON.Member] = [
             AIJSON.Member("id", .string(record.ref.rawValue)),
@@ -701,6 +703,10 @@ extension AIAssistant {
         }
         fields.append(AIJSON.Member("per", .string(per)))
         fields.append(AIJSON.Member("nutrients", nutrientsJSON(record.nutrients, Nutrient.allCases)))
+        if showsMissing {
+            let missing = missingNutrients(of: match)
+            if !missing.isEmpty { fields.append(AIJSON.Member("missing", .array(missing.map { .string(key(for: $0)) }))) }
+        }
         if !record.servings.isEmpty {
             fields.append(AIJSON.Member("portions", .array(record.servings.map { serving in
                 .object([

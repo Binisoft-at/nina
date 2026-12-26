@@ -6,16 +6,18 @@ import BinisoftKit
 import NinaCore
 
 // Round 10, the food camera's screen (iPhone, iPad): the back camera's live picture
-// (`BarcodeCapture(takesPhotos: true)`, a plain preview layer), a small note while a code that
-// isn't for food is in view, the shutter, and the Photos picker beside it. A product's code seen
-// live stops the camera and opens the "No AI needed" card at once, a Nina link its card (opened
-// only with a tap there; the sheet decides: `PhotoLiveCodes`). The demo screens show a drawn
-// sample meal instead of the live feed.
+// (`BarcodeCapture.food`, a plain preview layer – on screen at once over a quiet placeholder, no
+// spinner), a small note while a code that isn't for food is in view, the shutter, and the Photos
+// picker beside it. A product's code seen live stops the camera and opens the "No AI needed" card
+// at once, a Nina link its card (opened only with a tap there; the sheet decides:
+// `PhotoLiveCodes`). The demo screens show a drawn sample meal instead of the live feed.
 
 struct PhotoLogCameraView: View {
     let capture: BarcodeCapture?
     let isRunning: Bool
     let access: BarcodeCameraAccess
+    /// The camera didn't start (the Photos button still works).
+    var failed = false
     /// The note of a code in view that isn't for food.
     let hint: FoodCode?
     /// Instead of the live feed (the demo screens).
@@ -62,15 +64,20 @@ struct PhotoLogCameraView: View {
                 .clipped()
                 .ignoresSafeArea(edges: .bottom)
                 .accessibilityLabel("Camera")
-        } else if isRunning, let capture {
-            BarcodeCameraPreview(session: capture.session)
-                .ignoresSafeArea(edges: .bottom)
-                .accessibilityLabel("Camera")
         } else if access == .denied {
             denied
         } else {
-            ProgressView()
-                .tint(.white)
+            // Attached at once, before the camera runs: the placeholder shows until the first
+            // frame covers it.
+            BarcodeCameraWaiting()
+            if access == .granted, let capture {
+                BarcodeCameraPreview(capture: capture)
+                    .ignoresSafeArea(edges: .bottom)
+                    .accessibilityLabel("Camera")
+            }
+            if failed {
+                BarcodeCameraProblem(text: "The camera couldn't start – choose a photo instead.")
+            }
         }
     }
 
@@ -176,7 +183,10 @@ private extension View {
 }
 
 /// The food camera's session for the sheet: access, running, a still being taken. The sheet's
-/// `.task(id: Run)` starts and stops it; `runAgain` starts it again after a card.
+/// `.task(id: Run)` starts and stops it; `runAgain` starts it again after a card. The camera is the
+/// app's one food camera (`BarcodeCapture.food`: set up once, maybe started already while the
+/// sheet slid in); the sheet holds it from its first run (`claim`), so a sheet that closes late
+/// doesn't stop the next one's.
 @MainActor
 @Observable
 final class PhotoLogCameraModel {
@@ -185,34 +195,41 @@ final class PhotoLogCameraModel {
         let id: UUID
     }
 
-    private(set) var capture: BarcodeCapture?
+    /// The food camera; nil without one.
+    var capture: BarcodeCapture? { BarcodeCamera.isAvailable ? BarcodeCapture.food : nil }
     private(set) var isRunning = false
+    /// The camera didn't start (another app is using it, it can't be used right now).
+    private(set) var failed = false
     private(set) var access = BarcodeCameraAccess.current
     private(set) var isTaking = false
     /// A new value starts the camera again (back from a card).
     private(set) var runID = UUID()
+    /// This sheet's hold on the camera, from its first run (never in `init`: SwiftUI may make a
+    /// model it then throws away).
+    @ObservationIgnored private var owner: Int?
 
     /// Asks for the camera the first time, then starts it (or stops it when it isn't wanted).
-    /// `onCodes`: every code of each frame that has any.
+    /// `onCodes`: the steady codes of the frames that have any.
     func run(_ wanted: Bool, onCodes: @escaping ([FoodCode]) -> Void) async {
         guard wanted else {
             stop()
             return
         }
         if access == .unknown { access = await BarcodeCameraAccess.ask() }
-        guard access == .granted, !Task.isCancelled else { return }
-        let camera = capture ?? BarcodeCapture(takesPhotos: true)
-        capture = camera
+        guard access == .granted, !Task.isCancelled, let camera = capture else { return }
+        let owner = self.owner ?? camera.claim()
+        self.owner = owner
         camera.onCodes = onCodes
-        let started = await camera.start()
+        let started = await camera.start(for: owner)
         // A newer run (back from a card, the sheet closing) has taken over.
         guard !Task.isCancelled else { return }
         isRunning = started
+        failed = !started
         AppLog.info("Food camera: \(started ? "running" : "couldn't start")", category: "barcode")
     }
 
     func stop() {
-        capture?.stop()
+        if let owner { capture?.stop(for: owner) }
         isRunning = false
     }
 

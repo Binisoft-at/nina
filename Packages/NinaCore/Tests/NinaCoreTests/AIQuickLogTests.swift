@@ -28,7 +28,7 @@ struct AIQuickLogTests {
             #expect(!lower.contains(name), "\(name)")
         }
         #expect(AIQuickLog.effort == .low)
-        #expect(AIQuickLog.maxTokens == 4_000)
+        #expect(AIQuickLog.maxTokens == 6_000)
         #expect(AIQuickLog.softLimit == .seconds(12))
         #expect(AIQuickLog.giveUpAfter == .seconds(25))
         #expect(AIQuickLog.candidatesPerLine == 8)

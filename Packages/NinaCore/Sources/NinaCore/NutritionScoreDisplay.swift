@@ -111,6 +111,9 @@ public enum NutritionScoreDisplay {
         public var fraction: Double?
         /// What was measured: "22 g", "11 % of calories".
         public var value: String?
+        /// A second line for the parts that have one: the low and unknown vitamins and minerals,
+        /// or the food groups that would add one to the day.
+        public var detail: String?
         /// The tip, when the part has room worth one.
         public var tip: String?
         /// Why it isn't in the day's score: "rest day".
@@ -156,7 +159,7 @@ public enum NutritionScoreDisplay {
             note = NutritionScoreCopy.groupSkip(common)
             shownSkips = skipped.filter { $0.reason != common }
         }
-        let rows = judged.map(partRow) + shownSkips.map(skippedRow)
+        let rows = judged.map { partRow($0, of: score) } + shownSkips.map(skippedRow)
         let earned = judged.map(\.points).reduce(0, +)
         let maximum = judged.map(\.maxPoints).reduce(0, +)
         let footer = group == .plan && score.state == .soFar ? NutritionScoreCopy.leftLine(score.left) : nil
@@ -179,21 +182,22 @@ public enum NutritionScoreDisplay {
         return best
     }
 
-    static func partRow(_ part: NutritionScore.Part) -> PartRow {
+    static func partRow(_ part: NutritionScore.Part, of score: NutritionScore) -> PartRow {
         let title = NutritionScoreCopy.title(part.id)
         let points = NutritionScoreCopy.points(part)
-        let value = NutritionScoreCopy.value(part)
+        let value = NutritionScoreCopy.value(part, of: score)
+        let detail = NutritionScoreCopy.detail(part, of: score)
         let tip = part.roomKey.map { NutritionScoreCopy.room($0) }
         let fraction = part.maxPoints > 0 ? min(1, max(0, part.points / part.maxPoints)) : 0
-        return PartRow(id: part.id, title: title, points: points, fraction: fraction, value: value, tip: tip,
+        return PartRow(id: part.id, title: title, points: points, fraction: fraction, value: value, detail: detail, tip: tip,
                        notJudged: nil, about: NutritionScoreCopy.about(part.id),
-                       spoken: spoken(["\(title), \(points) points", value, tip]))
+                       spoken: spoken(["\(title), \(points) points", value, detail, tip]))
     }
 
     static func skippedRow(_ item: NutritionScore.NotJudged) -> PartRow {
         let title = NutritionScoreCopy.title(item.id)
         let reason = NutritionScoreCopy.skip(item.reason)
-        return PartRow(id: item.id, title: title, points: nil, fraction: nil, value: nil, tip: nil, notJudged: reason,
+        return PartRow(id: item.id, title: title, points: nil, fraction: nil, value: nil, detail: nil, tip: nil, notJudged: reason,
                        about: NutritionScoreCopy.about(item.id), spoken: "\(title), not judged: \(reason).")
     }
 

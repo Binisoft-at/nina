@@ -13,12 +13,15 @@ public enum CallDiary {
         public var status: EntryStatus
         public var energy: Double
         public var protein: Double
+        /// The food's name as logged (Build 85: "What did I have for lunch?", `CallQuestion`).
+        public var name: String
 
-        public init(meal: String, status: EntryStatus = .eaten, energy: Double = 0, protein: Double = 0) {
+        public init(meal: String, status: EntryStatus = .eaten, energy: Double = 0, protein: Double = 0, name: String = "") {
             self.meal = meal
             self.status = status
             self.energy = energy
             self.protein = protein
+            self.name = name
         }
     }
 

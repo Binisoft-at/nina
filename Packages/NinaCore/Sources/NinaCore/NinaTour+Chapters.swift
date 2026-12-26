@@ -66,7 +66,7 @@ extension NinaTour {
         id: "coach", title: "The Coach", summary: "Checks, weigh-ins, your nutrition, the check-in and planning ahead",
         symbol: "figure",
         stepIDs: ["checks", "leanCoach", "allChecked", "weigh-in", "measure", "protein", "progress", "chartScrub", "nutritionFocus",
-                  "nutrientMarkers", "nutritionPatterns", "checkin", "checkinFast", "yourDay", "nutritionScore", "photos", "goalSetup",
+                  "nutrientMarkers", "nutritionPatterns", "checkin", "checkinFast", "yourDay", "nutritionScore", "scoreVariety", "photos", "goalSetup",
                   "plan-ahead", "planFood", "planDayTypes", "planWeek"]
     )
 
@@ -75,8 +75,8 @@ extension NinaTour {
     public static let everywhere = NinaTourChapter(
         id: "everywhere", title: "Everywhere", summary: "Import, the AI Package, watch, widgets, Siri and backups",
         symbol: "sparkles",
-        stepIDs: ["create", "setup-ai", "aiPackage", "aiPackageFillDays", "meetNina", "askNina", "omniLog", "logField", "startInField", "reviewBeforeAdding", "photoLog", "talkToNina",
-                  "eveningCheckIn", "checkInAlarm", "aiSummaries", "clipboardImport", "heroBand", "usualMeal", "logTools",
+        stepIDs: ["create", "setup-ai", "aiPackage", "aiPackageFillDays", "meetNina", "askNina", "omniLog", "logField", "startInField", "reviewBeforeAdding", "photoLog", "talkToNina", "talkInAskNina",
+                  "eveningCheckIn", "checkInAlarm", "aiSummaries", "ninaRemembers", "clipboardImport", "heroBand", "usualMeal", "foldMeals", "logTools",
                   "adjustMeal", "quickAddSmarter", "recentsPerMeal", "searchLog", "undoBar", "undoLater", "dragdrop", "watchCoach",
                   "watchPages", "watchLog", "watchHealth", "coachWidget", "widgetButtons", "moreWidgets", "siri", "reminderAnswers", "menubar",
                   "menubarChecks", "healthBody", "history", "backup", "autobackup", "backupList", "thalia", "thaliaChecks", "heraScore",

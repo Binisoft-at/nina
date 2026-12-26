@@ -212,6 +212,40 @@ click below and the occasional account step you ask for.
     `Watch/Sources/WatchRing.swift`; `LogTarget.barCompact` (the field's short prompt); `DaySummary.Input.nextDayIsToday`.
   - Screens: `quicklog-review(-meals)`, `today-coach-open`, `today-typing`, `today-score`, `score-detail`, `score-week`,
     `score-notscored`, `photo-camera/-code/-label/-review`, `call-ready/-listening/-review/-error/-settings`.
+- Round 11 (1.9.0, tour version 15):
+  - Notification taps: the delegate answers through the completion-handler forms, the system's handler on the
+    main thread once (`RunOnce`) – the `async` forms finished off the main thread (likely Build 85's crash on
+    opening a notification). Check-in microphone: NinaCore `Call/CallMicrophone` (tap format = hardware format,
+    wait up to 3 s until Nina is active, else the keyboard); `CallListener` makes a fresh engine per start.
+  - Today: NinaCore `MealRows` (a saved meal logged in one go – 2+ foods with its `recipe:<uuid>#<uuid>` group id
+    in one meal – is one row; `MealCollapse`), app `Today/MealGroupRow.swift` (`TodayFolds`: folded meals
+    `nina.today.collapsedMeals`, opened groups `nina.today.openGroups`, device-only), `MealCardFold` in
+    `MealCardHeader`; `NinaStore.copy` keeps such a group together (fresh group id that names the meal),
+    `copySavedMeal`; `NinaEntryDrag.more`. Screen `today-groups`.
+  - Camera: NinaCore `BarcodeScan+Live` (`SteadyCodes`, `LiveFeed`, `interest`, `CameraTiming` – App Log "perf");
+    `BarcodeCapture.scanner` / `.food` (one session each per run, `claim`, `warmUp`, 1080p, codes read on their
+    own queue), the preview attached before the camera runs; `AppModel.openBarcodeScanner`.
+  - ElevenLabs: `Problem.missingPermission(<name>)` says which permission the key lacks; without "Models"
+    (Read) the account's default model speaks (`ElevenLabsVoice.accountDefaultModel`, never sent as an id);
+    Settings shows why "Hear Nina" fell back (`CallVoice.lastProblem`). `CallVoiceChoice.consentVersion` 2: Ask
+    Nina's spoken answers go there too (never while Share Apple Health values is on).
+  - Ask Nina as a buddy (docs/AI.md): NinaCore `AIMemory` (≤30 notes, 2,500 characters; its `<memory>` block is the
+    last system block, after the byte-stable ones – `AIAssistant.systemBlocks(memory:)`), `AIAssistant+Memory`
+    (`remember`, `forget`, `get_frequent_foods`), `AIAssistant+Fill` (`food_fills` in the chat's proposal schema:
+    only missing tracked values, ≤20 foods; `NinaStore+FoodFill.swift`, one Undo), `AIChatFold` (long chats fold into
+    a `<so_far>` record written by the app, no request); `starters`/`welcome*`; app `AI/AIMemoryList.swift`
+    (Settings → AI → What Nina Remembers; `Device only/Nina Memory/memory.json`, kept when chats are deleted).
+    Screen `ai-memory`.
+  - One screen to type or talk (iOS): NinaCore `Call/VoiceChatFlow` (+`VoiceChatStart`, `VoiceChatScript`),
+    `Call/SpokenReply`, `Call/CallQuestion` (the check-in screen without AI answers day questions from the diary);
+    app `AI/AskNina+Voice.swift` (`AskNinaVoice`, `AppModel.talkInAskNina`), `AI/AIChatVoice.swift` (`AIVoiceStrip`);
+    `startCall` opens Ask Nina when it's ready, `CallView` is the fallback. Screens `ask-voice`, `call-question`.
+  - Score version 2 (docs/NUTRITION.md): parts `micronutrients` (Vitamins & minerals, 10 points: 10 EFSA nutrients by
+    sex and age, a nutrient counts only when foods listing it are ≥ 60 % of the day's kcal, ≥ 5 known or not scored –
+    unknown is never low) and `variety` (5 points: food groups of the day + different foods in 7 days, `FoodGroup`);
+    the old quality parts scaled to 45, the plan stays 40 (`NutritionWeights.version1` kept). Hera's file keeps
+    format `v` 1 with `scoreVersion` 2 and the two new part ids (docs/HERA.md); `AIAssistant+Score` gives the AI
+    `vitamins_minerals` and `variety`.
 - `project.yml` (XcodeGen) generates the Xcode project; never committed. All identifiers live in
   `Config/Base.xcconfig`; entitlements use its variables.
 - `cloudkit/schema.ckdb` is generated from the models: `python3 tools/cloudkit-schema.py`

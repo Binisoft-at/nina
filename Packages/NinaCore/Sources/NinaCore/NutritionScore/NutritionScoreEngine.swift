@@ -4,9 +4,11 @@ import Foundation
 /// that can be judged, minus the alcohol deduction, 0–100.
 ///
 /// - Today ("so far"): from a third of the kcal target on. Only the food is judged (nutrients per
-///   1,000 kcal or as a share of the energy, so half a day can be read, and the food groups of the
-///   7 days before); energy, protein, protein per meal and training fuel wait for the end of the day
-///   and show as "left". Needs 22 judged points (about 40 % of what a running day can judge).
+///   1,000 kcal or as a share of the energy, vitamins and minerals at the day's pace, so half a day
+///   can be read, and the food groups of the 7 days before – the day's own groups once they are
+///   more than a usual day's); energy, protein, protein per meal and training fuel wait for the end
+///   of the day and show as "left". Needs 22 judged points (about 40 % of what a running day can
+///   judge).
 /// - A past day ("final"): DaySummary's rule – logged, not marked incomplete, at least half the
 ///   kcal target – and 40 judged points.
 /// - A day marked "Log Is Incomplete" (today included) and anything else has no score ("not
@@ -15,8 +17,9 @@ import Foundation
 /// The plan parts need goals and no pause. Pure and deterministic: the same input gives the same
 /// number on every device.
 public enum NutritionScoreEngine {
-    /// Rises when the calculation changes (Hera's file then rewrites every day).
-    public static let version = 1
+    /// Rises when the calculation changes (Hera's file then rewrites every day). 2: vitamins and
+    /// minerals and variety (Nina 1.9.x).
+    public static let version = 2
     /// Today's score starts at a third of the kcal target (as Hera's).
     public static let startShare = 1.0 / 3
     /// A past day counts from half its kcal target (DaySummary's "not enough logged" line).
@@ -37,6 +40,13 @@ public enum NutritionScoreEngine {
     public static let alcoholMaximum = 15.0
     /// From this quality on a part has no tip: nothing worth changing.
     public static let tipBelow = 85.0
+    /// A vitamin or mineral counts when foods carrying at least this share of the kcal list it
+    /// (the markers' line: labels rarely list them, so 80 % would leave most days out).
+    public static let micronutrientKnownShare = 0.6
+    /// Known vitamins and minerals the part needs; with fewer it isn't judged (unknown, not low).
+    public static let minimumMicronutrients = 5
+    /// Under this share of its reference a vitamin or mineral is low (the markers' "clearly low").
+    public static let micronutrientLowShare = 0.7
 
     public static func score(_ input: NutritionScoreInput, weights: NutritionWeights = .nina) -> NutritionScore {
         let target = positive(input.targets.energy) ?? referenceEnergy
@@ -83,6 +93,8 @@ public enum NutritionScoreEngine {
         let coverage = judged.found.map(\.weight).reduce(0, +)
         result.coverage = coverage
         result.notJudged = judged.skipped
+        result.micronutrients = judged.micronutrients
+        result.variety = judged.variety
         result.parts = judged.found.map { found in
             let share = coverage > 0 ? found.weight / coverage * 100 : 0
             return NutritionScore.Part(id: found.id, quality: found.quality, weight: found.weight, maxPoints: share,
@@ -112,11 +124,19 @@ public enum NutritionScoreEngine {
         var roomKey: String
     }
 
+    private struct Judged {
+        var found: [Found]
+        var skipped: [NutritionScore.NotJudged]
+        var micronutrients: [NutritionScore.Micronutrient]
+        var variety: NutritionScore.Variety?
+    }
+
     /// Every part's quality, or why it can't be judged, in `PartID` order.
     private static func judge(_ input: NutritionScoreInput, energy: Double, whole: Bool,
-                              weights: NutritionWeights) -> (found: [Found], skipped: [NutritionScore.NotJudged]) {
+                              weights: NutritionWeights) -> Judged {
         var found: [Found] = []
         var skipped: [NutritionScore.NotJudged] = []
+        var varietyDetail: NutritionScore.Variety?
         let thousands = energy / 1_000
 
         func add(_ id: NutritionScore.PartID, _ quality: Double, measured: Double, amount: Double, goal: Double?,
@@ -232,6 +252,16 @@ public enum NutritionScoreEngine {
         } else {
             skip(.fatQuality, .fewFacts)
         }
+        let micronutrients = self.micronutrients(input, energy: energy, whole: whole)
+        let knownMicros = micronutrients.filter(\.isKnown)
+        if knownMicros.count >= minimumMicronutrients {
+            let quality = knownMicros.compactMap(\.quality).reduce(0, +) / Double(knownMicros.count)
+            let share = knownMicros.compactMap(\.share).map { min(1, $0) }.reduce(0, +) / Double(knownMicros.count)
+            add(.micronutrients, quality, measured: share, amount: Double(knownMicros.count), goal: Double(micronutrients.count),
+                room: micronutrientRoom(micronutrients))
+        } else {
+            skip(.micronutrients, .fewMicronutrients)
+        }
 
         // This week's foods.
         let foodParts = NutritionScore.Group.foods.parts
@@ -248,13 +278,76 @@ public enum NutritionScoreEngine {
                 amount: pattern.redMeatServings, goal: nil)
             add(.diversity, ScoreCurve.diversity(pattern.differentPlants), measured: pattern.differentPlants,
                 amount: pattern.differentPlants, goal: 30)
+            if weights[.variety] > 0 {
+                let variety = self.variety(pattern, running: !whole)
+                varietyDetail = variety.detail
+                add(.variety, variety.quality, measured: pattern.differentFoods, amount: pattern.differentFoods,
+                    goal: FoodPattern.fullFoods, room: variety.room)
+            }
         } else {
             let reason: NutritionScore.Skip = input.pattern.map { $0.hasEnoughDays ? .fewFoodGroups : .fewDays } ?? .fewDays
             foodParts.forEach { skip($0, reason) }
         }
         let order = NutritionScore.PartID.allCases
-        return (found.sorted { order.firstIndex(of: $0.id) ?? 0 < order.firstIndex(of: $1.id) ?? 0 },
-                skipped.sorted { order.firstIndex(of: $0.id) ?? 0 < order.firstIndex(of: $1.id) ?? 0 })
+        return Judged(found: found.sorted { order.firstIndex(of: $0.id) ?? 0 < order.firstIndex(of: $1.id) ?? 0 },
+                      skipped: skipped.sorted { order.firstIndex(of: $0.id) ?? 0 < order.firstIndex(of: $1.id) ?? 0 },
+                      micronutrients: micronutrients, variety: varietyDetail)
+    }
+
+    // MARK: Vitamins and minerals
+
+    /// Every vitamin and mineral with a reference: the day's amount, scaled up for the foods that
+    /// don't list it (from 60 % of the kcal on, else unknown – never 0), as a share of its
+    /// reference. Today reads them at the day's pace: what was eaten so far, as if the rest of the
+    /// kcal target brings the same (never less than what was eaten), so a morning isn't "low".
+    static func micronutrients(_ input: NutritionScoreInput, energy: Double, whole: Bool) -> [NutritionScore.Micronutrient] {
+        let target = positive(input.targets.energy) ?? referenceEnergy
+        let pace = !whole && energy > 0 && energy < target ? target / energy : 1
+        return NutritionScoreInput.Micronutrient.allCases.compactMap { id in
+            guard let reference = positive(input.references[id]) else { return nil }
+            let amount = input.micronutrients[id]
+            let share = amount.map { $0.share.isFinite ? min(1, max(0, $0.share)) : 0 } ?? 0
+            var value: Double?
+            if let amount, let eaten = usable(amount.value), share > 0, share + 1e-9 >= micronutrientKnownShare {
+                value = eaten / share * pace
+            }
+            return NutritionScore.Micronutrient(id: id, amount: value, reference: reference, known: share,
+                                                quality: value.map { ScoreCurve.micronutrient($0 / reference) })
+        }
+    }
+
+    /// The tip's nutrient: the lowest of the low ones. Vitamin D only when nothing else is low –
+    /// food alone rarely reaches its reference (most of it is made in the skin in sunlight), so it
+    /// says the least about the food.
+    static func micronutrientRoom(_ micronutrients: [NutritionScore.Micronutrient]) -> String {
+        let low = micronutrients.filter { $0.isKnown && $0.isLow }.sorted { ($0.share ?? 0) < ($1.share ?? 0) }
+        let focus = low.first { $0.id != .vitaminD } ?? low.first
+        return focus.map { NutritionScore.PartID.micronutrients.rawValue + "." + $0.id.rawValue }
+            ?? NutritionScore.PartID.micronutrients.rawValue
+    }
+
+    // MARK: Variety
+
+    /// Variety: the mean of its two halves – the day's food groups (1 nothing, 5 all points) and
+    /// the different foods of the 7 days (5 nothing, 20 all). A past day reads its own groups;
+    /// today its groups so far, but never fewer than a usual day of the 7 days before (a running
+    /// day can only gain groups). Groups nobody can tell (the day's foods don't say theirs) leave
+    /// that half out – never 0.
+    static func variety(_ pattern: FoodPattern, running: Bool) -> (quality: Double, room: String, detail: NutritionScore.Variety) {
+        let own = pattern.dayGroups.map { Double($0.count) }
+        var groups = own
+        var isUsual = false
+        if running, let usual = pattern.usualGroups, usual > (own ?? -1) {
+            groups = usual
+            isUsual = true
+        }
+        let foodsQuality = ScoreCurve.differentFoods(pattern.differentFoods)
+        let groupsQuality = groups.map { ScoreCurve.foodGroups($0) }
+        let quality = groupsQuality.map { ($0 + foodsQuality) / 2 } ?? foodsQuality
+        let room = (groupsQuality ?? 101) < foodsQuality ? "variety.groups" : "variety.foods"
+        let detail = NutritionScore.Variety(dayGroups: pattern.dayGroups, usualGroups: pattern.usualGroups, groups: groups,
+                                            isUsualDay: isUsual, differentFoods: pattern.differentFoods)
+        return (quality, room, detail)
     }
 
     /// What is left of today's targets (nil without goals or with coaching paused).

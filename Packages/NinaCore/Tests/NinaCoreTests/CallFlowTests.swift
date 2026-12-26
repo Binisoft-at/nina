@@ -446,35 +446,103 @@ struct CallFlowTests {
         #expect(offline.sent == ["a pizza", "a pizza"])
     }
 
-    /// Without AI (or with a rejected key) typed words can't reach Nina either: no keyboard, no
-    /// talking, nothing sent – the screen points to Settings → AI.
-    @Test func noAINeitherTalkingNorTyping() {
+    /// Without AI (or with a rejected key) nothing reaches Nina – food gets the line about Settings
+    /// → AI again, nothing is sent – but questions the diary answers still work, typed or said
+    /// (Build 85: the check-in screen is the fallback when Ask Nina isn't set up).
+    @Test func noAIOnlyQuestions() {
         #expect(!CallFlow.Problem.aiNotReady.offersKeyboard && !CallFlow.Problem.keyRejected.offersKeyboard)
         #expect(CallFlow.Problem.allCases.filter { !$0.offersKeyboard } == [.aiNotReady, .keyRejected])
         var driver = Driver(.button)
         driver.send(.appeared(opening: opening, stillNeeded: true, problem: .aiNotReady))
         driver.spoken()
-        #expect(driver.send(.keyboardTapped).isEmpty)
-        #expect(driver.send(.typed("a pizza")).isEmpty)
-        #expect(driver.send(.talkTapped).isEmpty)
+        #expect(driver.flow.answersQuestionsOnly && driver.flow.canType && driver.flow.canTalk)
+        #expect(driver.send(.keyboardTapped) == [.showKeyboard])
+        // Food: the AI line again, nothing sent.
+        driver.send(.typed("a pizza"))
+        #expect(driver.speaking == CallScript.problem(.aiNotReady, language: .english))
+        #expect(driver.flow.phase == .problem(.aiNotReady))
+        driver.spoken()
+        // A question: the app answers it from the diary.
+        #expect(driver.send(.typed("How many calories do I have left?")) == [.answerQuestion("How many calories do I have left?")])
+        let answer = CallLine(.answer, "You have 743 kcal left today.", language: .english)
+        driver.send(.questionAnswered(answer))
+        #expect(driver.speaking == answer && driver.flow.phase == .problem(.aiNotReady))
+        // Without AI the microphone stays off after the answer: Talk asks the next one.
+        #expect(driver.spoken().isEmpty && !driver.listening)
+        // One the diary can't answer: Ask Nina has to be set up first.
+        driver.send(.typed("What should I eat for dinner?"))
+        driver.send(.questionAnswered(nil))
+        #expect(driver.speaking == CallQuestion.needsAskNina(.english))
+        driver.spoken()
+        // Talking works for questions too.
+        #expect(driver.send(.talkTapped) == [.listen(.meals)])
+        driver.send(.heard("how many calories do i have left", isFinal: true), after: 1)
+        #expect(driver.wait(CallFlow.Timing.endOfTurn) == [.stopListening, .answerQuestion("how many calories do i have left")])
+        driver.send(.questionAnswered(answer))
+        driver.spoken()
+        // Said food without AI: the line about AI, the microphone off.
+        driver.send(.talkTapped)
+        driver.send(.heard("a pizza", isFinal: true), after: 1)
+        driver.wait(CallFlow.Timing.endOfTurn)
+        #expect(driver.speaking == CallScript.problem(.aiNotReady, language: .english) && !driver.listening)
         #expect(driver.send(.retryTapped).isEmpty)
-        #expect(driver.sent.isEmpty && !driver.listening)
+        #expect(driver.sent.isEmpty)
         // A rejected key mid-way: the same.
         var rejected = listeningDriver()
         rejected.send(.heard("a pizza", isFinal: true), after: 1)
         rejected.wait(CallFlow.Timing.endOfTurn)
         rejected.send(.ninaFailed(.keyRejected), after: 2)
         rejected.spoken()
-        #expect(rejected.send(.typed("a soup")).isEmpty)
-        #expect(rejected.send(.talkTapped).isEmpty)
+        rejected.send(.typed("a soup"))
+        #expect(rejected.speaking == CallScript.problem(.keyRejected, language: .english))
         #expect(rejected.sent == ["a pizza"])
         // End still ends.
         #expect(rejected.send(.endTapped).suffix(2) == [.keepAwake(false), .end(.byPerson)])
     }
 
+    /// Build 85: the owner asked "how many calories do i have left?" and heard "I didn't hear any
+    /// food in that". With AI too, a question is answered from the diary, and the check-in goes on.
+    @Test func questionsAreAnsweredNotLogged() {
+        var driver = listeningDriver()
+        driver.send(.heard("How many calories do I have left?", isFinal: true), after: 1)
+        driver.wait(CallFlow.Timing.endOfTurn)
+        #expect(driver.log.last == .answerQuestion("How many calories do I have left?"))
+        #expect(driver.sent.isEmpty)
+        let answer = CallLine(.answer, "You have 743 kcal left today.", language: .english)
+        driver.send(.questionAnswered(answer))
+        #expect(driver.speaking == answer)
+        // Then Nina listens for meals again.
+        #expect(driver.spoken() == [.listen(.meals)])
+        driver.send(.heard("a pizza", isFinal: true), after: 1)
+        driver.wait(CallFlow.Timing.endOfTurn)
+        #expect(driver.sent == ["a pizza"])
+        // While a review waits: answered, and the review still waits for yes or Add.
+        var review = confirmingDriver()
+        review.send(.heard("how much protein do I have left", isFinal: true), after: 1)
+        review.wait(CallFlow.Timing.endOfAnswer)
+        #expect(review.log.last == .answerQuestion("how much protein do I have left"))
+        review.send(.questionAnswered(CallLine(.answer, "48 g protein left.", language: .english)))
+        #expect(review.flow.hasReview && !review.added)
+        #expect(review.spoken() == [.listen(.confirm)])
+        // Typed while the readback waits: the same.
+        var typed = confirmingDriver()
+        typed.send(.keyboardTapped)
+        #expect(typed.send(.typed("What's left today?")) == [.answerQuestion("What's left today?")])
+        // One the diary can't answer, with Nina reachable: it goes to Ask Nina and the check-in ends.
+        var other = listeningDriver()
+        other.send(.heard("What should I eat for dinner?", isFinal: true), after: 1)
+        other.wait(CallFlow.Timing.endOfTurn)
+        let effects = other.send(.questionAnswered(nil))
+        #expect(effects == [.openAskNina("What should I eat for dinner?"), .keepAwake(false), .end(.toAskNina)])
+        #expect(other.flow.isOver && other.sent.isEmpty)
+        // A late answer changes nothing.
+        var late = listeningDriver()
+        #expect(late.send(.questionAnswered(answer)).isEmpty)
+    }
+
     @Test func noFoodHeardListensAgain() {
         var driver = listeningDriver()
-        driver.send(.heard("What's the weather like", isFinal: true), after: 1)
+        driver.send(.heard("Lovely weather today", isFinal: true), after: 1)
         driver.wait(CallFlow.Timing.endOfTurn)
         driver.send(.ninaFoundNoFood, after: 2)
         #expect(driver.speaking == CallScript.line(.notFood, language: .english))
