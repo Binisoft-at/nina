@@ -75,7 +75,8 @@ struct MealCardHeader: View {
             }
             // The fold chevron right after ⊕ (no gap of the row's own: the header stays one line
             // on an iPhone with the kcal and "✓ Eaten" there too).
-            HStack(spacing: 0) {
+            // At the accessibility sizes the glyphs grow: a small gap keeps ⊕ and the chevron apart.
+            HStack(spacing: typeSize.isAccessibilitySize ? NinaSpace.xs : 0) {
                 addMenu
                 if let fold {
                     foldButton(fold)
@@ -100,7 +101,7 @@ struct MealCardHeader: View {
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.secondary)
                 .rotationEffect(.degrees(fold.isCollapsed ? 0 : 180))
-                .frame(width: MealCardHeader.foldWidth, height: NinaSpace.hitTarget)
+                .frame(minWidth: MealCardHeader.foldWidth, minHeight: NinaSpace.hitTarget)
                 .contentShape(.rect)
         }
         .buttonStyle(.borderless)

@@ -246,7 +246,7 @@ struct MealGroupRow: View {
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.secondary)
                 .rotationEffect(.degrees(isOpen ? 180 : 0))
-                .frame(width: MealGroupRow.chevronWidth, height: NinaSpace.hitTarget)
+                .frame(minWidth: MealGroupRow.chevronWidth, minHeight: NinaSpace.hitTarget)
                 .contentShape(.rect)
         }
         .buttonStyle(.borderless)
