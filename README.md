@@ -40,6 +40,10 @@ itself stays in your training app.
 - **Hera and Thalia** – Hera gets each day's score on this device (Settings → Hera); Thalia gets the
   score and more day values (fiber, caffeine, meal times, targets) – nothing from Apple Health
   ([docs/HERA.md](docs/HERA.md), [docs/THALIA.md](docs/THALIA.md)).
+- **Testing notes** (TestFlight builds only) – a floating note button on iPhone and iPad (Mac: Help →
+  Add Testing Note…, ⌃⌘N): write what you notice, with a picture of the screen and your own
+  screenshots or videos, then send them all to Claude at once – as a zip, as text and pictures, or
+  straight into the chat through a private GitHub repository ([docs/TESTING.md](docs/TESTING.md)).
 
 **Ask Nina asks for your OK once more on each device**, because meal photos and check-ins now go to
 it too. The tour's "What's new" shows it all in nine steps ([docs/TOUR.md](docs/TOUR.md)). On

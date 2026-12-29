@@ -1641,6 +1641,14 @@ final class AppModel {
             #endif
         case "aisettings":
             sheet = .aiSettings
+        // Round 12: testing notes with made-up notes (`TestingNotesDemo`): the list, the editor
+        // with a drawn screen, and Today with the floating testing button (iPhone and iPad).
+        case "testing-notes":
+            TestingSession.shared.showsList = true
+        case "testing-note":
+            TestingSession.shared.draft = TestingNotesDemo.draft()
+        case "testing-button":
+            break
         // Round 11: Settings → AI → What Nina Remembers with made-up notes (`AIAssistant.demoMemory`).
         case "ai-memory":
             AISettingsView.demoOpensMemory = true

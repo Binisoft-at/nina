@@ -100,6 +100,17 @@ struct NinaApp: App {
                 .tint(NinaColor.accent)
                 .frame(minWidth: 580, minHeight: 520)
         }
+
+        // Round 12: testing notes (Help → Add Testing Note…, test builds only; Testing/).
+        Window("Testing Notes", id: TestingNotesWindow.id) {
+            TestingNotesWindow()
+                .environment(app)
+                .modelContainer(app.container)
+                .appearanceFromSettings()
+                .tint(NinaColor.accent)
+        }
+        .defaultSize(width: 520, height: 640)
+        .commandsRemoved()
         #endif
     }
 }

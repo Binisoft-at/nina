@@ -138,6 +138,8 @@ struct MacDataSettings: View {
             }
             ThaliaSettingsSection()
             HeraSettingsSection()
+            // Round 12: testing notes (test builds, or while notes are kept; Testing/TestingSettings.swift).
+            TestingMacSettingsSection()
             Section {
                 row("App Log", symbol: "doc.text.magnifyingglass") { open(.appLog) }
             } header: {

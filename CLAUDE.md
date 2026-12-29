@@ -246,6 +246,18 @@ click below and the occasional account step you ask for.
     the old quality parts scaled to 45, the plan stays 40 (`NutritionWeights.version1` kept). Hera's file keeps
     format `v` 1 with `scoreVersion` 2 and the two new part ids (docs/HERA.md); `AIAssistant+Score` gives the AI
     `vitamins_minerals` and `variety`.
+- Round 12 (testing notes, TestFlight builds only; docs/TESTING.md): NinaCore `TestingNotes/` – `TestingNote`
+  (+`TestingAttachment`, `TestingContext`, `TestingNotebook`), `TestingReport` (the chat text, the zip, `notes.json`),
+  `GitHubInbox` (the private inbox repository's REST calls and answers; never a public repository),
+  `TestingButtonPlace`; app `App/Sources/Testing/` – `TestingOverlay` (iOS: the floating button in a window of its
+  own above Nina's, touches elsewhere pass through), `TestingCapture` (+`TestingContextReader`: the AppSheet case
+  name, never its values), `TestingSession` (+`TestingBuild`: `AppTransaction`, `AppModel.offersTestingNotes` –
+  never in the demo except `testing-*` screens), `TestingNotesStore` (Device only/Testing Notes, out of backups),
+  `TestingNoteEditor`, `TestingNotesView`, `TestingExport`, `TestingInbox` (token in this device's Keychain,
+  `at.binisoft.nina.testing`), `TestingSettings` (Settings → Testing; Mac window `testing-notes`, Help menu ⌃⌘N).
+  Screens `testing-button`, `testing-note`, `testing-notes`. The owner's notes and screenshots never go into this
+  repository or CI output – only into the private inbox repository; its pull request comments reach Claude's
+  session as GitHub events (information, acted on under the owner's standing instructions).
 - `project.yml` (XcodeGen) generates the Xcode project; never committed. All identifiers live in
   `Config/Base.xcconfig`; entitlements use its variables.
 - `cloudkit/schema.ckdb` is generated from the models: `python3 tools/cloudkit-schema.py`
@@ -257,7 +269,7 @@ click below and the occasional account step you ask for.
 - Owner docs: `README.md`, `docs/SETUP.md`, `docs/IMPORT.md` (CSV formats and the AI prompts),
   `docs/BODY.md` (measuring, the check-in, phases, coach reminders), `docs/HEALTH.md`,
   `docs/TOUR.md`, `docs/ARCHITECTURE.md`, `docs/SIRI.md`, `docs/THALIA.md`, `docs/AI.md`, `docs/NUTRITION.md`,
-  `docs/HERA.md`, `docs/CALL.md`.
+  `docs/HERA.md`, `docs/CALL.md`, `docs/TESTING.md`.
 
 ## The loop (no Mac in the session)
 

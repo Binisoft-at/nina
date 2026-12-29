@@ -36,6 +36,8 @@ struct NinaCommands: Commands {
         #endif
         CommandGroup(replacing: .help) {
             NinaCommandButton(title: "\(AppInfo.name) Tour") { app.startTour() }
+            // Round 12: testing notes (test builds only; Testing/).
+            TestingCommands(app: app)
         }
     }
 }
@@ -345,5 +347,40 @@ struct NinaCreateSheet: View {
                          symbol: "square.and.arrow.down", tint: NinaColor.neutral, isFeatured: false) { app.sheet = .importData(nil) },
         ]
         return options
+    }
+}
+
+/// Help → Add Testing Note… (⌃⌘N) and Testing Notes, in test builds. On the Mac they open the
+/// Testing Notes window (a new note gets a picture of the main window, taken first); on iPad the
+/// floating button's editor and list.
+private struct TestingCommands: View {
+    let app: AppModel
+    @State private var build = TestingBuild.shared
+
+    #if os(macOS)
+    @Environment(\.openWindow) private var openWindow
+    #endif
+
+    var body: some View {
+        if app.offersTestingNotes {
+            Divider()
+            Button("Add Testing Note…") {
+                #if os(macOS)
+                let screens = TestingCapture.screens()
+                TestingSession.shared.startNote(app: app, screens: screens)
+                openWindow(id: TestingNotesWindow.id)
+                #else
+                TestingOverlay.startNote(app: app)
+                #endif
+            }
+            .keyboardShortcut("n", modifiers: [.command, .control])
+            Button("Testing Notes") {
+                #if os(macOS)
+                openWindow(id: TestingNotesWindow.id)
+                #else
+                TestingSession.shared.showsList = true
+                #endif
+            }
+        }
     }
 }

@@ -53,6 +53,10 @@ struct SettingsView: View {
             #endif
             SettingsDataSection()
             SettingsHelpSection { app.startTour() }
+            #if os(iOS)
+            // Round 12: testing notes (test builds, or while notes are kept; Testing/TestingSettings.swift).
+            TestingSettingsSection()
+            #endif
             diagnosticsSection
             aboutSection
         }

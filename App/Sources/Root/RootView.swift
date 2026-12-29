@@ -27,6 +27,14 @@ struct RootView: View {
                 app.offerTourIfNeeded()
             }
             .task { await showDemoScreen() }
+            .task {
+                // Round 12: testing notes in test builds (Testing/TestingSession.swift); on iPhone
+                // and iPad the floating button (TestingOverlay.swift).
+                await TestingBuild.shared.check()
+                #if os(iOS)
+                TestingOverlay.installIfNeeded(app: app)
+                #endif
+            }
     }
 
     @ViewBuilder
