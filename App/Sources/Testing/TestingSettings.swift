@@ -50,13 +50,15 @@ struct TestingSettingsSection: View {
     }
 }
 
-/// Sending testing notes straight into the chat with Claude: a private GitHub repository and a
-/// token for it, kept on this device.
+/// Sending testing notes straight into the chat with Claude: the private repository all Binisoft
+/// apps share (Binisoft-at/test-notes) and one token for it – saved once for every app.
 struct TestingInboxSetupView: View {
     @State private var inbox = TestingInboxSettings.shared
+    @State private var repository = GitHubInbox.defaultRepository
     @State private var token = ""
     @State private var checking = false
     @State private var status: Status?
+    @State private var asksDisconnect = false
 
     enum Status: Equatable {
         case ready(String)
@@ -66,65 +68,61 @@ struct TestingInboxSetupView: View {
     var body: some View {
         Form {
             Section {
-                Text("Nina puts your notes, screenshots and videos into a private GitHub repository and writes them as a comment there. Claude follows that repository and gets each sending in the chat, as if you'd typed it.")
+                Text("Nina puts your notes, screenshots and videos into the private test-notes repository on GitHub and writes them as a comment there. Claude follows it and gets each sending in Nina's chat, as if you'd typed it.")
                     .font(NinaFont.rowDetail)
             }
             .ninaRowSurface()
 
-            Section {
-                TextField("owner/repository", text: $inbox.repositoryText)
-                    .autocorrectionDisabled()
-                    #if os(iOS)
-                    .textInputAutocapitalization(.never)
-                    .keyboardType(.URL)
-                    #endif
-                if !inbox.repositoryText.isEmpty && inbox.repository == nil {
-                    Text("Write it as owner/name, for example Binisoft-at/nina-testing.")
-                        .font(NinaFont.note)
-                        .foregroundStyle(NinaColor.alertInk)
+            if inbox.hasToken {
+                Section {
+                    LabeledContent("Repository", value: inbox.repositoryText)
+                    LabeledContent("Token", value: "Saved")
+                    Button("Disconnect All Apps…", role: .destructive) { asksDisconnect = true }
+                } header: {
+                    Text("Connected")
+                } footer: {
+                    Text("One token for all Binisoft apps, in your iCloud Keychain. Disconnecting here disconnects every app on every device.")
                 }
-            } header: {
-                Text("Private repository")
-            } footer: {
-                Text("Claude tells you which one – it has to be private.")
-            }
-            .ninaRowSurface()
-
-            Section {
-                if inbox.hasToken {
-                    LabeledContent("Token", value: "Saved on this device")
-                    Button("Remove Token", role: .destructive) {
-                        inbox.removeToken()
-                        status = nil
+                .ninaRowSurface()
+            } else {
+                Section {
+                    TextField("owner/repository", text: $repository)
+                        .autocorrectionDisabled()
+                        #if os(iOS)
+                        .textInputAutocapitalization(.never)
+                        .keyboardType(.URL)
+                        #endif
+                    if GitHubInbox.Repository(parsing: repository) == nil {
+                        Text("Write it as owner/name: \(GitHubInbox.defaultRepository).")
+                            .font(NinaFont.note)
+                            .foregroundStyle(NinaColor.alertInk)
                     }
-                } else {
                     SecureField("github_pat_…", text: $token)
                         .autocorrectionDisabled()
                         #if os(iOS)
                         .textInputAutocapitalization(.never)
                         #endif
-                    Button("Save Token") {
-                        if inbox.saveToken(token) {
+                    Button("Save for All Apps") {
+                        if inbox.save(repository: repository, token: token) {
                             token = ""
                             Task { await check() }
                         } else {
                             status = .problem("The token couldn't be saved in the Keychain. Restart the device and try again.")
                         }
                     }
-                    .disabled(token.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
-            } header: {
-                Text("GitHub token")
-            } footer: {
-                VStack(alignment: .leading, spacing: NinaSpace.xs) {
-                    Text("On github.com: Settings → Developer settings → Fine-grained tokens → Generate new token. Repository access: only this repository. Permissions: Contents and Pull requests – Read and write.")
-                    if let url = URL(string: "https://github.com/settings/personal-access-tokens/new") {
-                        Link("Open the token page", destination: url)
+                    .disabled(token.trimmingCharacters(in: .whitespaces).isEmpty || GitHubInbox.Repository(parsing: repository) == nil)
+                } header: {
+                    Text("Repository and token")
+                } footer: {
+                    VStack(alignment: .leading, spacing: NinaSpace.xs) {
+                        Text("Make a fine-grained token on github.com: Resource owner Binisoft-at, Repository access only test-notes, Permissions Contents and Pull requests – Read and write. Saved once, every Binisoft app uses it (iCloud Keychain).")
+                        if let url = URL(string: GitHubInbox.newTokenPage) {
+                            Link("Open the token page", destination: url)
+                        }
                     }
-                    Text("The token stays in this device's Keychain – never in iCloud, never in a backup.")
                 }
+                .ninaRowSurface()
             }
-            .ninaRowSurface()
 
             Section {
                 Button {
@@ -145,6 +143,9 @@ struct TestingInboxSetupView: View {
                     case .problem(let text):
                         Label(text, systemImage: "exclamationmark.triangle.fill")
                             .foregroundStyle(NinaColor.alertInk)
+                        if let url = URL(string: GitHubInbox.newTokenPage) {
+                            Link("Make a new token", destination: url)
+                        }
                     }
                 }
                 if let last = inbox.lastSent {
@@ -161,14 +162,23 @@ struct TestingInboxSetupView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
+        .onAppear { inbox.refresh() }
+        .confirmationDialog("Disconnect all Binisoft apps?", isPresented: $asksDisconnect, titleVisibility: .visible) {
+            Button("Disconnect All Apps", role: .destructive) {
+                inbox.disconnect()
+                status = nil
+            }
+        } message: {
+            Text("The token is shared: Nina, Hera and the other Binisoft apps stop sending test notes on all your devices until a token is saved again.")
+        }
     }
 
     private func check() async {
-        guard let repository = inbox.repository, let token = TestingInboxKeychain.read() else { return }
+        guard let credential = TestingInboxKeychain.read(), let repository = credential.parsedRepository else { return }
         checking = true
         defer { checking = false }
         do {
-            _ = try await TestingInboxSender.check(repository, token: token)
+            _ = try await TestingInboxSender.check(repository, token: credential.token)
             status = .ready("Ready – \(repository.fullName) is private and the token may write.")
         } catch let problem as GitHubInbox.Problem {
             status = .problem(problem.message)

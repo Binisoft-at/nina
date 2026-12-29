@@ -1,17 +1,31 @@
 import Foundation
 
-/// Sending testing notes to Claude's chat: Nina commits them to the branch `nina-inbox` of the
-/// owner's **private** GitHub repository (one folder per sending: `inbox/2026-12-29-153012/` with
-/// `notes.md`, `notes.json` and `attachments/`) and writes the text as a comment on the open pull
-/// request from that branch. The Claude session that follows the pull request gets the comment in
-/// its chat and reads the files from the branch.
+/// Sending testing notes to Claude's chat, by the rules all Binisoft apps share (README.md of the
+/// private repository `Binisoft-at/test-notes`, version 1): Nina commits each sending to its own
+/// branch `inbox-nina` (one folder per sending: `nina/2026-12-29-153012/` with `notes.md`,
+/// `notes.json`, `log.txt` and `attachments/` – pictures as JPEG of about 2,000 px) and then writes
+/// the text as a comment on the open draft pull request from that branch ("Nina: Testnotizen", the
+/// mailbox Claude's session opened and follows). The comment's first line names the format and the
+/// app; every "@" gets an invisible character after it, so nobody is called.
 ///
 /// This file holds what can be checked without a network: the repository name, every call (method,
-/// path, JSON body), what the answers say, and the problems in plain words. The app sends the calls
-/// (`TestingInboxSender`) with a fine-grained token kept in the Keychain on this device only.
-/// Nina refuses a public repository: the notes hold screenshots of the diary.
+/// path, JSON body), what the answers say, the problems in plain words, and the keychain item all
+/// apps share (`Credential`). The app sends the calls (`TestingInboxSender`). Nina refuses a public
+/// repository: the notes hold screenshots of the diary.
 public enum GitHubInbox {
-    public static let branch = "nina-inbox"
+    /// The app's name in the shared repository.
+    public static let app = "nina"
+    public static let branch = "inbox-" + app
+    /// The one repository for every app's notes.
+    public static let defaultRepository = "Binisoft-at/test-notes"
+    /// Where a new fine-grained token is made.
+    public static let newTokenPage = "https://github.com/settings/personal-access-tokens/new"
+    /// The first line of every comment (the shared format, version 1).
+    public static let commentHeader = "<!-- binisoft-test-notes v1 app=\(app) -->"
+    /// The app's own log in each sending.
+    public static let logFile = "log.txt"
+    /// Pictures go as JPEG with this longest side (no place, time or camera comes along).
+    public static let picturePixels = 2_000
     public static let api = "https://api.github.com"
     public static let apiVersion = "2022-11-28"
     /// A file larger than this isn't sent (the zip export still has it); GitHub takes up to 100 MB,
@@ -141,9 +155,10 @@ public enum GitHubInbox {
         Call("GET", base(repository) + "/pulls?state=open&head=\(repository.owner):\(branch)")
     }
 
+    /// Only when Claude hasn't opened the mailbox yet: the same draft pull request.
     public static func createPullCall(_ repository: Repository, base defaultBranch: String) -> Call {
         Call("POST", base(repository) + "/pulls",
-             json: ["title": pullTitle, "head": branch, "base": defaultBranch, "body": pullBody])
+             json: ["title": pullTitle, "head": branch, "base": defaultBranch, "body": pullBody, "draft": true])
     }
 
     public static func commentCall(_ repository: Repository, pull: Int, body: String) -> Call {
@@ -152,25 +167,42 @@ public enum GitHubInbox {
 
     // MARK: Words in the repository
 
-    public static let pullTitle = "Testing notes from Nina"
+    public static let pullTitle = "Nina: Testnotizen"
     public static let pullBody = """
-        Nina's testing notes arrive here: each sending is a folder under `inbox/` on this branch \
-        (`notes.md`, `notes.json`, `attachments/`) and a comment with the notes below. \
-        Keep this pull request open – Nina writes to it. Never merge it.
+        Nina's mailbox for test notes: each sending is a folder under `nina/` on `inbox-nina` \
+        (`notes.md`, `log.txt`, `attachments/`) and a comment below. Never merged, never closed.
         """
     public static let readme = """
-        # Nina testing inbox
+        # Test notes
 
-        Private. Nina (TestFlight) sends testing notes here: the branch `nina-inbox` holds one folder \
-        per sending under `inbox/`, and the open pull request from it gets each sending as a comment.
+        Private. The Binisoft apps send test notes here, each to its own branch `inbox-<app>` and its \
+        draft pull request.
         """
 
-    /// "inbox/2026-12-29-153012"
+    /// "nina/2026-12-29-153012"
     public static func folder(sentAt: Date, timeZone: TimeZone) -> String {
-        "inbox/" + TestingReport.stamp(sentAt, timeZone: timeZone, format: "yyyy-MM-dd-HHmmss")
+        app + "/" + TestingReport.stamp(sentAt, timeZone: timeZone, format: "yyyy-MM-dd-HHmmss")
     }
 
-    /// The web address of a sending's folder on the branch ("…/blob/nina-inbox/inbox/…"), which
+    /// The notes as they are sent: every picture as a JPEG (the files are written anew), videos
+    /// unchanged – so `notes.md` names the files the folder holds.
+    public static func sendable(_ notes: [TestingNote]) -> [TestingNote] {
+        notes.map { note in
+            var note = note
+            note.attachments = note.attachments.map { attachment in
+                guard attachment.isPicture else { return attachment }
+                return TestingAttachment(id: attachment.id, kind: attachment.kind, fileExtension: "jpg", bytes: attachment.bytes)
+            }
+            return note
+        }
+    }
+
+    /// An invisible character after every "@", so a comment never calls anybody.
+    public static func defusingMentions(_ text: String) -> String {
+        text.replacingOccurrences(of: "@", with: "@\u{200B}")
+    }
+
+    /// The web address of a sending's folder on the branch ("…/blob/inbox-nina/nina/…"), which
     /// the comment's pictures link below.
     public static func folderWebBase(_ repository: Repository, folder: String) -> String {
         "\(repository.webURL)/blob/\(branch)/\(folder)"
@@ -180,16 +212,18 @@ public enum GitHubInbox {
         "Testing notes: " + TestingNotebook.countText(notes)
     }
 
-    /// The comment: the notes with their pictures, the folder, and what was left out.
+    /// The comment: the format line, the notes with their pictures, the folder, and what was left out.
     public static func commentBody(text: String, folderURL: String, leftOut: [String]) -> String {
+        let head = commentHeader + "\n"
         var tail = "\n\nFiles: [\(folderURL.components(separatedBy: "/blob/\(branch)/").last ?? folderURL)](\(folderURL.replacingOccurrences(of: "/blob/", with: "/tree/")))"
         if !leftOut.isEmpty {
             tail += "\nNot sent (too large – export the notes as a file for these): " + leftOut.joined(separator: ", ")
         }
-        let room = maxCommentCharacters - tail.count
-        guard text.count > room else { return text + tail }
-        let cut = String(text.prefix(max(0, room - 60)))
-        return cut + "\n\n… (the rest is in notes.md in the folder below)" + tail
+        let body = defusingMentions(text)
+        let room = maxCommentCharacters - head.count - tail.count
+        guard body.count > room else { return head + body + tail }
+        let cut = String(body.prefix(max(0, room - 60)))
+        return head + cut + "\n\n… (the rest is in notes.md in the folder below)" + tail
     }
 
     // MARK: Answers
@@ -263,15 +297,15 @@ public enum GitHubInbox {
         public var message: String {
             switch self {
             case .noRepository:
-                "Enter the repository as owner/name, for example Binisoft-at/nina-testing."
+                "Enter the repository as owner/name, for example Binisoft-at/test-notes."
             case .noToken:
                 "Paste a GitHub token for the repository first."
             case .notFound:
-                "GitHub doesn't know this repository – or the token may not use it. Check the name, and that the token has access to just this repository."
+                "The token doesn't reach this repository, or it isn't approved yet. Check that it is for Binisoft-at/test-notes and that the organization approved it."
             case .unauthorized:
-                "GitHub didn't accept the token. It may have expired or been deleted – make a new one and paste it here."
+                "The token has expired or was deleted. Make a new one on github.com (Settings → Testing → Send to Claude has the link) and paste it there – every Binisoft app uses it."
             case .forbidden(let detail):
-                "The token may not write here. Give it \"Contents\" and \"Pull requests\": Read and write." + (detail.map { " (GitHub: \($0))" } ?? "")
+                "The token isn't approved, or may not write here: it needs \"Contents\" and \"Pull requests\", Read and write." + (detail.map { " (GitHub: \($0))" } ?? "")
             case .publicRepository:
                 "This repository is public. Testing notes hold screenshots of your diary, so Nina sends them only to a private repository."
             case .cannotPush:
@@ -311,5 +345,42 @@ public enum GitHubInbox {
         guard info.isPrivate else { return .publicRepository }
         if info.canPush == false { return .cannotPush }
         return nil
+    }
+}
+
+// MARK: - The keychain item all apps share
+
+extension GitHubInbox {
+    /// Repository and token, one keychain item for every Binisoft app (service
+    /// `at.binisoft.test-notes`, account `github`, the shared group, synchronizable): entered once in
+    /// any app, every app can send; disconnecting in one disconnects all.
+    public struct Credential: Codable, Equatable, Sendable {
+        public static let keychainService = "at.binisoft.test-notes"
+        public static let keychainAccount = "github"
+
+        public var repository: String
+        public var token: String
+
+        public init(repository: String = GitHubInbox.defaultRepository, token: String) {
+            self.repository = repository.trimmingCharacters(in: .whitespacesAndNewlines)
+            self.token = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+
+        /// `{"repository":"Binisoft-at/test-notes","token":"…"}`
+        public func encoded() -> Data? {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+            return try? encoder.encode(self)
+        }
+
+        /// The saved item; nil when it isn't this format or has no token.
+        public static func decode(_ data: Data?) -> Credential? {
+            guard let data, let value = try? JSONDecoder().decode(Credential.self, from: data) else { return nil }
+            let credential = Credential(repository: value.repository.isEmpty ? GitHubInbox.defaultRepository : value.repository,
+                                        token: value.token)
+            return credential.token.isEmpty ? nil : credential
+        }
+
+        public var parsedRepository: Repository? { Repository(parsing: repository) }
     }
 }

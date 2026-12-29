@@ -42,29 +42,32 @@ Each way marks the notes as sent. Sent notes stay in "Sent" for 30 days; swipe o
 
 ## Setting up "Send to Claude"
 
-Nina writes each sending into a **private** GitHub repository: a folder on the branch
-`nina-inbox`, plus a comment with the notes on the open pull request from that branch. The Claude
-session working on Nina follows that pull request and gets every comment in the chat. Nina refuses
-a public repository.
+All Binisoft apps send their test notes to one **private** repository, `Binisoft-at/test-notes`
+(its README.md holds the shared rules). Nina writes each sending as a folder `nina/<date-time>/`
+(`notes.md`, the pictures as JPEG of about 2,000 px, `log.txt`) on the branch `inbox-nina`, then a
+comment with the notes on that branch's draft pull request "Nina: Testnotizen". The Claude session
+working on Nina follows that pull request and gets every comment in the chat. Before every sending
+Nina asks GitHub whether the repository is private, and sends nothing if it isn't.
 
-1. Create a private repository, e.g. `Binisoft-at/nina-testing` (Claude can open the form for you).
-2. Make a token: https://github.com/settings/personal-access-tokens/new
-   - Token name: Nina testing notes. Expiration: as you like.
-   - Repository access: **Only select repositories** → the repository from step 1.
+1. Make one token for all apps: https://github.com/settings/personal-access-tokens/new
+   - Token name: Binisoft test notes. Resource owner: **Binisoft-at**. Expiration: as you like.
+   - Repository access: **Only select repositories** → `test-notes`.
    - Permissions → Repository permissions: **Contents: Read and write**, **Pull requests: Read and
      write**.
    - Generate token, and copy it.
-3. On each device you test with: Nina → Settings → Testing → Send to Claude (the Mac: the Testing
-   Notes window → toolbar → Sending to Claude…). Enter the repository, paste the token, Save
-   Token. Nina checks the connection.
-4. Tell Claude in the chat that it's set up. Claude then follows the pull request.
+2. In any one Binisoft app – in Nina: Settings → Testing → Send to Claude (the Mac: the Testing
+   Notes window → toolbar → Sending to Claude…). The repository is filled in; paste the token and
+   tap Save for All Apps. Nina checks the connection.
 
-The token stays in this device's Keychain, never in iCloud or a backup, and is never shown again.
-Remove it there any time, or delete it on GitHub.
+The token and the repository are one item in your iCloud Keychain, shared by all Binisoft apps on
+all your devices, and never shown again. "Disconnect All Apps…" there removes it for every app;
+deleting the token on GitHub works too. If GitHub says the token has expired, Nina says so and links
+to the page for a new one.
 
 What Claude gets: the comment (your words, where you were, links to the pictures) and the files in
-the folder. Videos and files over 40 MB aren't sent this way – the list says which; send those as
-a zip. The Claude session has to be running to get the comments.
+the folder. Files over 40 MB (long videos) aren't sent this way – the list says which; send those
+as a zip. The Claude session has to be running to get the comments right away; otherwise they wait
+on GitHub until it reads them. A file sent there stays in the repository's history.
 
 ## For developers
 
@@ -75,7 +78,7 @@ REST call, the answers, the problems in plain words), `TestingButtonPlace`; test
 Support/Nina/Device only/Testing Notes, out of backups), `TestingCapture` (+`TestingContextReader`),
 `TestingSession` (+`TestingBuild`: `AppTransaction.environment != .production`), `TestingOverlay`
 (iOS: a window of its own above Nina's, which takes touches only on the button), `TestingNoteEditor`,
-`TestingNotesView`, `TestingExport`, `TestingInbox` (Keychain service `at.binisoft.nina.testing`,
-device-only; `nina.testing.inboxRepo`), `TestingSettings` (+ the Mac window `testing-notes`),
+`TestingNotesView`, `TestingExport`, `TestingInbox` (the shared keychain item `at.binisoft.test-notes` /
+`github`, synchronizable, value `GitHubInbox.Credential`; pictures sent as JPEG), `TestingSettings` (+ the Mac window `testing-notes`),
 `TestingNotesDemo`. Device settings: `nina.testing.showsButton`, `nina.testing.buttonPlace`. Screens:
 `testing-button`, `testing-note`, `testing-notes`. Not in the tour (TestFlight only).

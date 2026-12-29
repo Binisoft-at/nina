@@ -269,12 +269,13 @@ struct TestingNotesView: View {
         defer { sending = false }
         let notes = waiting
         do {
-            let result = try await TestingInboxSender.send(notes, store: store, settings: inbox)
+            let log = AppLog.exportText(appName: AppInfo.name, mode: app.mode)
+            let result = try await TestingInboxSender.send(notes, store: store, settings: inbox, log: log)
             outcome = .sent(link: result.commentURL, leftOut: result.leftOut)
         } catch let problem as GitHubInbox.Problem {
             outcome = .failed(problem.message)
         } catch {
-            AppLog.error("Testing notes not sent: \(LogText.error(error))", category: "testing")
+            AppLog.error("Test notes not sent (error \((error as NSError).code))", category: "testing")
             outcome = .failed(GitHubInbox.Problem.unexpected(error.localizedDescription).message)
         }
     }

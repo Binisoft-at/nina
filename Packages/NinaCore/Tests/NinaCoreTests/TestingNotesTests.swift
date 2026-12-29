@@ -173,7 +173,7 @@ struct TestingNotesTests {
         let shot = TestingAttachment(kind: .screen, fileExtension: "png", bytes: 1)
         let video = TestingAttachment(kind: .video, fileExtension: "mov", bytes: 1)
         let notes = [note("one", attachments: [shot]), note("two", minutes: 1, attachments: [shot, video]), note("three", minutes: 2)]
-        let base = "https://github.com/owner/repo/blob/nina-inbox/inbox/2030-03-17-093320"
+        let base = "https://github.com/owner/repo/blob/inbox-nina/nina/2030-03-17-093320"
         let linked = TestingReport.text(notes, appName: "Nina", sentAt: start, timeZone: vienna, files: .links(base: base))
         #expect(linked.contains("![note-1-1 (screenshot)](\(base)/attachments/note-1-1.png?raw=true)"))
         #expect(linked.contains("[note-2-2 (video)](\(base)/attachments/note-2-2.mov)"))
@@ -233,27 +233,30 @@ struct TestingNotesTests {
         let repo = try #require(GitHubInbox.Repository(owner: "owner", name: "repo"))
         #expect(GitHubInbox.repositoryCall(repo).path == "/repos/owner/repo")
         #expect(GitHubInbox.repositoryCall(repo).url?.absoluteString == "https://api.github.com/repos/owner/repo")
-        #expect(GitHubInbox.refCall(repo, branch: "nina-inbox").path == "/repos/owner/repo/git/ref/heads/nina-inbox")
-        let create = GitHubInbox.createRefCall(repo, branch: "nina-inbox", sha: "abc")
+        #expect(GitHubInbox.refCall(repo, branch: "inbox-nina").path == "/repos/owner/repo/git/ref/heads/inbox-nina")
+        let create = GitHubInbox.createRefCall(repo, branch: "inbox-nina", sha: "abc")
         #expect(create.method == "POST")
-        #expect(create.json?["ref"] as? String == "refs/heads/nina-inbox")
-        let update = GitHubInbox.updateRefCall(repo, branch: "nina-inbox", sha: "def")
+        #expect(create.json?["ref"] as? String == "refs/heads/inbox-nina")
+        let update = GitHubInbox.updateRefCall(repo, branch: "inbox-nina", sha: "def")
         #expect(update.method == "PATCH")
         #expect(update.json?["force"] as? Bool == false)
         let blob = GitHubInbox.blobCall(repo, data: Data("hi".utf8))
         #expect(blob.json?["content"] as? String == "aGk=")
         #expect(blob.json?["encoding"] as? String == "base64")
-        let tree = GitHubInbox.treeCall(repo, baseTree: "t0", files: [(path: "inbox/x/notes.md", sha: "b1")])
+        let tree = GitHubInbox.treeCall(repo, baseTree: "t0", files: [(path: "nina/x/notes.md", sha: "b1")])
         let entries = tree.json?["tree"] as? [[String: Any]]
         #expect(tree.json?["base_tree"] as? String == "t0")
         #expect(entries?.first?["mode"] as? String == "100644")
-        #expect(entries?.first?["path"] as? String == "inbox/x/notes.md")
+        #expect(entries?.first?["path"] as? String == "nina/x/notes.md")
         let commit = GitHubInbox.newCommitCall(repo, message: "m", tree: "t1", parent: "p0")
         #expect(commit.json?["parents"] as? [String] == ["p0"])
-        #expect(GitHubInbox.openPullsCall(repo).path == "/repos/owner/repo/pulls?state=open&head=owner:nina-inbox")
+        #expect(GitHubInbox.openPullsCall(repo).path == "/repos/owner/repo/pulls?state=open&head=owner:inbox-nina")
         let pull = GitHubInbox.createPullCall(repo, base: "main")
-        #expect(pull.json?["head"] as? String == "nina-inbox")
+        #expect(pull.json?["head"] as? String == "inbox-nina")
         #expect(pull.json?["base"] as? String == "main")
+        #expect(pull.json?["draft"] as? Bool == true)
+        #expect(pull.json?["title"] as? String == "Nina: Testnotizen")
+        #expect(GitHubInbox.branch == "inbox-nina")
         let comment = GitHubInbox.commentCall(repo, pull: 7, body: "hello")
         #expect(comment.path == "/repos/owner/repo/issues/7/comments")
         #expect(GitHubInbox.readmeCall(repo).method == "PUT")
@@ -291,14 +294,42 @@ struct TestingNotesTests {
     }
 
     @Test func theCommentFitsAndNamesTheFolder() {
-        let base = "https://github.com/o/r/blob/nina-inbox/inbox/2030-03-17-093320"
+        let base = "https://github.com/o/r/blob/inbox-nina/nina/2030-03-17-093320"
         let short = GitHubInbox.commentBody(text: "Notes", folderURL: base, leftOut: [])
-        #expect(short == "Notes\n\nFiles: [inbox/2030-03-17-093320](https://github.com/o/r/tree/nina-inbox/inbox/2030-03-17-093320)")
+        #expect(short == "<!-- binisoft-test-notes v1 app=nina -->\nNotes\n\nFiles: [nina/2030-03-17-093320](https://github.com/o/r/tree/inbox-nina/nina/2030-03-17-093320)")
         let long = GitHubInbox.commentBody(text: String(repeating: "x", count: 70_000), folderURL: base, leftOut: ["note-2-1.mov"])
         #expect(long.count <= GitHubInbox.maxCommentCharacters)
         #expect(long.contains("the rest is in notes.md"))
         #expect(long.hasSuffix("Not sent (too large – export the notes as a file for these): note-2-1.mov"))
-        #expect(GitHubInbox.folder(sentAt: start, timeZone: vienna).hasPrefix("inbox/2030-03-17-"))
+        #expect(GitHubInbox.folder(sentAt: start, timeZone: vienna).hasPrefix("nina/2030-03-17-"))
+        // Nobody gets called: an invisible character follows every "@".
+        let mention = GitHubInbox.commentBody(text: "Ask @someone and me@example", folderURL: base, leftOut: [])
+        #expect(!mention.contains("@s"))
+        #expect(mention.contains("@\u{200B}someone"))
+        #expect(mention.hasPrefix(GitHubInbox.commentHeader + "\n"))
+    }
+
+    @Test func picturesGoAsJPEGVideosUnchanged() {
+        let shot = TestingAttachment(kind: .screen, fileExtension: "png", bytes: 1)
+        let video = TestingAttachment(kind: .video, fileExtension: "mov", bytes: 1)
+        let sent = GitHubInbox.sendable([note("a", attachments: [shot, video])])
+        #expect(sent[0].attachments.map(\.fileExtension) == ["jpg", "mov"])
+        #expect(sent[0].attachments[0].id == shot.id)
+        let text = TestingReport.text(sent, appName: "Nina", sentAt: start, timeZone: vienna, files: .paths)
+        #expect(text.contains("attachments/note-1-1.jpg (screenshot)"))
+    }
+
+    @Test func theSharedKeychainItem() throws {
+        let credential = GitHubInbox.Credential(token: " github_pat_example \n")
+        let data = try #require(credential.encoded())
+        #expect(String(decoding: data, as: UTF8.self) == #"{"repository":"Binisoft-at/test-notes","token":"github_pat_example"}"#)
+        #expect(GitHubInbox.Credential.decode(data) == credential)
+        #expect(GitHubInbox.Credential.decode(Data(#"{"repository":"","token":"t"}"#.utf8))?.repository == "Binisoft-at/test-notes")
+        #expect(GitHubInbox.Credential.decode(Data(#"{"repository":"a/b","token":""}"#.utf8)) == nil)
+        #expect(GitHubInbox.Credential.decode(Data("github_pat_plain".utf8)) == nil)
+        #expect(credential.parsedRepository == GitHubInbox.Repository(owner: "Binisoft-at", name: "test-notes"))
+        #expect(GitHubInbox.Credential.keychainService == "at.binisoft.test-notes")
+        #expect(GitHubInbox.Credential.keychainAccount == "github")
     }
 
     // MARK: The floating button
