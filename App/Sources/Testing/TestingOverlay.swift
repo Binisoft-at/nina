@@ -78,10 +78,17 @@ enum TestingOverlay {
     }
 
     /// The keyboard goes to the button's window while its sheet is open, back to Nina's after.
+    /// Handing it back waits one turn: called while SwiftUI is still closing a sheet that was swiped
+    /// away with the keyboard up, `makeKey()` lays the sheet out again inside that update – the
+    /// crash Hera's button had (exclusive access in the sheet's preferences).
     static func takeKeyboard(_ take: Bool) {
         if take {
             window?.makeKey()
-        } else {
+            return
+        }
+        Task { @MainActor in
+            let session = TestingSession.shared
+            guard session.draft == nil, !session.showsList else { return }
             TestingCapture.appWindow()?.makeKey()
         }
     }
